@@ -14,9 +14,7 @@ import {
 import {
   contractsApi,
   matchingApi,
-  patientsApi,
   publicApi,
-  type PatientDto,
   type PublicDoctorCarePackageDto,
   type PublicDoctorDetailDto,
 } from '@/lib/api';
@@ -53,7 +51,55 @@ interface ExistingContractContext {
   facilityId: string;
   memberCount: number;
   additionalTerms: string;
+  homeVisitAddress: string;
   familyRepSigned: boolean;
+}
+
+interface AdminAreaOption {
+  city: string;
+  districts: string[];
+}
+
+const PLACEHOLDER_ADDRESS = 'chưa cập nhật địa chỉ';
+
+function isRealAddress(value?: string | null): value is string {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  return trimmed.length > 0 && trimmed.toLocaleLowerCase('vi') !== PLACEHOLDER_ADDRESS;
+}
+
+function splitExistingAddress(
+  rawAddress: string,
+  areas: AdminAreaOption[],
+): { city: string; ward: string; detail: string } {
+  const trimmed = rawAddress.trim();
+  if (!trimmed) return { city: '', ward: '', detail: '' };
+  const parts = trimmed.split(',').map((p) => p.trim()).filter(Boolean);
+  if (parts.length >= 3) {
+    const candidateCity = parts[parts.length - 1]!;
+    const candidateWard = parts[parts.length - 2]!;
+    const matchedCity = areas.find(
+      (a) => a.city.toLocaleLowerCase('vi') === candidateCity.toLocaleLowerCase('vi'),
+    );
+    if (matchedCity) {
+      const matchedWard = matchedCity.districts.find(
+        (w) => w.toLocaleLowerCase('vi') === candidateWard.toLocaleLowerCase('vi'),
+      );
+      if (matchedWard) {
+        return {
+          city: matchedCity.city,
+          ward: matchedWard,
+          detail: parts.slice(0, -2).join(', '),
+        };
+      }
+      return {
+        city: matchedCity.city,
+        ward: '',
+        detail: parts.slice(0, -1).join(', '),
+      };
+    }
+  }
+  return { city: '', ward: '', detail: trimmed };
 }
 
 export function DoctorContractInitiationPanel({
@@ -73,14 +119,20 @@ export function DoctorContractInitiationPanel({
     useState<PublicDoctorCarePackageDto | null>(null);
   const [existingContract, setExistingContract] =
     useState<ExistingContractContext | null>(null);
-  const [familyMembers, setFamilyMembers] = useState<PatientDto[]>([]);
-  const [selectedPatientIds, setSelectedPatientIds] = useState<string[]>([]);
+  const [areas, setAreas] = useState<AdminAreaOption[]>([]);
+  const [selectedCity, setSelectedCity] = useState<string>('');
+  const [selectedWard, setSelectedWard] = useState<string>('');
+  const [addressDetail, setAddressDetail] = useState<string>('');
+  const [addressError, setAddressError] = useState<string | null>(null);
   const [sourceMeta, setSourceMeta] = useState<SourceMeta>({
     kind: 'TRACK_A',
     badgeText: 'Track A · Bác sĩ gia đình đã chọn',
   });
   const [memberCount, setMemberCount] = useState<number>(1);
   const [additionalTerms, setAdditionalTerms] = useState<string>('');
+  const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
+  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -209,11 +261,14 @@ export function DoctorContractInitiationPanel({
           );
         }
 
-        const [doctorDetail, membersList] = await Promise.all([
+        const [doctorDetail, matchingOptions, gateStatus] = await Promise.all([
           publicApi.getDoctorDetail(targetDoctorId),
-          typeof patientsApi.getFamilyMembers === 'function'
-            ? patientsApi.getFamilyMembers().catch(() => [] as PatientDto[])
-            : Promise.resolve([] as PatientDto[]),
+          typeof matchingApi.getMatchingOptions === 'function'
+            ? matchingApi.getMatchingOptions().catch(() => null)
+            : Promise.resolve(null),
+          typeof contractsApi.getFamilyGateStatus === 'function'
+            ? contractsApi.getFamilyGateStatus().catch(() => null)
+            : Promise.resolve(null),
         ]);
         if (!active) return;
 
@@ -244,6 +299,9 @@ export function DoctorContractInitiationPanel({
                 '',
               memberCount: Math.max(1, contract.memberCount ?? 1),
               additionalTerms: contract.additionalTerms ?? '',
+              homeVisitAddress: isRealAddress(contract.homeVisitAddress)
+                ? contract.homeVisitAddress.trim()
+                : '',
               familyRepSigned: Boolean(
                 contract.signatures?.some((s) => s.signerRole === 'FAMILY_REP')
               ),
@@ -266,17 +324,23 @@ export function DoctorContractInitiationPanel({
           packageCap
         );
 
-        const activePatients = (Array.isArray(membersList) ? membersList : []).filter(
-          (m) => m.status !== 'INACTIVE'
-        );
+        const loadedAreas: AdminAreaOption[] = Array.isArray(matchingOptions?.areas)
+          ? matchingOptions.areas
+          : [];
+        const prefillSource = isRealAddress(contract?.homeVisitAddress)
+          ? contract.homeVisitAddress.trim()
+          : isRealAddress(gateStatus?.familyUnit?.homeAddress)
+            ? gateStatus.familyUnit.homeAddress.trim()
+            : '';
+        const parsedAddr = splitExistingAddress(prefillSource, loadedAreas);
 
         setDoctor(effectiveDoctor);
         setSelectedPackage(matchedPackage);
         setExistingContract(contractContext);
-        setFamilyMembers(activePatients);
-        setSelectedPatientIds(
-          activePatients.slice(0, clampedMembers).map((m) => m.id)
-        );
+        setAreas(loadedAreas);
+        setSelectedCity(parsedAddr.city);
+        setSelectedWard(parsedAddr.ward);
+        setAddressDetail(parsedAddr.detail);
         setSourceMeta(nextSourceMeta);
         setMemberCount(clampedMembers);
         setAdditionalTerms(contractContext?.additionalTerms ?? '');
@@ -340,29 +404,29 @@ export function DoctorContractInitiationPanel({
   const isExistingUnpaid =
     existingContract !== null && !isContractActive;
 
-  const clampNotice = (() => {
-    if (existingContract) return null;
-    if (!Number.isFinite(requestedMembers)) return null;
-    const requested = Math.trunc(requestedMembers);
-    if (requested > maxPkgMembers) {
-      return `Số lượng thành viên từ liên kết (${requested}) vượt quá trần tối đa ${maxPkgMembers} người của gói ${selectedPackage?.packageName ?? ''}. Hệ thống đã tự điều chỉnh về ${maxPkgMembers} người.`;
+  const availableWards = useMemo(() => {
+    if (!selectedCity) return [];
+    return areas.find((a) => a.city === selectedCity)?.districts ?? [];
+  }, [areas, selectedCity]);
+
+  const composedHomeVisitAddress = useMemo(() => {
+    const detail = addressDetail.trim();
+    if (!detail) return '';
+    if (selectedCity && selectedWard) {
+      return `${detail}, ${selectedWard}, ${selectedCity}`;
     }
-    if (requested < minPkgMembers) {
-      return requested < 1
-        ? `Số lượng thành viên từ liên kết không hợp lệ (< 1). Hệ thống đã tự điều chỉnh về tối thiểu ${minPkgMembers} người theo quyền lợi có sẵn của gói.`
-        : `Số lượng thành viên từ liên kết (${requested}) thấp hơn mức tối thiểu ${minPkgMembers} người có sẵn trong gói ${selectedPackage?.packageName ?? ''}. Hệ thống đã tự điều chỉnh về ${minPkgMembers} người.`;
-    }
-    return null;
-  })();
+    return detail;
+  }, [addressDetail, selectedCity, selectedWard]);
 
   /** Có thay đổi so với hợp đồng cũ hay không. */
   const isDirty = useMemo(() => {
     if (!existingContract) return false;
     return (
       existingContract.memberCount !== effectiveCount ||
-      existingContract.additionalTerms !== additionalTerms.trim()
+      existingContract.additionalTerms !== additionalTerms.trim() ||
+      existingContract.homeVisitAddress !== composedHomeVisitAddress
     );
-  }, [additionalTerms, effectiveCount, existingContract]);
+  }, [additionalTerms, composedHomeVisitAddress, effectiveCount, existingContract]);
 
   const requiresReplacementConfirmation = Boolean(
     existingContract &&
@@ -402,22 +466,39 @@ export function DoctorContractInitiationPanel({
       return;
     }
 
+    const trimmedDetail = addressDetail.trim();
+    if (areas.length > 0 && !selectedCity) {
+      const msg = 'Vui lòng chọn Tỉnh/Thành phố cho địa chỉ Khám tại nhà.';
+      setAddressError(msg);
+      setSubmitError(msg);
+      return;
+    }
+    if (areas.length > 0 && !selectedWard) {
+      const msg = 'Vui lòng chọn Phường/Xã cho địa chỉ Khám tại nhà.';
+      setAddressError(msg);
+      setSubmitError(msg);
+      return;
+    }
+    if (!isRealAddress(trimmedDetail)) {
+      const msg = 'Vui lòng nhập đầy đủ địa chỉ chi tiết (số nhà, tên đường, ngõ/ngách).';
+      setAddressError(msg);
+      setSubmitError(msg);
+      return;
+    }
+
+    setAddressError(null);
     setSubmitError(null);
     setIsSlotConflict(false);
     setConfirmAction(null);
     setIsSubmitting(true);
     try {
       const trimmedTerms = additionalTerms.trim();
-      const validPatientIds =
-        selectedPatientIds.length > 0 && selectedPatientIds.length === effectiveCount
-          ? selectedPatientIds
-          : undefined;
       const created = await contractsApi.initiateFourPartyContract({
         packageId: selectedPackage.id,
         ...(resolvedFacilityId ? { facilityId: resolvedFacilityId } : {}),
         doctorId: resolvedDoctorId,
         memberCount: effectiveCount,
-        ...(validPatientIds ? { patientIds: validPatientIds } : {}),
+        homeVisitAddress: composedHomeVisitAddress,
         ...(matchSessionId ? { matchingSessionId: matchSessionId } : {}),
         ...(queueId ? { queueRequestId: queueId } : {}),
         ...(existingContract ? { replaceContractId: existingContract.id } : {}),
@@ -473,6 +554,58 @@ export function DoctorContractInitiationPanel({
       setIsSubmitting(false);
     }
   };
+
+  useEffect(() => {
+    if (!selectedPackage || !doctor) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      if (!active) return;
+      setIsPreviewLoading(true);
+      setPreviewError(null);
+
+      contractsApi
+        .previewFourPartyDraftPdf({
+          packageId: selectedPackage.id,
+          doctorId: resolvedDoctorId,
+          ...(resolvedFacilityId ? { facilityId: resolvedFacilityId } : {}),
+          memberCount: effectiveCount,
+          ...(composedHomeVisitAddress
+            ? { homeVisitAddress: composedHomeVisitAddress }
+            : {}),
+        })
+        .then((blob) => {
+          if (!active) return;
+          const url = URL.createObjectURL(blob);
+          setPreviewPdfUrl((prev) => {
+            if (prev) URL.revokeObjectURL(prev);
+            return url;
+          });
+        })
+        .catch((err) => {
+          if (!active) return;
+          setPreviewError(
+            err instanceof Error
+              ? err.message
+              : 'Không thể kết xuất bản xem trước PDF lúc này.'
+          );
+        })
+        .finally(() => {
+          if (active) setIsPreviewLoading(false);
+        });
+    }, 250);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [
+    selectedPackage,
+    doctor,
+    resolvedDoctorId,
+    resolvedFacilityId,
+    effectiveCount,
+    composedHomeVisitAddress,
+  ]);
 
   if (isLoading) {
     return (
@@ -545,29 +678,29 @@ export function DoctorContractInitiationPanel({
   return (
     <section
       aria-label="Khởi tạo hợp đồng dịch vụ với bác sĩ"
-      className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start"
+      className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start"
     >
-      {/* Cột nội dung */}
+      {/* Cột nội dung chính: Banner hợp đồng nháp (nếu có) + Xem trước PDF + Ghi chú */}
       <div className="space-y-4">
         {isExistingUnpaid && existingContract && (
           <div
             data-testid="booking-existing-contract-banner"
-            className="flex flex-col gap-3 rounded-2xl border border-blue-200 bg-blue-50/70 p-4 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 rounded-2xl border border-blue-200 bg-blue-50/80 p-4 sm:flex-row sm:items-center sm:justify-between"
           >
-            <div className="space-y-1">
-              <p className="text-sm font-bold text-blue-950">
+            <div className="min-w-0 space-y-1">
+              <p className="truncate text-sm font-bold text-blue-950">
                 Đang xem lại hợp đồng #{existingContract.contractNumber}
               </p>
               <p className="text-xs leading-relaxed text-blue-900">
                 {isDirty
-                  ? 'Bạn đã thay đổi thông tin. Bấm xác nhận để hủy bản nháp cũ và tạo hợp đồng mới.'
+                  ? 'Bạn đã thay đổi ghi chú. Bấm xác nhận để hủy bản nháp cũ và tạo hợp đồng mới.'
                   : 'Hợp đồng này chưa thanh toán. Bạn có thể đi tiếp sang bước ký mà không tạo hợp đồng mới.'}
               </p>
             </div>
             <button
               type="button"
               onClick={handleContinueExisting}
-              className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-blue-800 cursor-pointer"
+              className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-white transition-colors hover:bg-primary/90 cursor-pointer"
             >
               <span>Tiếp tục tới bước ký</span>
               <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
@@ -575,323 +708,131 @@ export function DoctorContractInitiationPanel({
           </div>
         )}
 
-        <div className="space-y-4 rounded-2xl border border-blue-200/80 bg-white p-5 shadow-xs sm:p-6">
-          <div className="border-b border-slate-100 pb-4">
-            <span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
-              {sourceMeta.badgeText}
-            </span>
-            <h1 className="mt-2 text-xl font-bold text-slate-900">
-              Xác Nhận Gói Chăm Sóc &amp; Ký Hợp Đồng 4 Bên Trên Documenso
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Bác sĩ:{' '}
-              <span className="font-semibold text-slate-900">
-                {doctor.academicTitle
-                  ? `${doctor.academicTitle} ${doctor.doctorName}`
-                  : doctor.doctorName}
-              </span>
-              {doctor.facility?.facilityName && (
-                <>
-                  {' '}
-                  · Cơ sở y tế (tự suy ra):{' '}
-                  <span className="font-semibold text-slate-900">
-                    {doctor.facility.facilityName}
-                  </span>
-                </>
-              )}
-            </p>
-            {sourceMeta.rationale && (
-              <p className="mt-2 rounded-lg bg-blue-50/70 border border-blue-200/80 px-3 py-2 text-xs text-blue-950">
-                {sourceMeta.rationale}
-                {typeof sourceMeta.compositeScore === 'number' && (
-                  <span className="ml-1.5 font-semibold tabular-nums text-[#0037c1]">
-                    (Điểm phù hợp tổng hợp: {Math.round(sourceMeta.compositeScore * 100)}%)
-                  </span>
-                )}
-              </p>
-            )}
-          </div>
-
-          {clampNotice && (
-            <div
-              role="status"
-              className="rounded-lg border border-blue-200 bg-blue-50 p-3.5 text-sm text-blue-900"
-            >
-              {clampNotice}
-            </div>
-          )}
-
-          {/* Số lượng suất thành viên — chặn dưới đồng bộ `includedMembers` như trang bác sĩ */}
-          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-bold text-slate-900">
-                Số lượng suất thành viên bảo trợ
-              </span>
-              <span className="text-xs text-slate-500">
-                Bao gồm sẵn {selectedPackage.includedMembers} người
-              </span>
-            </div>
-            <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white">
-              <button
-                type="button"
-                aria-label="Giảm số thành viên"
-                disabled={effectiveCount <= minPkgMembers || isSubmitting}
-                onClick={() =>
-                  setMemberCount((c) => Math.max(minPkgMembers, c - 1))
-                }
-                className="inline-flex h-11 w-11 items-center justify-center text-base font-bold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
-              >
-                -
-              </button>
-              <span
-                data-testid="selected-member-count"
-                className="min-w-20 border-x border-slate-200 px-4 py-3 text-center text-sm font-bold tabular-nums text-slate-900"
-              >
-                {effectiveCount} người
-              </span>
-              <button
-                type="button"
-                aria-label="Tăng số thành viên"
-                disabled={effectiveCount >= maxPkgMembers || isSubmitting}
-                onClick={() =>
-                  setMemberCount((c) => Math.min(maxPkgMembers, c + 1))
-                }
-                className="inline-flex h-11 w-11 items-center justify-center text-base font-bold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
-              >
-                +
-              </button>
-            </div>
-            <p className="text-xs text-slate-500">
-              Tối thiểu {minPkgMembers} người (quyền lợi có sẵn của gói) và tối đa{' '}
-              {maxPkgMembers} người.
-            </p>
-            {pricing.extraMembers > 0 && (
-              <p className="text-sm tabular-nums text-slate-600">
-                {pricing.extraMembers} người phụ trội: +
-                {pricing.additionalCost.toLocaleString('vi-VN')}đ
-              </p>
-            )}
-            <p className="text-sm leading-relaxed text-slate-600">
-              Hồ sơ thành viên chi tiết sẽ được mở khóa và kê khai tại mục{' '}
-              <strong className="text-slate-900">Quản lý thành viên</strong> ngay sau khi hợp
-              đồng hoàn tất ký 4 bên và kích hoạt thanh toán.
-            </p>
-          </div>
-
-          {/* Danh sách thành viên hộ gia đình thật (pre-select tối đa effectiveCount) */}
-          <div
-            data-testid="family-members-preview"
-            className="space-y-3 rounded-xl border border-slate-200 bg-white p-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-bold text-slate-900">
-                Thành viên hộ gia đình tham gia ({selectedPatientIds.length}/{effectiveCount} suất)
-              </p>
-              <Link
-                href="/family/members"
-                className="text-xs font-semibold text-[#0037c1] hover:underline"
-              >
-                Quản lý hồ sơ thành viên →
-              </Link>
-            </div>
-
-            {familyMembers.length === 0 ? (
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Hộ gia đình chưa có hồ sơ thành viên nào. Bạn vẫn có thể xác nhận khởi tạo hợp đồng theo số suất ({effectiveCount} người) và bổ sung hồ sơ tại{' '}
-                <Link href="/family/members" className="font-semibold text-[#0037c1] underline">
-                  /family/members
-                </Link>
-                .
-              </p>
-            ) : (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {familyMembers.map((member) => {
-                    const checked = selectedPatientIds.includes(member.id);
-                    const disabled = !checked && selectedPatientIds.length >= effectiveCount;
-                    return (
-                      <label
-                        key={member.id}
-                        className={`flex items-center gap-2.5 rounded-lg border p-2.5 text-xs cursor-pointer transition-colors ${
-                          checked
-                            ? 'border-[#0037c1] bg-blue-50/50'
-                            : 'border-slate-200 bg-slate-50/40'
-                        } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          disabled={disabled}
-                          onChange={() => {
-                            setSelectedPatientIds((prev) =>
-                              prev.includes(member.id)
-                                ? prev.filter((id) => id !== member.id)
-                                : prev.length < effectiveCount
-                                  ? [...prev, member.id]
-                                  : prev
-                            );
-                          }}
-                          className="h-4 w-4 accent-[#0037c1]"
-                        />
-                        <div className="min-w-0">
-                          <div className="font-semibold text-slate-900 truncate">
-                            {member.fullName}
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            {member.relationshipToHead}
-                          </div>
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-                {familyMembers.length < effectiveCount && (
-                  <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                    Hộ gia đình hiện có {familyMembers.length} hồ sơ, ít hơn {effectiveCount} suất đã chọn. Bạn có thể bổ sung thêm tại{' '}
-                    <Link href="/family/members" className="font-bold underline">
-                      /family/members
-                    </Link>{' '}
-                    hoặc điều chỉnh lại số suất thành viên ở trên.
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-
-          {/* Quyền lợi gói */}
-          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-            <p className="text-sm font-bold text-slate-900">Quyền lợi gói dịch vụ đã chọn</p>
-            <ul className="space-y-1.5 text-sm text-slate-700">
-              <li>
-                • Thời hạn hiệu lực:{' '}
-                <strong className="text-slate-900">
-                  {selectedPackage.durationMonths} tháng
-                </strong>
-              </li>
-              <li>
-                • Lượt bác sĩ thăm khám tại nhà:{' '}
-                <strong className="text-slate-900">
-                  {selectedPackage.periodicVisitsQuota} lượt
-                </strong>
-              </li>
-              <li>
-                • Lượt tư vấn Telehealth:{' '}
-                <strong className="text-slate-900">
-                  {selectedPackage.telehealthQuota} lượt
-                </strong>
-              </li>
-              <li>
-                • Hình thức ký kết:{' '}
-                <strong className="text-slate-900">Chứng thư số Documenso 4 bên</strong>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        {/* Xem trước hợp đồng 4 bên */}
+        {/* Xem trước hợp đồng mẫu PDF trực tiếp */}
         <div
           data-testid="contract-legal-preview"
           className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-            <h2 className="text-base font-bold uppercase tracking-wide text-slate-900">
-              Xem Trước Hợp Đồng Dịch Vụ Bác Sĩ Gia Đình 4 Bên
-            </h2>
-            <span className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-xs font-medium text-teal-800">
-              Chuẩn pháp lý Việt Nam • Ký trực tiếp trên Documenso
-            </span>
+          <div className="border-b border-slate-200 pb-3">
+            <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+              Xem trước hợp đồng dịch vụ bác sĩ gia đình 4 bên
+            </h1>
           </div>
 
-          {/* Bốn bên ký kèm chỉ dấu thứ tự */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {[
-              {
-                key: 'A',
-                order: '1',
-                orderLabel: 'Ký trước',
-                role: 'Bên A: Đại diện Hộ gia đình',
-                detail: `Người đăng ký gói cho ${effectiveCount} thành viên`,
-                sequential: true,
-              },
-              {
-                key: 'B',
-                order: '2',
-                orderLabel: 'Ký song song',
-                role: 'Bên B: Cơ sở Y tế phối hợp',
-                detail: doctor.facility?.facilityName || 'Cơ sở y tế đối tác FamiDoc',
-                sequential: false,
-              },
-              {
-                key: 'C',
-                order: '2',
-                orderLabel: 'Ký song song',
-                role: 'Bên C: Bác sĩ Gia đình phụ trách',
-                detail: doctor.academicTitle
-                  ? `${doctor.academicTitle} ${doctor.doctorName}`
-                  : doctor.doctorName,
-                sequential: false,
-              },
-              {
-                key: 'D',
-                order: '2',
-                orderLabel: 'Ký song song',
-                role: 'Bên D: Nền tảng Công nghệ FamiDoc',
-                detail: 'Điều phối hợp đồng điện tử, VietQR & bảo mật dữ liệu',
-                sequential: false,
-              },
-            ].map((party) => (
-              <div
-                key={party.key}
-                className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3"
-              >
-                <div className="flex shrink-0 flex-col items-center gap-1">
-                  <Badge
-                    variant={party.sequential ? 'default' : 'outline'}
-                    className="size-7 justify-center rounded-full p-0 text-xs font-bold"
-                    aria-label={`Thứ tự ký ${party.order}: ${party.orderLabel}`}
+          {previewError && (
+            <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+              {previewError}
+            </p>
+          )}
+
+          {isPreviewLoading ? (
+            <div className="flex h-[75vh] min-h-[760px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600">
+              Đang tải nội dung hợp đồng PDF...
+            </div>
+          ) : previewPdfUrl ? (
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+              <iframe
+                title="Xem trước hợp đồng dịch vụ bác sĩ gia đình 4 bên"
+                src={previewPdfUrl}
+                className="h-[75vh] min-h-[760px] w-full border-0"
+              />
+            </div>
+          ) : null}
+
+          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-slate-900">
+                Địa chỉ Khám tại nhà <span className="text-rose-600">*</span>
+              </p>
+              <p className="text-xs text-slate-600">
+                Hệ thống dùng địa chỉ này để đưa vào hợp đồng và tự động xếp lịch Khám tại nhà ngay sau khi thanh toán thành công. Danh sách thành viên (tối đa {effectiveCount} người) sẽ được thêm sau khi hợp đồng kích hoạt.
+              </p>
+            </div>
+
+            {areas.length > 0 && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label
+                    htmlFor="home-visit-city-select"
+                    className="block text-xs font-semibold text-slate-700"
                   >
-                    {party.order}
-                  </Badge>
-                  <span className="text-center text-xs leading-tight text-slate-500">
-                    {party.orderLabel}
-                  </span>
+                    1. Tỉnh / Thành phố
+                  </label>
+                  <select
+                    id="home-visit-city-select"
+                    value={selectedCity}
+                    onChange={(e) => {
+                      setSelectedCity(e.target.value);
+                      setSelectedWard('');
+                      setAddressError(null);
+                    }}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <option value="">-- Chọn Tỉnh / Thành phố --</option>
+                    {areas.map((area) => (
+                      <option key={area.city} value={area.city}>
+                        {area.city}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <div className="min-w-0 space-y-0.5">
-                  <strong className="block text-sm text-slate-900">{party.role}</strong>
-                  <span className="block text-sm leading-relaxed text-slate-600">
-                    {party.detail}
-                  </span>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="home-visit-ward-select"
+                    className="block text-xs font-semibold text-slate-700"
+                  >
+                    Phường / Xã
+                  </label>
+                  <select
+                    id="home-visit-ward-select"
+                    value={selectedWard}
+                    disabled={!selectedCity}
+                    onChange={(e) => {
+                      setSelectedWard(e.target.value);
+                      setAddressError(null);
+                    }}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <option value="">-- Chọn Phường / Xã --</option>
+                    {availableWards.map((ward) => (
+                      <option key={ward} value={ward}>
+                        {ward}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
-            ))}
+            )}
+
+            <div className="space-y-1">
+              <label
+                htmlFor="home-visit-detail-input"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                {areas.length > 0 ? '2. Địa chỉ chi tiết (Số nhà, tên đường, ngõ/ngách, tòa nhà)' : 'Địa chỉ Khám tại nhà chi tiết'}
+              </label>
+              <input
+                id="home-visit-detail-input"
+                type="text"
+                value={addressDetail}
+                onChange={(e) => {
+                  setAddressDetail(e.target.value);
+                  setAddressError(null);
+                }}
+                placeholder="Ví dụ: Số 12, Ngõ 34 Đường Nguyễn Trãi, Tòa B"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              />
+            </div>
+
+            {addressError && (
+              <p role="alert" className="text-xs font-medium text-rose-700">
+                {addressError}
+              </p>
+            )}
           </div>
 
-          <Accordion type="single" collapsible>
-            <AccordionItem value="legal-basis">
-              <AccordionTrigger className="text-sm font-semibold text-slate-800">
-                Căn cứ pháp lý &amp; quy trình ký 2 pha
-              </AccordionTrigger>
-              <AccordionContent>
-                <div className="space-y-2 text-sm leading-relaxed text-slate-600">
-                  <p>
-                    <strong className="text-slate-900">Căn cứ pháp lý:</strong> Bộ luật Dân sự
-                    2015; Luật Khám bệnh, chữa bệnh số 15/2023/QH15 &amp; NĐ 96/2023/NĐ-CP; Thông
-                    tư 21/2019/TT-BYT (mô hình Bác sĩ gia đình); Luật Giao dịch điện tử
-                    20/2023/QH15; Luật Bảo vệ quyền lợi người tiêu dùng 19/2023/QH15; Luật Bảo vệ
-                    dữ liệu cá nhân 91/2025/QH15 &amp; NĐ 13/2023/NĐ-CP.
-                  </p>
-                  <p>
-                    <strong className="text-slate-900">Quy trình ký 2 pha:</strong> Gia đình
-                    (Bên A) ký xác nhận trước trên biểu mẫu Documenso. Ngay sau khi Bên A hoàn
-                    tất, Bên B (CSYT), Bên C (Bác sĩ) và Bên D (Nền tảng) sẽ mở khóa và ký song
-                    song. Đủ 4/4 chữ ký sẽ chuyển sang thanh toán VietQR để kích hoạt gói.
-                  </p>
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
-
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 pt-1">
             <label
               htmlFor="additional-terms-input"
               className="block text-sm font-semibold text-slate-800"
@@ -1041,9 +982,6 @@ export function DoctorContractInitiationPanel({
               <p className="text-2xl font-bold tabular-nums text-primary">
                 {pricing.totalPrice.toLocaleString('vi-VN')}đ
               </p>
-              <p className="text-sm tabular-nums text-slate-600">
-                Áp dụng cho {effectiveCount} thành viên (tối đa {selectedPackage.maxMembers} người)
-              </p>
             </div>
 
             <Separator />
@@ -1056,6 +994,22 @@ export function DoctorContractInitiationPanel({
                   {selectedPackage.basePrice.toLocaleString('vi-VN')}đ
                 </span>
               </p>
+              <p className="text-xs text-slate-600">
+                Bác sĩ:{' '}
+                <span className="font-medium text-slate-900">
+                  {doctor.academicTitle
+                    ? `${doctor.academicTitle} ${doctor.doctorName}`
+                    : doctor.doctorName}
+                </span>
+              </p>
+              {doctor.facility?.facilityName && (
+                <p className="text-xs text-slate-600">
+                  Cơ sở y tế:{' '}
+                  <span className="font-medium text-slate-900">
+                    {doctor.facility.facilityName}
+                  </span>
+                </p>
+              )}
             </div>
 
             <Separator />
@@ -1071,7 +1025,7 @@ export function DoctorContractInitiationPanel({
                   ? 'Đang khởi tạo hợp đồng Documenso...'
                   : isExistingUnpaid && !isDirty
                     ? 'Tiếp tục hợp đồng hiện có'
-                    : 'Xác nhận khởi tạo hợp đồng 4 bên & Ký Documenso'}
+                    : 'Tiếp tục ký hợp đồng'}
               </button>
               <Link
                 href={reselectPackageHref}
