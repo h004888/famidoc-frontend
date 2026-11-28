@@ -26,6 +26,19 @@ import {
   formatRemainingRecordDeadline,
 } from '@/lib/encounter-dual-lane';
 
+function getTodayVnIsoDate(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === 'year')?.value ?? '1970';
+  const m = parts.find((p) => p.type === 'month')?.value ?? '01';
+  const d = parts.find((p) => p.type === 'day')?.value ?? '01';
+  return `${y}-${m}-${d}`;
+}
+
 function formatVnDate(isoDate: string): string {
   if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate;
   const [yyyy, mm, dd] = isoDate.split('-');
@@ -234,7 +247,7 @@ export function DoctorTimetableView() {
 
   const [viewMode, setViewMode] = useState<'week' | 'month'>('month');
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getTodayVnIsoDate();
   const [calendarAnchorIso, setCalendarAnchorIso] = useState(todayIso);
 
   const [actionId, setActionId] = useState<string | null>(null);

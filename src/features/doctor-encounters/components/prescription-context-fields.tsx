@@ -113,8 +113,8 @@ export function PrescriptionContextFields({
           · Ngày khám {date.format(new Date(visit.scheduledDate))}
         </p>
         <p className="text-[11px] text-slate-500">
-          Mô phỏng mẫu đơn ngoại trú theo Thông tư 26/2025/TT-BYT · Ngày kê và
-          hạn lĩnh thuốc được cấp khi lưu
+          Đơn thuốc theo Thông tư 26/2025/TT-BYT · Ngày kê và hạn lĩnh thuốc được
+          cấp khi lưu
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -132,7 +132,11 @@ export function PrescriptionContextFields({
           <Input
             id={`${idPrefix}-rx-dob`}
             readOnly
-            value={date.format(new Date(visit.patient.dateOfBirth))}
+            value={
+              visit.patient.dateOfBirth
+                ? date.format(new Date(visit.patient.dateOfBirth))
+                : "Chưa cập nhật"
+            }
             className="bg-slate-50"
           />
         </div>

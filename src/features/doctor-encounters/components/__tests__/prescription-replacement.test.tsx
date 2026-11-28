@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrescriptionForm } from '@/features/doctor-encounters/components/prescription-form';
 import { prescriptionsApi } from '@/lib/api/prescriptions.api';
-import type { BookVisitDetail } from '@/lib/api/medical-books.api';
+import { medicalBooksApi, type BookVisitDetail } from '@/lib/api/medical-books.api';
+
+vi.mock('@/lib/api/medical-books.api', () => ({
+  medicalBooksApi: {
+    confirm: vi.fn(),
+  },
+}));
 
 vi.mock('@/lib/api/prescriptions.api', () => ({
   prescriptionsApi: {
@@ -113,6 +119,107 @@ describe('PrescriptionForm — Lock issued & D4 replacement modal', () => {
       );
       expect(prescriptionsApi.share).not.toHaveBeenCalled();
       expect(onConfirmed).toHaveBeenCalled();
+    });
+  });
+
+  it('Task 10(e): đơn đang dùng hiện Giữ nguyên / Đổi liều / Ngừng, bắt buộc lý do khi Ngừng và gửi replacesPrescriptionId + discontinuedMedications', async () => {
+    const user = userEvent.setup();
+    vi.mocked(medicalBooksApi.confirm).mockResolvedValue({
+      encounterId: 'enc-rx-2',
+      finalizedAt: '2026-11-27T10:00:00+07:00',
+    });
+    const newVisit: BookVisitDetail = {
+      ...issuedVisit,
+      id: 'enc-rx-2',
+      isFinalized: false,
+      finalizedAt: null,
+      prescription: null,
+    };
+    const activeRx: BookVisitDetail['prescription'] = {
+      id: 'rx-old',
+      prescriptionCode: 'RX-OLD-1',
+      status: 'ISSUED',
+      instructions: 'Uống sáng',
+      prescribedDate: '2026-11-01',
+      validUntil: '2026-12-01',
+      clinicalContext: { address: '12 Lê Lợi', phone: '0901234567' },
+      details: [
+        {
+          id: 'd1',
+          medicationType: 'SINGLE_INGREDIENT',
+          activeIngredient: 'Amlodipine',
+          medicationName: 'Amlodipin 5mg',
+          strength: '5mg',
+          administrationRoute: 'Uống',
+          dosage: '1 viên',
+          frequency: 'Sáng',
+          durationDays: 30,
+          quantity: 30,
+          unit: 'viên',
+        },
+        {
+          id: 'd2',
+          medicationType: 'SINGLE_INGREDIENT',
+          activeIngredient: 'Paracetamol',
+          medicationName: 'Paracetamol 500mg',
+          strength: '500mg',
+          administrationRoute: 'Uống',
+          dosage: '1 viên',
+          frequency: 'Khi sốt',
+          durationDays: 5,
+          quantity: 10,
+          unit: 'viên',
+        },
+      ],
+    };
+
+    render(
+      <PrescriptionForm
+        visit={newVisit}
+        activePrescription={activeRx}
+        onConfirmed={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/Amlodipin 5mg/)).toBeInTheDocument();
+    expect(screen.getByText(/Paracetamol 500mg/)).toBeInTheDocument();
+
+    // Chọn Giữ nguyên cho Amlodipin, Ngừng cho Paracetamol (chưa ghi lý do)
+    await user.click(screen.getByRole('radio', { name: /Giữ nguyên.*Amlodipin 5mg/i }));
+    await user.click(screen.getByRole('radio', { name: /Ngừng.*Paracetamol 500mg/i }));
+
+    await user.type(screen.getByLabelText(/Nơi cư trú/i), '12 Lê Lợi');
+    await user.type(screen.getByLabelText(/Số điện thoại/i), '0901234567');
+    await user.click(screen.getByLabelText(/Tôi xác nhận nội dung/i));
+    await user.click(screen.getByRole('button', { name: /Xác nhận và gửi đơn/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Vui lòng ghi lý do ngừng thuốc.',
+    );
+    expect(medicalBooksApi.confirm).not.toHaveBeenCalled();
+
+    // Nhập lý do "Hết sốt" và gửi lại
+    await user.type(screen.getByLabelText(/Lý do ngừng thuốc Paracetamol 500mg/i), 'Hết sốt');
+    await user.click(screen.getByRole('button', { name: /Xác nhận và gửi đơn/i }));
+
+    await waitFor(() => {
+      expect(medicalBooksApi.confirm).toHaveBeenCalledWith(
+        'enc-rx-2',
+        expect.objectContaining({
+          prescription: expect.objectContaining({
+            replacesPrescriptionId: 'rx-old',
+            details: [
+              expect.objectContaining({
+                medicationName: 'Amlodipin 5mg',
+                changeType: 'KEEP',
+              }),
+            ],
+            discontinuedMedications: [
+              { medicationName: 'Paracetamol 500mg', reason: 'Hết sốt' },
+            ],
+          }),
+        }),
+      );
     });
   });
 });

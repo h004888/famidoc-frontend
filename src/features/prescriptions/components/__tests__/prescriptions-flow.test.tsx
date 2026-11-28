@@ -3,11 +3,9 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isRestrictedFamilyPath } from '@/components/layout/family-subscription-gate';
-import { DoctorEncountersView } from '@/features/doctor-encounters/components/doctor-encounters-view';
 import { FamilyNotificationsView } from '@/features/notifications/components/family-notifications-view';
 import { httpClient } from '@/lib/api/http-client';
 import {
@@ -16,7 +14,7 @@ import {
 } from '@/lib/api/medical-books.api';
 import { prescriptionsApi } from '@/lib/api/prescriptions.api';
 import { FamilyPrescriptionDetailView } from '../family-prescriptions-view';
-import { DoctorBookVisitView, MedicalBookView } from '../medical-book-view';
+import { MedicalBookView } from '../medical-book-view';
 
 vi.mock('@/lib/api/medical-books.api', () => ({
   medicalBooksApi: {
@@ -99,146 +97,6 @@ describe('Chia sẻ đơn thuốc với gia đình', () => {
     });
   }
 
-  it('yêu cầu bác sĩ xác nhận người nhận và gửi dữ liệu dòng thuốc qua API', async () => {
-    mockBook();
-    vi.mocked(medicalBooksApi.visit)
-      .mockResolvedValueOnce(visit)
-      .mockResolvedValue({ ...visit, isFinalized: true });
-    render(<DoctorEncountersView />);
-    expect(
-      await screen.findAllByRole('button', { name: /Đại diện [1-5]/ }),
-    ).toHaveLength(5);
-    fireEvent.click(screen.getByRole('button', { name: /Đại diện 1/ }));
-    expect(
-      screen.getByRole('button', { name: /Thành viên 1/ }),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Đại diện 5/ }));
-    expect(
-      screen.queryByRole('button', { name: /Thành viên 1/ }),
-    ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Con 5/ }));
-    expect(medicalBooksApi.visits).toHaveBeenCalledWith(
-      'family-5',
-      'child-5',
-      1,
-      expect.any(AbortSignal),
-    );
-    fireEvent.click(
-      await screen.findByRole('checkbox', { name: 'Kê đơn cho lần khám này' }),
-    );
-    const submit = await screen.findByRole('button', {
-      name: 'Xác nhận và gửi đơn',
-    });
-    expect(submit).toBeDisabled();
-    expect(screen.getByText(/Người nhận đơn/)).toHaveTextContent('Đại diện 5');
-    for (const [label, value] of [
-      ['Tên thuốc', 'Thuốc mẫu'],
-      ['Hàm lượng / nồng độ', 'Hàm lượng mẫu'],
-      ['Đường dùng', 'Đường dùng mẫu'],
-      ['Liều mỗi lần', 'Liều mẫu'],
-      ['Tần suất và thời điểm dùng', 'Tần suất mẫu'],
-      ['Số ngày dùng', '3'],
-      ['Tổng số lượng', '6'],
-      ['Đơn vị', 'Đơn vị mẫu'],
-      ['Lời dặn', 'Lời dặn mẫu'],
-      ['Mã thuốc', 'THUOC-01'],
-      ['Hoạt chất', 'Hoạt chất mẫu'],
-      ['Cân nặng (kg)', '25.5'],
-      ['Hẹn tái khám sau (ngày)', '7'],
-      ['Nơi cư trú *', 'Địa chỉ người bệnh'],
-      ['Số điện thoại *', '0901234567'],
-    ]) {
-      fireEvent.change(screen.getByLabelText(label, { exact: true }), {
-        target: { value },
-      });
-    }
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: /Tôi xác nhận nội dung/ }),
-    );
-    fireEvent.click(submit);
-
-    expect(await screen.findByText('Đã xác nhận')).toBeInTheDocument();
-    expect(medicalBooksApi.confirm).toHaveBeenCalledWith('visit-1', {
-      patientId: 'child-5',
-      confirmed: true,
-      prescription: {
-        clinicalContext: {
-          weightKg: 25.5,
-          followUpDays: 7,
-          address: 'Địa chỉ người bệnh',
-          phone: '0901234567',
-          treatmentMode: 'OUTPATIENT',
-        },
-        recipientUserId: 'recipient-5',
-        recipientAuthorized: true,
-        instructions: 'Lời dặn mẫu',
-        details: [
-          {
-            medicationName: 'Thuốc mẫu',
-            strength: 'Hàm lượng mẫu',
-            administrationRoute: 'Đường dùng mẫu',
-            dosage: 'Liều mẫu',
-            medicationCode: 'THUOC-01',
-            activeIngredient: 'Hoạt chất mẫu',
-            medicationType: 'SINGLE_INGREDIENT',
-            frequency: 'Tần suất mẫu',
-            durationDays: 3,
-            quantity: 6,
-            unit: 'Đơn vị mẫu',
-          },
-        ],
-      },
-    });
-  });
-
-  it('xác nhận lần khám không có đơn thuốc', async () => {
-    mockBook();
-    render(<DoctorEncountersView />);
-    fireEvent.click(await screen.findByRole('button', { name: /Đại diện 5/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Con 5/ }));
-    fireEvent.click(
-      await screen.findByRole('checkbox', { name: /Tôi xác nhận nội dung/ }),
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Xác nhận trang khám' }),
-    );
-    await waitFor(() =>
-      expect(medicalBooksApi.confirm).toHaveBeenCalledWith('visit-1', {
-        patientId: 'child-5',
-        confirmed: true,
-      }),
-    );
-  });
-
-  it('mở đúng lần khám từ phòng video và tải lại sau khi xác nhận', async () => {
-    mockBook();
-    vi.mocked(medicalBooksApi.visit)
-      .mockResolvedValueOnce(visit)
-      .mockResolvedValue({ ...visit, isFinalized: true });
-
-    render(<DoctorBookVisitView id="visit-1" patientId="child-5" />);
-
-    expect(await screen.findByText('Con 5 · Bác sĩ mẫu')).toBeInTheDocument();
-    expect(medicalBooksApi.visit).toHaveBeenCalledWith(
-      'visit-1',
-      expect.any(AbortSignal),
-      'child-5',
-    );
-    expect(medicalBooksApi.families).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: /Tôi xác nhận nội dung/ }),
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Xác nhận trang khám' }),
-    );
-
-    expect(await screen.findByText('Đã xác nhận')).toBeInTheDocument();
-    expect(medicalBooksApi.confirm).toHaveBeenCalledWith('visit-1', {
-      patientId: 'child-5',
-      confirmed: true,
-    });
-  });
-
   it('gia đình lật lại trang cũ và xem tài liệu của đúng người', async () => {
     mockBook();
     const older = {
@@ -272,7 +130,7 @@ describe('Chia sẻ đơn thuốc với gia đình', () => {
         downloadAvailable: false,
       },
     ]);
-    render(<MedicalBookView doctor={false} initialPatientId="child-5" />);
+    render(<MedicalBookView initialPatientId="child-5" />);
     expect(await screen.findByText('Đã xác nhận')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Xác nhận trang khám' }),
@@ -375,169 +233,47 @@ describe('Chia sẻ đơn thuốc với gia đình', () => {
     expect(isRestrictedFamilyPath('/family/appointments')).toBe(true);
   });
 
-  it('shows the saved prescription date, frozen header and replacement entry point', async () => {
-    mockBook();
-    vi.mocked(medicalBooksApi.visit).mockResolvedValue({
-      ...visit,
-      isFinalized: true,
-      finalizedAt: '2026-11-01T00:00:00Z',
-      prescription: {
-        id: 'rx-existing',
-        prescriptionCode: 'FMD-existing',
-        status: 'ISSUED',
-        prescribedDate: '2026-11-20',
-        validUntil: '2026-11-25',
-        instructions: 'Lời dặn đã lưu',
-        clinicalContext: { address: 'Địa chỉ đã lưu', phone: '0901234567' },
-        recordSnapshot: {
-          version: 1,
-          patient: {
-            id: visit.patient.id,
-            fullName: 'Tên tại thời điểm kê',
-            dateOfBirth: '2016-01-01',
-            gender: 'MALE',
-            ageMonths: 130,
-          },
-          doctorName: 'Bác sĩ tại thời điểm kê',
-          facility: {
-            facilityName: 'CSYT lúc kê',
-            address: 'Địa chỉ CSYT lúc kê',
-            phone: '0900000001',
-          },
-          exam: visit.exam!,
+  it('displays Chưa cập nhật instead of 01/01/1970 or Invalid Date when patient.dateOfBirth is null', async () => {
+    vi.mocked(prescriptionsApi.familyDetail).mockResolvedValue({
+      id: 'rx-null-dob',
+      prescriptionCode: 'FMD-NULL',
+      prescribedDate: '2026-11-18T00:00:00.000Z',
+      createdAt: '2026-11-18T08:00:00.000Z',
+      status: 'ISSUED',
+      hasSignature: false,
+      patient: { id: 'patient-1', fullName: 'Người bệnh chưa có ngày sinh' },
+      doctorName: 'Bác sĩ mẫu',
+      facilityName: 'Cơ sở mẫu',
+      diagnosis: 'Khám tổng quát',
+      instructions: null,
+      recordSnapshot: {
+        version: 1,
+        patient: {
+          id: 'patient-1',
+          fullName: 'Người bệnh chưa có ngày sinh',
+          dateOfBirth: null as never,
+          gender: null as never,
+          ageMonths: null as never,
         },
-        details: [
-          {
-            id: 'line-1',
-            medicationName: 'Hoạt chất (Tên thương mại)',
-            activeIngredient: 'Hoạt chất',
-            strength: '500mg',
-            administrationRoute: 'Uống',
-            dosage: '1 viên',
-            frequency: 'Sau ăn',
-            quantity: 6,
-            unit: 'Viên',
-            durationDays: 3,
-          },
-        ],
+        doctorName: 'Bác sĩ mẫu',
+        facility: { facilityName: 'Cơ sở mẫu', address: null, phone: '0900' },
+        exam: {
+          chiefComplaint: 'Lý do',
+          clinicalFindings: 'Thăm khám',
+          icd10Code: 'I10',
+          icd10Diagnosis: 'Tăng huyết áp',
+          treatmentPlan: 'Theo dõi',
+        },
       },
+      details: [],
     });
-    render(<DoctorEncountersView />);
-    fireEvent.click(await screen.findByRole('button', { name: /Đại diện 5/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Con 5/ }));
-    expect(await screen.findByText(/Ngày kê đơn ·/)).toHaveTextContent(
-      '20/11/2026',
-    );
-    expect(screen.getByText('Tên tại thời điểm kê')).toBeInTheDocument();
-    expect(screen.getByText('06 Viên')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Kê đơn thay thế' }));
-    expect(screen.getByLabelText('Lý do thay thế đơn *')).toBeInTheDocument();
-    expect(screen.getByLabelText('Nơi cư trú *')).toHaveValue('Địa chỉ đã lưu');
-  });
 
-  it.each([
-    [
-      'CANCELLED',
-      'Đơn cũ đã được thu hồi / thay thế — không còn hiệu lực mua, lĩnh thuốc.',
-    ],
-    [
-      'EXPIRED',
-      'Đơn thuốc đã hết hạn lĩnh thuốc (quá 05 ngày kể từ ngày kê đơn).',
-    ],
-    [
-      'ISSUED',
-      'Đơn thuốc có giá trị mua, lĩnh thuốc trong thời hạn tối đa 05 ngày (đến 25/11/2026).',
-    ],
-  ] as const)(
-    'keeps %s consistent in the header, footer and mock dialog',
-    async (status, notice) => {
-      mockBook();
-      vi.mocked(medicalBooksApi.visit).mockResolvedValue({
-        ...visit,
-        isFinalized: true,
-        prescription: {
-          id: 'rx-status',
-          prescriptionCode: 'FMD-status',
-          status,
-          prescribedDate: '2026-11-20',
-          validUntil: '2026-11-25',
-          instructions: null,
-          details: [],
-        },
-      });
-      render(<DoctorEncountersView />);
-      fireEvent.click(
-        await screen.findByRole('button', { name: /Đại diện 5/ }),
-      );
-      fireEvent.click(screen.getByRole('button', { name: /Con 5/ }));
-      expect(await screen.findAllByText(notice)).toHaveLength(2);
-      if (status !== 'ISSUED')
-        expect(
-          screen.queryByText(/Đơn thuốc có giá trị mua, lĩnh thuốc/),
-        ).not.toBeInTheDocument();
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Xem mẫu QĐ 808 & JSON' }),
-      );
-      const dialog = within(await screen.findByRole('dialog'));
-      expect(dialog.getByText(notice)).toBeInTheDocument();
-      const jsonTab = dialog.getByRole('tab', { name: /JSON Payload/ });
-      fireEvent.mouseDown(jsonTab, { button: 0, ctrlKey: false });
-      fireEvent.click(jsonTab);
-      expect(jsonTab).toHaveAttribute('aria-selected', 'true');
-      expect(dialog.getByText(notice)).toBeInTheDocument();
-      const jsonBlock = dialog.getByText(
-        new RegExp(`"trang_thai_don_thuoc":\\s*"${status}"`),
-      );
-      expect(jsonBlock).toBeInTheDocument();
-      if (status === 'CANCELLED') {
-        expect(jsonBlock.textContent).toContain('"thoi_han_don_thuoc": null');
-      } else {
-        expect(jsonBlock.textContent).toContain(
-          '"thoi_han_don_thuoc": "2026-11-25"',
-        );
-      }
-      if (status !== 'ISSUED')
-        expect(
-          dialog.queryByText(/Đơn thuốc có giá trị mua, lĩnh thuốc/),
-        ).not.toBeInTheDocument();
-    },
-  );
-
-  it('shows the prescription fields without sample medicines or simulated national confirmation', async () => {
-    mockBook();
-    render(<DoctorEncountersView />);
-    fireEvent.click(await screen.findByRole('button', { name: /Đại diện 5/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Con 5/ }));
+    render(<FamilyPrescriptionDetailView id="rx-null-dob" />);
     expect(
-      await screen.findByRole('heading', { name: 'ĐƠN THUỐC' }),
+      await screen.findByText('Người bệnh chưa có ngày sinh'),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText('Họ tên')).toHaveValue('Con 5');
-    expect(screen.getByLabelText('Cân nặng (kg)')).toHaveValue(null);
-    expect(screen.getByLabelText('Mã số BHYT (nếu có)')).toHaveValue('');
-    expect(
-      screen.getByLabelText('CMT/CCCD hoặc hộ chiếu (nếu có)'),
-    ).toHaveValue('');
-    expect(screen.getByLabelText('Dân tộc')).toHaveValue('');
-    expect(screen.getByLabelText('Mã định danh công dân')).toHaveValue('');
-    expect(screen.getByLabelText('Số điện thoại *')).toHaveValue('');
-    expect(screen.getByLabelText('Kết luận')).toHaveValue('');
-    expect(screen.getByLabelText('Lưu ý')).toHaveValue('');
-    expect(screen.getByText('Cấp sau khi lưu đơn')).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Kê đơn cho lần khám này' }),
-    );
-    expect(screen.getByLabelText('Mã thuốc')).toHaveValue('');
-    expect(screen.getByLabelText('Hoạt chất')).toHaveValue('');
-    expect(screen.getByLabelText('Tên thuốc')).toHaveValue('');
-    expect(screen.getByText('Đã bán')).toBeInTheDocument();
-    expect(
-      screen.getByText('Chưa có dữ liệu từ nhà thuốc'),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText(/Bệnh viện Đa khoa Quốc tế FamiDoc/),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /Cổng Quốc gia/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/01\/01\/1970|1 tháng 1, 1970|Invalid Date/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Khác')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Chưa cập nhật').length).toBeGreaterThanOrEqual(2);
   });
 });

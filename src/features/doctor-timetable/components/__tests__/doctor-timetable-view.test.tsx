@@ -40,10 +40,16 @@ describe('DoctorTimetableView (D2)', () => {
 
   it('shows ACTIVE badge and direct Workspace link, Chờ EHR badge, and no check-in buttons', async () => {
     const user = userEvent.setup();
+    const vnDateFmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
     const now = new Date();
-    const todayIso = now.toISOString().slice(0, 10);
+    const todayIso = vnDateFmt.format(now);
     const yesterday = new Date(now.getTime() - 24 * 3600 * 1000);
-    const yesterdayIso = yesterday.toISOString().slice(0, 10);
+    const yesterdayIso = vnDateFmt.format(yesterday);
 
     vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValue({
       data: [

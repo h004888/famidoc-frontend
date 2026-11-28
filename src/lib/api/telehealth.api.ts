@@ -63,8 +63,8 @@ export interface TelehealthEncounterItem {
   patient?: {
     id: string;
     fullName: string;
-    dateOfBirth?: string;
-    gender?: string;
+    dateOfBirth?: string | null;
+    gender?: string | null;
     relationship?: string;
   };
   doctor?: {

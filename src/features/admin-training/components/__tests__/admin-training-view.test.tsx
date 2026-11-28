@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AdminTrainingView } from '../admin-training-view';
 import { TRAINING_STORAGE_KEY } from '../../types';
@@ -46,20 +46,26 @@ describe('AdminTrainingView (Đăng & Quản lý Đào tạo)', () => {
     expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
 
     // Fill valid course details
-    await user.type(
-      screen.getByLabelText(/Tên khóa học đào tạo/i),
-      'Quản lý Tăng huyết áp Gia đình'
-    );
-    await user.type(screen.getByLabelText(/Mã khóa học/i), 'cme-htn-301');
-    await user.type(screen.getByLabelText(/Giảng viên/i), 'GS.TS Phạm Gia Khải');
-    await user.type(
-      screen.getByLabelText(/Mô tả mục tiêu/i),
-      'Hướng dẫn theo dõi chỉ số huyết áp tại nhà và điều chỉnh phác đồ.'
-    );
+    fireEvent.change(screen.getByLabelText(/Tên khóa học đào tạo/i), {
+      target: { value: 'Quản lý Tăng huyết áp Gia đình' },
+    });
+    fireEvent.change(screen.getByLabelText(/Mã khóa học/i), {
+      target: { value: 'cme-htn-301' },
+    });
+    fireEvent.change(screen.getByLabelText(/Giảng viên/i), {
+      target: { value: 'GS.TS Phạm Gia Khải' },
+    });
+    fireEvent.change(screen.getByLabelText(/Mô tả mục tiêu/i), {
+      target: {
+        value: 'Hướng dẫn theo dõi chỉ số huyết áp tại nhà và điều chỉnh phác đồ.',
+      },
+    });
 
     // Add a second curriculum lesson
     await user.click(screen.getByRole('button', { name: /Thêm bài giảng/i }));
-    await user.type(screen.getByLabelText('Tiêu đề bài giảng 2'), 'Đọc chỉ số IoT huyết áp');
+    fireEvent.change(screen.getByLabelText('Tiêu đề bài giảng 2'), {
+      target: { value: 'Đọc chỉ số IoT huyết áp' },
+    });
 
     await user.click(screen.getByRole('button', { name: /Đăng khóa đào tạo/i }));
 
@@ -81,8 +87,9 @@ describe('AdminTrainingView (Đăng & Quản lý Đào tạo)', () => {
     await user.click(within(firstRow).getByRole('button', { name: 'Sửa' }));
 
     const titleInput = screen.getByLabelText(/Tên khóa học đào tạo/i);
-    await user.clear(titleInput);
-    await user.type(titleInput, 'Bệnh án SOAP Phiên bản 2.0');
+    fireEvent.change(titleInput, {
+      target: { value: 'Bệnh án SOAP Phiên bản 2.0' },
+    });
 
     await user.click(screen.getByRole('button', { name: /Lưu cập nhật khóa học/i }));
 

@@ -7,12 +7,20 @@ export const metadata: Metadata = {
   description: 'Xem chi tiết hạn mức quyền lợi và bản PDF hợp đồng y tế 4 bên.',
 };
 
-export default async function FamilySubscriptionDetailPage({
+async function SubscriptionDetailContent({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  return <SubscriptionContractDetailView contractId={id} />;
+}
+
+export default function FamilySubscriptionDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   return (
     <Suspense
       fallback={
@@ -21,7 +29,7 @@ export default async function FamilySubscriptionDetailPage({
         </div>
       }
     >
-      <SubscriptionContractDetailView contractId={id} />
+      <SubscriptionDetailContent params={params} />
     </Suspense>
   );
 }

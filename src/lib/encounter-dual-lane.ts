@@ -373,3 +373,10 @@ export function formatRemainingRecordDeadline(hours: number | null): string {
   if (hours <= 0) return 'Đã quá hạn 24 giờ';
   return `Còn ${hours} giờ (trong hạn 24h)`;
 }
+
+export function canFamilyReviewEncounter(
+  encounter: Pick<EncounterItem, 'doctorId' | 'doctorReview'>,
+  lane: Pick<DualLaneState, 'allowReview'>,
+): boolean {
+  return Boolean(lane.allowReview && encounter.doctorId && !encounter.doctorReview);
+}

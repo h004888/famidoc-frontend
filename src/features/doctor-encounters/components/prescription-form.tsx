@@ -129,6 +129,7 @@ export function PrescriptionForm({
   onDraftChange,
   disabled = false,
   isReplacement = false,
+  activePrescription = null,
 }: {
   visit: BookVisitDetail;
   onConfirmed: () => void;
@@ -137,8 +138,53 @@ export function PrescriptionForm({
   onDraftChange?: () => void;
   disabled?: boolean;
   isReplacement?: boolean;
+  activePrescription?: BookVisitDetail["activePrescription"] | null;
 }) {
   const formId = useId();
+  // Đơn đang dùng = đơn ISSUED chưa bị thay, backend trả ở visit.activePrescription.
+  const ongoingPrescription =
+    activePrescription ??
+    (!visit.prescription ? visit.activePrescription ?? null : null);
+  const hasOngoing = Boolean(ongoingPrescription && !isReplacement);
+
+  const [continuedLines, setContinuedLines] = useState<
+    Array<{
+      id: string;
+      medicationType: "SINGLE_INGREDIENT" | "COMBINATION" | "BIOLOGICAL";
+      medicationCode: string;
+      activeIngredient: string;
+      medicationName: string;
+      strength: string;
+      administrationRoute: string;
+      dosage: string;
+      frequency: string;
+      durationDays: string;
+      quantity: string;
+      unit: string;
+      action: "KEEP" | "DOSE_CHANGED" | "STOP";
+      stopReason: string;
+    }>
+  >(() =>
+    ongoingPrescription
+      ? ongoingPrescription.details.map((line, index) => ({
+          id: line.id || `ongoing-${index}`,
+          medicationType: line.medicationType ?? "SINGLE_INGREDIENT",
+          medicationCode: line.medicationCode ?? "",
+          activeIngredient: line.activeIngredient ?? "",
+          medicationName: line.medicationName,
+          strength: line.strength ?? "",
+          administrationRoute: line.administrationRoute ?? "Uống",
+          dosage: line.dosage,
+          frequency: line.frequency,
+          durationDays: String(line.durationDays),
+          quantity: String(line.quantity),
+          unit: line.unit,
+          action: "KEEP",
+          stopReason: "",
+        }))
+      : [],
+  );
+
   const [context, setContext] = useState(
     () =>
       Object.fromEntries(
@@ -156,7 +202,7 @@ export function PrescriptionForm({
   );
   const [exam, setExam] = useState(() => visit.exam ?? emptyExam);
   const [includePrescription, setIncludePrescription] = useState(
-    Boolean(isReplacement || onSaveFamilyDraft || visit.isFinalized),
+    Boolean(isReplacement || onSaveFamilyDraft || visit.isFinalized || hasOngoing),
   );
   const [drugs, setDrugs] = useState<DrugRow[]>(() =>
     isReplacement && visit.prescription
@@ -169,7 +215,9 @@ export function PrescriptionForm({
           ),
           medicationType: line.medicationType ?? "SINGLE_INGREDIENT",
         }))
-      : [blankDrug(1)],
+      : hasOngoing
+        ? []
+        : [blankDrug(1)],
   );
   const nextRowId = useRef(drugs.length + 1);
   const [instructions, setInstructions] = useState(
@@ -412,7 +460,19 @@ export function PrescriptionForm({
           return;
         }
       }
-      if (drugs.length === 0) {
+      if (hasOngoing) {
+        const missingReason = continuedLines.some(
+          (line) => line.action === "STOP" && !line.stopReason.trim(),
+        );
+        if (missingReason) {
+          setError("Vui lòng ghi lý do ngừng thuốc.");
+          return;
+        }
+      }
+      const activeContinuedCount = hasOngoing
+        ? continuedLines.filter((line) => line.action !== "STOP").length
+        : 0;
+      if (drugs.length === 0 && activeContinuedCount === 0 && !hasOngoing) {
         setError("Vui lòng kê ít nhất 1 dòng thuốc.");
         return;
       }
@@ -470,7 +530,59 @@ export function PrescriptionForm({
         }
       }
     }
-    const hasLongTermDrug = drugs.some((row) => Number(row.durationDays) > 30);
+    const continuedDetails = hasOngoing
+      ? continuedLines
+          .filter((line) => line.action !== "STOP")
+          .map((line) => ({
+            medicationType: line.medicationType,
+            ...(line.medicationCode.trim()
+              ? { medicationCode: line.medicationCode.trim() }
+              : {}),
+            ...(line.activeIngredient.trim()
+              ? { activeIngredient: line.activeIngredient.trim() }
+              : {}),
+            medicationName: line.medicationName.trim(),
+            strength: line.strength.trim(),
+            administrationRoute: line.administrationRoute.trim() || "Uống",
+            dosage: line.dosage.trim(),
+            frequency: line.frequency.trim(),
+            durationDays: Number(line.durationDays) || 1,
+            quantity: Number(line.quantity) || 1,
+            unit: line.unit.trim() || "viên",
+            changeType: line.action as "KEEP" | "DOSE_CHANGED",
+          }))
+      : [];
+    const newDrugDetails = drugs.map(
+      ({
+        rowId: _rowId,
+        quantity,
+        durationDays,
+        medicationCode,
+        activeIngredient,
+        ...drug
+      }) => ({
+        ...drug,
+        ...(medicationCode?.trim()
+          ? { medicationCode: medicationCode.trim() }
+          : {}),
+        ...(activeIngredient?.trim()
+          ? { activeIngredient: activeIngredient.trim() }
+          : {}),
+        quantity: Number(quantity),
+        durationDays: Number(durationDays),
+        ...(hasOngoing ? { changeType: "NEW" as const } : {}),
+      }),
+    );
+    const allDetails = [...continuedDetails, ...newDrugDetails];
+    const discontinuedMedications = hasOngoing
+      ? continuedLines
+          .filter((line) => line.action === "STOP")
+          .map((line) => ({
+            medicationName: line.medicationName,
+            reason: line.stopReason.trim(),
+          }))
+      : [];
+    const hasLongTermDrug = allDetails.some((row) => Number(row.durationDays) > 30);
     setPending(true);
     onPendingChange?.(true);
     setError("");
@@ -483,29 +595,18 @@ export function PrescriptionForm({
           ? {
               prescription: {
                 clinicalContext: buildClinicalContext(context, hasLongTermDrug),
-                details: drugs.map(
-                  ({
-                    rowId: _rowId,
-                    quantity,
-                    durationDays,
-                    medicationCode,
-                    activeIngredient,
-                    ...drug
-                  }) => ({
-                    ...drug,
-                    ...(medicationCode?.trim()
-                      ? { medicationCode: medicationCode.trim() }
-                      : {}),
-                    ...(activeIngredient?.trim()
-                      ? { activeIngredient: activeIngredient.trim() }
-                      : {}),
-                    quantity: Number(quantity),
-                    durationDays: Number(durationDays),
-                  }),
-                ),
+                details: allDetails,
                 instructions,
                 recipientUserId: recipient.id,
                 recipientAuthorized: true as const,
+                ...(hasOngoing && ongoingPrescription
+                  ? {
+                      replacesPrescriptionId: ongoingPrescription.id,
+                      ...(discontinuedMedications.length > 0
+                        ? { discontinuedMedications }
+                        : {}),
+                    }
+                  : {}),
               },
             }
           : {}),
@@ -654,6 +755,171 @@ export function PrescriptionForm({
             )}
             {includePrescription && (
               <>
+                {hasOngoing && continuedLines.length > 0 && (
+                  <div className="space-y-3 rounded-xl border border-teal-200 bg-teal-50/40 p-3 sm:p-4">
+                    <p className="text-sm font-semibold text-teal-950">
+                      Thuốc từ đơn đang dùng (#{ongoingPrescription?.prescriptionCode})
+                    </p>
+                    {continuedLines.map((line) => (
+                      <div
+                        key={line.id}
+                        className="space-y-2 rounded-lg border border-slate-200 bg-white p-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-slate-900">
+                            {line.medicationName}
+                            {line.strength &&
+                            !line.medicationName.includes(line.strength)
+                              ? ` ${line.strength}`
+                              : ""}{" "}
+                            · {line.dosage} · {line.frequency}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-3 text-xs">
+                            <label className="flex items-center gap-1 cursor-pointer">
+                              <input
+                                type="radio"
+                                name={`${formId}-action-${line.id}`}
+                                aria-label={`Giữ nguyên ${line.medicationName}`}
+                                checked={line.action === "KEEP"}
+                                onChange={() =>
+                                  setContinuedLines((cur) =>
+                                    cur.map((l) =>
+                                      l.id === line.id
+                                        ? { ...l, action: "KEEP", stopReason: "" }
+                                        : l,
+                                    ),
+                                  )
+                                }
+                              />
+                              Giữ nguyên
+                            </label>
+                            <label className="flex items-center gap-1 cursor-pointer">
+                              <input
+                                type="radio"
+                                name={`${formId}-action-${line.id}`}
+                                aria-label={`Đổi liều ${line.medicationName}`}
+                                checked={line.action === "DOSE_CHANGED"}
+                                onChange={() =>
+                                  setContinuedLines((cur) =>
+                                    cur.map((l) =>
+                                      l.id === line.id
+                                        ? { ...l, action: "DOSE_CHANGED", stopReason: "" }
+                                        : l,
+                                    ),
+                                  )
+                                }
+                              />
+                              Đổi liều
+                            </label>
+                            <label className="flex items-center gap-1 cursor-pointer text-rose-700">
+                              <input
+                                type="radio"
+                                name={`${formId}-action-${line.id}`}
+                                aria-label={`Ngừng ${line.medicationName}`}
+                                checked={line.action === "STOP"}
+                                onChange={() =>
+                                  setContinuedLines((cur) =>
+                                    cur.map((l) =>
+                                      l.id === line.id
+                                        ? { ...l, action: "STOP" }
+                                        : l,
+                                    ),
+                                  )
+                                }
+                              />
+                              Ngừng
+                            </label>
+                          </div>
+                        </div>
+
+                        {line.action === "DOSE_CHANGED" && (
+                          <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-4">
+                            <Input
+                              aria-label={`Liều mới ${line.medicationName}`}
+                              value={line.dosage}
+                              placeholder="Liều mỗi lần"
+                              onChange={(e) =>
+                                setContinuedLines((cur) =>
+                                  cur.map((l) =>
+                                    l.id === line.id
+                                      ? { ...l, dosage: e.target.value }
+                                      : l,
+                                  ),
+                                )
+                              }
+                            />
+                            <Input
+                              aria-label={`Tần suất mới ${line.medicationName}`}
+                              value={line.frequency}
+                              placeholder="Tần suất"
+                              onChange={(e) =>
+                                setContinuedLines((cur) =>
+                                  cur.map((l) =>
+                                    l.id === line.id
+                                      ? { ...l, frequency: e.target.value }
+                                      : l,
+                                  ),
+                                )
+                              }
+                            />
+                            <Input
+                              aria-label={`Số ngày mới ${line.medicationName}`}
+                              type="number"
+                              min={1}
+                              max={90}
+                              value={line.durationDays}
+                              placeholder="Số ngày"
+                              onChange={(e) =>
+                                setContinuedLines((cur) =>
+                                  cur.map((l) =>
+                                    l.id === line.id
+                                      ? { ...l, durationDays: e.target.value }
+                                      : l,
+                                  ),
+                                )
+                              }
+                            />
+                            <Input
+                              aria-label={`Số lượng mới ${line.medicationName}`}
+                              type="number"
+                              min={1}
+                              value={line.quantity}
+                              placeholder="Số lượng"
+                              onChange={(e) =>
+                                setContinuedLines((cur) =>
+                                  cur.map((l) =>
+                                    l.id === line.id
+                                      ? { ...l, quantity: e.target.value }
+                                      : l,
+                                  ),
+                                )
+                              }
+                            />
+                          </div>
+                        )}
+
+                        {line.action === "STOP" && (
+                          <div className="pt-1">
+                            <Input
+                              aria-label={`Lý do ngừng thuốc ${line.medicationName}`}
+                              placeholder="Lý do ngừng thuốc (bắt buộc)..."
+                              value={line.stopReason}
+                              onChange={(e) =>
+                                setContinuedLines((cur) =>
+                                  cur.map((l) =>
+                                    l.id === line.id
+                                      ? { ...l, stopReason: e.target.value }
+                                      : l,
+                                  ),
+                                )
+                              }
+                            />
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {drugs.map((drug, index) => (
                   <fieldset
                     key={drug.rowId}

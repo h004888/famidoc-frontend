@@ -31,22 +31,23 @@ import { MedicalDomainIcon } from '@/components/shared/medical-domain-icon';
 import { isEncounterActiveToday } from '@/lib/encounter-dual-lane';
 import { FamilyTodayVisitCard } from './family-today-visit-card';
 
-type FamilyMemberOverviewData = MemberHealthData & {
+type FamilyMemberOverviewData = Omit<MemberHealthData, 'age'> & {
+  age: number | null;
   measuredToday: boolean;
-  gender?: string;
+  gender?: string | null;
   relationshipCode?: string;
 };
 
-function calculateAge(dob?: string): number {
-  if (!dob) return 45;
+function calculateAge(dob?: string | null): number | null {
+  if (!dob) return null;
   const birthDate = new Date(dob);
-  if (isNaN(birthDate.getTime())) return 45;
+  if (isNaN(birthDate.getTime())) return null;
   const diff = Date.now() - birthDate.getTime();
   const age = Math.floor(diff / (1000 * 60 * 60 * 24 * 365.25));
-  return age > 0 && age < 120 ? age : 45;
+  return age >= 0 && age < 120 ? age : null;
 }
 
-function formatRelation(rel?: string, gender?: string): string {
+function formatRelation(rel?: string, gender?: string | null): string {
   switch (rel) {
     case 'SELF':
       return 'Chủ hộ';
@@ -993,8 +994,8 @@ export function FamilyDashboardView() {
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                           <FamilyMemberAvatar
                             relationship={m.relationshipCode}
-                            gender={m.gender}
-                            age={m.age}
+                            gender={m.gender ?? undefined}
+                            age={m.age ?? undefined}
                             size={26}
                           />
                         </div>
@@ -1006,7 +1007,14 @@ export function FamilyDashboardView() {
                             {m.name}
                           </Link>
                           <div className="mt-0.5 truncate text-xs font-medium text-slate-500">
-                            {m.relation} · <span className="tabular-nums">{m.age}</span> tuổi
+                            {m.relation} ·{' '}
+                            {m.age != null ? (
+                              <>
+                                <span className="tabular-nums">{m.age}</span> tuổi
+                              </>
+                            ) : (
+                              'Chưa cập nhật'
+                            )}
                           </div>
                         </div>
                       </div>

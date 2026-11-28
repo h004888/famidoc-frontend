@@ -200,9 +200,10 @@ test.describe.serial('Dual-Lane Encounter Full-Stack E2E (Playwright + PostgreSQ
     );
     await pendingCard.getByRole('button', { name: /Bác sĩ ĐÃ ĐẾN/i }).click();
     await expect(page.getByText(/Xác nhận & Đánh giá ca khám/i)).toBeVisible();
-    await page.getByRole('button', { name: /Để sau, đóng lại/i }).click();
+    await page.getByRole('button', { name: /Xác nhận bác sĩ đã đến/i }).click();
     const confirmRes = await confirmPromise;
     expect(confirmRes.status()).toBe(200);
+    await page.getByRole('button', { name: /Để sau, đóng lại/i }).click();
 
     const state = runSeedScript<InspectResult>('inspect');
     const encPending = state.encounters.find((e) => e.id === seed.ids.enc_confirm_pending);

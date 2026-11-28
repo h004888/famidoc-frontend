@@ -105,6 +105,7 @@ describe('FamilyTodayVisitCard (F1)', () => {
 
     await user.click(arrivedBtn);
     expect(screen.getByText(/Bước 1\/2: Xác nhận/i)).toBeInTheDocument();
+    expect(screen.queryByText(/✓ Xong/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Close/i }));
     await user.click(noShowBtn);
@@ -142,6 +143,25 @@ describe('FamilyTodayVisitCard (F1)', () => {
 
     const link = screen.getByRole('link', { name: /Xem kết quả khám & Đơn thuốc/i });
     expect(link).toHaveAttribute('href', '/family/prescriptions');
+    expect(screen.getByRole('button', { name: /Đánh giá bác sĩ/i })).toBeInTheDocument();
+  });
+
+  it('State 3b (reviewed): shows "✓ Đã đánh giá (4★)" badge and hides review button', () => {
+    render(
+      <FamilyTodayVisitCard
+        encounter={makeEncounter({
+          familyConfirmedArrivalAt: '2026-11-25T14:20:00+07:00',
+          doctorCompletedAt: '2026-11-25T15:00:00+07:00',
+          clinicalEmrs: [{ id: 'emr-1', patientId: 'pat-1', isFinalized: true }],
+          ...({ doctorReview: { id: 'rev-1', ratingStars: 4 } } as any),
+        })}
+        now={new Date('2026-11-25T15:30:00+07:00')}
+        onUpdated={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/✓ Đã đánh giá \(4★\)/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Đánh giá bác sĩ/i })).not.toBeInTheDocument();
   });
 
   it('FamilyDashboardView places Thăm khám hôm nay banner when an active today visit exists', async () => {

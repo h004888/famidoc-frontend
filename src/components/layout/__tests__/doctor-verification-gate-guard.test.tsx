@@ -131,10 +131,10 @@ describe('DoctorVerificationGateGuard & DashboardSidebar Doctor Gate', () => {
         'nav[aria-label="Điều hướng chính trên điện thoại"]',
       ) as HTMLElement;
       expect(
-        within(mobileNav).getByRole('button', { name: 'Bảng lâm sàng (Đã khóa)' }),
+        within(mobileNav).getByRole('button', { name: 'Việc cần làm hôm nay (Đã khóa)' }),
       ).toBeDisabled();
       expect(
-        within(mobileNav).getByRole('button', { name: 'Khám bệnh & Kê đơn (Đã khóa)' }),
+        within(mobileNav).getByRole('button', { name: 'Gia đình tôi phụ trách (Đã khóa)' }),
       ).toBeDisabled();
     });
 
@@ -219,7 +219,7 @@ describe('DoctorVerificationGateGuard & DashboardSidebar Doctor Gate', () => {
         .filter((el) => el.getAttribute('href') === '/doctor');
       expect(hubLinks).toHaveLength(1);
       expect(
-        within(mobileNav).getByRole('button', { name: 'Khám bệnh & Kê đơn (Đã khóa)' }),
+        within(mobileNav).getByRole('button', { name: 'Gia đình tôi phụ trách (Đã khóa)' }),
       ).toBeDisabled();
     });
   });
