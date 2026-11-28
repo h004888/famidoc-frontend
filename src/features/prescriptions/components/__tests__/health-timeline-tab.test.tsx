@@ -66,7 +66,7 @@ describe('MemberBook timeline tab', () => {
       nextCursor: null,
     });
 
-    render(<MedicalBookView doctor={false} />);
+    render(<MedicalBookView />);
 
     const visitsTab = await screen.findByRole('button', { name: 'Lần khám' });
     const timelineTab = screen.getByRole('button', { name: 'Dòng thời gian' });
@@ -150,7 +150,7 @@ describe('MemberBook timeline tab', () => {
       });
     vi.mocked(medicalBooksApi.visit).mockResolvedValueOnce(visitDetail);
 
-    render(<MedicalBookView doctor={false} />);
+    render(<MedicalBookView />);
 
     const timelineTab = await screen.findByRole('button', {
       name: 'Dòng thời gian',

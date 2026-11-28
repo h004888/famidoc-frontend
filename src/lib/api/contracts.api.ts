@@ -44,10 +44,10 @@ export interface CareNeedsSummaryDto {
   members: {
     patientId: string;
     fullName: string;
-    dateOfBirth?: string;
-    age: number;
-    ageGroup?: 'CHILD' | 'ADOLESCENT' | 'ADULT' | 'ELDERLY';
-    gender: string;
+    dateOfBirth?: string | null;
+    age: number | null;
+    ageGroup?: 'CHILD' | 'ADOLESCENT' | 'ADULT' | 'ELDERLY' | 'UNKNOWN';
+    gender: string | null;
     relationshipToHead: string;
     allergies: {
       id?: string;
@@ -178,8 +178,8 @@ export interface MedicalContractDetailDto {
     patient?: {
       id?: string;
       fullName?: string;
-      dateOfBirth?: string;
-      gender?: string;
+      dateOfBirth?: string | null;
+      gender?: string | null;
       relationshipToHead?: string;
     };
   }>;

@@ -201,3 +201,18 @@ it("prefills a replacement, keeps the saved exam and sends the old ID plus reaso
   expect(onConfirmed).toHaveBeenCalledTimes(1);
   expect(prescriptionsApi.share).not.toHaveBeenCalled();
 });
+
+it("displays Chưa cập nhật in PrescriptionContextFields when visit.patient.dateOfBirth is null", () => {
+  const visitWithoutDob: BookVisitDetail = {
+    ...visit,
+    patient: {
+      ...visit.patient,
+      dateOfBirth: null as never,
+      gender: null as never,
+    },
+  };
+
+  render(<PrescriptionForm visit={visitWithoutDob} onConfirmed={vi.fn()} />);
+
+  expect(screen.getByLabelText("Ngày sinh")).toHaveValue("Chưa cập nhật");
+});

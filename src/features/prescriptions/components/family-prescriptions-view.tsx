@@ -21,7 +21,13 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', {
   dateStyle: 'long',
   timeZone: 'UTC',
 });
-const dateLabel = (value: string) => dateFormat.format(new Date(value));
+const dateLabel = (value: string | null) => {
+  if (!value) return 'Chưa cập nhật';
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? 'Chưa cập nhật'
+    : dateFormat.format(parsed);
+};
 
 function PrescriptionStatus({ record }: { record: FamilyPrescription }) {
   if (record.status === 'CANCELLED') {
@@ -349,7 +355,8 @@ export function FamilyPrescriptionDetailView({ id }: { id: string }) {
                         string,
                         string
                       >
-                    )[record.recordSnapshot.patient.gender],
+                    )[record.recordSnapshot.patient.gender ?? ''] ??
+                      'Chưa cập nhật',
                   ],
                   ['Địa chỉ CSYT', record.recordSnapshot.facility.address],
                   [

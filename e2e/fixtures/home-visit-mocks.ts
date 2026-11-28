@@ -237,14 +237,16 @@ export async function setupHomeVisitMocks(
     ) {
       const patientId = pathname.split('/')[5];
       const body = req.postDataJSON() as {
-        attendanceStatus: 'PLANNED' | 'ABSENT';
+        attendanceStatus: 'PLANNED' | 'PRESENT' | 'ABSENT';
         absenceReason?: string;
       };
-      if (!['PLANNED', 'ABSENT'].includes(body.attendanceStatus)) {
+      if (!['PLANNED', 'PRESENT', 'ABSENT'].includes(body.attendanceStatus)) {
         return route.fulfill({
           status: 400,
           contentType: 'application/json',
-          body: JSON.stringify({ message: 'Trạng thái tham gia phải là PLANNED hoặc ABSENT.' }),
+          body: JSON.stringify({
+            message: 'Trạng thái tham gia phải là PLANNED, PRESENT hoặc ABSENT.',
+          }),
         });
       }
       if (body.attendanceStatus === 'ABSENT' && (!body.absenceReason || body.absenceReason.trim().length < 3)) {

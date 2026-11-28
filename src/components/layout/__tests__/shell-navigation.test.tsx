@@ -336,15 +336,32 @@ describe('Dashboard Shell Navigation (Sidebar + SiteHeader)', () => {
     }
   });
 
-  it('omits "Trang chủ" and "Bác sĩ CCHN" from SiteHeader Breadcrumb on /doctor', () => {
+  it('shows only "Trang chủ" as current page in SiteHeader Breadcrumb on /doctor', () => {
     mockRole = 'DOCTOR';
     mockPathname = '/doctor';
     const doctorRender = renderShell();
 
     const header = doctorRender.container.querySelector('header')!;
     const breadcrumbNav = within(header).getByRole('navigation', { name: 'breadcrumb' });
-    expect(within(breadcrumbNav).queryByText('Trang chủ')).not.toBeInTheDocument();
-    expect(within(breadcrumbNav).queryByText('Bác sĩ CCHN')).not.toBeInTheDocument();
-    expect(within(breadcrumbNav).getByText('Bảng lâm sàng')).toBeInTheDocument();
+    const home = within(breadcrumbNav).getByText('Trang chủ');
+    expect(home).toHaveAttribute('aria-current', 'page');
+    expect(within(breadcrumbNav).queryByText('Bác sĩ')).not.toBeInTheDocument();
+    expect(within(breadcrumbNav).queryByText('Việc cần làm hôm nay')).not.toBeInTheDocument();
+  });
+
+  it('shows "Trang chủ › <trang hiện tại>" in SiteHeader Breadcrumb on /doctor/encounters', () => {
+    mockRole = 'DOCTOR';
+    mockPathname = '/doctor/encounters';
+    const doctorRender = renderShell();
+
+    const header = doctorRender.container.querySelector('header')!;
+    const breadcrumbNav = within(header).getByRole('navigation', { name: 'breadcrumb' });
+    const home = within(breadcrumbNav).getByText('Trang chủ');
+    expect(home).toHaveClass('text-slate-500');
+    expect(home.closest('a')).toHaveAttribute('href', '/doctor');
+    expect(within(breadcrumbNav).queryByText('Bác sĩ')).not.toBeInTheDocument();
+    const currentPage = within(breadcrumbNav).getByText('Sổ khám bệnh');
+    expect(currentPage).toHaveAttribute('aria-current', 'page');
+    expect(currentPage).toHaveClass('font-semibold', 'text-primary');
   });
 });

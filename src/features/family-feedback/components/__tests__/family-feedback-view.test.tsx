@@ -1,8 +1,9 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   contractsApi,
+  encountersApi,
   reviewsApi,
   supportCasesApi,
   type ComplaintItem,
@@ -21,6 +22,10 @@ vi.mock('@/lib/api', async (importOriginal) => {
     contractsApi: {
       ...actual.contractsApi,
       getMedicalContracts: vi.fn(),
+    },
+    encountersApi: {
+      ...actual.encountersApi,
+      getFamilyTimetable: vi.fn().mockResolvedValue({ data: [], pagination: { page: 1, pageSize: 50, totalItems: 0, totalPages: 0 } }),
     },
     reviewsApi: {
       ...actual.reviewsApi,
@@ -64,6 +69,8 @@ const resolvedComplaint: ComplaintItem = {
 
 describe('FamilyFeedbackView — real complaints list, detail & submission', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-22T10:00:00Z'));
     query = new URLSearchParams();
     vi.clearAllMocks();
     vi.mocked(contractsApi.getMedicalContracts).mockResolvedValue([
@@ -100,6 +107,10 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
       page: 1,
       limit: 20,
     });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('loads real family complaints, displays Vietnamese category & opens detail with facility response and Admin decision', async () => {
@@ -306,5 +317,70 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
         'Ban quản trị yêu cầu CSYT bù 01 buổi khám tại nhà cho gia đình.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('hides the appeal button when more than 7 days have passed since resolvedAt', async () => {
+    vi.setSystemTime(new Date('2026-11-28T10:00:00Z'));
+
+    render(<FamilyFeedbackView />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Khiếu Nại & Sự Cố Dịch Vụ/ }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Xem chi tiết & kết quả' }),
+    );
+
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(
+      await dialog.findByRole('button', { name: /Gửi câu hỏi/ }),
+    ).toBeInTheDocument();
+    expect(
+      dialog.queryByRole('button', { name: /Yêu cầu xem xét lại/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('maps doctorReview from getFamilyTimetable into reviewed vs pending status and 1 / 2 counter', async () => {
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-r1',
+          contractId,
+          doctorId: 'doc-1',
+          scheduledDate: '2026-11-20T00:00:00Z',
+          scheduledTime: '09:00',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'COMPLETED',
+          doctor: { id: 'doc-1', doctorName: 'BS. Nguyễn Văn B' },
+          patient: { id: 'pat-1', fullName: 'Nguyễn Văn A' },
+          doctorReview: {
+            id: 'rev-1',
+            ratingStars: 5,
+            reviewComment: 'Tuyệt vời',
+            createdAt: '2026-11-20T10:00:00Z',
+          },
+        },
+        {
+          id: 'enc-r2',
+          contractId,
+          doctorId: 'doc-1',
+          scheduledDate: '2026-11-21T00:00:00Z',
+          scheduledTime: '14:00',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'COMPLETED',
+          doctor: { id: 'doc-1', doctorName: 'BS. Nguyễn Văn B' },
+          patient: { id: 'pat-1', fullName: 'Nguyễn Văn A' },
+          doctorReview: null,
+        },
+      ] as any,
+      pagination: { page: 1, pageSize: 50, totalItems: 2, totalPages: 1 },
+    });
+
+    render(<FamilyFeedbackView />);
+
+    expect(await screen.findByText(/1\s*\/\s*2/)).toBeInTheDocument();
+    expect(screen.getByText(/Tuyệt vời/)).toBeInTheDocument();
   });
 });

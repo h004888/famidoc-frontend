@@ -557,4 +557,58 @@ describe('FamilyMembersView full real API integration', () => {
       expect(screen.getAllByText('Penicillin').length).toBeGreaterThan(0);
     });
   });
+
+  it('hiển thị Chưa cập nhật khi dateOfBirth và gender là null và gửi gender: undefined khi sửa không chọn giới tính', async () => {
+    vi.spyOn(patientsApi, 'getFamilyMembers').mockResolvedValueOnce([
+      {
+        id: 'pt-null-1',
+        familyId: 'fam-1',
+        fullName: 'Nguyễn Chủ Hộ',
+        dateOfBirth: null as never,
+        gender: null as never,
+        relationshipToHead: 'SELF',
+        status: 'ACTIVE',
+        createdAt: '2026-11-14T00:00:00.000Z',
+        updatedAt: '2026-11-14T00:00:00.000Z',
+        profileCompleteness: {
+          isComplete: false,
+          missing: ['dateOfBirth', 'gender'],
+        },
+      } as never,
+    ]);
+    const updateSpy = vi.spyOn(patientsApi, 'updateFamilyMember').mockResolvedValueOnce({
+      id: 'pt-null-1',
+      familyId: 'fam-1',
+      fullName: 'Nguyễn Chủ Hộ',
+      dateOfBirth: null as never,
+      gender: null as never,
+      relationshipToHead: 'SELF',
+      status: 'ACTIVE',
+      createdAt: '2026-11-14T00:00:00.000Z',
+      updatedAt: '2026-11-14T00:00:00.000Z',
+    });
+
+    render(<FamilyMembersView />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Nguyễn Chủ Hộ').length).toBeGreaterThan(0);
+    });
+
+    expect(screen.getAllByText(/Chưa cập nhật/).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/^Nam •/)).toHaveLength(0);
+
+    await userEvent.click(
+      screen.getAllByRole('button', { name: 'Sửa thông tin của Nguyễn Chủ Hộ' })[0],
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/i }));
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(
+        'pt-null-1',
+        expect.objectContaining({
+          gender: undefined,
+        }),
+      );
+    });
+  });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,10 +17,13 @@ import { reviewsApi } from '@/lib/api/reviews.api';
 
 export interface FamilyVisitConfirmModalProps {
   open: boolean;
-  mode: 'ARRIVED' | 'NO_SHOW';
+  mode: 'ARRIVED' | 'NO_SHOW' | 'REVIEW';
   encounter: EncounterItem | null;
   onClose: () => void;
-  onCompleted: (result: { action: 'ARRIVED' | 'NO_SHOW'; reviewed?: boolean }) => void;
+  onCompleted: (result: {
+    action: 'ARRIVED' | 'NO_SHOW' | 'REVIEWED';
+    reviewed?: boolean;
+  }) => void;
 }
 
 const NO_SHOW_OPTIONS = [
@@ -44,6 +47,10 @@ export function FamilyVisitConfirmModal({
   onClose,
   onCompleted,
 }: FamilyVisitConfirmModalProps) {
+  const [step, setStep] = useState<'confirm' | 'review'>(
+    mode === 'REVIEW' ? 'review' : 'confirm',
+  );
+  const [arrivalConfirmed, setArrivalConfirmed] = useState(false);
   const [rating, setRating] = useState<number>(5);
   const [comment, setComment] = useState('');
   const [noShowOption, setNoShowOption] = useState<string>(NO_SHOW_OPTIONS[0]);
@@ -51,14 +58,51 @@ export function FamilyVisitConfirmModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (!open) return;
+    setStep(mode === 'REVIEW' ? 'review' : 'confirm');
+    setArrivalConfirmed(false);
+    setRating(5);
+    setComment('');
+    setNoShowOption(NO_SHOW_OPTIONS[0]);
+    setNoShowDetail('');
+    setError('');
+  }, [open, mode, encounter?.id]);
+
   if (!encounter) return null;
 
-  const handleConfirmArrived = async (withReview: boolean) => {
+  const handleDismiss = () => {
+    if (submitting) return;
+    if (mode === 'ARRIVED' && arrivalConfirmed) {
+      onCompleted({ action: 'ARRIVED', reviewed: false });
+      return;
+    }
+    onClose();
+  };
+
+  const handleConfirmArrivalStep = async () => {
     setSubmitting(true);
     setError('');
     try {
       await encountersApi.confirmArrival(encounter.id);
-      if (withReview && encounter.doctorId) {
+      setArrivalConfirmed(true);
+      setStep('review');
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Không thể gửi xác nhận. Vui lòng thử lại.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmitReviewStep = async () => {
+    setSubmitting(true);
+    setError('');
+    try {
+      if (encounter.doctorId) {
         const trimmedComment = comment.trim();
         await reviewsApi.submitDoctorReview({
           encounterId: encounter.id,
@@ -66,12 +110,15 @@ export function FamilyVisitConfirmModal({
           ...(trimmedComment ? { reviewComment: trimmedComment } : {}),
         });
       }
-      onCompleted({ action: 'ARRIVED', reviewed: withReview });
+      onCompleted({
+        action: mode === 'REVIEW' ? 'REVIEWED' : 'ARRIVED',
+        reviewed: true,
+      });
     } catch (err) {
       setError(
         err instanceof Error && err.message
           ? err.message
-          : 'Không thể gửi xác nhận. Vui lòng thử lại.',
+          : 'Không thể gửi đánh giá. Vui lòng thử lại.',
       );
     } finally {
       setSubmitting(false);
@@ -102,10 +149,76 @@ export function FamilyVisitConfirmModal({
     }
   };
 
+  const renderReviewForm = () => (
+    <div className="space-y-4">
+      {mode === 'ARRIVED' && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-sm text-emerald-900">
+          Đã ghi nhận bác sĩ CÓ ĐẾN khám. Hồ sơ &amp; đơn thuốc sẽ hiện ngay sau khi bác sĩ hoàn tất
+          ghi chép.
+        </div>
+      )}
+
+      <div>
+        <p className="mb-2 text-sm font-medium text-slate-900">
+          Gia đình thấy buổi khám thế nào?
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {[1, 2, 3, 4, 5].map((star) => (
+            <Button
+              key={star}
+              type="button"
+              size="sm"
+              variant={rating >= star ? 'default' : 'outline'}
+              aria-label={`${star} sao`}
+              aria-pressed={rating === star}
+              disabled={submitting}
+              onClick={() => setRating(star)}
+            >
+              <Star className="h-4 w-4" />
+            </Button>
+          ))}
+          <span className="ml-1 text-sm font-medium text-slate-700">
+            {RATING_LABELS[rating]}
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="family-review-comment">Lời nhắn thêm (không bắt buộc)</Label>
+        <Textarea
+          id="family-review-comment"
+          rows={3}
+          disabled={submitting}
+          placeholder="Bác sĩ khám kỹ, hướng dẫn uống thuốc dễ hiểu..."
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+        />
+      </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm text-red-700"
+        >
+          {error}
+        </div>
+      )}
+
+      <div className="flex flex-wrap justify-end gap-2 pt-2">
+        <Button type="button" variant="outline" disabled={submitting} onClick={handleDismiss}>
+          Để sau, đóng lại
+        </Button>
+        <Button type="button" disabled={submitting} onClick={handleSubmitReviewStep}>
+          Gửi đánh giá
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && !submitting && onClose()}>
+    <Dialog open={open} onOpenChange={(next) => !next && handleDismiss()}>
       <DialogContent className="sm:max-w-lg">
-        {mode === 'ARRIVED' ? (
+        {mode === 'ARRIVED' && step === 'confirm' ? (
           <>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-lg">
@@ -113,7 +226,7 @@ export function FamilyVisitConfirmModal({
                 Xác nhận &amp; Đánh giá ca khám
               </DialogTitle>
               <DialogDescription>
-                Bước 1/2: Xác nhận (✓ Xong) • Bước 2/2: Đánh giá buổi khám
+                Bước 1/2: Xác nhận bác sĩ đã đến • Bước 2/2: Đánh giá buổi khám (tùy chọn)
               </DialogDescription>
             </DialogHeader>
 
@@ -121,43 +234,6 @@ export function FamilyVisitConfirmModal({
               <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-sm text-emerald-900">
                 Hệ thống sẽ ghi nhận bác sĩ CÓ ĐẾN khám. Hồ sơ &amp; đơn thuốc sẽ hiện ngay sau khi
                 bác sĩ hoàn tất ghi chép.
-              </div>
-
-              <div>
-                <p className="mb-2 text-sm font-medium text-slate-900">
-                  Gia đình thấy buổi khám thế nào?
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <Button
-                      key={star}
-                      type="button"
-                      size="sm"
-                      variant={rating >= star ? 'default' : 'outline'}
-                      aria-label={`${star} sao`}
-                      aria-pressed={rating === star}
-                      disabled={submitting}
-                      onClick={() => setRating(star)}
-                    >
-                      <Star className="h-4 w-4" />
-                    </Button>
-                  ))}
-                  <span className="ml-1 text-sm font-medium text-slate-700">
-                    {RATING_LABELS[rating]}
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="family-review-comment">Lời nhắn thêm (không bắt buộc)</Label>
-                <Textarea
-                  id="family-review-comment"
-                  rows={3}
-                  disabled={submitting}
-                  placeholder="Bác sĩ khám kỹ, hướng dẫn uống thuốc dễ hiểu..."
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                />
               </div>
 
               {error && (
@@ -170,23 +246,42 @@ export function FamilyVisitConfirmModal({
               )}
 
               <div className="flex flex-wrap justify-end gap-2 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={submitting}
-                  onClick={() => handleConfirmArrived(false)}
-                >
-                  Để sau, đóng lại
+                <Button type="button" variant="outline" disabled={submitting} onClick={onClose}>
+                  Hủy
                 </Button>
-                <Button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => handleConfirmArrived(true)}
-                >
-                  Gửi đánh giá
+                <Button type="button" disabled={submitting} onClick={handleConfirmArrivalStep}>
+                  Xác nhận bác sĩ đã đến
                 </Button>
               </div>
             </div>
+          </>
+        ) : mode === 'ARRIVED' && step === 'review' ? (
+          <>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-lg">
+                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                Xác nhận &amp; Đánh giá ca khám
+              </DialogTitle>
+              <DialogDescription>
+                Bước 1/2: Xác nhận (✓ Xong) • Bước 2/2: Đánh giá buổi khám
+              </DialogDescription>
+            </DialogHeader>
+
+            {renderReviewForm()}
+          </>
+        ) : mode === 'REVIEW' ? (
+          <>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-lg">
+                <Star className="h-5 w-5 text-amber-500" />
+                Đánh giá bác sĩ sau buổi khám
+              </DialogTitle>
+              <DialogDescription>
+                Chia sẻ trải nghiệm của gia đình để giúp nâng cao chất lượng chăm sóc.
+              </DialogDescription>
+            </DialogHeader>
+
+            {renderReviewForm()}
           </>
         ) : (
           <>

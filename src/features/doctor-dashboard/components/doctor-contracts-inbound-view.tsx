@@ -44,8 +44,17 @@ function formatShortDate(value?: string): string {
   }).format(new Date(ts));
 }
 
+function countSignedParties(contract: FourPartyContract): number {
+  const sigs = contract.signatures;
+  if (!sigs) return 0;
+  return [sigs.family, sigs.facility, sigs.doctor, sigs.platform].filter(Boolean)
+    .length;
+}
+
 function isContractPendingForDoctor(c: FourPartyContract): boolean {
+  const familySigned = Boolean(c.signatures?.family) || c.status !== 'DRAFT';
   return (
+    familySigned &&
     !c.upgradedFromId &&
     !c.signatures?.doctor &&
     c.status !== 'ACTIVE' &&
@@ -56,7 +65,10 @@ function isContractPendingForDoctor(c: FourPartyContract): boolean {
 }
 
 function isContractActive(c: FourPartyContract): boolean {
-  return c.status === 'ACTIVE' || c.status === 'DOCTOR_ACCEPTED';
+  return (
+    (c.status === 'ACTIVE' || c.status === 'DOCTOR_ACCEPTED') &&
+    c.rawContractStatus !== 'PENDING_ACTIVATION'
+  );
 }
 
 function resolveContractBadge(contract: FourPartyContract): {
@@ -64,22 +76,26 @@ function resolveContractBadge(contract: FourPartyContract): {
   className: string;
   isPendingReview: boolean;
 } {
-  const familySigned =
-    Boolean(contract.signatures?.family) || contract.status !== 'DRAFT';
-  const isPendingReview = isContractPendingForDoctor(contract);
-
-  if (!familySigned) {
+  if (contract.status === 'CANCELLED') {
+    const isExpired = contract.rawContractStatus === 'EXPIRED';
     return {
-      label: 'Chờ gia đình ký',
-      className: 'bg-slate-100 text-slate-700 border-slate-200',
+      label: isExpired ? 'Đã hết hạn' : 'Đã hủy',
+      className: 'bg-rose-50 text-rose-700 border-rose-200',
       isPendingReview: false,
     };
   }
-  if (isPendingReview) {
+  if (contract.rawContractStatus === 'PENDING_ACTIVATION') {
     return {
-      label: 'Chờ bác sĩ ký',
-      className: 'bg-amber-50 text-amber-800 border-amber-200',
-      isPendingReview: true,
+      label: 'Đã thanh toán – chờ hiệu lực',
+      className: 'bg-sky-50 text-sky-700 border-sky-200',
+      isPendingReview: false,
+    };
+  }
+  if (contract.status === 'ACTIVE' || contract.status === 'DOCTOR_ACCEPTED') {
+    return {
+      label: 'Đang phụ trách',
+      className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      isPendingReview: false,
     };
   }
   if (contract.status === 'PENDING_PAYMENT') {
@@ -89,16 +105,29 @@ function resolveContractBadge(contract: FourPartyContract): {
       isPendingReview: false,
     };
   }
-  if (contract.status === 'CANCELLED') {
+
+  const familySigned =
+    Boolean(contract.signatures?.family) || contract.status !== 'DRAFT';
+  if (!familySigned) {
     return {
-      label: 'Đã hủy',
-      className: 'bg-rose-50 text-rose-700 border-rose-200',
+      label: 'Chờ gia đình ký',
+      className: 'bg-slate-100 text-slate-700 border-slate-200',
       isPendingReview: false,
     };
   }
+
+  if (isContractPendingForDoctor(contract)) {
+    return {
+      label: 'Chờ bác sĩ ký',
+      className: 'bg-amber-50 text-amber-800 border-amber-200',
+      isPendingReview: true,
+    };
+  }
+
+  const signedCount = countSignedParties(contract);
   return {
-    label: 'Đang phụ trách',
-    className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    label: `Chờ các bên còn lại ký (${signedCount}/4)`,
+    className: 'bg-sky-50 text-sky-700 border-sky-200',
     isPendingReview: false,
   };
 }

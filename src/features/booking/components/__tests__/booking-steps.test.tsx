@@ -1,7 +1,9 @@
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BookingSummaryStep } from '../booking-summary-step';
 import { BookingTrackingStep } from '../booking-tracking-step';
+import * as bookingPaymentModule from '../booking-payment-step';
 import { BookingPaymentStep } from '../booking-payment-step';
 import { contractsApi } from '@/lib/api/contracts.api';
 import { encountersApi } from '@/lib/api/encounters.api';
@@ -701,6 +703,9 @@ describe('BookingPaymentStep', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    (
+      bookingPaymentModule as { resetInFlightPaymentLoadsForTest?: () => void }
+    ).resetInFlightPaymentLoadsForTest?.();
     vi.mocked(contractsApi.getMedicalContractDetail).mockReset().mockResolvedValue({
       ...contractDetailFixture,
       contractStatus: 'PENDING_PAYMENT',
@@ -1241,5 +1246,114 @@ describe('BookingPaymentStep', () => {
     expect(contractsApi.getPaymentStatus).toHaveBeenCalledWith('pay-1');
     expect(contractsApi.createVietQRPayment).not.toHaveBeenCalled();
     expect(screen.queryByTestId('payment-reissue')).not.toBeInTheDocument();
+  });
+
+  it('chỉ gọi createVietQRPayment đúng 1 lần khi mount dưới React.StrictMode và vẫn render bình thường', async () => {
+    let resolvePayment!: (value: typeof pendingPayment) => void;
+    const deferredPayment = new Promise<typeof pendingPayment>((resolve) => {
+      resolvePayment = resolve;
+    });
+    vi.mocked(contractsApi.createVietQRPayment).mockImplementation(() => deferredPayment as never);
+
+    render(
+      <StrictMode>
+        <BookingPaymentStep contractId="ctr-1" pollingIntervalMs={0} />
+      </StrictMode>,
+    );
+
+    await waitFor(() => {
+      expect(contractsApi.createVietQRPayment).toHaveBeenCalled();
+    });
+
+    resolvePayment(pendingPayment);
+
+    expect(await screen.findByTestId('booking-payment-pending')).toBeInTheDocument();
+    expect(contractsApi.createVietQRPayment).toHaveBeenCalledTimes(1);
+  });
+
+  it('coalesce khi 2 instance BookingPaymentStep cùng contractId mount song song', async () => {
+    let resolvePayment!: (value: typeof pendingPayment) => void;
+    const deferredPayment = new Promise<typeof pendingPayment>((resolve) => {
+      resolvePayment = resolve;
+    });
+    vi.mocked(contractsApi.createVietQRPayment).mockImplementation(() => deferredPayment as never);
+
+    render(
+      <>
+        <BookingPaymentStep contractId="ctr-1" pollingIntervalMs={0} />
+        <BookingPaymentStep contractId="ctr-1" pollingIntervalMs={0} />
+      </>,
+    );
+
+    await waitFor(() => {
+      expect(contractsApi.createVietQRPayment).toHaveBeenCalled();
+    });
+
+    resolvePayment(pendingPayment);
+
+    const panels = await screen.findAllByTestId('booking-payment-pending');
+    expect(panels).toHaveLength(2);
+    expect(contractsApi.createVietQRPayment).toHaveBeenCalledTimes(1);
+  });
+
+  it('tự dọn key single-flight sau khi lỗi để nút Thử lại gọi lại được bình thường', async () => {
+    vi.mocked(contractsApi.createVietQRPayment)
+      .mockRejectedValueOnce(new Error('Lỗi mạng tạm thời'))
+      .mockResolvedValueOnce(pendingPayment as never);
+    vi.mocked(contractsApi.getMedicalContractDetail).mockRejectedValueOnce(
+      new Error('Không tìm thấy hợp đồng'),
+    );
+
+    render(<BookingPaymentStep contractId="ctr-1" pollingIntervalMs={0} />);
+
+    expect(await screen.findByTestId('booking-payment-error')).toHaveTextContent(
+      'Lỗi mạng tạm thời',
+    );
+    expect(contractsApi.createVietQRPayment).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));
+
+    expect(await screen.findByTestId('booking-payment-pending')).toBeInTheDocument();
+    expect(contractsApi.createVietQRPayment).toHaveBeenCalledTimes(2);
+  });
+
+  it('hiển thị TelehealthQuotaCallout kèm CTA /family/appointments/book-video trên màn hình kích hoạt ACTIVE (X-case 8)', async () => {
+    vi.mocked(contractsApi.createVietQRPayment).mockResolvedValue({
+      ...pendingPayment,
+      status: 'PAID',
+      activation: { activated: true, blockingReasons: [] },
+    } as never);
+    vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValue({
+      ...contractDetailFixture,
+      contractStatus: 'ACTIVE',
+      remainingTelehealth: 1,
+      servicePackage: {
+        id: 'pkg-1',
+        packageName: 'Gói Trải nghiệm',
+        telehealthQuota: 1,
+        videoQuotaPolicy: 'FIXED',
+      },
+      doctor: {
+        id: 'doc-1',
+        doctorName: 'BS. CKI Lê Quang Minh',
+      },
+    } as never);
+    const timetableSpy = vi.spyOn(encountersApi, 'getFamilyTimetable').mockResolvedValueOnce({
+      data: [],
+      pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 0 },
+    });
+
+    render(<BookingPaymentStep contractId="ctr-1" pollingIntervalMs={0} />);
+
+    expect(await screen.findByTestId('booking-payment-success')).toBeInTheDocument();
+    const callout = await screen.findByTestId('telehealth-quota-callout');
+    expect(callout).toHaveTextContent('1/1 lượt còn lại');
+    expect(callout).toHaveTextContent(/Không tự xếp lịch sẵn/i);
+    expect(callout).toHaveTextContent(/BS\. CKI Lê Quang Minh/i);
+    expect(screen.getByRole('link', { name: /Đặt lịch Tư vấn Video/i })).toHaveAttribute(
+      'href',
+      '/family/appointments/book-video',
+    );
+    timetableSpy.mockRestore();
   });
 });

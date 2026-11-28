@@ -12,8 +12,10 @@ import {
 import { PaymentIssueDialog } from '@/components/shared/payment-issue-dialog';
 import {
   contractsApi,
+  type MedicalContractDetailDto,
   type VietQRPaymentRequestDto,
 } from '@/lib/api/contracts.api';
+import { TelehealthQuotaCallout } from '@/features/appointments/components/telehealth-quota-callout';
 import {
   getSupportCaseStatusLabel,
   isOpenSupportCaseStatus,
@@ -262,6 +264,30 @@ async function resolvePaymentOrContractState(
   }
 }
 
+const inFlightPaymentLoads = new Map<string, Promise<PaymentLoadOutcome>>();
+
+function loadPaymentStateSingleFlight(
+  contractId: string,
+  addendumId?: string,
+): Promise<PaymentLoadOutcome> {
+  const key = `${contractId}:${addendumId ?? ''}`;
+  const existing = inFlightPaymentLoads.get(key);
+  if (existing) {
+    return existing;
+  }
+  const promise = resolvePaymentOrContractState(contractId, addendumId).finally(() => {
+    if (inFlightPaymentLoads.get(key) === promise) {
+      inFlightPaymentLoads.delete(key);
+    }
+  });
+  inFlightPaymentLoads.set(key, promise);
+  return promise;
+}
+
+export function resetInFlightPaymentLoadsForTest() {
+  inFlightPaymentLoads.clear();
+}
+
 /**
  * Bước 3 của luồng `/booking`: thanh toán VietQR theo `contractId` và màn hình chúc mừng
  * khi hợp đồng chuyển `ACTIVE`, mở khóa Dashboard gia đình.
@@ -288,6 +314,8 @@ export function BookingPaymentStep({
   const [firstEncounter, setFirstEncounter] = useState<EncounterItem | null>(null);
   const [scheduledEncounters, setScheduledEncounters] = useState<EncounterItem[]>([]);
   const [encountersLoaded, setEncountersLoaded] = useState(false);
+  const [activatedContractDetail, setActivatedContractDetail] =
+    useState<MedicalContractDetailDto | null>(null);
   const isMountedRef = useRef(true);
   const bookingNavigation = useBookingNavigationOptional();
   const syncNavigation = bookingNavigation?.update;
@@ -308,18 +336,23 @@ export function BookingPaymentStep({
   useEffect(() => {
     if (!isActivated || !contractId || addendumId) return;
     let active = true;
-    encountersApi
-      .getFamilyTimetable({ contractId, category: 'PERIODIC_ROUTINE', pageSize: 20 })
-      .then((res) => {
-        if (!active) return;
+    Promise.all([
+      encountersApi
+        .getFamilyTimetable({ contractId, category: 'PERIODIC_ROUTINE', pageSize: 20 })
+        .catch(() => null),
+      contractsApi.getMedicalContractDetail(contractId).catch(() => null),
+    ]).then(([res, detail]) => {
+      if (!active) return;
+      if (res) {
         const list = res.data ?? [];
         setScheduledEncounters(list);
         setFirstEncounter(list[0] ?? null);
-        setEncountersLoaded(true);
-      })
-      .catch(() => {
-        if (active) setEncountersLoaded(true);
-      });
+      }
+      if (detail) {
+        setActivatedContractDetail(detail);
+      }
+      setEncountersLoaded(true);
+    });
     return () => {
       active = false;
     };
@@ -359,18 +392,25 @@ export function BookingPaymentStep({
     [activate]
   );
 
-  const loadPayment = useCallback(async () => {
-    if (!contractId) return;
-    try {
-        const outcome = await resolvePaymentOrContractState(contractId, addendumId);
-      if (!isMountedRef.current) return;
-      applyLoadOutcome(outcome);
-    } finally {
-      if (isMountedRef.current) {
-        setIsLoading(false);
+  const runPaymentLoad = useCallback(
+    async (isCancelled: () => boolean) => {
+      if (!contractId) return;
+      try {
+        const outcome = await loadPaymentStateSingleFlight(contractId, addendumId);
+        if (isCancelled()) return;
+        applyLoadOutcome(outcome);
+      } finally {
+        if (!isCancelled()) {
+          setIsLoading(false);
+        }
       }
-    }
-  }, [addendumId, applyLoadOutcome, contractId]);
+    },
+    [addendumId, applyLoadOutcome, contractId],
+  );
+
+  const loadPayment = useCallback(async () => {
+    await runPaymentLoad(() => !isMountedRef.current);
+  }, [runPaymentLoad]);
 
   const handleRetry = () => {
     setIsLoading(true);
@@ -392,27 +432,19 @@ export function BookingPaymentStep({
 
   useEffect(() => {
     isMountedRef.current = true;
-    if (!contractId) {
-      return () => {
-        isMountedRef.current = false;
-      };
-    }
-    async function loadInitialPayment() {
-      try {
-        const outcome = await resolvePaymentOrContractState(contractId as string, addendumId);
-        if (!isMountedRef.current) return;
-        applyLoadOutcome(outcome);
-      } finally {
-        if (isMountedRef.current) {
-          setIsLoading(false);
-        }
-      }
-    }
-    void loadInitialPayment();
     return () => {
       isMountedRef.current = false;
     };
-  }, [addendumId, applyLoadOutcome, contractId]);
+  }, []);
+
+  useEffect(() => {
+    if (!contractId) return;
+    let cancelled = false;
+    void runPaymentLoad(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [contractId, runPaymentLoad]);
 
   const paymentId = payment?.id;
 
@@ -541,7 +573,7 @@ export function BookingPaymentStep({
     setBlockingReasons([]);
     try {
       // Máy chủ tự đóng mã quá hạn và cấp mã mới với attempt + 1.
-      const outcome = await resolvePaymentOrContractState(contractId, addendumId);
+      const outcome = await loadPaymentStateSingleFlight(contractId, addendumId);
       if (!isMountedRef.current) return;
       applyLoadOutcome(outcome);
       if (outcome.kind === 'payment' && !outcome.openIssue && outcome.payment.status === 'PENDING') {
@@ -658,9 +690,20 @@ export function BookingPaymentStep({
                 );
               })}
             </div>
-            <p className="text-[11px] text-slate-600">
-              Tư vấn Video (Online): Không xếp tự động — gia đình chủ động đặt khi có nhu cầu.
-            </p>
+          </div>
+        )}
+        {activatedContractDetail && (
+          <div className="mx-auto max-w-lg">
+            <TelehealthQuotaCallout
+              videoPolicy={activatedContractDetail.servicePackage?.videoQuotaPolicy ?? 'FIXED'}
+              remainingTelehealth={activatedContractDetail.remainingTelehealth ?? 0}
+              totalTelehealth={activatedContractDetail.servicePackage?.telehealthQuota ?? 0}
+              doctorName={
+                activatedContractDetail.doctor?.doctorName ||
+                activatedContractDetail.doctor?.user?.fullName
+              }
+              canBook
+            />
           </div>
         )}
         {encountersLoaded && scheduledEncounters.length === 0 && (

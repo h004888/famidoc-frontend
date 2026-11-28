@@ -455,7 +455,7 @@ export function DoctorDashboardView() {
   const selectedChronics = selectedEncounter ? extractChronicConditions(selectedEncounter) : [];
   const selectedPrimaryPatient =
     selectedEncounter?.patient ?? selectedEncounter?.participants?.[0]?.patient ?? null;
-  const selectedAge = calculateAge(selectedPrimaryPatient?.dateOfBirth);
+  const selectedAge = calculateAge(selectedPrimaryPatient?.dateOfBirth ?? undefined);
   const selectedAddress =
     selectedEncounter?.contract?.familyUnit?.homeAddress ||
     selectedEncounter?.contract?.familyUnit?.address ||

@@ -9,6 +9,7 @@ import { FamilyVisitConfirmModal } from '@/features/appointments/components/fami
 import type { EncounterItem } from '@/lib/api/encounters.api';
 import {
   canFamilyConfirmAttendance,
+  canFamilyReviewEncounter,
   deriveDualLaneState,
   getFamilyVisitStepper,
 } from '@/lib/encounter-dual-lane';
@@ -24,7 +25,7 @@ export function FamilyTodayVisitCard({
   now,
   onUpdated,
 }: FamilyTodayVisitCardProps) {
-  const [modalMode, setModalMode] = useState<'ARRIVED' | 'NO_SHOW' | null>(null);
+  const [modalMode, setModalMode] = useState<'ARRIVED' | 'NO_SHOW' | 'REVIEW' | null>(null);
   const currentNow = now ?? new Date();
   const state = deriveDualLaneState(encounter, currentNow);
   const canConfirm = canFamilyConfirmAttendance(encounter, currentNow);
@@ -105,12 +106,29 @@ export function FamilyTodayVisitCard({
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
                 <span>Bác sĩ đã gửi hồ sơ &amp; đơn thuốc cho gia đình.</span>
               </div>
-              <Link
-                href="/family/prescriptions"
-                className="inline-flex h-9 items-center rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
-              >
-                Xem kết quả khám &amp; Đơn thuốc
-              </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href="/family/prescriptions"
+                  className="inline-flex h-9 items-center rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
+                >
+                  Xem kết quả khám &amp; Đơn thuốc
+                </Link>
+                {encounter.doctorReview ? (
+                  <span className="inline-flex h-9 items-center rounded-xl border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800">
+                    ✓ Đã đánh giá ({encounter.doctorReview.ratingStars}★)
+                  </span>
+                ) : canFamilyReviewEncounter(encounter, state) ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-9 rounded-xl border-amber-300 bg-white px-3.5 text-sm font-semibold text-amber-900 hover:bg-amber-50"
+                    onClick={() => setModalMode('REVIEW')}
+                  >
+                    Đánh giá bác sĩ
+                  </Button>
+                ) : null}
+              </div>
             </div>
           ) : state.familyConfirmed ? (
             <div className="flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3.5 text-sm font-medium text-sky-900">
