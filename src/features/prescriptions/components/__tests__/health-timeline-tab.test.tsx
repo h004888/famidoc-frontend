@@ -188,4 +188,19 @@ describe('MemberBook timeline tab', () => {
     expect(screen.getByText('Khám trang 2')).toBeInTheDocument();
     expect(medicalBooksApi.timeline).toHaveBeenCalledTimes(2);
   });
+
+  it('renders compact member pill bar without redundant headings or collapse button', async () => {
+    render(<MedicalBookView />);
+
+    const memberBtn = await screen.findByRole('button', {
+      name: /Thành viên 1/i,
+    });
+    expect(memberBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.queryByRole('button', { name: /Đóng lên/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { level: 2, name: 'Thành viên 1' }),
+    ).not.toBeInTheDocument();
+  });
 });

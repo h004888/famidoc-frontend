@@ -163,6 +163,7 @@ export default function DoctorReschedulePage() {
           </div>
 
           <form
+            noValidate
             onSubmit={(e) => void handleSubmit(e)}
             className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4 text-xs"
           >
@@ -229,7 +230,6 @@ export default function DoctorReschedulePage() {
               <Label className="font-semibold text-slate-700">Lý do đổi lịch (*)</Label>
               <Textarea
                 rows={3}
-                required
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="VD: Bác sĩ có ca hội chẩn đột xuất buổi sáng..."

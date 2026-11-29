@@ -45,8 +45,7 @@ export function RegisterForm() {
     relationship: 'Chủ hộ',
     password: '',
     confirmPassword: '',
-    acceptTerms: true,
-    acceptNotifications: true,
+    acceptTerms: false,
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -567,19 +566,6 @@ export function RegisterForm() {
                       Điều khoản dịch vụ Khám bệnh từ xa
                     </Link>
                     .
-                  </span>
-                </label>
-                {/* Term 2 */}
-                <label className="flex items-start gap-2.5 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    name="acceptNotifications"
-                    checked={formData.acceptNotifications}
-                    onChange={handleChange}
-                    className="mt-0.5 rounded text-blue-600 accent-blue-600 focus:ring-blue-500 border-slate-300 w-4 h-4 cursor-pointer shrink-0"
-                  />
-                  <span className="text-xs text-slate-600 leading-snug">
-                    Tôi đồng ý tiếp nhận thông báo lịch tiêm chủng, cập nhật dịch vụ và nhắc lịch tái khám tự động.
                   </span>
                 </label>
               </div>

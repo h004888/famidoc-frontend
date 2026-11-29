@@ -180,7 +180,7 @@ export function DashboardTopbarUser({ compact = false }: DashboardTopbarUserProp
                 settings
               </span>
               <span>
-                {isFamilyAccount ? 'Cài đặt tài khoản & BHYT' : 'Cài đặt tài khoản & bảo mật'}
+                {isFamilyAccount ? 'Cài đặt tài khoản' : 'Cài đặt tài khoản & bảo mật'}
               </span>
             </Link>
           </DropdownMenuItem>

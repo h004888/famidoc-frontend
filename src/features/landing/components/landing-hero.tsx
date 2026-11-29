@@ -103,14 +103,14 @@ export function LandingHero() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
           {/* Left: Authentic Medical Headline & Action Buttons */}
           <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 text-blue-100 text-xs font-semibold">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 text-blue-100 text-xs font-semibold uppercase">
               <span className="material-symbols-outlined text-sm text-blue-200">verified</span>
-              <span>Bộ Y Tế Cấp Phép • Bác Sĩ Gia Đình Chuẩn Quốc Tế</span>
+              <span>BỘ Y TẾ CẤP PHÉP • BÁC SĨ GIA ĐÌNH TẠI VIỆT NAM</span>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-[46px] font-bold text-white tracking-tight leading-tight drop-shadow-xs">
-              Chăm sóc Y học Gia đình Tận tâm, <br className="hidden sm:block" />
-              Chuẩn Y Khoa Toàn Diện
+            <h1 className="text-2xl sm:text-3xl md:text-[34px] lg:text-[36px] font-bold uppercase text-white tracking-tight leading-tight drop-shadow-xs">
+              CHĂM SÓC Y HỌC GIA ĐÌNH TẬN TÂM, <br className="hidden sm:block" />
+              CHUẨN Y KHOA TOÀN DIỆN
             </h1>
 
             <p className="text-base sm:text-lg text-blue-100 leading-relaxed max-w-2xl font-normal">

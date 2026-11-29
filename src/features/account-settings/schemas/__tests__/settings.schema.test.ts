@@ -10,7 +10,6 @@ describe('UT-SCH-06: Profile & Security Settings Schemas', () => {
       birthDate: '1985-05-15',
       gender: 'MALE',
       address: 'Số 123 Phố Huế, Q. Hai Bà Trưng, Hà Nội',
-      insuranceCardNumber: 'GD4010123456789',
       bloodType: 'O+',
       allergies: 'Dị ứng phấn hoa',
     });

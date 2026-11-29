@@ -7,7 +7,6 @@ import { z } from 'zod';
 import { authApi } from '@/lib/api/auth.api';
 import { usersApi } from '@/lib/api/users.api';
 import { extractErrorMessage } from '@/lib/api';
-import { isFacilityRole } from '@/components/layout/facility-verification-gate';
 import { useAuth } from '@/features/auth/context/auth-context';
 import { profileSettingsSchema, changePasswordSchema } from '../schemas/settings.schema';
 import type { LoginRole } from '@/features/auth/schemas/auth.schema';
@@ -90,7 +89,7 @@ const passwordErrors = new Map([
 export function AccountSettingsView() {
   const { user, role, isAuthenticated, applySession, clearMustChangePassword, logout } = useAuth();
   const [mounted, setMounted] = useState(false);
-  const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'insurance'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile');
 
   useEffect(() => {
     setMounted(true);
@@ -99,7 +98,6 @@ export function AccountSettingsView() {
   const hostPortalRole = mounted ? getSubdomainPortal(getCurrentBrowserHost()) : null;
   const effectiveRole: LoginRole = isAuthenticated ? role : hostPortalRole || role || 'FAMILY';
   const isFamilyAccount = effectiveRole === 'FAMILY' || effectiveRole === 'PATIENT';
-  const isFacilityAccount = isFacilityRole(effectiveRole);
   const roleMeta = ROLE_SETTINGS_META[effectiveRole] || ROLE_SETTINGS_META.FAMILY;
 
   const [profileData, setProfileData] = useState({
@@ -109,10 +107,10 @@ export function AccountSettingsView() {
     birthDate: '',
     gender: 'MALE' as 'MALE' | 'FEMALE' | 'OTHER',
     address: '',
-    insuranceCardNumber: '',
     bloodType: '',
     allergies: '',
   });
+  const [isLoadingProfile, setIsLoadingProfile] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -125,8 +123,9 @@ export function AccountSettingsView() {
   }, [user]);
 
   useEffect(() => {
-    if (!isAuthenticated || !isFacilityAccount) return;
+    if (!isAuthenticated) return;
     let isMounted = true;
+    setIsLoadingProfile(true);
     usersApi
       .getProfile()
       .then((profile) => {
@@ -136,19 +135,24 @@ export function AccountSettingsView() {
           fullName: profile.fullName || prev.fullName,
           phone: profile.phone || prev.phone,
           email: profile.email || prev.email,
+          address: profile.address ?? prev.address,
+          birthDate: profile.birthDate ?? prev.birthDate,
+          gender:
+            profile.gender === 'MALE' || profile.gender === 'FEMALE' || profile.gender === 'OTHER'
+              ? profile.gender
+              : prev.gender,
+          bloodType: profile.bloodType ?? prev.bloodType,
+          allergies: profile.allergies ?? prev.allergies,
         }));
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (isMounted) setIsLoadingProfile(false);
+      });
     return () => {
       isMounted = false;
     };
-  }, [isAuthenticated, isFacilityAccount]);
-
-  useEffect(() => {
-    if (!isFamilyAccount && activeTab === 'insurance') {
-      setActiveTab('profile');
-    }
-  }, [isFamilyAccount, activeTab]);
+  }, [isAuthenticated]);
 
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
@@ -188,50 +192,60 @@ export function AccountSettingsView() {
     setProfileError(null);
     const trimmedName = profileData.fullName.trim();
 
-    if (isAuthenticated && isFacilityAccount) {
-      setIsUpdatingProfile(true);
-      try {
-        const updated = await usersApi.updateProfile({ fullName: trimmedName });
-        const savedName = updated.fullName || trimmedName;
-        setProfileData((prev) => ({
-          ...prev,
-          fullName: savedName,
-          email: updated.email || prev.email,
-          phone: updated.phone || prev.phone,
-        }));
-        if (user) {
-          applySession(effectiveRole, {
-            ...user,
-            name: savedName,
-            email: updated.email || user.email,
-            phone: updated.phone || user.phone,
-            avatarText: savedName.slice(0, 2).toUpperCase() || user.avatarText,
-          });
-        }
-        toast.success('Thông tin tài khoản đã được cập nhật thành công!');
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          'Không thể cập nhật hồ sơ tài khoản. Vui lòng thử lại.',
-        );
-        setProfileError(message);
-        toast.error(message);
-      } finally {
-        setIsUpdatingProfile(false);
-      }
+    if (!isAuthenticated) {
+      setProfileError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
       return;
     }
 
-    if (user) {
-      applySession(effectiveRole, {
-        ...user,
-        name: trimmedName,
-        email: profileData.email.trim() || user.email,
-        phone: profileData.phone.trim() || user.phone,
-        avatarText: trimmedName.slice(0, 2).toUpperCase() || user.avatarText,
-      });
+    setIsUpdatingProfile(true);
+    try {
+      const payload = isFamilyAccount
+        ? {
+            fullName: trimmedName,
+            address: profileData.address.trim(),
+            birthDate: profileData.birthDate,
+            gender: profileData.gender,
+            ...(profileData.bloodType ? { bloodType: profileData.bloodType } : {}),
+            allergies: profileData.allergies.trim(),
+          }
+        : { fullName: trimmedName };
+
+      const updated = await usersApi.updateProfile(payload);
+      const savedName = updated.fullName || trimmedName;
+      setProfileData((prev) => ({
+        ...prev,
+        fullName: savedName,
+        email: updated.email || prev.email,
+        phone: updated.phone || prev.phone,
+        address: updated.address ?? prev.address,
+        birthDate: updated.birthDate ?? prev.birthDate,
+        gender:
+          updated.gender === 'MALE' || updated.gender === 'FEMALE' || updated.gender === 'OTHER'
+            ? updated.gender
+            : prev.gender,
+        bloodType: updated.bloodType ?? prev.bloodType,
+        allergies: updated.allergies ?? prev.allergies,
+      }));
+      if (user) {
+        applySession(effectiveRole, {
+          ...user,
+          name: savedName,
+          email: updated.email || user.email,
+          phone: updated.phone || user.phone,
+          avatarText: savedName.slice(0, 2).toUpperCase() || user.avatarText,
+        });
+      }
+      toast.success('Thông tin tài khoản đã được cập nhật thành công!');
+    } catch (err: unknown) {
+      const message = extractErrorMessage(
+        err,
+        'Không thể cập nhật hồ sơ tài khoản. Vui lòng thử lại.',
+      );
+      setProfileError(message);
+      toast.error(message);
+    } finally {
+      setIsUpdatingProfile(false);
     }
-    toast.success('Thông tin tài khoản đã được cập nhật thành công!');
   };
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
@@ -313,17 +327,7 @@ export function AccountSettingsView() {
               </div>
             </div>
 
-            {isFamilyAccount ? (
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-500">Trạng thái BHYT:</span>
-                <Badge
-                  variant="secondary"
-                  className="rounded-lg bg-accent px-2.5 py-1 text-xs font-bold text-primary"
-                >
-                  Hiệu lực đến 12/2027
-                </Badge>
-              </div>
-            ) : (
+            {!isFamilyAccount &&
               roleMeta.profileHref &&
               roleMeta.profileLinkLabel && (
                 <Button asChild variant="outline" size="sm" className="rounded-xl text-xs font-semibold">
@@ -334,8 +338,7 @@ export function AccountSettingsView() {
                     <span>{roleMeta.profileLinkLabel}</span>
                   </Link>
                 </Button>
-              )
-            )}
+              )}
           </CardContent>
         </Card>
 
@@ -413,22 +416,6 @@ export function AccountSettingsView() {
                   <span className="material-symbols-outlined text-[18px]">security</span>
                   <span>Bảo mật &amp; Mật khẩu</span>
                 </Button>
-
-                {isFamilyAccount && (
-                  <Button
-                    type="button"
-                    variant={activeTab === 'insurance' ? 'default' : 'ghost'}
-                    onClick={() => setActiveTab('insurance')}
-                    className={`h-11 w-full cursor-pointer justify-start gap-3 rounded-xl px-4 text-xs font-semibold ${
-                      activeTab === 'insurance'
-                        ? 'shadow-xs'
-                        : 'text-slate-600 hover:bg-accent hover:text-primary'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[18px]">health_and_safety</span>
-                    <span>Bảo hiểm Y tế &amp; Ký quỹ</span>
-                  </Button>
-                )}
               </CardContent>
             </Card>
           </div>
@@ -488,16 +475,9 @@ export function AccountSettingsView() {
                       <Input
                         id="settings-phone"
                         type="text"
-                        disabled={isFamilyAccount || isFacilityAccount}
+                        disabled
                         value={profileData.phone}
-                        onChange={(e) =>
-                          setProfileData({ ...profileData, phone: e.target.value })
-                        }
-                        className={
-                          isFamilyAccount || isFacilityAccount
-                            ? 'rounded-lg bg-slate-100 text-sm text-slate-500 tabular-nums'
-                            : 'rounded-lg bg-slate-50/70 text-sm tabular-nums'
-                        }
+                        className="rounded-lg bg-slate-100 text-sm text-slate-500 tabular-nums"
                       />
                     </div>
                   </div>
@@ -580,9 +560,13 @@ export function AccountSettingsView() {
                             </SelectTrigger>
                             <SelectContent>
                               <SelectItem value="A+">A+</SelectItem>
+                              <SelectItem value="A-">A-</SelectItem>
                               <SelectItem value="B+">B+</SelectItem>
+                              <SelectItem value="B-">B-</SelectItem>
                               <SelectItem value="AB+">AB+</SelectItem>
+                              <SelectItem value="AB-">AB-</SelectItem>
                               <SelectItem value="O+">O+</SelectItem>
+                              <SelectItem value="O-">O-</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
@@ -630,11 +614,17 @@ export function AccountSettingsView() {
                   <div className="flex justify-end pt-4">
                     <Button
                       type="submit"
-                      disabled={isUpdatingProfile}
+                      disabled={isLoadingProfile || isUpdatingProfile}
                       className="cursor-pointer rounded-lg px-6 text-xs font-semibold shadow-xs"
                     >
                       <span className="material-symbols-outlined text-[16px]">save</span>
-                      <span>{isUpdatingProfile ? 'Đang lưu...' : 'Lưu thay đổi hồ sơ'}</span>
+                      <span>
+                        {isLoadingProfile
+                          ? 'Đang tải...'
+                          : isUpdatingProfile
+                            ? 'Đang lưu...'
+                            : 'Lưu thay đổi hồ sơ'}
+                      </span>
                     </Button>
                   </div>
                 </form>
@@ -778,44 +768,6 @@ export function AccountSettingsView() {
                     </Button>
                   </div>
                 </form>
-              )}
-
-              {isFamilyAccount && activeTab === 'insurance' && (
-                <div className="space-y-4">
-                  <div>
-                    <h3 className="text-base font-bold text-slate-900">
-                      Bảo hiểm Y tế &amp; Ký quỹ
-                    </h3>
-                    <Separator className="mt-2" />
-                  </div>
-                  <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-600">
-                        Mã thẻ BHYT Điện tử:
-                      </span>
-                      <span className="text-sm font-bold text-primary tabular-nums">
-                        {profileData.insuranceCardNumber}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-600">
-                        Bệnh viện Đăng ký KCB Ban đầu:
-                      </span>
-                      <span className="text-xs font-bold text-slate-900">
-                        BV Đại học Y Dược TP.HCM (Mã 79-021)
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-600">
-                        Tài khoản Ký quỹ Escrow Y tế:
-                      </span>
-                      <span className="text-xs font-bold text-[#03864b]">
-                        Đang hoạt động (Được bảo chứng 100%)
-                      </span>
-                    </div>
-                  </div>
-                </div>
               )}
             </CardContent>
           </Card>

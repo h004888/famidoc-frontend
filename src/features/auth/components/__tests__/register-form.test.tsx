@@ -58,6 +58,34 @@ describe('UT-CMP-11..13: RegisterForm Accessibility & Real-time Validation', () 
     expect(container.innerHTML).not.toMatch(/\bfont-(mono|black|extrabold)\b/);
   });
 
+  it('leaves acceptTerms unchecked by default, removes notification checkbox, and blocks submit until checked', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    render(<RegisterForm />);
+
+    const checkboxes = screen.getAllByRole('checkbox');
+    expect(checkboxes).toHaveLength(1);
+    expect(checkboxes[0]).not.toBeChecked();
+    expect(
+      screen.queryByText(/tiếp nhận thông báo lịch tiêm chủng/i),
+    ).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText(/Họ và tên người đại diện/i), 'Nguyễn Văn Đại Diện');
+    await userEvent.type(screen.getByLabelText(/Số điện thoại liên hệ/i), '0912345678');
+    await userEvent.type(screen.getByLabelText(/Email/i), 'rep@famidoc.vn');
+    await userEvent.type(screen.getByLabelText(/^Mật khẩu/i), 'Password@123');
+    await userEvent.type(screen.getByLabelText(/Xác nhận mật khẩu/i), 'Password@123');
+
+    await act(async () => {
+      screen.getByRole('button', { name: /Đăng ký tài khoản/i }).click();
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /Bạn phải đồng ý với Điều khoản dịch vụ và Chính sách bảo mật/i,
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
   it('submits valid registration to API and redirects to /verify-otp with encoded email', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
@@ -76,6 +104,7 @@ describe('UT-CMP-11..13: RegisterForm Accessibility & Real-time Validation', () 
     await userEvent.type(screen.getByLabelText(/Email/i), 'rep@famidoc.vn');
     await userEvent.type(screen.getByLabelText(/^Mật khẩu/i), 'Password@123');
     await userEvent.type(screen.getByLabelText(/Xác nhận mật khẩu/i), 'Password@123');
+    await userEvent.click(screen.getByRole('checkbox'));
 
     const submitBtn = screen.getByRole('button', { name: /Đăng ký tài khoản/i });
     await act(async () => {
@@ -127,6 +156,7 @@ describe('UT-CMP-11..13: RegisterForm Accessibility & Real-time Validation', () 
       await userEvent.type(screen.getByLabelText(/Email/i), 'rep@famidoc.vn');
       await userEvent.type(screen.getByLabelText(/^Mật khẩu/i), 'Password@123');
       await userEvent.type(screen.getByLabelText(/Xác nhận mật khẩu/i), 'Password@123');
+      await userEvent.click(screen.getByRole('checkbox'));
 
       const submitBtn = screen.getByRole('button', { name: /Đăng ký tài khoản/i });
       await act(async () => {
@@ -161,6 +191,7 @@ describe('UT-CMP-11..13: RegisterForm Accessibility & Real-time Validation', () 
       await userEvent.type(screen.getByLabelText(/Email/i), 'existing@email.com');
       await userEvent.type(screen.getByLabelText(/^Mật khẩu/i), 'Password@123');
       await userEvent.type(screen.getByLabelText(/Xác nhận mật khẩu/i), 'Password@123');
+      await userEvent.click(screen.getByRole('checkbox'));
 
       const submitBtn = screen.getByRole('button', { name: /Đăng ký tài khoản/i });
       await act(async () => {
@@ -190,6 +221,7 @@ describe('UT-CMP-11..13: RegisterForm Accessibility & Real-time Validation', () 
       await userEvent.type(screen.getByLabelText(/Email/i), 'rep@famidoc.vn');
       await userEvent.type(screen.getByLabelText(/^Mật khẩu/i), 'Password@123');
       await userEvent.type(screen.getByLabelText(/Xác nhận mật khẩu/i), 'Password@123');
+      await userEvent.click(screen.getByRole('checkbox'));
 
       const submitBtn = screen.getByRole('button', { name: /Đăng ký tài khoản/i });
 
@@ -223,6 +255,7 @@ describe('UT-CMP-11..13: RegisterForm Accessibility & Real-time Validation', () 
       await userEvent.type(screen.getByLabelText(/Email/i), 'rep503@famidoc.vn');
       await userEvent.type(screen.getByLabelText(/^Mật khẩu/i), 'Password@123');
       await userEvent.type(screen.getByLabelText(/Xác nhận mật khẩu/i), 'Password@123');
+      await userEvent.click(screen.getByRole('checkbox'));
 
       const submitBtn = screen.getByRole('button', { name: /Đăng ký tài khoản/i });
       await act(async () => {

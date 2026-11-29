@@ -5,17 +5,14 @@ import {
   BookOpen,
   CalendarDays,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   FileText,
   Info,
   Lock,
   Pill,
   QrCode,
   ShieldCheck,
-  UserCheck,
   Users,
 } from 'lucide-react';
 import { DashboardPageShell } from '@/components/shared';
@@ -65,9 +62,9 @@ const relations: Record<string, string> = {
   RELATIVE: 'Người thân',
   OTHER: 'Thành viên',
 };
-const paper = 'min-w-0 rounded-2xl border border-slate-200 bg-white';
+const paper = 'min-w-0 rounded-2xl border border-slate-200/80 bg-white shadow-xs';
 const choice =
-  'w-full rounded-xl border border-transparent px-3 py-2.5 text-left transition-colors hover:bg-slate-50 aria-pressed:border-teal-200 aria-pressed:bg-teal-50 disabled:opacity-60';
+  'w-full rounded-xl border border-transparent px-3 py-2.5 text-left transition-colors hover:bg-slate-50 aria-pressed:border-blue-200 aria-pressed:bg-blue-50/70 aria-pressed:text-primary disabled:opacity-60';
 
 function dateLabel(date: string | null) {
   if (!date) return 'Chưa cập nhật';
@@ -207,10 +204,10 @@ export function MedicalBookView({
 
   return (
     <DashboardPageShell
-      className="bg-[#f4f7f6]"
-      containerClassName="w-full max-w-full px-2 sm:px-4 lg:px-6"
+      className="bg-[#f5f6f8]"
+      containerClassName="w-full max-w-6xl px-4 sm:px-6"
     >
-      <header className="relative flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-primary px-5 py-4 text-white shadow-sm sm:px-6 sm:py-5">
+      <header className="relative flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-primary px-5 py-4 text-white shadow-xs sm:px-6">
         <div className="flex min-w-0 items-center gap-3.5">
           <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/15 text-white">
             <BookOpen size={22} aria-hidden="true" />
@@ -219,7 +216,7 @@ export function MedicalBookView({
             <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
               Sổ khám gia đình
             </h1>
-            <p className="mt-0.5 truncate text-xs text-teal-50/90 sm:text-sm">
+            <p className="mt-0.5 truncate text-xs text-blue-100 sm:text-sm">
               Theo dõi lịch sử khám bệnh, đơn thuốc điện tử và tài liệu y khoa từng thành viên.
             </p>
           </div>
@@ -270,147 +267,83 @@ function FamilyBook({
   setPending: (value: boolean) => void;
 }) {
   const [patientId, setPatientId] = useState(initialPatientId ?? '');
-  const [membersOpen, setMembersOpen] = useState(true);
   const effectivePatientId = patientId || (family.members[0]?.id ?? '');
   const member = family.members.find((item) => item.id === effectivePatientId);
   return (
     <div className="min-w-0 space-y-4">
-      <div className="space-y-4">
-        {/* Khối Thành viên gia đình (Ảnh 2 top) - Thanh chọn thành viên đóng lên / mở xuống linh hoạt */}
-        <section
-          className={`${paper} overflow-hidden shadow-2xs`}
-          aria-label="Thành viên trong gia đình"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 p-3 sm:px-5 sm:py-3.5">
-            <div className="min-w-0">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-800">
-                Hồ sơ gia đình
-              </span>
-              <div className="flex items-center gap-2 mt-0.5">
-                <h2 className="break-words text-base sm:text-lg font-bold text-slate-900">
-                  {family.representativeName}
-                </h2>
-                <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-xs text-slate-700">
-                  {family.members.length} thành viên
-                </span>
-              </div>
-              {member && !membersOpen && (
-                <p className="mt-1 text-xs text-teal-800 font-medium flex items-center gap-1.5">
-                  <UserCheck size={14} className="text-teal-700" />
-                  Đang chọn:{' '}
-                  <strong className="text-teal-950 font-semibold">
-                    {member.fullName}
-                  </strong>{' '}
-                  (
-                  {relations[member.relationshipToHead] ??
-                    member.relationshipToHead}
-                  )
-                </p>
-              )}
-            </div>
-
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-8 gap-1.5 text-xs font-semibold text-teal-900 border-teal-200 bg-white hover:bg-teal-50"
-              onClick={() => setMembersOpen((prev) => !prev)}
-              aria-expanded={membersOpen}
-            >
-              {membersOpen ? (
-                <>
-                  <ChevronUp size={15} />
-                  Đóng lên (Thu gọn)
-                </>
-              ) : (
-                <>
-                  <ChevronDown size={15} />
-                  Chọn thành viên khác (Mở xuống)
-                </>
-              )}
-            </Button>
+      <section
+        className={`${paper} px-4 py-3.5 sm:px-5`}
+        aria-label="Thành viên trong gia đình"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
+              Hồ sơ gia đình
+            </span>
+            <span className="text-slate-300" aria-hidden="true">
+              •
+            </span>
+            <span className="text-sm font-semibold text-slate-800 truncate">
+              Đại diện: {family.representativeName}
+            </span>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 tabular-nums">
+              {family.members.length} thành viên
+            </span>
           </div>
+        </div>
 
-          {/* Khi mở xuống: Hiển thị lưới thẻ thành viên chi tiết */}
-          {membersOpen ? (
-            <div className="p-3 sm:p-4">
-              <ul className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-                {family.members.map((item) => {
-                  const isSelected = item.id === member?.id;
-                  return (
-                    <li key={item.id} className="min-w-0">
-                      <button
-                        type="button"
-                        disabled={pending}
-                        aria-pressed={isSelected}
-                        className={`w-full rounded-xl border p-3 text-left transition-all ${
-                          isSelected
-                            ? 'border-teal-500 bg-teal-50/80 shadow-2xs ring-1 ring-teal-500/30'
-                            : 'border-slate-200 bg-white hover:border-teal-300 hover:bg-slate-50'
-                        }`}
-                        onClick={() => setPatientId(item.id)}
-                      >
-                        <span className="block truncate text-sm font-semibold text-slate-900">
-                          {item.fullName}
-                        </span>
-                        <span className="block truncate text-xs text-slate-600 mt-1">
-                          {relations[item.relationshipToHead] ??
-                            item.relationshipToHead}{' '}
-                          · {dateLabel(item.dateOfBirth)}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : (
-            /* Khi đóng lên: Vẫn render danh sách các button thành viên dạng thanh cuộn ngang mượt mà */
-            <div className="px-3 py-2 sm:px-5 border-t border-slate-100 overflow-x-auto">
-              <ul className="flex items-center gap-2 whitespace-nowrap py-1">
-                {family.members.map((item) => {
-                  const isSelected = item.id === member?.id;
-                  return (
-                    <li key={item.id} className="shrink-0">
-                      <button
-                        type="button"
-                        disabled={pending}
-                        aria-pressed={isSelected}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                          isSelected
-                            ? 'bg-teal-700 text-white shadow-2xs'
-                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 border border-slate-200/80'
-                        }`}
-                        onClick={() => setPatientId(item.id)}
-                      >
-                        {item.fullName} (
-                        {relations[item.relationshipToHead] ??
-                          item.relationshipToHead}
-                        )
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-        </section>
-        {member ? (
-          <MemberBook
-            key={member.id}
-            familyId={family.id}
-            member={member}
-            pending={pending}
-            setPending={setPending}
-          />
-        ) : (
-          <p className={`${paper} p-5 text-sm text-slate-600`}>
-            {family.members.length
-              ? 'Chọn thành viên để xem các lần khám.'
-              : 'Chưa có thành viên trong sổ khám.'}
-          </p>
+        {family.members.length > 0 && (
+          <ul className="mt-3 flex flex-wrap items-center gap-2">
+            {family.members.map((item) => {
+              const isSelected = item.id === member?.id;
+              return (
+                <li key={item.id} className="min-w-0">
+                  <button
+                    type="button"
+                    disabled={pending}
+                    aria-pressed={isSelected}
+                    className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 text-left transition-all cursor-pointer ${
+                      isSelected
+                        ? 'border-primary bg-blue-50/70 text-primary shadow-2xs ring-1 ring-primary/20'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-blue-200 hover:bg-slate-50'
+                    }`}
+                    onClick={() => setPatientId(item.id)}
+                  >
+                    <span className="text-xs sm:text-sm font-semibold truncate">
+                      {item.fullName}
+                    </span>
+                    <span
+                      className={`text-[11px] truncate ${
+                        isSelected ? 'text-primary/80' : 'text-slate-500'
+                      }`}
+                    >
+                      {relations[item.relationshipToHead] ??
+                        item.relationshipToHead}{' '}
+                      · {dateLabel(item.dateOfBirth)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </div>
+      </section>
+
+      {member ? (
+        <MemberBook
+          key={member.id}
+          familyId={family.id}
+          member={member}
+          pending={pending}
+          setPending={setPending}
+        />
+      ) : (
+        <p className={`${paper} p-5 text-sm text-slate-600`}>
+          {family.members.length
+            ? 'Chọn thành viên để xem các lần khám.'
+            : 'Chưa có thành viên trong sổ khám.'}
+        </p>
+      )}
     </div>
   );
 }
@@ -437,17 +370,17 @@ function MemberBook({
 
   return (
     <section
-      className={`${paper} space-y-4 p-3 sm:p-5`}
+      className="min-w-0 space-y-4"
       aria-label={`Sổ khám của ${member.fullName}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-        <div className="min-w-0">
-          <h2 className="break-words text-xl font-semibold">
-            {member.fullName}
-          </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Ngày sinh {dateLabel(member.dateOfBirth)}
-          </p>
+      <div
+        className={`${paper} flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5`}
+      >
+        <div className="flex flex-wrap items-center gap-2 min-w-0 text-xs sm:text-sm text-slate-600">
+          <span className="font-semibold text-slate-900">
+            {relations[member.relationshipToHead] ?? member.relationshipToHead}:
+          </span>
+          <span>Ngày sinh {dateLabel(member.dateOfBirth)}</span>
         </div>
         <div
           className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1"
@@ -463,7 +396,7 @@ function MemberBook({
                 variant="ghost"
                 disabled={pending}
                 aria-pressed={tab === key}
-                className="rounded-lg aria-pressed:bg-white aria-pressed:text-teal-900 aria-pressed:shadow-xs"
+                className="cursor-pointer rounded-lg text-xs font-semibold text-slate-600 aria-pressed:bg-primary aria-pressed:text-white aria-pressed:shadow-xs"
                 onClick={() => {
                   setTab(key);
                   setTimelineVisitId(null);
@@ -559,7 +492,7 @@ function MemberDocuments({
   }
 
   return (
-    <div className="space-y-4">
+    <div className={`${paper} space-y-4 p-4 sm:p-5`}>
       <BookDocumentUpload
         familyId={familyId}
         patientId={patientId}
@@ -599,7 +532,7 @@ function MemberDocuments({
               <div className="flex min-w-0 items-center gap-2">
                 <FileText
                   size={18}
-                  className="shrink-0 text-teal-700"
+                  className="shrink-0 text-primary"
                   aria-hidden="true"
                 />
                 <span className="break-words font-medium">
@@ -626,7 +559,7 @@ function MemberDocuments({
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`Mở tài liệu ${document.documentName}`}
-                    className="font-semibold text-teal-800 underline underline-offset-4"
+                    className="font-semibold text-primary underline underline-offset-4"
                   >
                     Mở tài liệu
                   </a>
@@ -660,12 +593,12 @@ function VisitPages({
   const visits = query.data?.items ?? [];
   const visit = visits.find((item) => item.id === visitId) ?? visits[0];
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(155px,200px)_minmax(0,1fr)]">
-      <div className="space-y-2 lg:border-r lg:border-slate-200 lg:pr-3">
-        <h3 className="flex items-center gap-2 px-1 text-sm font-semibold">
+    <div className="grid items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className={`${paper} space-y-3 p-3.5 lg:sticky lg:top-4`}>
+        <h3 className="flex items-center gap-2 px-1 text-sm font-bold text-slate-900">
           <CalendarDays
             size={17}
-            className="text-teal-700"
+            className="text-primary"
             aria-hidden="true"
           />{' '}
           Lịch sử khám
@@ -753,17 +686,17 @@ function VisitPage({
     );
   return (
     <article className="min-w-0 space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-teal-100 bg-[#f0f7f4] p-4 sm:p-5">
+      <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50/50 p-4 sm:p-5">
         <div className="min-w-0">
-          <h3 className="text-lg font-semibold">
+          <h3 className="text-lg font-bold text-slate-900">
             Lần khám {visitLabel(visit)}
           </h3>
-          <p className="mt-1 break-words text-sm text-slate-700">
+          <p className="mt-1 break-words text-sm text-slate-600">
             {visit.patient.fullName} · {visit.doctorName}
           </p>
         </div>
         {visit.isFinalized && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-teal-900">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-white px-3 py-1.5 text-xs font-semibold text-primary shadow-2xs">
             <CheckCircle2 size={15} aria-hidden="true" /> Đã xác nhận
           </span>
         )}
@@ -801,6 +734,7 @@ function mergeSnapshotPatient<T extends Record<string, any>>(
 }
 
 function ReadVisit({ visit: currentVisit }: { visit: BookVisitDetail }) {
+  const [visitSubTab, setVisitSubTab] = useState<'clinical' | 'prescription'>('clinical');
   const [nationalDialogOpen, setNationalDialogOpen] = useState(false);
   const [showSoftDeleteNotice, setShowSoftDeleteNotice] = useState(false);
   const [downloadError, setDownloadError] = useState('');
@@ -872,39 +806,76 @@ function ReadVisit({ visit: currentVisit }: { visit: BookVisitDetail }) {
 
   return (
     <>
-      <section className={`${paper} space-y-3 p-4 sm:p-5`}>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-          <h4 className="font-semibold text-slate-900">
-            Thông tin khám lâm sàng
-          </h4>
-          {visit.isFinalized && !prescription && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-800 border border-blue-200">
-              <Info size={13} /> Đã khám · Chưa kê đơn (Có thể bổ sung đơn bên
-              dưới)
-            </span>
-          )}
-        </div>
-        <dl className="grid gap-3 text-sm sm:grid-cols-2">
-          {[
-            ['Lý do khám', exam.chiefComplaint],
-            ['Kết quả thăm khám', exam.clinicalFindings],
-            [
-              'Chẩn đoán',
-              [exam.icd10Code, exam.icd10Diagnosis].filter(Boolean).join(' · '),
-            ],
-            ['Kế hoạch điều trị', exam.treatmentPlan],
-          ].map(([label, value]) => (
-            <div key={label} className="min-w-0">
-              <dt className="text-xs font-semibold text-slate-600">{label}</dt>
-              <dd className="mt-1 whitespace-pre-wrap break-words">
-                {value || '—'}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      <div
+        className="inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1"
+        role="group"
+        aria-label="Chi tiết lần khám"
+      >
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          aria-pressed={visitSubTab === 'clinical'}
+          className="cursor-pointer rounded-lg text-xs font-semibold text-slate-600 aria-pressed:bg-white aria-pressed:text-primary aria-pressed:shadow-xs"
+          onClick={() => setVisitSubTab('clinical')}
+        >
+          Lâm sàng
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          aria-pressed={visitSubTab === 'prescription'}
+          className="cursor-pointer rounded-lg text-xs font-semibold text-slate-600 aria-pressed:bg-white aria-pressed:text-primary aria-pressed:shadow-xs"
+          onClick={() => setVisitSubTab('prescription')}
+        >
+          Đơn thuốc
+        </Button>
+      </div>
 
-      {prescription && (
+      {visitSubTab === 'clinical' && (
+        <section className={`${paper} space-y-3 p-4 sm:p-5`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+            <h4 className="font-semibold text-slate-900">
+              Thông tin khám lâm sàng
+            </h4>
+            {visit.isFinalized && !prescription && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-800 border border-blue-200">
+                <Info size={13} /> Đã khám · Chưa kê đơn
+              </span>
+            )}
+          </div>
+          <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            {[
+              ['Lý do khám', exam.chiefComplaint],
+              ['Kết quả thăm khám', exam.clinicalFindings],
+              [
+                'Chẩn đoán',
+                [exam.icd10Code, exam.icd10Diagnosis].filter(Boolean).join(' · '),
+              ],
+              ['Kế hoạch điều trị', exam.treatmentPlan],
+            ].map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-xs font-semibold text-slate-500">{label}</dt>
+                <dd className="mt-1 whitespace-pre-wrap break-words text-slate-900">
+                  {value || '—'}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {visitSubTab === 'prescription' && !prescription && (
+        <section className={`${paper} p-6 text-center space-y-2`}>
+          <Pill className="mx-auto size-8 text-slate-300" aria-hidden="true" />
+          <p className="text-sm font-medium text-slate-700">
+            Lần khám này chưa có đơn thuốc được kê.
+          </p>
+        </section>
+      )}
+
+      {visitSubTab === 'prescription' && prescription && (
         <section
           aria-label="Đơn thuốc điện tử đã lưu"
           className={`${paper} space-y-4 p-4 sm:p-6`}
@@ -937,8 +908,8 @@ function ReadVisit({ visit: currentVisit }: { visit: BookVisitDetail }) {
                       : 'Đã hết hạn'}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900 border border-teal-200">
-                    <ShieldCheck size={14} className="text-teal-700" />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-primary border border-blue-200">
+                    <ShieldCheck size={14} className="text-primary" />
                     Bản lưu đơn mô phỏng
                   </span>
                 )}
@@ -947,7 +918,7 @@ function ReadVisit({ visit: currentVisit }: { visit: BookVisitDetail }) {
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-8 gap-1.5 text-xs font-semibold text-teal-900 border-teal-300 bg-teal-50/50 hover:bg-teal-100/70"
+                    className="h-8 gap-1.5 text-xs font-semibold text-primary border-blue-200 bg-blue-50/50 hover:bg-blue-100/70"
                     onClick={() => setNationalDialogOpen(true)}
                   >
                     <QrCode size={14} /> Xem mẫu QĐ 808 &amp; JSON
@@ -997,7 +968,7 @@ function ReadVisit({ visit: currentVisit }: { visit: BookVisitDetail }) {
                 </p>
               )}
               {nationalSyncData && (
-                <p className="text-[11px] tabular-nums text-teal-900">
+                <p className="text-[11px] tabular-nums text-primary">
                   Mã đơn mô phỏng (14 ký tự):{' '}
                   <strong>{nationalSyncData.ma_don_thuoc_quoc_gia}</strong>
                 </p>
@@ -1008,7 +979,7 @@ function ReadVisit({ visit: currentVisit }: { visit: BookVisitDetail }) {
           {/* Tiêu đề giữa tờ đơn */}
           <div className="space-y-1 text-center">
             <h4 className="flex items-center justify-center gap-2 text-lg font-bold tracking-wide text-slate-900 sm:text-xl">
-              <Pill size={18} className="text-teal-700" aria-hidden="true" />
+              <Pill size={18} className="text-primary" aria-hidden="true" />
               ĐƠN THUỐC
             </h4>
             <p className="text-xs text-slate-600">
@@ -1108,7 +1079,7 @@ function ReadVisit({ visit: currentVisit }: { visit: BookVisitDetail }) {
           />
 
           {prescription.instructions && (
-            <p className="whitespace-pre-wrap break-words rounded-xl bg-teal-50/80 p-3 text-sm text-teal-950 border border-teal-100">
+            <p className="whitespace-pre-wrap break-words rounded-xl bg-blue-50/70 p-3 text-sm text-slate-900 border border-blue-100">
               <strong>Lời dặn:</strong> {prescription.instructions}
             </p>
           )}
@@ -1175,11 +1146,11 @@ function ReadVisit({ visit: currentVisit }: { visit: BookVisitDetail }) {
         </section>
       )}
 
-      {visit.isFinalized && (
-        <footer className="rounded-xl border border-teal-100 bg-teal-50 px-4 py-3 text-sm text-teal-950">
+      {visitSubTab === 'clinical' && visit.isFinalized && (
+        <footer className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-slate-900">
           Bác sĩ xác nhận: <strong>{visit.doctorName}</strong>
           {visit.finalizedAt && (
-            <span className="block text-xs text-teal-900 mt-0.5">
+            <span className="block text-xs text-slate-600 mt-0.5">
               Thời gian xác nhận:{' '}
               {confirmationFormat.format(new Date(visit.finalizedAt))}
             </span>

@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { authApi } from '@/lib/api/auth.api';
+import { usersApi } from '@/lib/api/users.api';
 import { AccountSettingsView } from '../account-settings-view';
 import * as authContextModule from '@/features/auth/context/auth-context';
 
@@ -16,9 +17,29 @@ vi.mock('@/lib/api/auth.api', () => ({
   authApi: { changePassword: vi.fn() },
 }));
 
-describe('UT-CMP-14: AccountSettingsView BHYT Skeleton & Accessibility', () => {
+vi.mock('@/lib/api/users.api', () => ({
+  usersApi: {
+    getProfile: vi.fn(),
+    updateProfile: vi.fn(),
+  },
+}));
+
+describe('UT-CMP-14: AccountSettingsView Profile, Typography & Security', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(usersApi.getProfile).mockResolvedValue({
+      id: 'fam-1',
+      fullName: 'Nguyễn Gia Đình',
+      email: 'family@famidoc.vn',
+      phone: '0912345678',
+      role: 'FAMILY_REP',
+      status: 'ACTIVE',
+      address: '123 Phố Huế, Hà Nội',
+      birthDate: '1988-05-10',
+      gender: 'MALE',
+      bloodType: 'O+',
+      allergies: '',
+    });
     mockUseAuth.mockReturnValue({
       role: 'FAMILY',
       user: null,
@@ -29,14 +50,11 @@ describe('UT-CMP-14: AccountSettingsView BHYT Skeleton & Accessibility', () => {
     });
   });
 
-  it('displays loading skeleton with aria-busy when switching to BHYT tab', async () => {
+  it('removes the hardcoded BHYT & Escrow tab and loads profile data from usersApi.getProfile', async () => {
     render(<AccountSettingsView />);
-    const bhytTab = screen.getByRole('button', { name: /Bảo hiểm Y tế & Ký quỹ/i });
-    await userEvent.click(bhytTab);
-
-    // Should render either skeleton or loaded state cleanly with accessible headers
-    expect(screen.getByRole('heading', { level: 3, name: /Bảo hiểm Y tế & Ký quỹ/i })).toBeInTheDocument();
-    expect(screen.getByText(/Mã thẻ BHYT Điện tử:/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Bảo hiểm Y tế & Ký quỹ/i })).not.toBeInTheDocument();
+    expect(await screen.findByDisplayValue('123 Phố Huế, Hà Nội')).toBeInTheDocument();
+    expect(usersApi.getProfile).toHaveBeenCalled();
   });
 
   it('standardizes typography on AccountSettingsView (tabular-nums without font-mono, font-black, or font-extrabold)', () => {

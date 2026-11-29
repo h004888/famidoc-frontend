@@ -30,7 +30,7 @@ function formatVnTime(iso: string) {
 
 function EventIcon({ type }: { type: TimelineEvent['type'] }) {
   if (type === 'VISIT') {
-    return <Stethoscope className="h-4 w-4 text-teal-700" aria-hidden="true" />;
+    return <Stethoscope className="h-4 w-4 text-primary" aria-hidden="true" />;
   }
   if (type === 'PRESCRIPTION') {
     return <Pill className="h-4 w-4 text-sky-700" aria-hidden="true" />;
