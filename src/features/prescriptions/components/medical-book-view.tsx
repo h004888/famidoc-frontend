@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import {
   BookOpen,
   CalendarDays,
@@ -10,9 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Eye,
   FileText,
-  Home,
   Info,
   Lock,
   Pill,
@@ -20,20 +17,10 @@ import {
   ShieldCheck,
   UserCheck,
   Users,
-  Video,
 } from 'lucide-react';
 import { DashboardPageShell } from '@/components/shared';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { PrescriptionForm } from '@/features/doctor-encounters/components/prescription-form';
-import { FamilyPrescriptionPanel } from '@/features/doctor-encounters/components/family-prescription-panel';
+import { BachMaiPrescriptionSheet } from '@/features/doctor-encounters/components/bach-mai-prescription-sheet';
 import { downloadBookDocument } from './download-book-document';
 import { HealthTimeline } from './health-timeline';
 import {
@@ -82,7 +69,8 @@ const paper = 'min-w-0 rounded-2xl border border-slate-200 bg-white';
 const choice =
   'w-full rounded-xl border border-transparent px-3 py-2.5 text-left transition-colors hover:bg-slate-50 aria-pressed:border-teal-200 aria-pressed:bg-teal-50 disabled:opacity-60';
 
-function dateLabel(date: string) {
+function dateLabel(date: string | null) {
+  if (!date) return 'Chưa cập nhật';
   const value = new Date(date);
   return Number.isNaN(value.getTime())
     ? 'Chưa có ngày'
@@ -204,212 +192,52 @@ function Pager({
 }
 
 export function MedicalBookView({
-  doctor,
   initialPatientId,
 }: {
-  doctor: boolean;
   initialPatientId?: string;
 }) {
-  const [familyPage, setFamilyPage] = useState(1);
-  const [familyId, setFamilyId] = useState('');
   const [pending, setPending] = useState(false);
-  const [familyListOpen, setFamilyListOpen] = useState(true);
   const request = useCallback(
-    (signal: AbortSignal) => medicalBooksApi.families(familyPage, signal),
-    [familyPage],
+    (signal: AbortSignal) => medicalBooksApi.families(1, signal),
+    [],
   );
   const query = useBookQuery(request);
   const families = query.data?.items ?? [];
-  const family =
-    families.find((item) => item.id === familyId) ??
-    (!doctor
-      ? families[0]
-      : !familyId && initialPatientId
-        ? families.find((item) =>
-            item.members.some((member) => member.id === initialPatientId),
-          )
-        : undefined);
+  const family = families[0];
 
   return (
     <DashboardPageShell
       className="bg-[#f4f7f6]"
       containerClassName="w-full max-w-full px-2 sm:px-4 lg:px-6"
     >
-      {/* Header lâm sàng tinh gọn & hiện đại - Tối ưu chiều dọc cho bác sĩ và gia đình */}
-      <header
-        className={`relative flex flex-wrap items-center justify-between gap-4 rounded-2xl px-5 py-4 text-white shadow-sm sm:px-6 sm:py-5 ${
-          doctor
-            ? 'bg-gradient-to-r from-[#0d3430] via-[#14423d] to-[#1d5750]'
-            : 'bg-primary'
-        }`}
-      >
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div
-            className={`flex size-11 shrink-0 items-center justify-center rounded-xl border ${
-              doctor
-                ? 'bg-teal-500/20 text-teal-200 border-teal-400/30'
-                : 'bg-white/15 text-white border-white/20'
-            }`}
-          >
+      <header className="relative flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-primary px-5 py-4 text-white shadow-sm sm:px-6 sm:py-5">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/15 text-white">
             <BookOpen size={22} aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-                {doctor ? 'Sổ khám và kê đơn điện tử' : 'Sổ khám gia đình'}
-              </h1>
-              {doctor && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-semibold text-emerald-200 border border-emerald-400/30">
-                  <ShieldCheck size={13} aria-hidden="true" /> Mô phỏng đơn
-                  ngoại trú
-                </span>
-              )}
-            </div>
-            <p className="mt-0.5 text-xs text-teal-50/90 truncate sm:text-sm">
-              {doctor
-                ? 'Ghi sổ khám, kê đơn từng người và tổng hợp đơn theo gia đình.'
-                : 'Theo dõi lịch sử khám bệnh, đơn thuốc điện tử và tài liệu y khoa từng thành viên.'}
+            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+              Sổ khám gia đình
+            </h1>
+            <p className="mt-0.5 truncate text-xs text-teal-50/90 sm:text-sm">
+              Theo dõi lịch sử khám bệnh, đơn thuốc điện tử và tài liệu y khoa từng thành viên.
             </p>
           </div>
         </div>
-
-        {doctor && family && (
-          <div className="hidden md:flex items-center gap-2 rounded-xl bg-white/10 px-3 py-1.5 text-xs text-teal-100 border border-white/10">
-            <Users size={14} className="text-teal-300" aria-hidden="true" />
-            <span>Đang mở sổ hộ:</span>
-            <strong className="text-white font-semibold truncate max-w-[180px]">
-              {family.representativeName}
-            </strong>
-          </div>
-        )}
       </header>
 
       <div className="space-y-4">
-        {/* Khối Gia đình phụ trách (Ảnh 1) - Thanh chọn đóng lên / mở xuống thông minh */}
-        {doctor && (
-          <aside
-            className={`${paper} overflow-hidden shadow-xs transition-all`}
-            aria-label="Danh sách gia đình"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/90 p-3 sm:px-5 sm:py-3.5">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-teal-100 text-teal-800">
-                  <Users size={16} aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-semibold text-slate-900">
-                      Gia đình phụ trách
-                    </h2>
-                    {query.data && (
-                      <span className="rounded-full bg-teal-100 px-2 py-0.5 text-xs font-semibold text-teal-900">
-                        {families.length} hộ
-                      </span>
-                    )}
-                  </div>
-                  {family && (
-                    <p className="text-xs text-slate-600 truncate mt-0.5">
-                      Hộ đang chọn:{' '}
-                      <strong className="text-teal-950 font-semibold">
-                        {family.representativeName}
-                      </strong>{' '}
-                      ({family.members.length} thành viên)
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-8 gap-1.5 text-xs font-semibold text-teal-900 border-teal-200 bg-white hover:bg-teal-50"
-                  onClick={() => setFamilyListOpen((prev) => !prev)}
-                  aria-expanded={familyListOpen}
-                >
-                  {familyListOpen ? (
-                    <>
-                      <ChevronUp size={15} />
-                      Đóng lên (Thu gọn)
-                    </>
-                  ) : (
-                    <>
-                      <ChevronDown size={15} />
-                      Đổi gia đình (Mở xuống)
-                    </>
-                  )}
-                </Button>
-              </div>
-            </div>
-
-            {/* Nội dung danh sách gia đình (khi mở xuống) */}
-            <div className={familyListOpen ? 'p-3 sm:p-4 space-y-3' : 'hidden'}>
-              {!query.data && (
-                <QueryStatus
-                  error={query.error}
-                  retry={query.reload}
-                  label="Đang tải danh sách gia đình…"
-                />
-              )}
-              {query.data && families.length === 0 && (
-                <p className="px-1 text-sm text-slate-600">
-                  Chưa có gia đình nào được phân công.
-                </p>
-              )}
-              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {families.map((item) => {
-                  const isSelected = item.id === family?.id;
-                  return (
-                    <li key={item.id} className="min-w-0">
-                      <button
-                        type="button"
-                        disabled={pending}
-                        aria-pressed={isSelected}
-                        className={`w-full rounded-xl border p-3 text-left transition-all ${
-                          isSelected
-                            ? 'border-teal-500 bg-teal-50/80 shadow-xs ring-1 ring-teal-500/30'
-                            : 'border-slate-200 bg-white hover:border-teal-300 hover:bg-slate-50'
-                        }`}
-                        onClick={() => {
-                          setFamilyId(item.id);
-                        }}
-                      >
-                        <span className="block truncate text-sm font-semibold text-slate-900">
-                          {item.representativeName}
-                        </span>
-                        <span className="block text-xs text-slate-600 mt-1">
-                          {item.members.length} thành viên
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              <Pager
-                page={familyPage}
-                next={query.data?.hasNextPage}
-                disabled={pending}
-                change={setFamilyPage}
-                label="Phân trang gia đình"
-              />
-            </div>
-          </aside>
-        )}
-
-        {/* Khối Sổ khám & Kê đơn (Ảnh 2) - Kéo sát sang cạnh sidebar bên trái */}
         {family ? (
           <FamilyBook
             key={family.id}
             family={family}
-            doctor={doctor}
             initialPatientId={initialPatientId}
             pending={pending}
             setPending={setPending}
           />
         ) : (
           <section className={`${paper} p-6 sm:p-8 text-center`}>
-            {!doctor && !query.data ? (
+            {!query.data ? (
               <QueryStatus
                 error={query.error}
                 retry={query.reload}
@@ -419,9 +247,7 @@ export function MedicalBookView({
               <div className="space-y-2">
                 <Users className="mx-auto size-10 text-slate-300" />
                 <p className="text-sm font-medium text-slate-700">
-                  {doctor
-                    ? 'Vui lòng chọn một gia đình phụ trách ở danh sách trên để mở sổ khám.'
-                    : 'Chưa tìm thấy hồ sơ sổ khám gia đình.'}
+                  Chưa tìm thấy hồ sơ sổ khám gia đình.
                 </p>
               </div>
             )}
@@ -434,73 +260,22 @@ export function MedicalBookView({
 
 function FamilyBook({
   family,
-  doctor,
   initialPatientId,
   pending,
   setPending,
 }: {
   family: BookFamily;
-  doctor: boolean;
   initialPatientId?: string;
   pending: boolean;
   setPending: (value: boolean) => void;
 }) {
   const [patientId, setPatientId] = useState(initialPatientId ?? '');
-  const [mode, setMode] = useState<'book' | 'family-prescription'>('book');
-  const [familyPanelOpened, setFamilyPanelOpened] = useState(false);
   const [membersOpen, setMembersOpen] = useState(true);
-  const effectivePatientId =
-    patientId || (!doctor ? (family.members[0]?.id ?? '') : '');
+  const effectivePatientId = patientId || (family.members[0]?.id ?? '');
   const member = family.members.find((item) => item.id === effectivePatientId);
   return (
     <div className="min-w-0 space-y-4">
-      {doctor && (
-        <div
-          role="group"
-          aria-label="Sổ khám và đơn gia đình"
-          className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xs"
-        >
-          <Button
-            type="button"
-            disabled={pending}
-            variant={mode === 'book' ? 'default' : 'ghost'}
-            className={
-              mode === 'book'
-                ? 'bg-teal-700 hover:bg-teal-800 text-white font-medium'
-                : 'text-slate-700'
-            }
-            onClick={() => setMode('book')}
-          >
-            Sổ khám từng người
-          </Button>
-          <Button
-            type="button"
-            disabled={pending}
-            variant={mode === 'family-prescription' ? 'default' : 'ghost'}
-            className={
-              mode === 'family-prescription'
-                ? 'bg-teal-700 hover:bg-teal-800 text-white font-medium'
-                : 'text-slate-700'
-            }
-            onClick={() => {
-              setFamilyPanelOpened(true);
-              setMode('family-prescription');
-            }}
-          >
-            Kê đơn gia đình
-          </Button>
-        </div>
-      )}
-      {doctor && familyPanelOpened && (
-        <div hidden={mode !== 'family-prescription'}>
-          <FamilyPrescriptionPanel
-            family={family}
-            setPending={setPending}
-            active={mode === 'family-prescription'}
-          />
-        </div>
-      )}
-      <div hidden={mode !== 'book'} className="space-y-4">
+      <div className="space-y-4">
         {/* Khối Thành viên gia đình (Ảnh 2 top) - Thanh chọn thành viên đóng lên / mở xuống linh hoạt */}
         <section
           className={`${paper} overflow-hidden shadow-2xs`}
@@ -568,11 +343,10 @@ function FamilyBook({
                         type="button"
                         disabled={pending}
                         aria-pressed={isSelected}
-                        className={`w-full rounded-xl border p-3 text-left transition-all ${
-                          isSelected
+                        className={`w-full rounded-xl border p-3 text-left transition-all ${isSelected
                             ? 'border-teal-500 bg-teal-50/80 shadow-2xs ring-1 ring-teal-500/30'
                             : 'border-slate-200 bg-white hover:border-teal-300 hover:bg-slate-50'
-                        }`}
+                          }`}
                         onClick={() => setPatientId(item.id)}
                       >
                         <span className="block truncate text-sm font-semibold text-slate-900">
@@ -601,11 +375,10 @@ function FamilyBook({
                         type="button"
                         disabled={pending}
                         aria-pressed={isSelected}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                          isSelected
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${isSelected
                             ? 'bg-teal-700 text-white shadow-2xs'
                             : 'bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 border border-slate-200/80'
-                        }`}
+                          }`}
                         onClick={() => setPatientId(item.id)}
                       >
                         {item.fullName} (
@@ -625,7 +398,6 @@ function FamilyBook({
             key={member.id}
             familyId={family.id}
             member={member}
-            doctor={doctor}
             pending={pending}
             setPending={setPending}
           />
@@ -650,21 +422,16 @@ const MEMBER_TABS = {
 function MemberBook({
   familyId,
   member,
-  doctor,
   pending,
   setPending,
 }: {
   familyId: string;
   member: BookMember;
-  doctor: boolean;
   pending: boolean;
   setPending: (value: boolean) => void;
 }) {
   const [tab, setTab] = useState<keyof typeof MEMBER_TABS>('visits');
   const [timelineVisitId, setTimelineVisitId] = useState<string | null>(null);
-  const [encounterMode, setEncounterMode] = useState<
-    'TELEHEALTH' | 'HOME_VISIT'
-  >('HOME_VISIT');
 
   return (
     <section
@@ -707,49 +474,6 @@ function MemberBook({
         </div>
       </div>
 
-      {doctor && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-100 bg-gradient-to-r from-teal-50/70 via-slate-50 to-sky-50/60 p-3 sm:p-4">
-          <div className="min-w-0">
-            <span className="text-xs font-semibold uppercase tracking-wider text-teal-800">
-              Chế độ khám & Kê đơn
-            </span>
-            <p className="text-sm font-medium text-slate-800">
-              Chọn hình thức thăm khám để ghi sổ và liên thông đơn thuốc
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant={encounterMode === 'TELEHEALTH' ? 'default' : 'outline'}
-              className={
-                encounterMode === 'TELEHEALTH'
-                  ? 'gap-1.5 bg-sky-700 font-medium text-white hover:bg-sky-800'
-                  : 'gap-1.5 border-sky-300 text-sky-900 hover:bg-sky-50'
-              }
-              onClick={() => setEncounterMode('TELEHEALTH')}
-            >
-              <Video size={16} aria-hidden="true" />
-              Khám Online (Telehealth)
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={encounterMode === 'HOME_VISIT' ? 'default' : 'outline'}
-              className={
-                encounterMode === 'HOME_VISIT'
-                  ? 'gap-1.5 bg-teal-700 font-medium text-white hover:bg-teal-800'
-                  : 'gap-1.5 border-teal-300 text-teal-900 hover:bg-teal-50'
-              }
-              onClick={() => setEncounterMode('HOME_VISIT')}
-            >
-              <Home size={16} aria-hidden="true" />
-              Khám Tại Nhà (In-Home)
-            </Button>
-          </div>
-        </div>
-      )}
-
       {tab === 'timeline' ? (
         <div className="space-y-4">
           <div hidden={Boolean(timelineVisitId)}>
@@ -774,8 +498,6 @@ function MemberBook({
                 key={timelineVisitId}
                 id={timelineVisitId}
                 patientId={member.id}
-                doctor={doctor}
-                setPending={setPending}
               />
             </div>
           )}
@@ -784,16 +506,13 @@ function MemberBook({
         <MemberDocuments
           familyId={familyId}
           patientId={member.id}
-          doctor={doctor}
           setPending={setPending}
         />
       ) : (
         <VisitPages
           familyId={familyId}
           patientId={member.id}
-          doctor={doctor}
           pending={pending}
-          setPending={setPending}
         />
       )}
     </section>
@@ -803,69 +522,20 @@ function MemberBook({
 function MemberDocuments({
   familyId,
   patientId,
-  doctor,
   setPending,
 }: {
   familyId: string;
   patientId: string;
-  doctor: boolean;
   setPending: (value: boolean) => void;
 }) {
   const [downloading, setDownloading] = useState('');
-  const [previewingId, setPreviewingId] = useState('');
   const [downloadError, setDownloadError] = useState('');
-  const [preview, setPreview] = useState<{
-    record: BookDocument;
-    url: string;
-    isImage: boolean;
-  } | null>(null);
   const request = useCallback(
     (signal: AbortSignal) =>
       medicalBooksApi.documents(familyId, patientId, signal),
     [familyId, patientId],
   );
   const query = useBookQuery(request);
-
-  useEffect(() => {
-    return () => {
-      if (preview?.url) URL.revokeObjectURL(preview.url);
-    };
-  }, [preview]);
-
-  function closePreview() {
-    setPreview((current) => {
-      if (current?.url) URL.revokeObjectURL(current.url);
-      return null;
-    });
-  }
-
-  async function previewDocument(record: BookDocument) {
-    setPreviewingId(record.id);
-    setDownloadError('');
-    try {
-      const rawBlob = await medicalBooksApi.downloadDocument(
-        familyId,
-        patientId,
-        record.id,
-      );
-      const isImage = rawBlob.type.startsWith('image/');
-      const typedBlob =
-        !rawBlob.type || rawBlob.type === 'application/octet-stream'
-          ? new Blob([rawBlob], { type: 'application/pdf' })
-          : rawBlob;
-      const url = URL.createObjectURL(typedBlob);
-      setPreview((prev) => {
-        if (prev?.url) URL.revokeObjectURL(prev.url);
-        return { record, url, isImage };
-      });
-    } catch (error) {
-      setDownloadError(
-        prescriptionErrorMessage(error, 'Chưa mở xem được tệp. Vui lòng thử lại.'),
-      );
-    } finally {
-      setPreviewingId('');
-    }
-  }
 
   async function download(record: BookDocument) {
     setDownloading(record.id);
@@ -888,14 +558,12 @@ function MemberDocuments({
 
   return (
     <div className="space-y-4">
-      {!doctor && (
-        <BookDocumentUpload
-          familyId={familyId}
-          patientId={patientId}
-          onUploaded={query.reload}
-          setPending={setPending}
-        />
-      )}
+      <BookDocumentUpload
+        familyId={familyId}
+        patientId={patientId}
+        onUploaded={query.reload}
+        setPending={setPending}
+      />
       {!query.data && (
         <QueryStatus
           error={query.error}
@@ -917,8 +585,8 @@ function MemberDocuments({
         {query.data?.map((document) => {
           const href =
             document.fileUrl &&
-            URL.canParse(document.fileUrl) &&
-            ['https:', 'http:'].includes(new URL(document.fileUrl).protocol)
+              URL.canParse(document.fileUrl) &&
+              ['https:', 'http:'].includes(new URL(document.fileUrl).protocol)
               ? document.fileUrl
               : null;
           return (
@@ -936,34 +604,19 @@ function MemberDocuments({
                   {document.documentName}
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-slate-600">
+              <div className="flex items-center gap-4 text-xs text-slate-600">
                 {dateLabel(document.recordedDate)}
                 {document.downloadAvailable && (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Xem tài liệu ${document.documentName}`}
-                      disabled={Boolean(downloading) || Boolean(previewingId)}
-                      onClick={() => void previewDocument(document)}
-                    >
-                      <Eye size={14} aria-hidden="true" />
-                      <span>
-                        {previewingId === document.id ? 'Đang mở…' : 'Xem tệp'}
-                      </span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Tải tài liệu ${document.documentName}`}
-                      disabled={Boolean(downloading) || Boolean(previewingId)}
-                      onClick={() => download(document)}
-                    >
-                      {downloading === document.id ? 'Đang tải…' : 'Tải tệp'}
-                    </Button>
-                  </>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Tải tài liệu ${document.documentName}`}
+                    disabled={Boolean(downloading)}
+                    onClick={() => download(document)}
+                  >
+                    {downloading === document.id ? 'Đang tải…' : 'Tải tệp'}
+                  </Button>
                 )}
                 {href && (
                   <a
@@ -981,57 +634,6 @@ function MemberDocuments({
           );
         })}
       </ul>
-
-      <Dialog open={Boolean(preview)} onOpenChange={(open) => !open && closePreview()}>
-        <DialogContent className="sm:max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>{preview?.record.documentName}</DialogTitle>
-            <DialogDescription>
-              {preview ? `Ngày ghi nhận: ${dateLabel(preview.record.recordedDate)}` : ''}
-            </DialogDescription>
-          </DialogHeader>
-          {preview && (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
-              {preview.isImage ? (
-                <div className="max-h-[65vh] overflow-auto flex items-center justify-center p-2">
-                  <img
-                    src={preview.url}
-                    alt={preview.record.documentName}
-                    className="max-h-[60vh] w-auto object-contain rounded-lg"
-                  />
-                </div>
-              ) : (
-                <iframe
-                  src={preview.url}
-                  title={preview.record.documentName}
-                  className="w-full h-[65vh] bg-white"
-                />
-              )}
-            </div>
-          )}
-          <DialogFooter>
-            {preview && (
-              <>
-                <Button type="button" variant="outline" asChild>
-                  <a href={preview.url} target="_blank" rel="noopener noreferrer">
-                    Mở tab mới
-                  </a>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => void download(preview.record)}
-                >
-                  Tải về
-                </Button>
-              </>
-            )}
-            <Button type="button" onClick={closePreview}>
-              Đóng
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
@@ -1039,15 +641,11 @@ function MemberDocuments({
 function VisitPages({
   familyId,
   patientId,
-  doctor,
   pending,
-  setPending,
 }: {
   familyId: string;
   patientId: string;
-  doctor: boolean;
   pending: boolean;
-  setPending: (value: boolean) => void;
 }) {
   const [page, setPage] = useState(1);
   const [visitId, setVisitId] = useState('');
@@ -1079,9 +677,7 @@ function VisitPages({
         )}
         {query.data && !visits.length && (
           <p className="px-1 py-2 text-sm text-slate-600">
-            {doctor
-              ? 'Chưa có lần khám đủ điều kiện ghi nhận.'
-              : 'Chưa có lần khám được bác sĩ xác nhận.'}
+            Chưa có lần khám được bác sĩ xác nhận.
           </p>
         )}
         <ul className="space-y-1" aria-label="Các lần khám">
@@ -1100,11 +696,6 @@ function VisitPages({
                 <span className="block text-xs text-slate-600">
                   {visitTypes[item.encounterType] ?? 'Buổi khám'}
                 </span>
-                {doctor && !item.isFinalized && (
-                  <span className="mt-1 block text-xs font-medium text-amber-800">
-                    Chờ xác nhận
-                  </span>
-                )}
               </button>
             </li>
           ))}
@@ -1122,57 +713,25 @@ function VisitPages({
           key={visit.id}
           id={visit.id}
           patientId={patientId}
-          doctor={doctor}
-          onConfirmed={query.reload}
-          setPending={setPending}
         />
       )}
     </div>
   );
 }
 
-export function DoctorBookVisitView({
-  id,
-  patientId,
-}: {
-  id: string;
-  patientId?: string;
-}) {
-  return (
-    <DashboardPageShell containerClassName="max-w-4xl">
-      <Link
-        href="/doctor/encounters"
-        className="inline-flex items-center gap-1 text-sm font-semibold text-teal-800 hover:underline"
-      >
-        <ChevronLeft size={16} aria-hidden="true" /> Về sổ khám
-      </Link>
-      <VisitPage id={id} patientId={patientId} doctor />
-    </DashboardPageShell>
-  );
-}
-
 function VisitPage({
   id,
   patientId,
-  doctor,
-  onConfirmed,
-  setPending,
 }: {
   id: string;
   patientId?: string;
-  doctor: boolean;
-  onConfirmed?: () => void;
-  setPending?: (value: boolean) => void;
 }) {
-  const [selectedPatientId, setSelectedPatientId] = useState<string | undefined>(undefined);
-  const [replacementFor, setReplacementFor] = useState<string | null>(null);
-  const activePatientId = selectedPatientId ?? patientId;
   const request = useCallback(
     (signal: AbortSignal) =>
-      activePatientId
-        ? medicalBooksApi.visit(id, signal, activePatientId)
+      patientId
+        ? medicalBooksApi.visit(id, signal, patientId)
         : medicalBooksApi.visit(id, signal),
-    [id, activePatientId],
+    [id, patientId],
   );
   const query = useBookQuery(request);
   const visit = query.data;
@@ -1184,45 +743,14 @@ function VisitPage({
         label="Đang mở trang khám…"
       />
     );
-  if (activePatientId && visit.patient.id !== activePatientId)
+  if (patientId && visit.patient.id !== patientId)
     return (
       <p role="alert" className="text-sm text-red-800">
         Trang khám không thuộc thành viên đang mở.
       </p>
     );
-  const visitParticipants = visit.participants ?? [];
   return (
     <article className="min-w-0 space-y-4">
-      {doctor && visitParticipants.length > 1 && (
-        <div
-          aria-label="Chọn thành viên trong buổi khám gia đình"
-          className="flex flex-wrap items-center gap-2 rounded-xl border border-teal-100 bg-white p-3"
-        >
-          <span className="text-xs font-semibold text-slate-600">
-            Thành viên trong buổi khám:
-          </span>
-          {visitParticipants.map((member) => {
-            const active = member.id === visit.patient.id;
-            return (
-              <button
-                key={member.id}
-                type="button"
-                onClick={() => {
-                  setReplacementFor(null);
-                  setSelectedPatientId(member.id);
-                }}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-teal-800 text-white'
-                    : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                {member.fullName}
-              </button>
-            );
-          })}
-        </div>
-      )}
       <header className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-teal-100 bg-[#f0f7f4] p-4 sm:p-5">
         <div className="min-w-0">
           <h3 className="text-lg font-semibold">
@@ -1239,41 +767,6 @@ function VisitPage({
         )}
       </header>
       {visit.exam && <ReadVisit visit={visit} />}
-      {doctor &&
-        visit.prescription &&
-        visit.prescription.status !== 'CANCELLED' &&
-        !visit.prescription.replacedBy && (
-          <div className="space-y-3">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() =>
-                setReplacementFor((current) =>
-                  current === visit.prescription!.id
-                    ? null
-                    : visit.prescription!.id,
-                )
-              }
-            >
-              {replacementFor === visit.prescription.id
-                ? 'Đóng phần kê đơn thay thế'
-                : 'Kê đơn thay thế'}
-            </Button>
-            {replacementFor === visit.prescription.id && (
-              <PrescriptionForm
-                key={`replace-${visit.prescription.id}`}
-                visit={visit}
-                isReplacement
-                onPendingChange={setPending}
-                onConfirmed={() => {
-                  setReplacementFor(null);
-                  query.reload();
-                  onConfirmed?.();
-                }}
-              />
-            )}
-          </div>
-        )}
       {visit.prescriptionHistory?.map((previous) => (
         <details
           key={previous.id}
@@ -1288,19 +781,21 @@ function VisitPage({
           </div>
         </details>
       ))}
-      {doctor && (!visit.isFinalized || !visit.prescription) && (
-        <PrescriptionForm
-          key={`${visit.id}-${visit.patient.id}-${visit.isFinalized ? 'prescribe' : 'record'}`}
-          visit={visit}
-          onPendingChange={setPending}
-          onConfirmed={() => {
-            query.reload();
-            onConfirmed?.();
-          }}
-        />
-      )}
     </article>
   );
+}
+
+function mergeSnapshotPatient<T extends Record<string, any>>(
+  current: T,
+  snapshot: Record<string, any>,
+): T {
+  const merged: Record<string, any> = { ...current };
+  for (const [key, value] of Object.entries(snapshot)) {
+    if (value !== null && value !== undefined) {
+      merged[key] = value;
+    }
+  }
+  return merged as T;
 }
 
 function ReadVisit({ visit: currentVisit }: { visit: BookVisitDetail }) {
@@ -1310,12 +805,12 @@ function ReadVisit({ visit: currentVisit }: { visit: BookVisitDetail }) {
   const snapshot = currentVisit.prescription?.recordSnapshot;
   const visit = snapshot
     ? {
-        ...currentVisit,
-        patient: { ...currentVisit.patient, ...snapshot.patient },
-        doctorName: snapshot.doctorName,
-        facility: snapshot.facility,
-        exam: snapshot.exam,
-      }
+      ...currentVisit,
+      patient: mergeSnapshotPatient(currentVisit.patient, snapshot.patient),
+      doctorName: snapshot.doctorName,
+      facility: snapshot.facility,
+      exam: snapshot.exam,
+    }
     : currentVisit;
   const exam = visit.exam;
   if (!exam) return null;
@@ -1324,53 +819,53 @@ function ReadVisit({ visit: currentVisit }: { visit: BookVisitDetail }) {
 
   const nationalSyncData = prescription
     ? buildNationalPrescriptionPayload({
-        prescriptionSeed: prescription.id || prescription.prescriptionCode,
-        prescriptionStatus: prescription.status,
-        prescribedAt: prescription.prescribedDate,
-        validUntil: prescription.validUntil ?? undefined,
-        encounterType:
-          visit.encounterType === 'TELEHEALTH' ? 'TELEHEALTH' : 'HOME_VISIT',
-        patientName: visit.patient.fullName,
-        patientDob: visit.patient.dateOfBirth,
-        patientGender: visit.patient.gender,
-        weightKg: ctx?.weightKg,
-        ageMonths: ctx?.ageMonths,
-        citizenId: ctx?.citizenId,
-        identityDocument: ctx?.identityDocument,
-        insuranceNumber: ctx?.insuranceNumber,
-        ethnicity: ctx?.ethnicity,
-        patientAddress: ctx?.address,
-        patientPhone: ctx?.phone,
-        caregiverName: ctx?.caregiverName,
-        conclusion: ctx?.conclusion,
-        precautions: ctx?.precautions,
-        treatmentMode: ctx?.treatmentMode,
-        followUpDays: ctx?.followUpDays,
-        doctorName: visit.doctorName,
-        facilityName: visit.facility?.facilityName,
-        facilityAddress: visit.facility?.address ?? undefined,
-        icd10Code: exam.icd10Code,
-        diagnosis: exam.icd10Diagnosis,
-        treatmentPlan: exam.treatmentPlan,
-        instructions: prescription.instructions ?? undefined,
-        drugs: (prescription.details || []).map((d) => ({
-          medicationCode: d.medicationCode ?? undefined,
-          activeIngredient: d.activeIngredient ?? undefined,
-          medicationName: d.medicationName,
-          strength: d.strength ?? undefined,
-          administrationRoute: d.administrationRoute ?? undefined,
-          dosage: d.dosage ?? undefined,
-          frequency: d.frequency ?? undefined,
-          quantity: d.quantity,
-          unit: d.unit,
-          durationDays: d.durationDays,
-        })),
-      }).syncResult
+      prescriptionSeed: prescription.id || prescription.prescriptionCode,
+      prescriptionStatus: prescription.status,
+      prescribedAt: prescription.prescribedDate,
+      validUntil: prescription.validUntil ?? undefined,
+      encounterType:
+        visit.encounterType === 'TELEHEALTH' ? 'TELEHEALTH' : 'HOME_VISIT',
+      patientName: visit.patient.fullName,
+      patientDob: visit.patient.dateOfBirth ?? undefined,
+      patientGender: visit.patient.gender ?? undefined,
+      weightKg: ctx?.weightKg,
+      ageMonths: ctx?.ageMonths,
+      citizenId: ctx?.citizenId,
+      identityDocument: ctx?.identityDocument,
+      insuranceNumber: ctx?.insuranceNumber,
+      ethnicity: ctx?.ethnicity,
+      patientAddress: ctx?.address,
+      patientPhone: ctx?.phone,
+      caregiverName: ctx?.caregiverName,
+      conclusion: ctx?.conclusion,
+      precautions: ctx?.precautions,
+      treatmentMode: ctx?.treatmentMode,
+      followUpDays: ctx?.followUpDays,
+      doctorName: visit.doctorName,
+      facilityName: visit.facility?.facilityName,
+      facilityAddress: visit.facility?.address ?? undefined,
+      icd10Code: exam.icd10Code,
+      diagnosis: exam.icd10Diagnosis,
+      treatmentPlan: exam.treatmentPlan,
+      instructions: prescription.instructions ?? undefined,
+      drugs: (prescription.details || []).map((d) => ({
+        medicationCode: d.medicationCode ?? undefined,
+        activeIngredient: d.activeIngredient ?? undefined,
+        medicationName: d.medicationName,
+        strength: d.strength ?? undefined,
+        administrationRoute: d.administrationRoute ?? undefined,
+        dosage: d.dosage ?? undefined,
+        frequency: d.frequency ?? undefined,
+        quantity: d.quantity,
+        unit: d.unit,
+        durationDays: d.durationDays,
+      })),
+    }).syncResult
     : null;
 
   const genderLabel =
     ({ MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác' } as Record<string, string>)[
-      visit.patient.gender ?? ''
+    visit.patient.gender ?? ''
     ] || 'Chưa có thông tin';
 
   return (
@@ -1578,68 +1073,37 @@ function ReadVisit({ visit: currentVisit }: { visit: BookVisitDetail }) {
             )}
           </div>
 
-          {/* Bảng danh mục thuốc điện tử chuẩn đánh số STT */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full min-w-[540px] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700">
-                  <th className="px-3 py-2.5 w-10 text-center">STT</th>
-                  <th className="px-3 py-2.5">
-                    Tên thuốc · Hàm lượng · Hoạt chất
-                  </th>
-                  <th className="px-3 py-2.5">
-                    Cách dùng (Liều · Đường dùng · Tần suất)
-                  </th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap">
-                    Số lượng
-                  </th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap">
-                    Đã bán
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 bg-white">
-                {prescription.details.map((line, index) => (
-                  <tr key={line.id}>
-                    <td className="px-3 py-2.5 text-center font-semibold text-slate-600 tabular-nums align-top">
-                      {index + 1}
-                    </td>
-                    <td className="px-3 py-2.5 align-top">
-                      <p className="break-words font-semibold text-slate-900">
-                        {line.medicationName}
-                        {line.strength ? ` · ${line.strength}` : ''}
-                      </p>
-                      {(line.medicationCode || line.activeIngredient) && (
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {[line.medicationCode, line.activeIngredient]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-3 py-2.5 text-slate-700 align-top">
-                      <p className="break-words">
-                        {[
-                          line.dosage,
-                          line.administrationRoute,
-                          line.frequency,
-                          `${line.durationDays} ngày`,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </p>
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-semibold text-slate-900 whitespace-nowrap tabular-nums align-top">
-                      {String(line.quantity).padStart(2, '0')} {line.unit}
-                    </td>
-                    <td className="px-3 py-2.5 text-right text-xs text-slate-500 whitespace-nowrap align-top">
-                      Chưa có dữ liệu
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {/* Tờ Đơn thuốc chuẩn Bệnh viện Bạch Mai */}
+          <BachMaiPrescriptionSheet
+            facilityName={visit.facility?.facilityName}
+            facilityAddress={visit.facility?.address}
+            departmentLabel={
+              visit.encounterType === 'TELEHEALTH' ? 'Khám từ xa' : 'Khám tại nhà'
+            }
+            prescriptionCode={prescription.prescriptionCode}
+            patientCode={visit.patient.id.slice(0, 10).toUpperCase()}
+            orderCode={visit.id.slice(0, 12).toUpperCase()}
+            patientName={visit.patient.fullName}
+            dateOfBirth={visit.patient.dateOfBirth}
+            gender={visit.patient.gender}
+            diagnosis={
+              visit.exam?.icd10Code
+                ? `${visit.exam.icd10Code} — ${visit.exam.icd10Diagnosis}`
+                : undefined
+            }
+            weightKg={visit.vitals?.weightKg}
+            prescribedDate={prescription.prescribedDate || visit.scheduledDate}
+            doctorName={visit.doctorName}
+            instructions={prescription.instructions}
+            followUpDate={
+              visit.followUpDate ??
+              (visit.exam && 'followUpDate' in visit.exam
+                ? visit.exam.followUpDate
+                : null) ??
+              null
+            }
+            drugs={prescription.details}
+          />
 
           {prescription.instructions && (
             <p className="whitespace-pre-wrap break-words rounded-xl bg-teal-50/80 p-3 text-sm text-teal-950 border border-teal-100">

@@ -26,10 +26,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import {
   canFamilyConfirmAttendance,
+  canFamilyReviewEncounter,
   deriveDualLaneState,
   formatEncounterTime,
 } from '@/lib/encounter-dual-lane';
 import { FamilyVisitConfirmModal } from './family-visit-confirm-modal';
+import { TelehealthQuotaCallout } from './telehealth-quota-callout';
 
 interface Appointment {
   id: string;
@@ -235,7 +237,7 @@ export function FamilyAppointmentsView() {
   const [rawEncounters, setRawEncounters] = useState<EncounterItem[]>([]);
   const [confirmModal, setConfirmModal] = useState<{
     encounter: EncounterItem;
-    mode: 'ARRIVED' | 'NO_SHOW';
+    mode: 'ARRIVED' | 'NO_SHOW' | 'REVIEW';
   } | null>(null);
   const [pendingReschedules, setPendingReschedules] = useState<EncounterRescheduleRequestItem[]>(
     []
@@ -253,6 +255,7 @@ export function FamilyAppointmentsView() {
     quotaPeriod: string;
     packageName: string;
     endDate: string;
+    doctorName: string;
   }>({
     home: 0,
     totalHome: 0,
@@ -262,6 +265,7 @@ export function FamilyAppointmentsView() {
     quotaPeriod: 'PER_TERM',
     packageName: '',
     endDate: '',
+    doctorName: '',
   });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [familyMembers, setFamilyMembers] = useState<PatientDto[]>([]);
@@ -337,6 +341,8 @@ export function FamilyAppointmentsView() {
               quotaPeriod: detail?.servicePackage?.quotaPeriod ?? 'PER_TERM',
               packageName: detail?.servicePackage?.packageName ?? '',
               endDate: detail?.endDate ? detail.endDate.slice(0, 10) : '',
+              doctorName:
+                detail?.doctor?.doctorName || detail?.doctor?.user?.fullName || '',
             });
           } catch {
             // Keep default quotas if detail fetch fails
@@ -505,6 +511,9 @@ export function FamilyAppointmentsView() {
   const onTheWayEncounters = appointments.filter((a) => a.status === 'on_the_way');
   const upcomingCount = appointments.filter((a) => isActiveVisitStatus(a.status)).length;
   const completedCount = appointments.filter((a) => a.status === 'completed').length;
+  const hasActiveTelehealthEncounter = appointments.some(
+    (a) => a.type === 'telehealth' && isActiveVisitStatus(a.status),
+  );
 
   return (
     <div className="min-h-screen bg-[#f5f6f8] text-slate-900 font-sans antialiased">
@@ -596,9 +605,19 @@ export function FamilyAppointmentsView() {
           </div>
 
           <span className="text-[11px] text-slate-500">
-            Khám tại nhà: tự động theo gói · Tư vấn Video: đặt theo nhu cầu
+            Khám tại nhà: tự xếp định kỳ · Tư vấn Video: gia đình chủ động đặt với bác sĩ
           </span>
         </section>
+
+        {!hasActiveTelehealthEncounter && canBookTelehealth && (
+          <TelehealthQuotaCallout
+            videoPolicy={quotas.videoPolicy}
+            remainingTelehealth={quotas.telehealth}
+            totalTelehealth={quotas.totalTelehealth}
+            doctorName={quotas.doctorName}
+            canBook
+          />
+        )}
 
         {/* 3. PRIORITY ACTION BANNERS (1-Tap Arrival Confirmation + Tripartite Reschedule Decisions) */}
         {(arrivedEncounters.length > 0 ||
@@ -798,6 +817,24 @@ export function FamilyAppointmentsView() {
                       Xem kết quả &amp; Đơn thuốc
                     </Link>
                   )}
+                  {enc.doctorReview && lane.allowReview ? (
+                    <Badge
+                      variant="outline"
+                      className="border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold"
+                    >
+                      ✓ Đã đánh giá ({enc.doctorReview.ratingStars}★)
+                    </Badge>
+                  ) : canFamilyReviewEncounter(enc, lane) ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 border-amber-300 bg-amber-50/60 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                      onClick={() => setConfirmModal({ encounter: enc, mode: 'REVIEW' })}
+                    >
+                      Đánh giá bác sĩ
+                    </Button>
+                  ) : null}
                 </div>
               </Card>
             );

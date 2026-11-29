@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EncounterItem, encountersApi } from '@/lib/api/encounters.api';
+import { formatEncounterTime } from '@/lib/encounter-dual-lane';
 import { patientsApi } from '@/lib/api/patients.api';
 import {
   TelehealthChatPanel,
@@ -148,7 +149,13 @@ export function FamilyTelemedicineView() {
           <div>
             <h1 className="text-xl font-bold tracking-tight">Phòng Khám Telehealth</h1>
             <p className="text-xs text-muted-foreground">
-              Mã buổi khám: {encounter.id} • {encounter.scheduledDate} {encounter.scheduledTime}
+              Mã buổi khám: {encounter.id} •{' '}
+              {encounter.scheduledDate
+                ? new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
+                    new Date(encounter.scheduledDate),
+                  )
+                : '—'}{' '}
+              {formatEncounterTime(encounter.scheduledTime)}
             </p>
           </div>
           {primaryPatientId && (

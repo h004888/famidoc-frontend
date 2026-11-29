@@ -26,7 +26,11 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import type { EncounterItem, EncounterPatient } from '@/lib/api/encounters.api';
+import type {
+  EncounterItem,
+  EncounterPatient,
+  ParticipantAttendanceStatus,
+} from '@/lib/api/encounters.api';
 import { formatEncounterTime } from '@/lib/encounter-dual-lane';
 
 export interface HouseholdVisitOverviewProps {
@@ -39,7 +43,7 @@ export interface HouseholdVisitOverviewProps {
   onStartExam: (patientId: string) => void;
   onChangeAttendance: (
     patientId: string,
-    next: 'PLANNED' | 'ABSENT',
+    next: Exclude<ParticipantAttendanceStatus, 'EXAMINED'>,
     absenceReason?: string,
   ) => Promise<void>;
   onCompleteVisit: (lateCompletionReason?: string) => Promise<void>;
@@ -64,14 +68,15 @@ function formatChronicDiseases(chronic: EncounterPatient['chronicDiseases']): st
 }
 
 function attendanceLabel(
-  status: 'PLANNED' | 'EXAMINED' | 'ABSENT',
+  status: ParticipantAttendanceStatus,
   absenceReason?: string | null,
 ): string {
   if (status === 'ABSENT') {
     return absenceReason ? `Vắng — ${absenceReason}` : 'Vắng mặt';
   }
   if (status === 'EXAMINED') return 'Đã chốt hồ sơ';
-  return 'Chờ khám';
+  if (status === 'PRESENT') return 'Có mặt · Chờ khám';
+  return 'Chưa điểm danh';
 }
 
 export function HouseholdVisitOverview({
@@ -130,6 +135,14 @@ export function HouseholdVisitOverview({
     [memberRows],
   );
 
+  const presentUnfinalized = useMemo(
+    () =>
+      memberRows.filter(
+        (row) => row.attendanceStatus === 'PRESENT' && !row.isFinalized,
+      ),
+    [memberRows],
+  );
+
   const unfinalizedExamined = useMemo(() => {
     return memberRows.filter(
       (row) => row.attendanceStatus === 'EXAMINED' && !row.isFinalized,
@@ -144,7 +157,7 @@ export function HouseholdVisitOverview({
 
   const runAttendanceChange = async (
     patientId: string,
-    next: 'PLANNED' | 'ABSENT',
+    next: Exclude<ParticipantAttendanceStatus, 'EXAMINED'>,
     reason?: string,
   ) => {
     if (pendingAttendanceIds[patientId]) return;
@@ -189,7 +202,14 @@ export function HouseholdVisitOverview({
   const handleRequestComplete = () => {
     if (pendingAttendance.length > 0) {
       setValidationAlert(
-        `Còn ${pendingAttendance.length} thành viên chưa điểm danh (khám hoặc vắng).`,
+        `Còn ${pendingAttendance.length} thành viên chưa điểm danh (có mặt hoặc vắng).`,
+      );
+      return;
+    }
+    if (presentUnfinalized.length > 0) {
+      const names = presentUnfinalized.map((r) => r.member.fullName).join(', ');
+      setValidationAlert(
+        `Còn ${presentUnfinalized.length} thành viên có mặt chưa khám và chốt hồ sơ: ${names}.`,
       );
       return;
     }
@@ -317,6 +337,7 @@ export function HouseholdVisitOverview({
                   chronicDiseases,
                 }) => {
                   const isPending = Boolean(pendingAttendanceIds[member.id]);
+                  const attendanceDisabled = isPending || isLocked || Boolean(beforeStartMessage);
                   const rowError = attendanceErrors[member.id];
                   const examDisabled =
                     Boolean(beforeStartMessage) && !isFinalized && !isLocked;
@@ -356,35 +377,52 @@ export function HouseholdVisitOverview({
                               {attendanceLabel(attendanceStatus, memberAbsenceReason)}
                             </Badge>
                             {!isFinalized && !isLocked && attendanceStatus !== 'EXAMINED' && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                disabled={isPending}
-                                className="h-6 px-2 text-[11px]"
-                                onClick={() => {
-                                  if (attendanceStatus === 'ABSENT') {
-                                    void runAttendanceChange(member.id, 'PLANNED');
-                                  } else {
-                                    setAbsentPatientId(member.id);
-                                    setAbsenceReason('');
-                                    setAbsenceError(null);
-                                  }
-                                }}
-                              >
-                                {isPending && (
-                                  <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                              <>
+                                {attendanceStatus === 'PLANNED' && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={attendanceDisabled}
+                                    className="h-6 px-2 text-[11px] text-emerald-700 hover:text-emerald-800"
+                                    onClick={() => void runAttendanceChange(member.id, 'PRESENT')}
+                                  >
+                                    {isPending && (
+                                      <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                    )}
+                                    <UserCheck className="w-3 h-3 mr-1" /> Có mặt
+                                  </Button>
                                 )}
-                                {attendanceStatus === 'ABSENT' ? (
-                                  <>
-                                    <UserCheck className="w-3 h-3 mr-1" /> Hoàn tác vắng
-                                  </>
-                                ) : (
-                                  <>
-                                    <UserX className="w-3 h-3 mr-1" /> Đánh dấu vắng
-                                  </>
-                                )}
-                              </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={attendanceDisabled}
+                                  className="h-6 px-2 text-[11px]"
+                                  onClick={() => {
+                                    if (attendanceStatus === 'ABSENT') {
+                                      void runAttendanceChange(member.id, 'PRESENT');
+                                    } else {
+                                      setAbsentPatientId(member.id);
+                                      setAbsenceReason('');
+                                      setAbsenceError(null);
+                                    }
+                                  }}
+                                >
+                                  {isPending && (
+                                    <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                  )}
+                                  {attendanceStatus === 'ABSENT' ? (
+                                    <>
+                                      <UserCheck className="w-3 h-3 mr-1" /> Hoàn tác vắng
+                                    </>
+                                  ) : (
+                                    <>
+                                      <UserX className="w-3 h-3 mr-1" /> Đánh dấu vắng
+                                    </>
+                                  )}
+                                </Button>
+                              </>
                             )}
                           </div>
                           {rowError && (
@@ -446,6 +484,7 @@ export function HouseholdVisitOverview({
               chronicDiseases,
             }) => {
               const isPending = Boolean(pendingAttendanceIds[member.id]);
+              const attendanceDisabled = isPending || isLocked || Boolean(beforeStartMessage);
               const rowError = attendanceErrors[member.id];
               const examDisabled =
                 Boolean(beforeStartMessage) && !isFinalized && !isLocked;
@@ -479,26 +518,40 @@ export function HouseholdVisitOverview({
                   )}
                   <div className="flex items-center justify-between gap-2 pt-1">
                     {!isFinalized && !isLocked && attendanceStatus !== 'EXAMINED' && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isPending}
-                        className="h-8 text-xs"
-                        onClick={() => {
-                          if (attendanceStatus === 'ABSENT') {
-                            void runAttendanceChange(member.id, 'PLANNED');
-                          } else {
-                            setAbsentPatientId(member.id);
-                            setAbsenceReason('');
-                            setAbsenceError(null);
-                          }
-                        }}
-                      >
-                        {attendanceStatus === 'ABSENT'
-                          ? 'Hoàn tác vắng'
-                          : 'Đánh dấu vắng'}
-                      </Button>
+                      <div className="flex items-center gap-1.5">
+                        {attendanceStatus === 'PLANNED' && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={attendanceDisabled}
+                            className="h-8 text-xs border-emerald-200 text-emerald-700"
+                            onClick={() => void runAttendanceChange(member.id, 'PRESENT')}
+                          >
+                            Có mặt
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={attendanceDisabled}
+                          className="h-8 text-xs"
+                          onClick={() => {
+                            if (attendanceStatus === 'ABSENT') {
+                              void runAttendanceChange(member.id, 'PRESENT');
+                            } else {
+                              setAbsentPatientId(member.id);
+                              setAbsenceReason('');
+                              setAbsenceError(null);
+                            }
+                          }}
+                        >
+                          {attendanceStatus === 'ABSENT'
+                            ? 'Hoàn tác vắng'
+                            : 'Đánh dấu vắng'}
+                        </Button>
+                      </div>
                     )}
                     {attendanceStatus !== 'ABSENT' && (
                       <Button
@@ -524,15 +577,23 @@ export function HouseholdVisitOverview({
 
       {!isLocked && (
         <div className="flex flex-col items-end gap-2 pt-2">
-          {pendingAttendance.length > 0 && (
+          {pendingAttendance.length > 0 ? (
             <p className="text-xs font-medium text-amber-800">
               Còn {pendingAttendance.length} thành viên chưa điểm danh
             </p>
-          )}
+          ) : presentUnfinalized.length > 0 ? (
+            <p className="text-xs font-medium text-sky-800">
+              Còn {presentUnfinalized.length} thành viên có mặt — cần khám &amp; chốt hồ sơ
+            </p>
+          ) : null}
           <Button
             type="button"
             size="lg"
-            disabled={completing || pendingAttendance.length > 0}
+            disabled={
+              completing ||
+              pendingAttendance.length > 0 ||
+              presentUnfinalized.length > 0
+            }
             onClick={handleRequestComplete}
             className="rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
           >

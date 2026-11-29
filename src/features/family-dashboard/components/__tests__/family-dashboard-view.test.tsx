@@ -397,4 +397,24 @@ describe('FamilyDashboardView', () => {
       screen.queryByLabelText('Thông tin gói dịch vụ đang hiệu lực'),
     ).not.toBeInTheDocument();
   });
+
+  it('displays Chưa cập nhật instead of 45 tuổi when dateOfBirth is null', async () => {
+    mockGetFamilyMembers.mockResolvedValue([
+      {
+        id: 'p-null',
+        fullName: 'Nguyễn Chủ Hộ',
+        relationshipToHead: 'SELF',
+        gender: null,
+        dateOfBirth: null,
+      },
+    ]);
+
+    render(<FamilyDashboardView />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Nguyễn Chủ Hộ').length).toBeGreaterThan(0);
+    });
+    expect(screen.queryByText(/45\s*tuổi/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Chưa cập nhật/).length).toBeGreaterThan(0);
+  });
 });

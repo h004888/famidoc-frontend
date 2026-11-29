@@ -208,7 +208,67 @@ export interface ConfirmBulkImportDoctorsResponse {
   }>;
 }
 
+export type DoctorFamilyContractStatus =
+  | 'PENDING_APPROVAL'
+  | 'PENDING_PAYMENT'
+  | 'PAID_PENDING_APPROVAL'
+  | 'PENDING_ACTIVATION'
+  | 'APPROVAL_REJECTED'
+  | 'APPROVAL_EXPIRED'
+  | 'ACTIVE'
+  | 'EXPIRED'
+  | 'TERMINATED'
+  | 'CANCELLED';
+
+export interface DoctorFamilyItemDto {
+  id: string;
+  representativeName: string;
+  representativePhone: string;
+  homeAddress: string;
+  familyStatus: string;
+  memberCount: number;
+  contract: {
+    id: string;
+    contractNumber: string;
+    status: DoctorFamilyContractStatus;
+    packageName: string;
+    startDate: string;
+    endDate: string;
+  } | null;
+}
+
+export type DoctorFamilyMemberGender = 'MALE' | 'FEMALE' | 'OTHER';
+
+export interface DoctorFamilyMemberDto {
+  id: string;
+  fullName: string;
+  dateOfBirth: string | null;
+  gender: DoctorFamilyMemberGender | null;
+  relationshipToHead: string;
+  bloodType: string | null;
+  chronicDiseases: string | null;
+  status: 'ACTIVE' | 'INACTIVE';
+}
+
+export interface DoctorFamilyDetailDto
+  extends Omit<DoctorFamilyItemDto, 'memberCount'> {
+  emergencyPhone: string;
+  members: DoctorFamilyMemberDto[];
+}
+
 export const doctorsApi = {
+  getMyFamilies: async (): Promise<DoctorFamilyItemDto[]> =>
+    unwrapApiEnvelope<DoctorFamilyItemDto[]>(
+      await httpClient.get<unknown>('/api/v1/doctors/me/families'),
+    ),
+
+  getMyFamilyDetail: async (familyId: string): Promise<DoctorFamilyDetailDto> =>
+    unwrapApiEnvelope<DoctorFamilyDetailDto>(
+      await httpClient.get<unknown>(
+        `/api/v1/doctors/me/families/${encodeURIComponent(familyId)}`,
+      ),
+    ),
+
   getDoctorMe: async (): Promise<DoctorProfileDto> => {
     const res: any = await httpClient.get<any>('/api/v1/doctors/me');
     if (res && typeof res === 'object') {

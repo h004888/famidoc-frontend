@@ -1,0 +1,74 @@
+﻿import { describe, expect, it } from 'vitest';
+import {
+  getRequiredVitalKeys,
+  validateExamField,
+  validateExamForm,
+  VITAL_REQUIRED_MESSAGES,
+} from '../exam-validation';
+
+const validForm = {
+  reasonForVisit: 'Ho 3 ngày',
+  pulse: '80',
+  bloodPressure: '120/80',
+  temperature: '37.0',
+  examFindings: 'Phổi trong',
+  primaryDiagnosis: { code: 'J06.9', nameVi: 'Viêm họng cấp', longTermEligible: false },
+  treatmentPlan: 'Uống nhiều nước, theo dõi',
+  includePrescription: false,
+  drugs: [],
+};
+
+describe('validateExamField & validateExamForm', () => {
+  it('kiểm tra các trường bắt buộc và khoảng sinh hiệu', () => {
+    expect(validateExamField('reasonForVisit', '')).toBe('Vui lòng nhập lý do khám.');
+    expect(validateExamField('pulse', '')).toBe('Vui lòng nhập mạch.');
+    expect(validateExamField('pulse', '300')).toMatch(/Mạch phải trong khoảng/);
+    expect(validateExamField('bloodPressure', '120')).toBe('Huyết áp nhập dạng 120/80.');
+    expect(validateExamField('temperature', '45')).toBe('Nhiệt độ phải trong khoảng 34–43 °C.');
+    expect(validateExamField('examFindings', '')).toBe('Vui lòng nhập kết quả thăm khám.');
+    expect(validateExamField('primaryDiagnosis', null)).toBe(
+      'Vui lòng chọn bệnh chính từ danh mục ICD-10.',
+    );
+    expect(validateExamField('treatmentPlan', '')).toBe('Vui lòng nhập kế hoạch điều trị.');
+  });
+
+  it('kiểm tra dòng thuốc khi includePrescription=true', () => {
+    const errs = validateExamForm({
+      ...validForm,
+      includePrescription: true,
+      drugs: [
+        {
+          medicationName: '',
+          dosage: '1 viên',
+          frequency: '2 lần/ngày',
+          durationDays: '0',
+        },
+      ],
+    });
+    expect(errs['rx.0.name']).toBe('Vui lòng nhập tên thuốc.');
+    expect(errs['rx.0.durationDays']).toBe('Số ngày phải từ 1 đến 90.');
+  });
+
+  it('trả {} khi form hợp lệ', () => {
+    expect(validateExamForm(validForm)).toEqual({});
+  });
+});
+
+describe('getRequiredVitalKeys (Task 3)', () => {
+  it('người ≥ 6 tuổi hoặc chưa có ngày sinh: bắt buộc HA tâm thu, HA tâm trương, nhịp tim, nhiệt độ', () => {
+    const adult = ['systolicBp', 'diastolicBp', 'heartRate', 'temperature'];
+    expect(getRequiredVitalKeys(null)).toEqual(adult);
+    expect(getRequiredVitalKeys(72)).toEqual(adult);
+    expect(getRequiredVitalKeys(400)).toEqual(adult);
+  });
+
+  it('trẻ dưới 72 tháng: bắt buộc nhịp tim, nhiệt độ, cân nặng', () => {
+    expect(getRequiredVitalKeys(0)).toEqual(['heartRate', 'temperature', 'weightKg']);
+    expect(getRequiredVitalKeys(71)).toEqual(['heartRate', 'temperature', 'weightKg']);
+  });
+
+  it('thông báo thiếu sinh hiệu bằng tiếng Việt', () => {
+    expect(VITAL_REQUIRED_MESSAGES.systolicBp).toBe('Vui lòng nhập huyết áp tâm thu.');
+    expect(VITAL_REQUIRED_MESSAGES.weightKg).toBe('Vui lòng nhập cân nặng.');
+  });
+});

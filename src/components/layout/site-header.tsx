@@ -63,6 +63,7 @@ export function SiteHeader({ initialRole }: SiteHeaderProps = {}) {
     ? familyGateHomePath
     : getDefaultPathForRole(effectiveRole);
   const breadcrumbHomeHref = '/';
+  const isDoctorHome = isDoctorAccount && pathname === roleHomePath;
 
   const matchedItem =
     menuConfig.items.find((item) => item.href === pathname) ||
@@ -133,7 +134,30 @@ export function SiteHeader({ initialRole }: SiteHeaderProps = {}) {
             <Separator orientation="vertical" className="h-4" />
             <Breadcrumb suppressHydrationWarning>
               <BreadcrumbList className="text-xs" suppressHydrationWarning>
-                {!isFamilyAccount && !isDoctorAccount && (
+                {isDoctorAccount ? (
+                  /* Bác sĩ: "Bảng lâm sàng" (/doctor) chính là "Trang chủ" → Trang chủ › <trang hiện tại> */
+                  isDoctorHome ? (
+                    <BreadcrumbItem suppressHydrationWarning>
+                      <BreadcrumbPage className="font-semibold text-primary" suppressHydrationWarning>Trang chủ</BreadcrumbPage>
+                    </BreadcrumbItem>
+                  ) : (
+                    <>
+                      <BreadcrumbItem suppressHydrationWarning>
+                        <BreadcrumbLink asChild suppressHydrationWarning>
+                          <Link href={roleHomePath} className="font-medium text-slate-500 hover:text-primary" suppressHydrationWarning>
+                            Trang chủ
+                          </Link>
+                        </BreadcrumbLink>
+                      </BreadcrumbItem>
+                      <BreadcrumbSeparator />
+                      <BreadcrumbItem suppressHydrationWarning>
+                        <BreadcrumbPage className="font-semibold text-primary" suppressHydrationWarning>{currentLabel}</BreadcrumbPage>
+                      </BreadcrumbItem>
+                    </>
+                  )
+                ) : (
+                <>
+                {!isFamilyAccount && (
                   <>
                     <BreadcrumbItem suppressHydrationWarning>
                       <BreadcrumbLink asChild suppressHydrationWarning>
@@ -145,18 +169,14 @@ export function SiteHeader({ initialRole }: SiteHeaderProps = {}) {
                     <BreadcrumbSeparator />
                   </>
                 )}
-                {!isDoctorAccount && (
-                  <>
-                    <BreadcrumbItem suppressHydrationWarning>
-                      <BreadcrumbLink asChild suppressHydrationWarning>
-                        <Link href={roleHomePath} className="font-medium text-slate-500 hover:text-primary" suppressHydrationWarning>
-                          {menuConfig.roleLabel}
-                        </Link>
-                      </BreadcrumbLink>
-                    </BreadcrumbItem>
-                    <BreadcrumbSeparator />
-                  </>
-                )}
+                <BreadcrumbItem suppressHydrationWarning>
+                  <BreadcrumbLink asChild suppressHydrationWarning>
+                    <Link href={roleHomePath} className="font-medium text-slate-500 hover:text-primary" suppressHydrationWarning>
+                      {menuConfig.roleLabel}
+                    </Link>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
                 {memberId ? (
                   <>
                     <BreadcrumbItem suppressHydrationWarning>
@@ -181,6 +201,8 @@ export function SiteHeader({ initialRole }: SiteHeaderProps = {}) {
                   <BreadcrumbItem suppressHydrationWarning>
                     <BreadcrumbPage className="font-semibold text-primary" suppressHydrationWarning>{currentLabel}</BreadcrumbPage>
                   </BreadcrumbItem>
+                )}
+                </>
                 )}
               </BreadcrumbList>
             </Breadcrumb>

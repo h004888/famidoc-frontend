@@ -69,12 +69,17 @@ export interface CreateChronicConditionDto {
 
 export type UpdateChronicConditionDto = Partial<CreateChronicConditionDto>;
 
+export interface ProfileCompletenessDto {
+  isComplete: boolean;
+  missing: Array<'dateOfBirth' | 'gender'>;
+}
+
 export interface PatientDto {
   id: string;
   familyId: string;
   fullName: string;
-  dateOfBirth: string;
-  gender: PatientGender;
+  dateOfBirth: string | null;
+  gender: PatientGender | null;
   relationshipToHead: PatientRelationship | string;
   bloodType?: string | null;
   heightCm?: number | null;
@@ -84,14 +89,15 @@ export interface PatientDto {
   status?: PatientStatus;
   allergies?: PatientAllergyDto[];
   documents?: PatientDocumentDto[];
+  profileCompleteness?: ProfileCompletenessDto;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface CreatePatientDto {
   fullName: string;
-  dateOfBirth: string;
-  gender: PatientGender;
+  dateOfBirth?: string;
+  gender?: PatientGender;
   relationshipToRepresentative?: PatientRelationship | string;
   relationshipToHead?: PatientRelationship | string;
   bloodType?: string;

@@ -202,7 +202,7 @@ describe('HouseholdVisitOverview & VisitCompletionSummary', () => {
       />,
     );
 
-    expect(screen.getAllByText('Chờ khám').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Chưa điểm danh').length).toBeGreaterThanOrEqual(1);
 
     // (a)(b) bấm Đánh dấu vắng -> nhập lý do -> xác nhận -> pending disabled
     fireEvent.click(screen.getAllByRole('button', { name: /Đánh dấu vắng/i })[0]);
@@ -248,7 +248,52 @@ describe('HouseholdVisitOverview & VisitCompletionSummary', () => {
       />,
     );
     fireEvent.click(screen.getAllByRole('button', { name: /Hoàn tác vắng/i })[0]);
-    expect(onChangeAttendance).toHaveBeenLastCalledWith('pat-1', 'PLANNED');
+    expect(onChangeAttendance).toHaveBeenLastCalledWith('pat-1', 'PRESENT');
+  });
+
+  it('X-case 7: PRESENT hiển thị "Có mặt · Chờ khám" & KHÔNG báo "chưa điểm danh"; PLANNED hiển thị "Chưa điểm danh" + nút "Có mặt"', () => {
+    const onChangeAttendance = vi.fn().mockResolvedValue(undefined);
+    const { rerender } = render(
+      <HouseholdVisitOverview
+        encounter={makeEncounter({
+          participants: [{ id: 'part-1', patientId: 'pat-1', attendanceStatus: 'PRESENT' as any }],
+          clinicalEmrs: [],
+        })}
+        members={singleMember}
+        isOverdue={false}
+        onStartExam={vi.fn()}
+        onChangeAttendance={onChangeAttendance}
+        onCompleteVisit={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByText('Có mặt · Chờ khám').length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getByText(/Còn 1 thành viên có mặt — cần khám & chốt hồ sơ/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/chưa điểm danh/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /✓ Hoàn tất ca khám cho cả gia đình/i }),
+    ).toBeDisabled();
+
+    rerender(
+      <HouseholdVisitOverview
+        encounter={makeEncounter({
+          participants: [{ id: 'part-1', patientId: 'pat-1', attendanceStatus: 'PLANNED' }],
+          clinicalEmrs: [],
+        })}
+        members={singleMember}
+        isOverdue={false}
+        onStartExam={vi.fn()}
+        onChangeAttendance={onChangeAttendance}
+        onCompleteVisit={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByText('Chưa điểm danh').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Còn 1 thành viên chưa điểm danh/i)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: /^Có mặt$/i })[0]);
+    expect(onChangeAttendance).toHaveBeenCalledWith('pat-1', 'PRESENT');
   });
 
   it('Task 19 & 21: disable nút hoàn tất khi còn PLANNED, dialog chờ server, badge Quá hạn hồ sơ không có Mức 1', async () => {

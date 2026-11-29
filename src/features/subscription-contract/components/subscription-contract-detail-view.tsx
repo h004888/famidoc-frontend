@@ -17,6 +17,10 @@ import {
   openSignedPdf,
 } from '@/features/four-party-contract/lib/open-signed-pdf';
 import { ContractRenewalDialog } from './contract-renewal-dialog';
+import {
+  formatDoctorDisplayName,
+  TelehealthQuotaCallout,
+} from '@/features/appointments/components/telehealth-quota-callout';
 
 interface SubscriptionContractDetailViewProps {
   contractId: string;
@@ -247,7 +251,9 @@ export function SubscriptionContractDetailView({
               <strong className="font-bold text-primary tabular-nums">
                 {totalAmount.toLocaleString('vi-VN')} đ
               </strong>
-              {detail.doctor?.doctorName ? ` · BS. ${detail.doctor.doctorName}` : ''}
+              {detail.doctor?.doctorName
+                ? ` · ${formatDoctorDisplayName(detail.doctor.doctorName)}`
+                : ''}
               {detail.facility?.facilityName
                 ? ` · ${detail.facility.facilityName}`
                 : ''}
@@ -320,6 +326,14 @@ export function SubscriptionContractDetailView({
                   ? 'Kết nối trực tiếp bác sĩ gia đình không giới hạn trong kỳ'
                   : `Đã dùng: ${teleUsed} / ${teleTotal} lượt theo gói`}
               </p>
+              <TelehealthQuotaCallout
+                variant="inline"
+                videoPolicy={detail.servicePackage?.videoQuotaPolicy ?? (isUnlimitedTele ? 'UNLIMITED' : 'FIXED')}
+                remainingTelehealth={teleRemaining}
+                totalTelehealth={teleTotal}
+                doctorName={detail.doctor?.doctorName || detail.doctor?.user?.fullName}
+                canBook={detail.contractStatus === 'ACTIVE'}
+              />
             </div>
           </div>
         </section>

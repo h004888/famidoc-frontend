@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { deriveDualLaneState } from '@/lib/encounter-dual-lane';
+import {
+  canFamilyReviewEncounter,
+  deriveDualLaneState,
+  formatEncounterTime,
+} from '@/lib/encounter-dual-lane';
 import type { EncounterItem } from '@/lib/api/encounters.api';
 
 function makeEncounter(overrides: Partial<EncounterItem> = {}): EncounterItem {
@@ -83,5 +87,34 @@ describe('encounter-dual-lane (2-tier Home Visit & 2-session SLA)', () => {
     const state = deriveDualLaneState(enc, new Date('2026-11-25T11:35:00+07:00'));
 
     expect(state.remainingRecordHours).toBe(13);
+  });
+
+  it('canFamilyReviewEncounter chỉ trả true khi allowReview=true, có doctorId và chưa có doctorReview', () => {
+    const completedEnc = makeEncounter({
+      encounterStatus: 'COMPLETED',
+      familyConfirmedArrivalAt: '2026-11-25T02:05:00.000Z',
+      doctorCompletedAt: '2026-11-25T04:15:00.000Z',
+      doctorReview: null,
+    });
+    const completedLane = deriveDualLaneState(completedEnc, new Date('2026-11-25T11:35:00+07:00'));
+    expect(canFamilyReviewEncounter(completedEnc, completedLane)).toBe(true);
+
+    const reviewedEnc = makeEncounter({
+      ...completedEnc,
+      doctorReview: { id: 'rev-1', ratingStars: 5 },
+    });
+    expect(canFamilyReviewEncounter(reviewedEnc, completedLane)).toBe(false);
+
+    const noShowEnc = makeEncounter({ encounterStatus: 'NO_SHOW', doctorReview: null });
+    const noShowLane = deriveDualLaneState(noShowEnc, new Date('2026-11-25T11:35:00+07:00'));
+    expect(canFamilyReviewEncounter(noShowEnc, noShowLane)).toBe(false);
+  });
+
+  it('formatEncounterTime xử lý ISO 1970, HH:mm, HH:mm:ss và null/rỗng', () => {
+    expect(formatEncounterTime('1970-01-01T08:00:00.000Z')).toBe('08:00');
+    expect(formatEncounterTime('08:00')).toBe('08:00');
+    expect(formatEncounterTime('08:00:00')).toBe('08:00');
+    expect(formatEncounterTime(null)).toBe('—');
+    expect(formatEncounterTime('')).toBe('—');
   });
 });

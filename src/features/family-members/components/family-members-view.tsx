@@ -28,6 +28,7 @@ import {
   type PatientRelationship,
 } from '@/lib/api';
 import { FAMILY_GATE_REFRESH_EVENT } from '@/components/layout/family-subscription-gate';
+import { ProfileReminderBanner } from './profile-reminder-banner';
 
 export interface MemberProfile {
   id: string;
@@ -35,7 +36,11 @@ export interface MemberProfile {
   relationship: string;
   rawDateOfBirth: string;
   birthDate: string;
-  gender: 'Nam' | 'Nữ' | 'Khác';
+  gender: 'Nam' | 'Nữ' | 'Khác' | 'Chưa cập nhật';
+  profileCompleteness?: {
+    isComplete: boolean;
+    missing: Array<'dateOfBirth' | 'gender'>;
+  };
   avatar: string;
   bloodType: string;
   heightCm?: number | null;
@@ -295,10 +300,11 @@ function validateBirthDateInput(rawDate: string, required: boolean): string | nu
   return null;
 }
 
-function mapGenderLabelToCode(gender: MemberProfile['gender']): PatientGender {
+function mapGenderLabelToCode(gender: MemberProfile['gender']): PatientGender | undefined {
   if (gender === 'Nữ') return 'FEMALE';
   if (gender === 'Khác') return 'OTHER';
-  return 'MALE';
+  if (gender === 'Nam') return 'MALE';
+  return undefined;
 }
 
 export function getInitials(fullName: string): string {
@@ -354,7 +360,7 @@ export function mapRelationLabelToCode(label: string): PatientRelationship {
   return 'OTHER';
 }
 
-function formatBirthDisplay(rawIso?: string): { rawDate: string; display: string } {
+function formatBirthDisplay(rawIso?: string | null): { rawDate: string; display: string } {
   if (!rawIso) {
     return { rawDate: '', display: 'Chưa cập nhật' };
   }
@@ -429,7 +435,15 @@ export function mapPatientDtoToMemberProfile(
     relationship: RELATION_CODE_TO_LABEL[relKey] || p.relationshipToHead || 'Người thân',
     rawDateOfBirth: rawDate,
     birthDate: display,
-    gender: p.gender === 'FEMALE' ? 'Nữ' : p.gender === 'OTHER' ? 'Khác' : 'Nam',
+    gender:
+      p.gender === 'FEMALE'
+        ? 'Nữ'
+        : p.gender === 'OTHER'
+          ? 'Khác'
+          : p.gender === 'MALE'
+            ? 'Nam'
+            : 'Chưa cập nhật',
+    profileCompleteness: p.profileCompleteness,
     avatar: '',
     bloodType: p.bloodType?.trim() || 'Chưa rõ',
     heightCm: p.heightCm ?? null,
@@ -1066,6 +1080,16 @@ export function FamilyMembersView() {
         )}
 
         {/* 2. DANH SÁCH THÀNH VIÊN */}
+        {!isLoading && !loadError && (
+          <ProfileReminderBanner
+            familyId={gateStatus?.familyUnit?.id}
+            incompleteMembers={membersList.filter(
+              (m) => m.profileCompleteness?.isComplete === false,
+            )}
+            onCompleteNow={openEditModal}
+          />
+        )}
+
         <section aria-label="Danh sách thành viên gia đình" className="space-y-4">
           {isLoading ? (
             <div

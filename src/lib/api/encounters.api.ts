@@ -75,8 +75,8 @@ export interface EncounterRescheduleRequestItem {
 export interface EncounterPatient {
   id: string;
   fullName: string;
-  dateOfBirth?: string;
-  gender?: string;
+  dateOfBirth?: string | null;
+  gender?: string | null;
   phone?: string;
   address?: string;
   allergies?: (string | { allergen: string })[];
@@ -116,10 +116,12 @@ export interface EncounterContract {
 
 export type EncounterVisitScope = 'FAMILY' | 'INDIVIDUAL';
 
+export type ParticipantAttendanceStatus = 'PLANNED' | 'PRESENT' | 'EXAMINED' | 'ABSENT';
+
 export interface EncounterParticipant {
   id: string;
   patientId: string;
-  attendanceStatus?: 'PLANNED' | 'EXAMINED' | 'ABSENT';
+  attendanceStatus?: ParticipantAttendanceStatus;
   absenceReason?: string | null;
   patient?: EncounterPatient;
 }
@@ -189,6 +191,12 @@ export interface EncounterItem {
     durationSeconds: number;
     networkQualityScore?: string | null;
     isFallbackChat: boolean;
+  } | null;
+  doctorReview?: {
+    id: string;
+    ratingStars: number;
+    reviewComment?: string | null;
+    createdAt?: string;
   } | null;
   contract?: EncounterContract;
   doctor?: {
@@ -397,7 +405,7 @@ export const encountersApi = {
   updateParticipantAttendance: async (
     id: string,
     patientId: string,
-    attendanceStatus: 'PLANNED' | 'ABSENT',
+    attendanceStatus: Exclude<ParticipantAttendanceStatus, 'EXAMINED'>,
     absenceReason?: string,
   ): Promise<{
     encounterId: string;

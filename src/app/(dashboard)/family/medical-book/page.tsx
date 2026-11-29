@@ -13,7 +13,6 @@ async function MedicalBookContent({ searchParams }: PageProps) {
   return (
     <MedicalBookView
       key={initialPatientId}
-      doctor={false}
       initialPatientId={initialPatientId}
     />
   );

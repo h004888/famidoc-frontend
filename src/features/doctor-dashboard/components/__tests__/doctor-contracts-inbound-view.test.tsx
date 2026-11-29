@@ -136,4 +136,92 @@ describe('Màn hình Bác sĩ: DoctorContractsInboundView (/doctor/contracts)', 
     expect(screen.getByRole('region', { name: 'Thống kê hợp đồng phụ trách' })).toBeInTheDocument();
     expect(screen.getByRole('table')).toBeInTheDocument();
   });
+
+  it('shows "Chờ các bên còn lại ký (2/4)" instead of "Đang phụ trách" when doctor signed (2/4) on PENDING_APPROVAL', () => {
+    const twoOfFourContract: FourPartyContract = {
+      ...MOCK_DOCTOR_CONTRACTS[1],
+      id: 'ct-doc-2of4',
+      contractNumber: 'HĐ-4B-2026-0204',
+      status: 'FAMILY_SIGNED',
+      rawContractStatus: 'PENDING_APPROVAL',
+      signatures: {
+        family: MOCK_DOCTOR_CONTRACTS[1].signatures.family,
+        doctor: MOCK_DOCTOR_CONTRACTS[1].signatures.doctor,
+      },
+    };
+
+    render(<DoctorContractsInboundView initialContracts={[twoOfFourContract]} />);
+
+    expect(screen.getByText('Chờ các bên còn lại ký (2/4)')).toBeInTheDocument();
+    expect(screen.queryByText('Đang phụ trách')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Xem hồ sơ/i })).toHaveAttribute(
+      'href',
+      '/doctor/contracts/ct-doc-2of4'
+    );
+  });
+
+  it('shows "Chờ các bên còn lại ký (3/4)" when 3 parties have signed on PENDING_APPROVAL', () => {
+    const threeOfFourContract: FourPartyContract = {
+      ...MOCK_DOCTOR_CONTRACTS[1],
+      id: 'ct-doc-3of4',
+      contractNumber: 'HĐ-4B-2026-0304',
+      status: 'FAMILY_SIGNED',
+      rawContractStatus: 'PENDING_APPROVAL',
+      signatures: {
+        family: MOCK_DOCTOR_CONTRACTS[1].signatures.family,
+        doctor: MOCK_DOCTOR_CONTRACTS[1].signatures.doctor,
+        facility: MOCK_DOCTOR_CONTRACTS[1].signatures.facility,
+      },
+    };
+
+    render(<DoctorContractsInboundView initialContracts={[threeOfFourContract]} />);
+
+    expect(screen.getByText('Chờ các bên còn lại ký (3/4)')).toBeInTheDocument();
+    expect(screen.queryByText('Đang phụ trách')).not.toBeInTheDocument();
+  });
+
+  it('shows "Đã thanh toán – chờ hiệu lực" when rawContractStatus is PENDING_ACTIVATION', () => {
+    const pendingActivationContract: FourPartyContract = {
+      ...MOCK_DOCTOR_CONTRACTS[1],
+      id: 'ct-doc-pending-act',
+      contractNumber: 'HĐ-4B-2026-0401',
+      status: 'ACTIVE',
+      rawContractStatus: 'PENDING_ACTIVATION',
+    };
+
+    render(<DoctorContractsInboundView initialContracts={[pendingActivationContract]} />);
+
+    expect(screen.getByText('Đã thanh toán – chờ hiệu lực')).toBeInTheDocument();
+    expect(screen.queryByText('Đang phụ trách')).not.toBeInTheDocument();
+  });
+
+  it('shows "Chờ gia đình ký" for DRAFT without family signature and does not count it in "Chờ bác sĩ ký" KPI', () => {
+    const draftContract: FourPartyContract = {
+      ...MOCK_DOCTOR_CONTRACTS[0],
+      id: 'ct-doc-draft',
+      contractNumber: 'HĐ-4B-2026-0500',
+      status: 'DRAFT',
+      rawContractStatus: 'DRAFT',
+      signatures: {},
+    };
+
+    render(<DoctorContractsInboundView initialContracts={[draftContract]} />);
+
+    expect(screen.getByText('Chờ gia đình ký')).toBeInTheDocument();
+    const pendingKpiBtn = screen.getByRole('button', { name: /Chờ bác sĩ ký/i });
+    expect(pendingKpiBtn).toHaveTextContent('0');
+  });
+
+  it('still shows "Đang phụ trách" for truly ACTIVE contracts with 4 signatures', () => {
+    const activeContract: FourPartyContract = {
+      ...MOCK_DOCTOR_CONTRACTS[1],
+      id: 'ct-doc-active',
+      status: 'ACTIVE',
+      rawContractStatus: 'ACTIVE',
+    };
+
+    render(<DoctorContractsInboundView initialContracts={[activeContract]} />);
+
+    expect(screen.getByText('Đang phụ trách')).toBeInTheDocument();
+  });
 });

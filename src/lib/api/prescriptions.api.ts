@@ -6,6 +6,13 @@ import type { PrescriptionSnapshot } from '../prescription-rules';
 
 type PrescriptionReference = { id: string; prescriptionCode: string };
 
+export type PrescriptionChangeType = 'NEW' | 'KEEP' | 'DOSE_CHANGED';
+
+export interface DiscontinuedMedication {
+  medicationName: string;
+  reason: string;
+}
+
 export interface PrescriptionLine {
   medicationType?: 'SINGLE_INGREDIENT' | 'COMBINATION' | 'BIOLOGICAL';
   medicationCode?: string | null;
@@ -18,6 +25,7 @@ export interface PrescriptionLine {
   quantity: number;
   unit: string;
   durationDays: number;
+  changeType?: PrescriptionChangeType;
 }
 
 export interface PrescriptionContext {
@@ -43,6 +51,16 @@ export interface PrescriptionExam {
   icd10Code: string;
   icd10Diagnosis: string;
   treatmentPlan: string;
+  anamnesis?: string;
+  informantName?: string;
+  informantRelation?: string;
+  personalHistory?: string;
+  familyHistory?: string;
+  medicationAdherence?: string;
+  generalExam?: string;
+  selfCareNotes?: string;
+  progression?: 'STABLE' | 'IMPROVED' | 'WORSENED';
+  followUpDate?: string;
 }
 
 export interface PrescriptionVisit {
@@ -75,6 +93,7 @@ export interface FamilyPrescription extends PrescriptionReference {
 export interface FamilyPrescriptionDetail extends FamilyPrescription {
   clinicalContext?: PrescriptionContext | null;
   instructions: string | null;
+  discontinuedMedications?: DiscontinuedMedication[] | null;
   details: (Omit<PrescriptionLine, 'strength' | 'administrationRoute'> & {
     id: string;
     strength: string | null;

@@ -7,6 +7,7 @@ import { encountersApi } from '@/lib/api/encounters.api';
 import { contractsApi } from '@/lib/api/contracts.api';
 import { patientsApi } from '@/lib/api/patients.api';
 import { prescriptionsApi } from '@/lib/api/prescriptions.api';
+import { reviewsApi } from '@/lib/api/reviews.api';
 
 vi.mock('@/lib/api/encounters.api', () => ({
   encountersApi: {
@@ -27,6 +28,7 @@ vi.mock('@/lib/api/contracts.api', () => ({
   contractsApi: {
     getMedicalContracts: vi.fn(),
     getFamilyGateStatus: vi.fn(),
+    getMedicalContractDetail: vi.fn(),
   },
 }));
 
@@ -155,6 +157,158 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     await user.click(screen.getByRole('tab', { name: /Đã hoàn tất/i }));
     expect(screen.getByRole('link', { name: /Xem kết quả & Đơn thuốc/i })).toBeInTheDocument();
     expect(screen.getAllByText(/Đang kiểm tra sự cố/i).length).toBeGreaterThan(0);
+  });
+
+  it('X-case 6B: shows "Đánh giá bác sĩ" on unreviewed COMPLETED card, "✓ Đã đánh giá (5★)" on reviewed card, and hides on NO_SHOW', async () => {
+    const user = userEvent.setup();
+    vi.mocked(reviewsApi.submitDoctorReview).mockResolvedValue({ id: 'rev-new', success: true });
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValue({
+      data: [
+        {
+          id: 'enc-done',
+          contractId: 'c-1',
+          doctorId: 'd-1',
+          scheduledDate: '2026-11-20',
+          scheduledTime: '09:00',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'COMPLETED',
+          familyConfirmedArrivalAt: '2026-11-20T09:15:00+07:00',
+          doctorCompletedAt: '2026-11-20T10:00:00+07:00',
+          clinicalEmrs: [{ id: 'emr-1', patientId: 'p-1', isFinalized: true }],
+          doctorReview: null,
+          doctor: { id: 'd-1', doctorName: 'BS. Trần Minh Tâm' },
+        },
+        {
+          id: 'enc-reviewed',
+          contractId: 'c-1',
+          doctorId: 'd-1',
+          scheduledDate: '2026-11-18',
+          scheduledTime: '09:00',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'COMPLETED',
+          familyConfirmedArrivalAt: '2026-11-18T09:15:00+07:00',
+          doctorCompletedAt: '2026-11-18T10:00:00+07:00',
+          clinicalEmrs: [{ id: 'emr-2', patientId: 'p-1', isFinalized: true }],
+          doctorReview: { id: 'rev-1', ratingStars: 5 },
+          doctor: { id: 'd-1', doctorName: 'BS. Trần Minh Tâm' },
+        },
+        {
+          id: 'enc-noshow',
+          contractId: 'c-1',
+          doctorId: 'd-1',
+          scheduledDate: '2026-11-10',
+          scheduledTime: '14:00',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'NO_SHOW',
+          familyConfirmedArrivalAt: null,
+          clinicalEmrs: [],
+          doctorReview: null,
+          doctor: { id: 'd-1', doctorName: 'BS. Trần Minh Tâm' },
+        },
+      ] as any,
+      pagination: { page: 1, pageSize: 20, totalItems: 3, totalPages: 1 },
+    });
+
+    render(<FamilyAppointmentsView />);
+
+    await user.click(await screen.findByRole('tab', { name: /Đã hoàn tất/i }));
+
+    // Chỉ 1 nút "Đánh giá bác sĩ" (cho enc-done), enc-reviewed hiện badge, enc-noshow không có
+    const reviewBtns = screen.getAllByRole('button', { name: /Đánh giá bác sĩ/i });
+    expect(reviewBtns).toHaveLength(1);
+    expect(screen.getByText(/✓ Đã đánh giá \(5★\)/i)).toBeInTheDocument();
+
+    await user.click(reviewBtns[0]);
+    expect(screen.getByText(/Đánh giá bác sĩ sau buổi khám/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '5 sao' }));
+    await user.click(screen.getByRole('button', { name: /Gửi đánh giá/i }));
+
+    await waitFor(() => {
+      expect(encountersApi.confirmArrival).not.toHaveBeenCalled();
+      expect(reviewsApi.submitDoctorReview).toHaveBeenCalledWith({
+        encounterId: 'enc-done',
+        ratingStars: 5,
+      });
+      expect(encountersApi.getFamilyTimetable).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('X-case 8: shows TelehealthQuotaCallout when 0 active TELEHEALTH encounters exist, and hides when an active TELEHEALTH exists', async () => {
+    vi.mocked(contractsApi.getFamilyGateStatus).mockResolvedValue({
+      hasActiveContract: true,
+      activeContract: { id: 'c-1' },
+    } as any);
+    vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValue({
+      id: 'c-1',
+      contractStatus: 'ACTIVE',
+      remainingHomeVisits: 2,
+      remainingTelehealth: 1,
+      doctor: { id: 'd-1', doctorName: 'BS. CKI Lê Quang Minh' },
+      servicePackage: {
+        periodicVisitsQuota: 2,
+        telehealthQuota: 1,
+        videoQuotaPolicy: 'FIXED',
+        quotaPeriod: 'PER_TERM',
+        packageName: 'Gói Trải nghiệm',
+      },
+    } as any);
+
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-home-only',
+          contractId: 'c-1',
+          doctorId: 'd-1',
+          scheduledDate: '2026-12-05',
+          scheduledTime: '09:00',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'CONFIRMED',
+          clinicalEmrs: [],
+          doctor: { id: 'd-1', doctorName: 'BS. CKI Lê Quang Minh' },
+        },
+      ],
+      pagination: { page: 1, pageSize: 20, totalItems: 1, totalPages: 1 },
+    });
+
+    const firstRender = render(<FamilyAppointmentsView />);
+
+    const callout = await screen.findByTestId('telehealth-quota-callout');
+    expect(callout).toHaveTextContent('1/1 lượt còn lại');
+    expect(callout).toHaveTextContent(/Không tự xếp lịch sẵn/i);
+    expect(
+      screen.getByRole('link', { name: /Đặt lịch Tư vấn Video/i }),
+    ).toHaveAttribute('href', '/family/appointments/book-video');
+
+    firstRender.unmount();
+
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-tele-active',
+          contractId: 'c-1',
+          doctorId: 'd-1',
+          scheduledDate: '2026-12-06',
+          scheduledTime: '14:00',
+          encounterType: 'TELEHEALTH',
+          category: 'AD_HOC_ON_DEMAND',
+          encounterStatus: 'CONFIRMED',
+          clinicalEmrs: [],
+          doctor: { id: 'd-1', doctorName: 'BS. CKI Lê Quang Minh' },
+        },
+      ],
+      pagination: { page: 1, pageSize: 20, totalItems: 1, totalPages: 1 },
+    });
+
+    render(<FamilyAppointmentsView />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/1\/1 lượt còn lại/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('telehealth-quota-callout')).not.toBeInTheDocument();
   });
 
   it('F4: renders 3 clear sections and replacement warning when prescription is replaced', async () => {

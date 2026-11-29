@@ -154,7 +154,14 @@ export function FamilyFeedbackView() {
             hospital:
               e.doctor?.facility?.facilityName || 'Cơ sở y tế đối tác',
             memberTreated: e.patient?.fullName || 'Thành viên gia đình',
-            status: 'pending',
+            status: e.doctorReview ? 'reviewed' : 'pending',
+            ...(e.doctorReview
+              ? {
+                  overallRating: e.doctorReview.ratingStars,
+                  reviewComment: e.doctorReview.reviewComment ?? '',
+                  reviewedAt: e.doctorReview.createdAt,
+                }
+              : {}),
           })),
         );
       })

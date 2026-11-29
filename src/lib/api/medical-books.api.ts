@@ -1,6 +1,7 @@
 import { unwrapApiEnvelope } from './envelope';
 import { httpClient } from './http-client';
-import type { PatientDocumentType } from './patients.api';
+import type { ParticipantAttendanceStatus } from './encounters.api';
+import type { PatientDocumentType, PatientGender } from './patients.api';
 import type {
   FamilyPrescriptionDetail,
   PrescriptionExam,
@@ -12,7 +13,7 @@ import type {
 export interface BookMember {
   id: string;
   fullName: string;
-  dateOfBirth: string;
+  dateOfBirth: string | null;
   relationshipToHead: string;
 }
 
@@ -40,6 +41,75 @@ export interface VisitVitals {
   spo2?: number;
   respiratoryRate?: number;
   weightKg?: number;
+  heightCm?: number;
+}
+
+export interface VisitDiagnosis {
+  id?: string;
+  icd10Code: string;
+  nameSnapshot?: string;
+  isPrimary: boolean;
+  longTermEligible?: boolean;
+}
+
+export type HomeMedicationSource =
+  | 'FAMIDOC_PRESCRIPTION'
+  | 'OTHER_FACILITY'
+  | 'SELF_PURCHASED'
+  | 'SUPPLEMENT';
+
+export type HomeMedicationAssessment = 'CONTINUE' | 'ADJUST' | 'STOP' | 'CHECK';
+
+export interface HomeMedication {
+  id?: string;
+  lineNumber?: number;
+  medicationName: string;
+  source: HomeMedicationSource;
+  assessment: HomeMedicationAssessment;
+  notes?: string | null;
+}
+
+export interface HomeEnvironmentParticipant {
+  patientId: string;
+  attendanceStatus: ParticipantAttendanceStatus;
+  absenceReason?: string | null;
+}
+
+export interface HomeEnvironment {
+  id?: string;
+  encounterId?: string;
+  visitAddress?: string | null;
+  primaryInformantName?: string | null;
+  housingNotes?: string | null;
+  fallRisk?: boolean | null;
+  waterSource?: string | null;
+  smokingInHouse?: boolean | null;
+  pets?: string | null;
+  notes?: string | null;
+  participants?: HomeEnvironmentParticipant[];
+}
+
+export interface HomeEnvironmentEnvelope {
+  encounterId?: string;
+  homeEnvironment: HomeEnvironment | null;
+  participants?: HomeEnvironmentParticipant[];
+}
+
+export interface SaveHomeEnvironmentBody {
+  visitAddress?: string;
+  primaryInformantName?: string;
+  housingNotes?: string;
+  fallRisk?: boolean;
+  waterSource?: string;
+  smokingInHouse?: boolean;
+  pets?: string;
+  notes?: string;
+  participants: Array<{
+    patientId: string;
+    attendanceStatus: Exclude<ParticipantAttendanceStatus, 'EXAMINED'>;
+    absenceReason?: string;
+  }>;
+  copyFromPreviousVisit?: boolean;
 }
 
 export interface BookVisitDetail extends Omit<BookVisit, 'diagnosis'> {
@@ -48,6 +118,11 @@ export interface BookVisitDetail extends Omit<BookVisit, 'diagnosis'> {
   patient: BookMember & { familyId: string; gender?: string };
   facility?: { facilityName: string; address: string | null; phone?: string };
   exam: PrescriptionExam | null;
+  diagnoses?: VisitDiagnosis[];
+  homeMedications?: HomeMedication[];
+  homeEnvironment?: HomeEnvironment | null;
+  followUpDate?: string | null;
+  progression?: 'STABLE' | 'IMPROVED' | 'WORSENED' | null;
   vitals?: (VisitVitals & { recordedAt: string; source: 'DRAFT' | 'PREVIOUS' }) | null;
   finalizedAt: string | null;
   recipient: { id: string; name: string } | null;
@@ -65,8 +140,14 @@ export interface BookVisitDetail extends Omit<BookVisit, 'diagnosis'> {
     | 'replaces'
     | 'replacedBy'
     | 'replacementReason'
+    | 'discontinuedMedications'
   > | null;
   prescriptionHistory?: NonNullable<BookVisitDetail['prescription']>[];
+  /** Đơn ISSUED gần nhất của người bệnh ở lần khám trước, chưa bị đơn nào thay. */
+  activePrescription?: Pick<
+    FamilyPrescriptionDetail,
+    'id' | 'prescriptionCode' | 'status' | 'prescribedDate' | 'validUntil' | 'details'
+  > | null;
 }
 
 export interface BookDocument {
@@ -101,10 +182,15 @@ export interface TimelinePage {
   nextCursor: string | null;
 }
 
+export interface VisitExamInput extends PrescriptionExam {
+  diagnoses?: Array<{ icd10Code: string; isPrimary: boolean }>;
+  homeMedications?: HomeMedication[];
+}
+
 export interface ConfirmBookVisit {
   patientId: string;
   confirmed: true;
-  exam?: PrescriptionExam;
+  exam?: VisitExamInput;
   vitals?: VisitVitals;
   prescription?: {
     clinicalContext?: PrescriptionContext;
@@ -112,6 +198,8 @@ export interface ConfirmBookVisit {
     instructions: string;
     recipientUserId: string;
     recipientAuthorized: true;
+    replacesPrescriptionId?: string;
+    discontinuedMedications?: Array<{ medicationName: string; reason: string }>;
   };
 }
 
@@ -127,6 +215,25 @@ const patientPath = (familyId: string, patientId: string) =>
   `${path}/families/${encodeURIComponent(familyId)}/patients/${encodeURIComponent(patientId)}`;
 
 export const medicalBooksApi = {
+  async updateVisitPatientProfile(
+    id: string,
+    body: { patientId: string; dateOfBirth?: string; gender?: PatientGender },
+  ) {
+    return unwrapApiEnvelope<{
+      id: string;
+      dateOfBirth: string | null;
+      gender: PatientGender | null;
+      profileCompleteness: {
+        isComplete: boolean;
+        missing: Array<'dateOfBirth' | 'gender'>;
+      };
+    }>(
+      await httpClient.patch(
+        `${path}/visits/${encodeURIComponent(id)}/patient-profile`,
+        body,
+      ),
+    );
+  },
   async familyPrescriptionVisits(
     familyId: string,
     date: string,
@@ -245,7 +352,11 @@ export const medicalBooksApi = {
   },
   async saveDraft(
     id: string,
-    body: { patientId: string; exam?: Partial<PrescriptionExam>; vitals?: VisitVitals },
+    body: {
+      patientId: string;
+      exam?: Partial<VisitExamInput>;
+      vitals?: VisitVitals;
+    },
   ) {
     return unwrapApiEnvelope<{
       encounterId: string;
@@ -267,4 +378,60 @@ export const medicalBooksApi = {
       ),
     );
   },
+  async homeEnvironment(encounterId: string, signal?: AbortSignal) {
+    const raw = unwrapApiEnvelope<HomeEnvironment | HomeEnvironmentEnvelope | null>(
+      await httpClient.get(
+        `${path}/visits/${encodeURIComponent(encounterId)}/home-environment`,
+        undefined,
+        { signal, cache: 'no-store' },
+      ),
+    );
+    return normalizeHomeEnvironmentResponse(raw);
+  },
+  async previousHomeEnvironment(encounterId: string, signal?: AbortSignal) {
+    return unwrapApiEnvelope<{
+      sourceEncounterId: string;
+      sourceDate: string;
+      housingNotes?: string | null;
+      waterSource?: string | null;
+      pets?: string | null;
+      fallRisk?: boolean | null;
+      smokingInHouse?: boolean | null;
+      notes?: string | null;
+    } | null>(
+      await httpClient.get(
+        `${path}/visits/${encodeURIComponent(encounterId)}/home-environment/previous`,
+        undefined,
+        { signal, cache: 'no-store' },
+      ),
+    );
+  },
+  async saveHomeEnvironment(encounterId: string, body: SaveHomeEnvironmentBody) {
+    const raw = unwrapApiEnvelope<HomeEnvironment | HomeEnvironmentEnvelope>(
+      await httpClient.put(
+        `${path}/visits/${encodeURIComponent(encounterId)}/home-environment`,
+        body,
+      ),
+    );
+    return normalizeHomeEnvironmentResponse(raw) ?? {};
+  },
 };
+
+export function normalizeHomeEnvironmentResponse(
+  raw: HomeEnvironment | HomeEnvironmentEnvelope | null | undefined,
+): HomeEnvironment | null {
+  if (!raw) return null;
+  if ('homeEnvironment' in raw) {
+    const nested = raw.homeEnvironment;
+    const participants = raw.participants ?? nested?.participants;
+    if (!nested && (!participants || participants.length === 0)) {
+      return null;
+    }
+    return {
+      ...(nested ?? {}),
+      ...(raw.encounterId ? { encounterId: raw.encounterId } : {}),
+      ...(participants ? { participants } : {}),
+    };
+  }
+  return raw;
+}

@@ -39,9 +39,10 @@ test.describe.serial('Home Visit Dual-Lane Family Full-Stack E2E (Playwright + P
     }).first();
     await expect(confirmBtn).toBeVisible();
     await confirmBtn.click();
-    await page.getByRole('button', { name: /Để sau, đóng lại/i }).click();
+    await page.getByRole('button', { name: /Xác nhận bác sĩ đã đến/i }).click();
     const confirmRes = await confirmPromise;
     expect(confirmRes.status()).toBe(200);
+    await page.getByRole('button', { name: /Để sau, đóng lại/i }).click();
 
     await expect
       .poll(() => {

@@ -5,6 +5,13 @@ import { DoctorVisitWorkspace } from '../doctor-visit-workspace';
 import { encountersApi } from '@/lib/api/encounters.api';
 import { medicalBooksApi } from '@/lib/api/medical-books.api';
 import { patientsApi } from '@/lib/api/patients.api';
+import { icd10Api } from '@/lib/api/icd10.api';
+
+vi.mock('@/lib/api/icd10.api', () => ({
+  icd10Api: {
+    search: vi.fn(),
+  },
+}));
 
 vi.mock('@/lib/api/encounters.api', () => ({
   encountersApi: {
@@ -114,30 +121,52 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
     } as any);
   });
 
-  it('mặc định hiển thị HouseholdVisitOverview (kể cả hộ 1 người), đi qua 4 bước Wizard auto-save DB, chốt hồ sơ rồi hoàn tất ca khám sang VisitCompletionSummary', async () => {
+  it('mặc định hiển thị HouseholdVisitOverview (kể cả hộ 1 người), đi qua MS 15/BV1 lưu nháp DB, chốt hồ sơ rồi hoàn tất ca khám sang VisitCompletionSummary', async () => {
+    vi.mocked(icd10Api.search).mockResolvedValue([
+      {
+        code: 'I10',
+        nameVi: 'Tăng huyết áp vô căn',
+        nameEn: 'Essential hypertension',
+        chapter: 'IX',
+        daggerAsterisk: null,
+        allowedAsPrimary: true,
+        longTermEligible: true,
+      },
+    ]);
+
     render(<DoctorVisitWorkspace encounterId="enc-ws-1" />);
 
     // 1. Mặc định hiển thị HouseholdVisitOverview
     expect(await screen.findByText(/Danh sách thành viên hộ gia đình \(1\)/i)).toBeInTheDocument();
 
-    // 2. Bấm Khám -> vào Bước 1
+    // 2. Bấm Khám -> vào phiếu khám MS 15/BV1
     fireEvent.click(screen.getAllByRole('button', { name: /^Khám$/i })[0]);
-    expect((await screen.findAllByText(/Bước 1\/4/i)).length).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByText(/I\. Hỏi bệnh/i)).toBeInTheDocument();
 
-    // Bỏ trống Lý do khám -> báo lỗi tại Bước 1, không qua Bước 2
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/i }));
-    expect(screen.getByText(/Vui lòng nhập lý do khám/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Bước 1\/4/i).length).toBeGreaterThanOrEqual(1);
+    // Chưa chọn bệnh chính -> báo lỗi khi bấm Xác nhận trang khám
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
+    expect(screen.getByText(/Vui lòng chọn bệnh chính từ danh mục ICD-10/i)).toBeInTheDocument();
 
-    // 3. Nhập đủ Bước 1 -> Tiếp tục -> gọi saveDraft và sang Bước 2
+    // 3. Nhập đủ thông tin và chọn ICD-10 I10 -> Lưu nháp
     fireEvent.change(screen.getByLabelText(/Lý do khám/i), {
       target: { value: 'Đau đầu, chóng mặt nhẹ' },
     });
     fireEvent.change(screen.getByLabelText(/Kết quả thăm khám/i), {
       target: { value: 'Huyết áp 145/90 mmHg, tim đều' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/i }));
+    fireEvent.change(screen.getByLabelText(/Kế hoạch điều trị/i), {
+      target: { value: 'Theo dõi huyết áp tại nhà' },
+    });
+    fireEvent.change(screen.getByLabelText(/Bệnh chính \(ICD-10\)/i), {
+      target: { value: 'I10' },
+    });
+    fireEvent.click(await screen.findByRole('option', { name: /I10/i }));
+    fireEvent.change(screen.getByLabelText(/Huyết áp tâm thu/i), { target: { value: '120' } });
+    fireEvent.change(screen.getByLabelText(/Huyết áp tâm trương/i), { target: { value: '80' } });
+    fireEvent.change(screen.getByLabelText(/Nhịp tim/i), { target: { value: '75' } });
+    fireEvent.change(screen.getByLabelText(/Nhiệt độ/i), { target: { value: '36.8' } });
 
+    fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/i }));
     await waitFor(() => {
       expect(medicalBooksApi.saveDraft).toHaveBeenCalledWith(
         'enc-ws-1',
@@ -145,43 +174,11 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
           patientId: 'pat-1',
           exam: expect.objectContaining({
             chiefComplaint: 'Đau đầu, chóng mặt nhẹ',
+            icd10Code: 'I10',
           }),
         }),
       );
     });
-    expect((await screen.findAllByText(/Bước 2\/4/i)).length).toBeGreaterThanOrEqual(1);
-
-    // Nhập mã ICD-10 sai định dạng -> báo lỗi tại Bước 2
-    fireEvent.change(screen.getByLabelText(/Mã ICD-10/i), {
-      target: { value: 'INVALID' },
-    });
-    fireEvent.change(screen.getByLabelText(/Chẩn đoán/i), {
-      target: { value: 'Tăng huyết áp' },
-    });
-    fireEvent.change(screen.getByLabelText(/Kế hoạch điều trị/i), {
-      target: { value: 'Theo dõi huyết áp tại nhà' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/i }));
-    expect(screen.getByText(/Mã ICD-10 không đúng định dạng/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Bước 2\/4/i).length).toBeGreaterThanOrEqual(1);
-
-    // Nhập đúng ICD-10 -> Tiếp tục -> gọi saveDraft và sang Bước 3
-    fireEvent.change(screen.getByLabelText(/Mã ICD-10/i), {
-      target: { value: 'I10' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/i }));
-
-    await waitFor(() => {
-      expect(medicalBooksApi.saveDraft).toHaveBeenCalledTimes(2);
-    });
-    expect((await screen.findAllByText(/Bước 3\/4/i)).length).toBeGreaterThanOrEqual(1);
-
-    // 4. Tại Bước 3 bấm "Không kê đơn — Chuyển sang Xem lại ->" nhảy thẳng sang Bước 4
-    fireEvent.click(
-      screen.getByRole('button', { name: /Không kê đơn — Chuyển sang Xem lại/i }),
-    );
-    expect((await screen.findAllByText(/Bước 4\/4/i)).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/Không kê đơn thuốc/i)).toBeInTheDocument();
 
     // Cập nhật mock getEncounterDetail sau khi chốt hồ sơ
     vi.mocked(encountersApi.getEncounterDetail).mockResolvedValue({
@@ -190,8 +187,8 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
       clinicalEmrs: [{ id: 'emr-1', patientId: 'pat-1', isFinalized: true }],
     } as any);
 
-    // 5. Bấm Chốt hồ sơ thành viên này -> gọi medicalBooksApi.confirm và quay về Hub
-    fireEvent.click(screen.getByRole('button', { name: /✓ Chốt hồ sơ thành viên này/i }));
+    // 4. Bấm Xác nhận trang khám -> gọi medicalBooksApi.confirm và quay về Hub
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
 
     await waitFor(() => {
       expect(medicalBooksApi.confirm).toHaveBeenCalledWith(
@@ -207,7 +204,7 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
     expect(await screen.findByText(/Danh sách thành viên hộ gia đình \(1\)/i)).toBeInTheDocument();
     expect(screen.getAllByText(/✓ Đã chốt hồ sơ/i).length).toBeGreaterThanOrEqual(1);
 
-    // 6. Bấm Hoàn tất ca khám -> xác nhận modal -> gọi completeEncounter -> VisitCompletionSummary
+    // 5. Bấm Hoàn tất ca khám -> xác nhận modal -> gọi completeEncounter -> VisitCompletionSummary
     fireEvent.click(screen.getByRole('button', { name: /✓ Hoàn tất ca khám cho cả gia đình/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Xác nhận hoàn tất/i }));
 
@@ -321,9 +318,9 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
     expect(screen.queryByRole('button', { name: /Hoàn tất ca khám/i })).not.toBeInTheDocument();
   });
 
-  it('Task 17: chặn nút Khám trước giờ hẹn và hiển thị lỗi VISIT_NOT_STARTED từ server', async () => {
+  it('Task 17: mở khóa nút Khám trong ngày hẹn bất kể giờ; chỉ khóa khi ngày khám ở tương lai', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.setSystemTime(new Date('2026-11-26T06:00:00Z')); // 13:00 VN
+    vi.setSystemTime(new Date('2026-11-26T06:00:00Z')); // 13:00 VN ngày 26/11
     vi.mocked(encountersApi.getEncounterDetail).mockResolvedValueOnce({
       ...baseEncounter,
       encounterStatus: 'CONFIRMED',
@@ -331,9 +328,25 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
       scheduledTime: '14:00:00',
     } as any);
 
+    const { unmount } = render(<DoctorVisitWorkspace encounterId="enc-ws-1" />);
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: /^Khám$/i })[0]).not.toBeDisabled();
+    });
+    expect(screen.queryByText(/Chưa đến giờ khám/i)).not.toBeInTheDocument();
+    unmount();
+
+    vi.mocked(encountersApi.getEncounterDetail).mockResolvedValueOnce({
+      ...baseEncounter,
+      encounterStatus: 'CONFIRMED',
+      scheduledDate: '2026-11-27',
+      scheduledTime: '08:00:00',
+    } as any);
+
     render(<DoctorVisitWorkspace encounterId="enc-ws-1" />);
-    expect(await screen.findByText(/Chưa đến giờ khám — mở lúc 14:00/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Chưa đến ngày khám 27\/11\/2026/i)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Khám$/i })[0]).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: /Có mặt/i })[0]).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: /Đánh dấu vắng/i })[0]).toBeDisabled();
 
     vi.useRealTimers();
   });
@@ -370,5 +383,39 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
     expect(await screen.findByText(/26\/11\/2026/)).toBeInTheDocument();
     expect(screen.queryByText(/2026-11-26/)).not.toBeInTheDocument();
     expect(screen.getAllByText(/Gia đình Nguyễn Văn An/i)).toHaveLength(1);
+  });
+
+  it('Task 10(f): không còn chữ Kê đơn chung cho cả nhà và tab thành viên hiển thị ký hiệu ●/○/✓/─', async () => {
+    vi.mocked(encountersApi.getEncounterDetail).mockResolvedValueOnce({
+      ...baseEncounter,
+      participants: [
+        { id: 'part-1', patientId: 'pat-1', attendanceStatus: 'PLANNED' },
+        { id: 'part-2', patientId: 'pat-2', attendanceStatus: 'EXAMINED' },
+        { id: 'part-3', patientId: 'pat-3', attendanceStatus: 'ABSENT', absenceReason: 'Đi học' },
+      ],
+      clinicalEmrs: [{ id: 'emr-2', patientId: 'pat-2', isFinalized: true }],
+      contract: {
+        ...baseEncounter.contract,
+        members: [
+          { id: 'cm-1', patientId: 'pat-1', patient: { id: 'pat-1', fullName: 'Nguyễn Văn An' } },
+          { id: 'cm-2', patientId: 'pat-2', patient: { id: 'pat-2', fullName: 'Trần Thị Bình' } },
+          { id: 'cm-3', patientId: 'pat-3', patient: { id: 'pat-3', fullName: 'Nguyễn Minh Châu' } },
+        ],
+      },
+    } as any);
+
+    render(<DoctorVisitWorkspace encounterId="enc-ws-1" />);
+    expect(await screen.findByText(/Danh sách thành viên hộ gia đình \(3\)/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Kê đơn chung cho cả nhà/i)).not.toBeInTheDocument();
+
+    const sidebar = screen.getByRole('navigation', { name: /Danh sách thành viên/i });
+    expect(sidebar.textContent).toContain('○');
+    expect(sidebar.textContent).toContain('✓');
+    expect(sidebar.textContent).toContain('─');
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^Khám$/i })[0]);
+    await waitFor(() => {
+      expect(screen.getByRole('navigation', { name: /Danh sách thành viên/i }).textContent).toContain('●');
+    });
   });
 });

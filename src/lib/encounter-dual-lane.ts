@@ -54,15 +54,14 @@ function getVnDateKey(now: Date): string {
 }
 
 export function formatEncounterTime(scheduledTime?: string | null): string {
-  if (!scheduledTime) return '';
+  if (!scheduledTime) return '—';
   const raw = String(scheduledTime).trim();
-  if (raw.includes('T')) {
-    const isoMatch = raw.match(/T(\d{2}):(\d{2})/);
-    if (isoMatch) return `${isoMatch[1]}:${isoMatch[2]}`;
-  }
+  if (!raw) return '—';
+  const isoMatch = raw.match(/T(\d{2}):(\d{2})/);
+  if (isoMatch) return `${isoMatch[1]}:${isoMatch[2]}`;
   const match = raw.match(/^(\d{1,2}):(\d{2})/);
   if (match) return `${match[1].padStart(2, '0')}:${match[2]}`;
-  return raw.slice(0, 5);
+  return raw.slice(0, 5) || '—';
 }
 
 export function parseVnEncounterStart(
@@ -372,4 +371,11 @@ export function formatRemainingRecordDeadline(hours: number | null): string {
   if (hours === null) return '';
   if (hours <= 0) return 'Đã quá hạn 24 giờ';
   return `Còn ${hours} giờ (trong hạn 24h)`;
+}
+
+export function canFamilyReviewEncounter(
+  encounter: Pick<EncounterItem, 'doctorId' | 'doctorReview'>,
+  lane: Pick<DualLaneState, 'allowReview'>,
+): boolean {
+  return Boolean(lane.allowReview && encounter.doctorId && !encounter.doctorReview);
 }

@@ -283,6 +283,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     clearAuthSession();
     httpClient.clearToken();
+    if (typeof window !== 'undefined' && window.localStorage) {
+      for (let i = window.localStorage.length - 1; i >= 0; i -= 1) {
+        const k = window.localStorage.key(i);
+        if (k && k.startsWith('famidoc:exam-draft:')) {
+          window.localStorage.removeItem(k);
+        }
+      }
+    }
     setIsAuthenticated(false);
     setUser(null);
     setRole('FAMILY');
