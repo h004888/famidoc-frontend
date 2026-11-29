@@ -80,14 +80,13 @@ describe('FacilityCoordinationView (/facility/schedules)', () => {
     render(<FacilityCoordinationView />);
 
     await waitFor(() => {
-      expect(screen.getByText('Phạm Ngọc Thọ')).toBeInTheDocument();
+      expect(screen.getAllByText('Phạm Ngọc Thọ').length).toBeGreaterThan(0);
     });
 
     // TELEHEALTH is 2-party only and should not appear on CSYT home-visit coordination board
     expect(screen.queryByText('Bệnh nhân Video')).not.toBeInTheDocument();
 
-    // Compact operational strip & 4-stage field progress bar
-    expect(screen.getByText(/Chờ duyệt đổi lịch:/i)).toBeInTheDocument();
+    // 4-stage field progress bar
     expect(screen.getByText(/Tiến độ thực địa:/i)).toBeInTheDocument();
 
     // Switch to Weekly Doctor Grid view

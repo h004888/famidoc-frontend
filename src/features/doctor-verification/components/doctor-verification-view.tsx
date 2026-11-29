@@ -309,27 +309,6 @@ export function DoctorVerificationView() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased">
       <main className="max-w-6xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6">
-        {/* Breadcrumb & Navigation */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Link href="/doctor" className="hover:text-blue-600 transition-colors">
-              Portal Bác sĩ
-            </Link>
-            <span>/</span>
-            <span className="text-slate-800 font-medium">
-              Hồ Sơ Chuyên Môn &amp; Xác Thực CCHN
-            </span>
-          </div>
-
-          <Link
-            href="/doctor"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 shadow-2xs"
-          >
-            <span className="material-symbols-outlined text-sm">arrow_back</span>
-            <span>Về Bảng Lâm sàng</span>
-          </Link>
-        </div>
-
         {/* Header Banner */}
         <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-1.5">
@@ -337,12 +316,7 @@ export function DoctorVerificationView() {
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                 Hồ Sơ Y Khoa &amp; Xác Thực Chứng Chỉ Hành Nghề (CCHN)
               </h1>
-              {isLevel2Approved ? (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  Đã duyệt 2 cấp · Hoạt động hợp pháp
-                </span>
-              ) : isLevel1Approved ? (
+              {isLevel2Approved ? null : isLevel1Approved ? (
                 <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
                   CSYT đã duyệt Cấp 1 · Chờ Admin FamiDoc
@@ -374,13 +348,6 @@ export function DoctorVerificationView() {
                 {profile?.activePanelCount ?? 0} / {profile?.maxPanelCapacity ?? 30} hộ gia đình
               </span>
             </p>
-          </div>
-
-          <div className="flex items-center gap-2 self-start md:self-auto">
-            <div className="px-3.5 py-2 rounded-xl bg-blue-50/80 border border-blue-200/60 text-blue-900 text-xs">
-              <span className="block font-semibold">Thẩm định 2 Cấp</span>
-              <span className="text-slate-600">CSYT (Cấp 1) → Admin FamiDoc (Cấp 2)</span>
-            </div>
           </div>
         </div>
 

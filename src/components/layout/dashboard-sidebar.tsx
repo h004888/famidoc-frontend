@@ -140,7 +140,7 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
       { href: '/facility/doctors', label: 'Quản lý Bác sĩ & CCHN', shortLabel: 'Bác sĩ', icon: 'badge' },
       {
         href: '/facility/schedules',
-        label: 'Điều phối Lịch khám',
+        label: 'Quản lý Lịch khám',
         shortLabel: 'Lịch khám',
         icon: 'calendar_month',
       },

@@ -109,12 +109,12 @@ describe('DualLaneReconciliationTable (O1) & AdminDisputesView integration', () 
 
     expect(screen.getByRole('button', { name: /Tất cả \(3\)/i })).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Cần xử lý: NO_SHOW\/DISPUTED \(1\)/i }),
+      screen.getByRole('button', { name: /Cần xử lý: Tranh chấp \/ Vắng mặt \(1\)/i }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Chờ hồ sơ 24h \(1\)/i })).toBeInTheDocument();
 
-    expect(screen.getByText('Làn Gia đình')).toBeInTheDocument();
-    expect(screen.getByText('Làn Bác sĩ')).toBeInTheDocument();
+    expect(screen.getByText('Gia đình')).toBeInTheDocument();
+    expect(screen.getByText('Bác sĩ')).toBeInTheDocument();
     expect(screen.getByText(/Bị khóa tự đóng/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Gửi nhắc bác sĩ/i }));
