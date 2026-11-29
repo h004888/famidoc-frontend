@@ -811,7 +811,7 @@ export function FamilyAppointmentsView() {
                   )}
                   {lane.hasFinalizedRecord && !lane.familyReportedNoShow && (
                     <Link
-                      href="/family/prescriptions"
+                      href="/family/medical-book"
                       className="inline-flex h-8 items-center rounded-lg border border-teal-300 bg-teal-50 px-3 text-xs font-semibold text-teal-900 hover:bg-teal-100"
                     >
                       Xem kết quả &amp; Đơn thuốc

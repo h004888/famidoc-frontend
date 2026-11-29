@@ -86,7 +86,7 @@ describe('Medsev Typography Standard on Family Portal & Contract Signing Wizard'
     });
     const rxLinks = screen.getAllByRole('link', { name: /Đơn thuốc/i });
     expect(rxLinks.length).toBeGreaterThan(0);
-    expect(rxLinks[0]).toHaveAttribute('href', '/family/prescriptions');
+    expect(rxLinks[0]).toHaveAttribute('href', '/family/medical-book');
   });
 
   it('renders FamilyDashboardView without nested <main> landmark', () => {

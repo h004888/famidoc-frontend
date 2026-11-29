@@ -172,18 +172,14 @@ describe('MemberBook timeline tab', () => {
       'pat-1',
     );
     expect(timelineTab).toHaveAttribute('aria-pressed', 'true');
-    const list = screen.getByRole('list', {
-      name: 'Dòng thời gian sổ khám',
-      hidden: true,
-    });
-    expect(list.closest('[hidden]')).not.toBeNull();
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+    expect(await screen.findByText('Cảm lạnh')).toBeInTheDocument();
 
-    const backBtn = await screen.findByRole('button', {
-      name: 'Quay lại dòng thời gian',
-    });
-    fireEvent.click(backBtn);
+    const closeBtn = screen.getByRole('button', { name: 'Đóng' });
+    fireEvent.click(closeBtn);
 
-    expect(list.closest('[hidden]')).toBeNull();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByText('Khám trang 1')).toBeInTheDocument();
     expect(screen.getByText('Khám trang 2')).toBeInTheDocument();
     expect(medicalBooksApi.timeline).toHaveBeenCalledTimes(2);

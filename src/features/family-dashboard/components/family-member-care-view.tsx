@@ -143,6 +143,12 @@ export function FamilyMemberCareView({ memberId }: { memberId: string }) {
             <MemberDocumentsSidebar
               memberId={member.id}
               documents={documents}
+              onDocumentAdded={(created) =>
+                setDocuments((prev) => [created, ...prev])
+              }
+              onDocumentDeleted={(id) =>
+                setDocuments((prev) => prev.filter((d) => d.id !== id))
+              }
             />
           </div>
         </div>

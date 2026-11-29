@@ -35,6 +35,7 @@ export interface BachMaiPrescriptionSheetProps {
   instructions?: string | null;
   followUpDate?: string | null;
   drugs: BachMaiDrugItem[];
+  hideInternalMeta?: boolean;
 }
 
 function BarcodeSvg({ value }: { value: string }) {
@@ -128,6 +129,7 @@ export function BachMaiPrescriptionSheet({
   instructions,
   followUpDate,
   drugs,
+  hideInternalMeta = false,
 }: BachMaiPrescriptionSheetProps) {
   const ageLabel = formatAgeLabel(dateOfBirth, prescribedDate);
   const months = patientAgeMonths(
@@ -157,34 +159,42 @@ export function BachMaiPrescriptionSheet({
           <p className="text-xs">{departmentLabel}</p>
           {facilityAddress && <p className="text-xs text-slate-700">{facilityAddress}</p>}
         </div>
-        <div className="text-xs text-right">
-          <span>Mã đơn thuốc điện tử: </span>
-          <strong className="tabular-nums">
-            {prescriptionCode || 'Cấp sau khi lưu đơn'}
-          </strong>
-        </div>
+        {!hideInternalMeta && (
+          <div className="text-xs text-right">
+            <span>Mã đơn thuốc điện tử: </span>
+            <strong className="tabular-nums">
+              {prescriptionCode || 'Cấp sau khi lưu đơn'}
+            </strong>
+          </div>
+        )}
       </div>
 
       {/* Hàng 2 mã vạch + Tiêu đề ĐƠN THUỐC */}
-      <div className="grid grid-cols-3 items-center gap-2 pt-1">
-        <div className="text-center text-[11px]">
-          <BarcodeSvg value={patientCode || patientName} />
-          <p className="font-semibold tabular-nums mt-0.5">
-            {patientCode || '0000000000'}
-          </p>
-          <p className="text-slate-600">Mã Bệnh Nhân</p>
-        </div>
-        <div className="text-center">
+      {hideInternalMeta ? (
+        <div className="pt-1 text-center">
           <h2 className="text-xl font-bold tracking-wider uppercase">ĐƠN THUỐC</h2>
         </div>
-        <div className="text-center text-[11px]">
-          <BarcodeSvg value={orderCode || prescriptionCode || '0000000000'} />
-          <p className="font-semibold tabular-nums mt-0.5">
-            {orderCode || '0000000000'}
-          </p>
-          <p className="text-slate-600">Mã Y Lệnh</p>
+      ) : (
+        <div className="grid grid-cols-3 items-center gap-2 pt-1">
+          <div className="text-center text-[11px]">
+            <BarcodeSvg value={patientCode || patientName} />
+            <p className="font-semibold tabular-nums mt-0.5">
+              {patientCode || '0000000000'}
+            </p>
+            <p className="text-slate-600">Mã Bệnh Nhân</p>
+          </div>
+          <div className="text-center">
+            <h2 className="text-xl font-bold tracking-wider uppercase">ĐƠN THUỐC</h2>
+          </div>
+          <div className="text-center text-[11px]">
+            <BarcodeSvg value={orderCode || prescriptionCode || '0000000000'} />
+            <p className="font-semibold tabular-nums mt-0.5">
+              {orderCode || '0000000000'}
+            </p>
+            <p className="text-slate-600">Mã Y Lệnh</p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* I. THÔNG TIN BỆNH NHÂN */}
       <section className="space-y-1">
@@ -280,22 +290,33 @@ export function BachMaiPrescriptionSheet({
         </p>
       </section>
 
-      {/* Chữ ký 4 cột */}
+      {/* Chữ ký */}
       <div className="pt-2 space-y-1">
         <div className="text-right text-xs italic">
           {formatVnDateLine(prescribedDate)}
         </div>
-        <div className="grid grid-cols-4 gap-2 text-center text-xs font-bold uppercase pt-1">
-          <div>BỆNH NHÂN</div>
-          <div>NGƯỜI GIAO</div>
-          <div>KHOA DƯỢC</div>
-          <div className="space-y-10">
-            <p>BÁC SĨ KHÁM BỆNH</p>
-            <p className="normal-case font-semibold text-slate-900">
-              {doctorName || 'Bác sĩ điều trị'}
-            </p>
+        {hideInternalMeta ? (
+          <div className="flex justify-end pt-1 text-center text-xs font-bold uppercase">
+            <div className="min-w-44 space-y-10">
+              <p>BÁC SĨ KHÁM BỆNH</p>
+              <p className="normal-case font-semibold text-slate-900">
+                {doctorName || 'Bác sĩ điều trị'}
+              </p>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="grid grid-cols-4 gap-2 text-center text-xs font-bold uppercase pt-1">
+            <div>BỆNH NHÂN</div>
+            <div>NGƯỜI GIAO</div>
+            <div>KHOA DƯỢC</div>
+            <div className="space-y-10">
+              <p>BÁC SĨ KHÁM BỆNH</p>
+              <p className="normal-case font-semibold text-slate-900">
+                {doctorName || 'Bác sĩ điều trị'}
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Ghi chú chuẩn Thông tư 26/2025/TT-BYT */}

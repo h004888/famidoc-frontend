@@ -106,7 +106,7 @@ export function FamilyPrescriptionsView({ patientId }: { patientId?: string }) {
         {patientId && (
           <Link
             className="text-sm font-semibold text-teal-800 hover:underline"
-            href="/family/prescriptions"
+            href="/family/medical-book"
           >
             Xem tất cả thành viên
           </Link>
@@ -252,7 +252,7 @@ export function FamilyPrescriptionDetailView({ id }: { id: string }) {
   return (
     <DashboardPageShell containerClassName="max-w-4xl">
       <Link
-        href="/family/prescriptions"
+        href="/family/medical-book"
         className="inline-flex items-center gap-2 text-sm font-semibold text-teal-800 hover:underline"
       >
         <ArrowLeft size={16} aria-hidden="true" /> Danh sách đơn thuốc

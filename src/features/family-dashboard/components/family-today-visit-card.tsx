@@ -109,7 +109,7 @@ export function FamilyTodayVisitCard({
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  href="/family/prescriptions"
+                  href="/family/medical-book"
                   className="inline-flex h-9 items-center rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
                 >
                   Xem kết quả khám &amp; Đơn thuốc
