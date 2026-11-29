@@ -51,6 +51,14 @@ export function getDoctorNotificationAction(item: DoctorNotification) {
       type: 'Lịch tự động',
     };
   }
+  if (item.type === 'ENCOUNTER_RESCHEDULE_REQUESTED') {
+    return {
+      href: '/doctor/timetable',
+      label: 'Xem yêu cầu đổi lịch',
+      icon: 'event_repeat',
+      type: 'Đổi lịch',
+    };
+  }
   if (item.type.startsWith('ENCOUNTER_')) {
     if (item.referenceId) {
       return {
@@ -70,14 +78,6 @@ export function getDoctorNotificationAction(item: DoctorNotification) {
       label: 'Xem lịch trực',
       icon: 'calendar_month',
       type: 'Lịch khám',
-    };
-  }
-  if (item.type.startsWith('RESCHEDULE_')) {
-    return {
-      href: '/doctor/timetable',
-      label: 'Xem yêu cầu đổi lịch',
-      icon: 'event_repeat',
-      type: 'Đổi lịch',
     };
   }
   return {

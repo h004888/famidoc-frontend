@@ -61,11 +61,15 @@ export function PrescriptionContextFields({
   idPrefix,
   value,
   onChange,
+  hideFollowUpDaysInput = false,
+  compactForSheet = false,
 }: {
   visit: BookVisitDetail;
   idPrefix: string;
   value: ContextForm;
   onChange: (value: ContextForm) => void;
+  hideFollowUpDaysInput?: boolean;
+  compactForSheet?: boolean;
 }) {
   const [today] = useState(() =>
     new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10),
@@ -74,7 +78,9 @@ export function PrescriptionContextFields({
   const isYoungChild = ageMonths !== null && ageMonths < 72;
   return (
     <section aria-label="Thông tin đơn thuốc" className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4 text-sm">
+      {!compactForSheet && (
+        <>
+          <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4 text-sm">
         <div className="space-y-1">
           <p className="font-semibold text-slate-900">
             Tên đơn vị ·{" "}
@@ -112,11 +118,13 @@ export function PrescriptionContextFields({
           {visit.encounterType === "TELEHEALTH" ? "Khám từ xa" : "Khám tại nhà"}{" "}
           · Ngày khám {date.format(new Date(visit.scheduledDate))}
         </p>
-        <p className="text-[11px] text-slate-500">
-          Đơn thuốc theo Thông tư 26/2025/TT-BYT · Ngày kê và hạn lĩnh thuốc được
-          cấp khi lưu
-        </p>
-      </div>
+            <p className="text-[11px] text-slate-500">
+              Đơn thuốc theo Thông tư 26/2025/TT-BYT · Ngày kê và hạn lĩnh thuốc được
+              cấp khi lưu
+            </p>
+          </div>
+        </>
+      )}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-rx-name`}>Họ tên</Label>
@@ -241,21 +249,23 @@ export function PrescriptionContextFields({
             <option value="OUTPATIENT">Ngoại trú</option>
           </select>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={`${idPrefix}-rx-followup`}>
-            Hẹn tái khám sau (ngày)
-          </Label>
-          <Input
-            id={`${idPrefix}-rx-followup`}
-            type="number"
-            min={1}
-            max={365}
-            value={value.followUpDays}
-            onChange={(event) =>
-              onChange({ ...value, followUpDays: event.target.value })
-            }
-          />
-        </div>
+        {!hideFollowUpDaysInput && (
+          <div className="space-y-1.5">
+            <Label htmlFor={`${idPrefix}-rx-followup`}>
+              Hẹn tái khám sau (ngày)
+            </Label>
+            <Input
+              id={`${idPrefix}-rx-followup`}
+              type="number"
+              min={1}
+              max={365}
+              value={value.followUpDays}
+              onChange={(event) =>
+                onChange({ ...value, followUpDays: event.target.value })
+              }
+            />
+          </div>
+        )}
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor={`${idPrefix}-rx-caregiver`}>
             Tên bố, mẹ hoặc người đưa trẻ đến khám{isYoungChild ? " *" : ""}

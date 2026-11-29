@@ -119,7 +119,7 @@ export function DiagnosisSection({
           onChange={(e) =>
             onChangeProgression(e.target.value as DiagnosisProgression)
           }
-          className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-xs"
+          className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-0 text-sm leading-9 text-slate-900"
         >
           <option value="">-- Chọn diễn tiến --</option>
           <option value="STABLE">Ổn định</option>

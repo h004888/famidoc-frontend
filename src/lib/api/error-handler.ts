@@ -1,3 +1,5 @@
+import { toast } from 'sonner';
+
 const DEFAULT_ERROR_MESSAGE = 'Đã có lỗi xảy ra. Vui lòng thử lại sau.';
 const hasVietnameseText = (text: string) =>
   /[ăâđêôơưĂÂĐÊÔƠƯ\u1ea0-\u1ef9ÀÁÃÈÉÌÍÒÓÙÚÝàáãèéìíòóùúý]/u.test(text);
@@ -246,4 +248,62 @@ export function extractErrorMessage(
   return typeof status === 'number'
     ? localizeApiErrorMessage(`API error (${status})`, safeFallback)
     : safeFallback;
+}
+
+/** Trích xuất map `field -> message` từ `invalidParams` của lỗi API. */
+export function extractInvalidParams(error: unknown): Record<string, string> {
+  const result: Record<string, string> = {};
+  const root = asRecord(error);
+  if (!root) return result;
+  const response = asRecord(root.response);
+  const payloads = [response?.data, root.data, root.details, root]
+    .map(asRecord)
+    .filter((value): value is ErrorRecord => Boolean(value));
+
+  for (const payload of payloads) {
+    const nestedError = asRecord(payload.error);
+    for (const invalidParams of [nestedError?.invalidParams, payload.invalidParams]) {
+      if (!Array.isArray(invalidParams)) continue;
+      for (const param of invalidParams) {
+        const record = asRecord(param);
+        const field = typeof record?.field === 'string' ? record.field.trim() : '';
+        const rawMsg = record?.message ?? record?.reason;
+        const message = typeof rawMsg === 'string' ? rawMsg.trim() : '';
+        if (field && message && !result[field]) {
+          result[field] = localizeApiErrorMessage(message);
+        }
+      }
+    }
+  }
+  return result;
+}
+
+/** Hiển thị toast lỗi tiếng Việt dùng chung và trả về map lỗi theo từng trường. */
+export function notifyApiError(
+  error: unknown,
+  fallback = DEFAULT_ERROR_MESSAGE,
+): Record<string, string> {
+  const root = asRecord(error);
+  const response = asRecord(root?.response);
+  const payloads = [response?.data, root?.data, root?.details, root]
+    .map(asRecord)
+    .filter((value): value is ErrorRecord => Boolean(value));
+
+  let detailMessage: string | undefined;
+  for (const payload of payloads) {
+    const nestedError = asRecord(payload.error);
+    if (typeof nestedError?.detail === 'string' && nestedError.detail.trim()) {
+      detailMessage = localizeApiErrorMessage(nestedError.detail.trim(), fallback);
+      break;
+    }
+  }
+
+  const message = detailMessage ?? extractErrorMessage(error, fallback);
+  toast.error(message);
+  return extractInvalidParams(error);
+}
+
+/** Hiển thị toast thành công dùng chung. */
+export function notifySuccess(message: string): void {
+  toast.success(message);
 }

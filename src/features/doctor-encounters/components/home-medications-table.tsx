@@ -16,7 +16,7 @@ export const HOME_MEDICATION_SOURCE_OPTIONS: ReadonlyArray<{
   value: HomeMedicationSource;
   label: string;
 }> = [
-  { value: 'SELF_PURCHASED', label: 'Tự mua' },
+  { value: 'SELF_PURCHASED', label: 'Tự mua không đơn' },
   { value: 'FAMIDOC_PRESCRIPTION', label: 'Đơn FamiDoc' },
   { value: 'OTHER_FACILITY', label: 'Đơn cơ sở khác' },
   { value: 'SUPPLEMENT', label: 'Thực phẩm chức năng' },
@@ -71,43 +71,59 @@ export function HomeMedicationsTable({
           {homeMedications.map((med, idx) => (
             <div
               key={idx}
-              className="grid grid-cols-1 sm:grid-cols-4 gap-2 rounded-lg border border-slate-200 p-2.5 items-center"
+              className="grid grid-cols-1 sm:grid-cols-[1.4fr_1.2fr_1fr_1.4fr_auto] gap-2.5 rounded-lg border border-slate-200 p-2.5 items-end"
             >
-              <Input
-                aria-label={`Tên thuốc ở nhà ${idx + 1}`}
-                placeholder="Tên thuốc / TPCN"
-                value={med.medicationName}
-                onChange={(e) =>
-                  onChangeMedications(
-                    homeMedications.map((m, i) =>
-                      i === idx ? { ...m, medicationName: e.target.value } : m,
-                    ),
-                  )
-                }
-              />
-              <select
-                aria-label={`Nguồn gốc ${idx + 1}`}
-                className="h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm text-slate-900"
-                value={med.source || 'SELF_PURCHASED'}
-                onChange={(e) =>
-                  onChangeMedications(
-                    homeMedications.map((m, i) =>
-                      i === idx
-                        ? { ...m, source: e.target.value as HomeMedicationSource }
-                        : m,
-                    ),
-                  )
-                }
-              >
-                {HOME_MEDICATION_SOURCE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label={`Đánh giá ${idx + 1}`}
-                className="h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm text-slate-900"
+              <div className="space-y-1">
+                <Label htmlFor={`home-med-name-${idx}`} className="text-xs">
+                  Tên thuốc / TPCN
+                </Label>
+                <Input
+                  id={`home-med-name-${idx}`}
+                  aria-label={`Tên thuốc ở nhà ${idx + 1}`}
+                  placeholder="Tên thuốc / TPCN"
+                  value={med.medicationName}
+                  onChange={(e) =>
+                    onChangeMedications(
+                      homeMedications.map((m, i) =>
+                        i === idx ? { ...m, medicationName: e.target.value } : m,
+                      ),
+                    )
+                  }
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor={`home-med-source-${idx}`} className="text-xs">
+                  Xuất phát đơn thuốc
+                </Label>
+                <select
+                  id={`home-med-source-${idx}`}
+                  className="h-9 w-full rounded-md border border-input bg-white px-2.5 py-0 text-sm leading-9 text-slate-900"
+                  value={med.source || 'SELF_PURCHASED'}
+                  onChange={(e) =>
+                    onChangeMedications(
+                      homeMedications.map((m, i) =>
+                        i === idx
+                          ? { ...m, source: e.target.value as HomeMedicationSource }
+                          : m,
+                      ),
+                    )
+                  }
+                >
+                  {HOME_MEDICATION_SOURCE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor={`home-med-assessment-${idx}`} className="text-xs">
+                  Đánh giá
+                </Label>
+                <select
+                  id={`home-med-assessment-${idx}`}
+                  aria-label={`Đánh giá ${idx + 1}`}
+                  className="h-9 w-full rounded-md border border-input bg-white px-2.5 py-0 text-sm leading-9 text-slate-900"
                 value={med.assessment || 'CONTINUE'}
                 onChange={(e) =>
                   onChangeMedications(
@@ -125,19 +141,26 @@ export function HomeMedicationsTable({
                   </option>
                 ))}
               </select>
-              <div className="flex items-center gap-1">
-                <Input
-                  aria-label={`Ghi chú thuốc ở nhà ${idx + 1}`}
-                  placeholder="Ghi chú"
-                  value={med.notes ?? ''}
-                  onChange={(e) =>
-                    onChangeMedications(
-                      homeMedications.map((m, i) =>
-                        i === idx ? { ...m, notes: e.target.value } : m,
-                      ),
-                    )
-                  }
-                />
+              </div>
+              <div className="flex items-end gap-1">
+                <div className="flex-1 space-y-1">
+                  <Label htmlFor={`home-med-notes-${idx}`} className="text-xs">
+                    Ghi chú
+                  </Label>
+                  <Input
+                    id={`home-med-notes-${idx}`}
+                    aria-label={`Ghi chú thuốc ở nhà ${idx + 1}`}
+                    placeholder="Ghi chú"
+                    value={med.notes ?? ''}
+                    onChange={(e) =>
+                      onChangeMedications(
+                        homeMedications.map((m, i) =>
+                          i === idx ? { ...m, notes: e.target.value } : m,
+                        ),
+                      )
+                    }
+                  />
+                </div>
                 <Button
                   type="button"
                   size="icon-sm"

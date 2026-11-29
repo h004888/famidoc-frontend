@@ -15,6 +15,7 @@ import {
 import { useDoctorVerificationGate } from '@/components/layout/doctor-verification-gate';
 import {
   deriveDualLaneState,
+  formatEncounterTime,
   formatRemainingRecordDeadline,
   isEncounterActiveToday,
 } from '@/lib/encounter-dual-lane';
@@ -74,12 +75,6 @@ function getEncounterTab(encounter: EncounterItem): QueueTab | null {
   if (status === 'COMPLETED') return 'completed';
   if (PENDING_ENCOUNTER_STATUSES.has(status)) return 'pending';
   return null;
-}
-
-function formatEncounterTime(scheduledTime?: string): string {
-  if (!scheduledTime) return '--:--';
-  if (scheduledTime.includes('T')) return scheduledTime.slice(11, 16);
-  return scheduledTime.slice(0, 5);
 }
 
 function formatEncounterDate(scheduledDate?: string): string {

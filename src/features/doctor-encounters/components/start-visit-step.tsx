@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { notifyApiError } from '@/lib/api/error-handler';
 import {
   encountersApi,
   type EncounterItem,
@@ -16,6 +18,8 @@ import {
   type SaveHomeEnvironmentBody,
 } from '@/lib/api/medical-books.api';
 import { formatEncounterTime } from '@/lib/encounter-dual-lane';
+import { validateStartVisit } from '../lib/start-visit-validation';
+import { VisitStepper } from './visit-stepper';
 
 type AttendanceState = {
   attendanceStatus: 'PRESENT' | 'ABSENT' | 'EXAMINED';
@@ -43,6 +47,115 @@ function resolveMembers(encounter: EncounterItem | null): EncounterPatient[] {
   });
 }
 
+function formatIsoDateVi(isoDate?: string | null): string {
+  if (!isoDate) return '';
+  const datePart = isoDate.slice(0, 10);
+  const [y, m, d] = datePart.split('-');
+  if (!y || !m || !d) return datePart;
+  return `${d}/${m}/${y}`;
+}
+
+function HomeEnvironmentFields({
+  saving,
+  housingNotes,
+  waterSource,
+  pets,
+  notes,
+  fallRisk,
+  smokingInHouse,
+  onChangeHousingNotes,
+  onChangeWaterSource,
+  onChangePets,
+  onChangeNotes,
+  onChangeFallRisk,
+  onChangeSmokingInHouse,
+  onCopyPrevious,
+}: {
+  saving: boolean;
+  housingNotes: string;
+  waterSource: string;
+  pets: string;
+  notes: string;
+  fallRisk: boolean;
+  smokingInHouse: boolean;
+  onChangeHousingNotes: (v: string) => void;
+  onChangeWaterSource: (v: string) => void;
+  onChangePets: (v: string) => void;
+  onChangeNotes: (v: string) => void;
+  onChangeFallRisk: (v: boolean) => void;
+  onChangeSmokingInHouse: (v: boolean) => void;
+  onCopyPrevious: () => void;
+}) {
+  return (
+    <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-slate-900">Môi trường sống tại nhà</h2>
+        <Button type="button" variant="outline" disabled={saving} onClick={onCopyPrevious}>
+          Lấy lại từ lần khám trước
+        </Button>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium text-slate-900">Điều kiện nhà ở</span>
+          <input
+            type="text"
+            value={housingNotes}
+            onChange={(e) => onChangeHousingNotes(e.target.value)}
+            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+          />
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium text-slate-900">Nguồn nước</span>
+          <input
+            type="text"
+            value={waterSource}
+            onChange={(e) => onChangeWaterSource(e.target.value)}
+            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+          />
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium text-slate-900">Vật nuôi</span>
+          <input
+            type="text"
+            value={pets}
+            onChange={(e) => onChangePets(e.target.value)}
+            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+          />
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium text-slate-900">Ghi chú thêm</span>
+          <input
+            type="text"
+            value={notes}
+            onChange={(e) => onChangeNotes(e.target.value)}
+            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+          />
+        </label>
+      </div>
+
+      <div className="flex flex-wrap gap-6 text-sm text-slate-900">
+        <label className="inline-flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={fallRisk}
+            onChange={(e) => onChangeFallRisk(e.target.checked)}
+          />
+          <span>Nguy cơ té ngã</span>
+        </label>
+        <label className="inline-flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={smokingInHouse}
+            onChange={(e) => onChangeSmokingInHouse(e.target.checked)}
+          />
+          <span>Có người hút thuốc trong nhà</span>
+        </label>
+      </div>
+    </section>
+  );
+}
+
 export function StartVisitStep({ encounterId }: { encounterId: string }) {
   const router = useRouter();
   const [encounter, setEncounter] = useState<EncounterItem | null>(null);
@@ -52,7 +165,9 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
 
   const [visitAddress, setVisitAddress] = useState('');
   const [arrivalTime, setArrivalTime] = useState('');
-  const [primaryInformantName, setPrimaryInformantName] = useState('');
+  const [primaryInformant, setPrimaryInformant] = useState('');
+  const [otherInformantName, setOtherInformantName] = useState('');
+  const [otherInformantRelation, setOtherInformantRelation] = useState('');
   const [housingNotes, setHousingNotes] = useState('');
   const [waterSource, setWaterSource] = useState('');
   const [pets, setPets] = useState('');
@@ -60,9 +175,49 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
   const [smokingInHouse, setSmokingInHouse] = useState(false);
   const [notes, setNotes] = useState('');
   const [attendanceMap, setAttendanceMap] = useState<Record<string, AttendanceState>>({});
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [apiErrors, setApiErrors] = useState<Record<string, string>>({});
+
+  const visitAddressRef = useRef<HTMLInputElement | null>(null);
+  const primaryInformantRef = useRef<HTMLSelectElement | null>(null);
+  const otherNameRef = useRef<HTMLInputElement | null>(null);
+  const otherRelationRef = useRef<HTMLInputElement | null>(null);
+
+  const members = useMemo(() => resolveMembers(encounter), [encounter]);
+
+  const hydrateInformant = (rawName: string, membersList: EncounterPatient[]) => {
+    const trimmed = rawName.trim();
+    if (!trimmed) {
+      setPrimaryInformant('');
+      setOtherInformantName('');
+      setOtherInformantRelation('');
+      return;
+    }
+    const matched = membersList.find(
+      (m) => m.fullName.trim().toLowerCase() === trimmed.toLowerCase(),
+    );
+    if (matched) {
+      setPrimaryInformant(matched.fullName);
+      setOtherInformantName('');
+      setOtherInformantRelation('');
+      return;
+    }
+    const otherMatch = trimmed.match(/^(.+?)\s*\((.+)\)$/);
+    if (otherMatch) {
+      setPrimaryInformant('OTHER');
+      setOtherInformantName(otherMatch[1].trim());
+      setOtherInformantRelation(otherMatch[2].trim());
+      return;
+    }
+    // Không khớp thành viên và không đúng dạng "Tên (Quan hệ)": để trống để bác sĩ tự chọn.
+    setPrimaryInformant('');
+    setOtherInformantName('');
+    setOtherInformantRelation('');
+  };
 
   const applyEnvironment = (
     rawEnv: HomeEnvironment | HomeEnvironmentEnvelope | null | undefined,
+    membersList: EncounterPatient[],
   ) => {
     if (!rawEnv) return;
     const env: HomeEnvironment | null =
@@ -78,7 +233,9 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
         : rawEnv;
     if (!env) return;
     if (env.visitAddress != null) setVisitAddress(env.visitAddress);
-    if (env.primaryInformantName != null) setPrimaryInformantName(env.primaryInformantName);
+    if (env.primaryInformantName != null) {
+      hydrateInformant(env.primaryInformantName, membersList);
+    }
     if (env.housingNotes != null) setHousingNotes(env.housingNotes);
     if (env.waterSource != null) setWaterSource(env.waterSource);
     if (env.pets != null) setPets(env.pets);
@@ -137,11 +294,12 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
         setVisitAddress(
           detail.contract?.familyUnit?.homeAddress || detail.contract?.familyUnit?.address || '',
         );
-        setArrivalTime(formatEncounterTime(detail.scheduledTime) || '');
-        setPrimaryInformantName(detail.contract?.familyRepresentativeName || '');
+        const formattedTime = formatEncounterTime(detail.scheduledTime);
+        setArrivalTime(formattedTime === '—' ? '' : formattedTime);
+        hydrateInformant(detail.contract?.familyRepresentativeName || '', membersList);
 
         if (homeEnv) {
-          applyEnvironment(homeEnv);
+          applyEnvironment(homeEnv, membersList);
         }
       } catch (err) {
         if (!active) return;
@@ -158,11 +316,49 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
     };
   }, [encounterId]);
 
-  const members = useMemo(() => resolveMembers(encounter), [encounter]);
+  const validationErrors = useMemo(
+    () =>
+      validateStartVisit({
+        visitAddress,
+        primaryInformant,
+        otherInformantName,
+        otherInformantRelation,
+        members,
+        attendanceMap,
+      }),
+    [
+      visitAddress,
+      primaryInformant,
+      otherInformantName,
+      otherInformantRelation,
+      members,
+      attendanceMap,
+    ],
+  );
 
-  const buildPayload = (copyFromPreviousVisit?: boolean): SaveHomeEnvironmentBody => ({
+  const fieldErrors = useMemo(() => {
+    const merged = { ...validationErrors };
+    for (const [k, v] of Object.entries(apiErrors)) {
+      if (v) merged[k] = v;
+    }
+    return merged;
+  }, [validationErrors, apiErrors]);
+
+  const getFieldError = (field: string) =>
+    touched[field] || apiErrors[field] ? fieldErrors[field] : undefined;
+
+  const markTouched = (field: string) => {
+    setTouched((prev) => ({ ...prev, [field]: true }));
+  };
+
+  const resolvedInformantName =
+    primaryInformant === 'OTHER'
+      ? `${otherInformantName.trim()} (${otherInformantRelation.trim()})`
+      : primaryInformant.trim();
+
+  const buildPayload = (): SaveHomeEnvironmentBody => ({
     visitAddress: visitAddress.trim() || undefined,
-    primaryInformantName: primaryInformantName.trim() || undefined,
+    primaryInformantName: resolvedInformantName || undefined,
     housingNotes: housingNotes.trim() || undefined,
     waterSource: waterSource.trim() || undefined,
     pets: pets.trim() || undefined,
@@ -178,22 +374,29 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
         return {
           patientId: m.id,
           attendanceStatus: status,
-          ...(status === 'ABSENT'
-            ? { absenceReason: state.absenceReason.trim() }
-            : {}),
+          ...(status === 'ABSENT' ? { absenceReason: state.absenceReason.trim() } : {}),
         };
       }),
-    ...(copyFromPreviousVisit ? { copyFromPreviousVisit: true } : {}),
   });
 
   const handleCopyPrevious = async () => {
     setSaving(true);
     setError('');
     try {
-      const saved = await medicalBooksApi.saveHomeEnvironment(encounterId, buildPayload(true));
-      applyEnvironment(saved);
+      const prev = await medicalBooksApi.previousHomeEnvironment(encounterId);
+      if (!prev) {
+        toast.info('Chưa có dữ liệu lần khám trước để lấy lại.');
+        return;
+      }
+      setHousingNotes(prev.housingNotes ?? '');
+      setWaterSource(prev.waterSource ?? '');
+      setPets(prev.pets ?? '');
+      setFallRisk(Boolean(prev.fallRisk));
+      setSmokingInHouse(Boolean(prev.smokingInHouse));
+      setNotes(prev.notes ?? '');
+      toast.success(`Đã lấy dữ liệu từ buổi khám ${formatIsoDateVi(prev.sourceDate)}.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể lấy dữ liệu từ lần khám trước.');
+      notifyApiError(err, 'Không thể lấy dữ liệu từ lần khám trước.');
     } finally {
       setSaving(false);
     }
@@ -201,20 +404,36 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
 
   const handleStartVisit = async () => {
     setError('');
-    for (const member of members) {
-      const state = attendanceMap[member.id];
-      if (state?.attendanceStatus === 'ABSENT' && !state.absenceReason.trim()) {
-        setError('Vui lòng ghi lý do vắng mặt.');
-        return;
-      }
+    setApiErrors({});
+
+    const allTouched: Record<string, boolean> = {
+      visitAddress: true,
+      primaryInformant: true,
+      otherInformantName: true,
+      otherInformantRelation: true,
+      participants: true,
+    };
+    for (const m of members) {
+      allTouched[`absenceReason.${m.id}`] = true;
+    }
+    setTouched(allTouched);
+
+    if (Object.keys(validationErrors).length > 0) {
+      toast.error('Vui lòng kiểm tra các ô được đánh dấu đỏ.');
+      if (validationErrors.visitAddress) visitAddressRef.current?.focus();
+      else if (validationErrors.primaryInformant) primaryInformantRef.current?.focus();
+      else if (validationErrors.otherInformantName) otherNameRef.current?.focus();
+      else if (validationErrors.otherInformantRelation) otherRelationRef.current?.focus();
+      return;
     }
 
     setSaving(true);
     try {
-      await medicalBooksApi.saveHomeEnvironment(encounterId, buildPayload(false));
+      await medicalBooksApi.saveHomeEnvironment(encounterId, buildPayload());
       router.push(`/doctor/encounters?encounterId=${encodeURIComponent(encounterId)}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể lưu thông tin bắt đầu buổi khám.');
+      const mapped = notifyApiError(err, 'Không thể lưu thông tin bắt đầu buổi khám.');
+      if (Object.keys(mapped).length > 0) setApiErrors(mapped);
     } finally {
       setSaving(false);
     }
@@ -228,8 +447,15 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
     );
   }
 
+  const visitAddressErr = getFieldError('visitAddress');
+  const informantErr = getFieldError('primaryInformant');
+  const otherNameErr = getFieldError('otherInformantName');
+  const otherRelationErr = getFieldError('otherInformantRelation');
+  const participantsErr = getFieldError('participants');
+
   return (
     <div className="mx-auto max-w-4xl space-y-6 bg-white p-6 text-slate-900">
+      <VisitStepper current="start" />
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Bắt đầu buổi khám</h1>
@@ -258,38 +484,109 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
         <h2 className="text-sm font-semibold text-slate-900">Thông tin tiếp cận</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-900">Địa điểm khám</span>
+            <span className="font-medium text-slate-900">
+              Địa điểm khám <span className="text-red-600">*</span>
+            </span>
             <input
+              ref={visitAddressRef}
               type="text"
               value={visitAddress}
-              onChange={(e) => setVisitAddress(e.target.value)}
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              aria-invalid={Boolean(visitAddressErr)}
+              onChange={(e) => {
+                setVisitAddress(e.target.value);
+                setApiErrors((prev) => ({ ...prev, visitAddress: '' }));
+              }}
+              onBlur={() => markTouched('visitAddress')}
+              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 aria-[invalid=true]:border-red-500"
             />
+            {visitAddressErr && (
+              <p className="text-xs font-medium text-red-600">{visitAddressErr}</p>
+            )}
           </label>
           <label className="block space-y-1 text-sm">
             <span className="font-medium text-slate-900">Giờ đến</span>
             <input
-              type="text"
+              type="time"
               value={arrivalTime}
               onChange={(e) => setArrivalTime(e.target.value)}
-              placeholder="08:30"
               className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
             />
           </label>
         </div>
-        <label className="block space-y-1 text-sm">
-          <span className="font-medium text-slate-900">Người cung cấp thông tin chính</span>
-          <input
-            type="text"
-            value={primaryInformantName}
-            onChange={(e) => setPrimaryInformantName(e.target.value)}
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-          />
-        </label>
+
+        <div className="space-y-3">
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium text-slate-900">
+              Người cung cấp thông tin chính <span className="text-red-600">*</span>
+            </span>
+            <select
+              ref={primaryInformantRef}
+              value={primaryInformant}
+              aria-invalid={Boolean(informantErr)}
+              onChange={(e) => {
+                setPrimaryInformant(e.target.value);
+                setApiErrors((prev) => ({ ...prev, primaryInformant: '' }));
+              }}
+              onBlur={() => markTouched('primaryInformant')}
+              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 aria-[invalid=true]:border-red-500"
+            >
+              <option value="">-- Chọn người cung cấp thông tin --</option>
+              {members.map((member) => (
+                <option key={member.id} value={member.fullName}>
+                  {member.fullName}
+                </option>
+              ))}
+              <option value="OTHER">Người khác</option>
+            </select>
+            {informantErr && <p className="text-xs font-medium text-red-600">{informantErr}</p>}
+          </label>
+
+          {primaryInformant === 'OTHER' && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block space-y-1 text-sm">
+                <span className="font-medium text-slate-900">
+                  Họ tên <span className="text-red-600">*</span>
+                </span>
+                <input
+                  ref={otherNameRef}
+                  type="text"
+                  value={otherInformantName}
+                  aria-invalid={Boolean(otherNameErr)}
+                  onChange={(e) => setOtherInformantName(e.target.value)}
+                  onBlur={() => markTouched('otherInformantName')}
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 aria-[invalid=true]:border-red-500"
+                />
+                {otherNameErr && (
+                  <p className="text-xs font-medium text-red-600">{otherNameErr}</p>
+                )}
+              </label>
+              <label className="block space-y-1 text-sm">
+                <span className="font-medium text-slate-900">
+                  Quan hệ <span className="text-red-600">*</span>
+                </span>
+                <input
+                  ref={otherRelationRef}
+                  type="text"
+                  value={otherInformantRelation}
+                  aria-invalid={Boolean(otherRelationErr)}
+                  onChange={(e) => setOtherInformantRelation(e.target.value)}
+                  onBlur={() => markTouched('otherInformantRelation')}
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 aria-[invalid=true]:border-red-500"
+                />
+                {otherRelationErr && (
+                  <p className="text-xs font-medium text-red-600">{otherRelationErr}</p>
+                )}
+              </label>
+            </div>
+          )}
+        </div>
       </section>
 
       <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
         <h2 className="text-sm font-semibold text-slate-900">Thành viên gia đình</h2>
+        {participantsErr && (
+          <p className="text-xs font-medium text-red-600">{participantsErr}</p>
+        )}
         <div className="divide-y divide-slate-200">
           {members.map((member) => {
             const state = attendanceMap[member.id] ?? {
@@ -297,6 +594,7 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
               absenceReason: '',
             };
             const isExamined = state.attendanceStatus === 'EXAMINED';
+            const reasonErr = getFieldError(`absenceReason.${member.id}`);
             return (
               <div key={member.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -342,21 +640,26 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
                   )}
                 </div>
                 {state.attendanceStatus === 'ABSENT' && (
-                  <input
-                    type="text"
-                    value={state.absenceReason}
-                    onChange={(e) =>
-                      setAttendanceMap((prev) => ({
-                        ...prev,
-                        [member.id]: {
-                          attendanceStatus: 'ABSENT',
-                          absenceReason: e.target.value,
-                        },
-                      }))
-                    }
-                    placeholder="Lý do vắng mặt (bắt buộc)"
-                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
-                  />
+                  <div className="space-y-1">
+                    <input
+                      type="text"
+                      value={state.absenceReason}
+                      aria-invalid={Boolean(reasonErr)}
+                      onChange={(e) =>
+                        setAttendanceMap((prev) => ({
+                          ...prev,
+                          [member.id]: {
+                            attendanceStatus: 'ABSENT',
+                            absenceReason: e.target.value,
+                          },
+                        }))
+                      }
+                      onBlur={() => markTouched(`absenceReason.${member.id}`)}
+                      placeholder="Lý do vắng mặt (bắt buộc)"
+                      className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 aria-[invalid=true]:border-red-500"
+                    />
+                    {reasonErr && <p className="text-xs font-medium text-red-600">{reasonErr}</p>}
+                  </div>
                 )}
               </div>
             );
@@ -364,77 +667,22 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
         </div>
       </section>
 
-      <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-slate-900">Môi trường sống tại nhà</h2>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={saving}
-            onClick={() => void handleCopyPrevious()}
-          >
-            Lấy lại từ lần khám trước
-          </Button>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-900">Điều kiện nhà ở</span>
-            <input
-              type="text"
-              value={housingNotes}
-              onChange={(e) => setHousingNotes(e.target.value)}
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-            />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-900">Nguồn nước</span>
-            <input
-              type="text"
-              value={waterSource}
-              onChange={(e) => setWaterSource(e.target.value)}
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-            />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-900">Vật nuôi</span>
-            <input
-              type="text"
-              value={pets}
-              onChange={(e) => setPets(e.target.value)}
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-            />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-900">Ghi chú thêm</span>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-            />
-          </label>
-        </div>
-
-        <div className="flex flex-wrap gap-6 text-sm text-slate-900">
-          <label className="inline-flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={fallRisk}
-              onChange={(e) => setFallRisk(e.target.checked)}
-            />
-            <span>Nguy cơ té ngã</span>
-          </label>
-          <label className="inline-flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={smokingInHouse}
-              onChange={(e) => setSmokingInHouse(e.target.checked)}
-            />
-            <span>Có người hút thuốc trong nhà</span>
-          </label>
-        </div>
-      </section>
+      <HomeEnvironmentFields
+        saving={saving}
+        housingNotes={housingNotes}
+        waterSource={waterSource}
+        pets={pets}
+        notes={notes}
+        fallRisk={fallRisk}
+        smokingInHouse={smokingInHouse}
+        onChangeHousingNotes={setHousingNotes}
+        onChangeWaterSource={setWaterSource}
+        onChangePets={setPets}
+        onChangeNotes={setNotes}
+        onChangeFallRisk={setFallRisk}
+        onChangeSmokingInHouse={setSmokingInHouse}
+        onCopyPrevious={() => void handleCopyPrevious()}
+      />
 
       <div className="flex justify-end">
         <Button type="button" disabled={saving} onClick={() => void handleStartVisit()}>

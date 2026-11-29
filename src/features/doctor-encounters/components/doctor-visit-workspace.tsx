@@ -19,6 +19,8 @@ import {
   formatEncounterTime,
   formatRemainingRecordDeadline,
 } from '@/lib/encounter-dual-lane';
+import { isVisitDayReached, resolveVisitStep } from '../lib/visit-flow';
+import { VisitStepper } from './visit-stepper';
 import { HouseholdVisitOverview } from './household-visit-overview';
 import { MemberExamWizard } from './member-exam-wizard';
 import { MemberVisitRecordView } from './member-visit-record-view';
@@ -56,17 +58,6 @@ function formatScheduledDateVn(rawDate?: string): string {
   const [yyyy, mm, dd] = datePart.split('-');
   if (yyyy && mm && dd) return `${dd}/${mm}/${yyyy}`;
   return datePart;
-}
-
-function getVisitStartsAt(scheduledDate?: string, scheduledTime?: string): Date | null {
-  if (!scheduledDate) return null;
-  const datePart = String(scheduledDate).slice(0, 10);
-  const timePart = formatEncounterTime(scheduledTime) || '00:00';
-  const [hh, mm] = timePart.split(':');
-  if (!hh || !mm) return null;
-  const iso = `${datePart}T${hh.padStart(2, '0')}:${mm.padStart(2, '0')}:00+07:00`;
-  const parsed = new Date(iso);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 type WorkspaceViewMode = 'overview' | 'member-exam' | 'summary';
@@ -203,16 +194,11 @@ export function DoctorVisitWorkspace({
   const lane = deriveDualLaneState(encounter);
   const activeMember = members.find((m) => m.id === activePatientId) ?? members[0];
   const isLocked = LOCKED_STATUSES.has(String(encounter.encounterStatus));
-  const visitStartsAt = getVisitStartsAt(
-    encounter.scheduledDate,
-    encounter.scheduledTime,
-  );
   const beforeStartMessage =
     !isLocked &&
     encounter.encounterStatus === 'CONFIRMED' &&
-    visitStartsAt &&
-    Date.now() < visitStartsAt.getTime()
-      ? `Chưa đến giờ khám — mở lúc ${formatEncounterTime(encounter.scheduledTime)}`
+    !isVisitDayReached(encounter.scheduledDate)
+      ? `Chưa đến ngày khám ${formatScheduledDateVn(encounter.scheduledDate)}`
       : null;
 
   const handleStartExam = (patientId: string) => {
@@ -295,6 +281,19 @@ export function DoctorVisitWorkspace({
           )}
         </div>
       </div>
+
+      <VisitStepper
+        current={resolveVisitStep({
+          encounterStatus: String(encounter.encounterStatus ?? ''),
+          hasHomeEnvironment: true,
+          finalizedCount: (encounter.clinicalEmrs ?? []).filter((e) => e.isFinalized).length,
+          presentCount: (encounter.participants ?? []).filter(
+            (p) => p.attendanceStatus !== 'ABSENT',
+          ).length,
+          hasPrescriptionPending: false,
+          doctorCompletedAt: encounter.doctorCompletedAt ?? null,
+        })}
+      />
 
       <Card className="p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -478,7 +477,14 @@ export function DoctorVisitWorkspace({
                   ) : activeVisitDetail.isFinalized || isLocked ? (
                     <MemberVisitRecordView
                       detail={activeVisitDetail}
-                      onBackToOverview={() => setViewMode('overview')}
+                      onBackToOverview={() =>
+                        setViewMode(
+                          encounter.doctorCompletedAt ||
+                            encounter.encounterStatus === 'COMPLETED'
+                            ? 'summary'
+                            : 'overview',
+                        )
+                      }
                     />
                   ) : (
                     <MemberExamWizard
@@ -513,6 +519,7 @@ export function DoctorVisitWorkspace({
               encounter={encounter}
               members={members}
               memberSummaries={Object.values(memberSummaries)}
+              onViewMember={handleStartExam}
             />
           )}
         </div>

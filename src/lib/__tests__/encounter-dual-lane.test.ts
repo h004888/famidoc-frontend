@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canFamilyReviewEncounter,
   deriveDualLaneState,
+  formatEncounterTime,
 } from '@/lib/encounter-dual-lane';
 import type { EncounterItem } from '@/lib/api/encounters.api';
 
@@ -107,5 +108,13 @@ describe('encounter-dual-lane (2-tier Home Visit & 2-session SLA)', () => {
     const noShowEnc = makeEncounter({ encounterStatus: 'NO_SHOW', doctorReview: null });
     const noShowLane = deriveDualLaneState(noShowEnc, new Date('2026-11-25T11:35:00+07:00'));
     expect(canFamilyReviewEncounter(noShowEnc, noShowLane)).toBe(false);
+  });
+
+  it('formatEncounterTime xử lý ISO 1970, HH:mm, HH:mm:ss và null/rỗng', () => {
+    expect(formatEncounterTime('1970-01-01T08:00:00.000Z')).toBe('08:00');
+    expect(formatEncounterTime('08:00')).toBe('08:00');
+    expect(formatEncounterTime('08:00:00')).toBe('08:00');
+    expect(formatEncounterTime(null)).toBe('—');
+    expect(formatEncounterTime('')).toBe('—');
   });
 });
