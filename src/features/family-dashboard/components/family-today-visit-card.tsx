@@ -11,6 +11,7 @@ import {
   canFamilyConfirmAttendance,
   canFamilyReviewEncounter,
   deriveDualLaneState,
+  formatEncounterTime,
   getFamilyVisitStepper,
 } from '@/lib/encounter-dual-lane';
 
@@ -34,7 +35,7 @@ export function FamilyTodayVisitCard({
   const doctorName =
     encounter.doctor?.doctorName || encounter.doctor?.user?.name || 'Bác sĩ phụ trách';
   const doctorPhone = encounter.doctor?.user?.phone;
-  const scheduledTime = encounter.scheduledTime || '08:00';
+  const scheduledTime = formatEncounterTime(encounter.scheduledTime);
   const isHomeVisit = String(encounter.encounterType || '').toUpperCase() === 'HOME_VISIT';
 
   return (

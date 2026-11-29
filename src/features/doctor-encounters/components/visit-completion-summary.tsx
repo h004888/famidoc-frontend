@@ -31,6 +31,7 @@ export interface VisitCompletionSummaryProps {
   completing?: boolean;
   onSaveDraftAndExit?: () => void;
   onCompleteVisit?: (options?: { departureTime?: string }) => Promise<void> | void;
+  onViewMember?: (patientId: string) => void;
 }
 
 function formatDateVn(raw?: string | null): string {
@@ -48,6 +49,7 @@ export function VisitCompletionSummary({
   completing = false,
   onSaveDraftAndExit,
   onCompleteVisit,
+  onViewMember,
 }: VisitCompletionSummaryProps) {
   const [departureTime, setDepartureTime] = useState('');
 
@@ -162,6 +164,9 @@ export function VisitCompletionSummary({
                 <th className="py-2.5 px-4 font-semibold">Bệnh chính</th>
                 <th className="py-2.5 px-4 font-semibold">Đơn thuốc</th>
                 <th className="py-2.5 px-4 font-semibold">Hẹn tái khám</th>
+                {onViewMember && (
+                  <th className="py-2.5 px-4 font-semibold text-right">Thao tác</th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -180,6 +185,20 @@ export function VisitCompletionSummary({
                   <td className="py-3 px-4 text-slate-700 tabular-nums">
                     {item.followUpDate}
                   </td>
+                  {onViewMember && (
+                    <td className="py-3 px-4 text-right">
+                      {!item.isAbsent && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => onViewMember(item.patientId)}
+                        >
+                          Xem chi tiết
+                        </Button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

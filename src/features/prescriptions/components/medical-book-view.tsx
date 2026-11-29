@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { DashboardPageShell } from '@/components/shared';
 import { Button } from '@/components/ui/button';
+import { BachMaiPrescriptionSheet } from '@/features/doctor-encounters/components/bach-mai-prescription-sheet';
 import { downloadBookDocument } from './download-book-document';
 import { HealthTimeline } from './health-timeline';
 import {
@@ -1074,68 +1075,37 @@ function ReadVisit({ visit: currentVisit }: { visit: BookVisitDetail }) {
             )}
           </div>
 
-          {/* Bảng danh mục thuốc điện tử chuẩn đánh số STT */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full min-w-[540px] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700">
-                  <th className="px-3 py-2.5 w-10 text-center">STT</th>
-                  <th className="px-3 py-2.5">
-                    Tên thuốc · Hàm lượng · Hoạt chất
-                  </th>
-                  <th className="px-3 py-2.5">
-                    Cách dùng (Liều · Đường dùng · Tần suất)
-                  </th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap">
-                    Số lượng
-                  </th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap">
-                    Đã bán
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 bg-white">
-                {prescription.details.map((line, index) => (
-                  <tr key={line.id}>
-                    <td className="px-3 py-2.5 text-center font-semibold text-slate-600 tabular-nums align-top">
-                      {index + 1}
-                    </td>
-                    <td className="px-3 py-2.5 align-top">
-                      <p className="break-words font-semibold text-slate-900">
-                        {line.medicationName}
-                        {line.strength ? ` · ${line.strength}` : ''}
-                      </p>
-                      {(line.medicationCode || line.activeIngredient) && (
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {[line.medicationCode, line.activeIngredient]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-3 py-2.5 text-slate-700 align-top">
-                      <p className="break-words">
-                        {[
-                          line.dosage,
-                          line.administrationRoute,
-                          line.frequency,
-                          `${line.durationDays} ngày`,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </p>
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-semibold text-slate-900 whitespace-nowrap tabular-nums align-top">
-                      {String(line.quantity).padStart(2, '0')} {line.unit}
-                    </td>
-                    <td className="px-3 py-2.5 text-right text-xs text-slate-500 whitespace-nowrap align-top">
-                      Chưa có dữ liệu
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {/* Tờ Đơn thuốc chuẩn Bệnh viện Bạch Mai */}
+          <BachMaiPrescriptionSheet
+            facilityName={visit.facility?.facilityName}
+            facilityAddress={visit.facility?.address}
+            departmentLabel={
+              visit.encounterType === 'TELEHEALTH' ? 'Khám từ xa' : 'Khám tại nhà'
+            }
+            prescriptionCode={prescription.prescriptionCode}
+            patientCode={visit.patient.id.slice(0, 10).toUpperCase()}
+            orderCode={visit.id.slice(0, 12).toUpperCase()}
+            patientName={visit.patient.fullName}
+            dateOfBirth={visit.patient.dateOfBirth}
+            gender={visit.patient.gender}
+            diagnosis={
+              visit.exam?.icd10Code
+                ? `${visit.exam.icd10Code} — ${visit.exam.icd10Diagnosis}`
+                : undefined
+            }
+            weightKg={visit.vitals?.weightKg}
+            prescribedDate={prescription.prescribedDate || visit.scheduledDate}
+            doctorName={visit.doctorName}
+            instructions={prescription.instructions}
+            followUpDate={
+              visit.followUpDate ??
+              (visit.exam && 'followUpDate' in visit.exam
+                ? visit.exam.followUpDate
+                : null) ??
+              null
+            }
+            drugs={prescription.details}
+          />
 
           {prescription.instructions && (
             <p className="whitespace-pre-wrap break-words rounded-xl bg-teal-50/80 p-3 text-sm text-teal-950 border border-teal-100">

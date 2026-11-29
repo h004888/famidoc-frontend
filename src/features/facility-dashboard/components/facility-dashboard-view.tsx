@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { facilitiesApi, type FacilityOverviewDto } from '@/lib/api/facilities.api';
 import { contractsApi, type StaffingContractItem } from '@/lib/api/contracts.api';
 import { extractErrorMessage } from '@/lib/api';
+import { formatEncounterTime } from '@/lib/encounter-dual-lane';
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from 'recharts';
 import { KpiStatCard, DashboardChartCard } from '@/components/dashboard';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -523,7 +524,7 @@ export function FacilityDashboardView() {
                               </Badge>
                             </div>
                             <span className="text-xs font-medium text-slate-500 tabular-nums">
-                              {formatDateVi(enc.scheduledDate)} • {enc.scheduledTime || '—'}
+                              {formatDateVi(enc.scheduledDate)} • {formatEncounterTime(enc.scheduledTime)}
                             </span>
                           </div>
 

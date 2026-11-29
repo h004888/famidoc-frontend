@@ -1,5 +1,18 @@
-import { describe, expect, it } from 'vitest';
-import { extractErrorMessage, localizeApiErrorMessage } from '../error-handler';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
+import { ApiConnectionError, ApiError } from '@/lib/http/errors';
+import {
+  extractErrorMessage,
+  localizeApiErrorMessage,
+  notifyApiError,
+} from '../error-handler';
+
+vi.mock('sonner', () => ({
+  toast: {
+    error: vi.fn(),
+    success: vi.fn(),
+  },
+}));
 
 describe('Vietnamese API errors', () => {
   it.each([
@@ -146,5 +159,48 @@ describe('Vietnamese API errors', () => {
     expect(
       localizeApiErrorMessage('Family already has an active contract'),
     ).toBe('Hộ gia đình đã có một hợp đồng khác đang hiệu lực.');
+  });
+});
+
+describe('notifyApiError', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('gọi toast.error với error.detail và trả map field -> message từ invalidParams', () => {
+    const err = new ApiError('Unprocessable Content', 422, {
+      success: false,
+      code: 422,
+      data: null,
+      meta: null,
+      error: {
+        title: 'Unprocessable Content',
+        errorCode: 'VALIDATION_FAILED',
+        detail: 'Thiếu lý do khám.',
+        invalidParams: [
+          {
+            field: 'reasonForVisit',
+            issue: 'REQUIRED',
+            message: 'Vui lòng nhập lý do khám.',
+          },
+        ],
+      },
+    });
+
+    const fields = notifyApiError(err);
+
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith('Thiếu lý do khám.');
+    expect(fields).toEqual({ reasonForVisit: 'Vui lòng nhập lý do khám.' });
+  });
+
+  it('gọi toast.error với thông báo mất kết nối khi gặp ApiConnectionError và trả {}', () => {
+    const err = new ApiConnectionError('Failed to fetch', 0);
+
+    const fields = notifyApiError(err);
+
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toMatch(/kết nối/i);
+    expect(fields).toEqual({});
   });
 });

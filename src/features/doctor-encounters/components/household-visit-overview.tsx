@@ -337,6 +337,7 @@ export function HouseholdVisitOverview({
                   chronicDiseases,
                 }) => {
                   const isPending = Boolean(pendingAttendanceIds[member.id]);
+                  const attendanceDisabled = isPending || isLocked || Boolean(beforeStartMessage);
                   const rowError = attendanceErrors[member.id];
                   const examDisabled =
                     Boolean(beforeStartMessage) && !isFinalized && !isLocked;
@@ -382,7 +383,7 @@ export function HouseholdVisitOverview({
                                     type="button"
                                     variant="ghost"
                                     size="sm"
-                                    disabled={isPending}
+                                    disabled={attendanceDisabled}
                                     className="h-6 px-2 text-[11px] text-emerald-700 hover:text-emerald-800"
                                     onClick={() => void runAttendanceChange(member.id, 'PRESENT')}
                                   >
@@ -396,7 +397,7 @@ export function HouseholdVisitOverview({
                                   type="button"
                                   variant="ghost"
                                   size="sm"
-                                  disabled={isPending}
+                                  disabled={attendanceDisabled}
                                   className="h-6 px-2 text-[11px]"
                                   onClick={() => {
                                     if (attendanceStatus === 'ABSENT') {
@@ -483,6 +484,7 @@ export function HouseholdVisitOverview({
               chronicDiseases,
             }) => {
               const isPending = Boolean(pendingAttendanceIds[member.id]);
+              const attendanceDisabled = isPending || isLocked || Boolean(beforeStartMessage);
               const rowError = attendanceErrors[member.id];
               const examDisabled =
                 Boolean(beforeStartMessage) && !isFinalized && !isLocked;
@@ -522,7 +524,7 @@ export function HouseholdVisitOverview({
                             type="button"
                             variant="outline"
                             size="sm"
-                            disabled={isPending}
+                            disabled={attendanceDisabled}
                             className="h-8 text-xs border-emerald-200 text-emerald-700"
                             onClick={() => void runAttendanceChange(member.id, 'PRESENT')}
                           >
@@ -533,7 +535,7 @@ export function HouseholdVisitOverview({
                           type="button"
                           variant="outline"
                           size="sm"
-                          disabled={isPending}
+                          disabled={attendanceDisabled}
                           className="h-8 text-xs"
                           onClick={() => {
                             if (attendanceStatus === 'ABSENT') {

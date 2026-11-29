@@ -388,6 +388,24 @@ export const medicalBooksApi = {
     );
     return normalizeHomeEnvironmentResponse(raw);
   },
+  async previousHomeEnvironment(encounterId: string, signal?: AbortSignal) {
+    return unwrapApiEnvelope<{
+      sourceEncounterId: string;
+      sourceDate: string;
+      housingNotes?: string | null;
+      waterSource?: string | null;
+      pets?: string | null;
+      fallRisk?: boolean | null;
+      smokingInHouse?: boolean | null;
+      notes?: string | null;
+    } | null>(
+      await httpClient.get(
+        `${path}/visits/${encodeURIComponent(encounterId)}/home-environment/previous`,
+        undefined,
+        { signal, cache: 'no-store' },
+      ),
+    );
+  },
   async saveHomeEnvironment(encounterId: string, body: SaveHomeEnvironmentBody) {
     const raw = unwrapApiEnvelope<HomeEnvironment | HomeEnvironmentEnvelope>(
       await httpClient.put(

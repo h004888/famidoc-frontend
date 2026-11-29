@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   Plus,
   Save,
-  Trash2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { notifyApiError } from '@/lib/api/error-handler';
 import type { EncounterItem, EncounterPatient } from '@/lib/api/encounters.api';
 import type { Icd10Item } from '@/lib/api/icd10.api';
 import {
@@ -37,27 +38,25 @@ import {
 import { HomeMedicationsTable } from './home-medications-table';
 import { buildClinicalContext } from '../lib/prescription-context';
 import { findAllergyConflicts } from '../lib/drug-allergy-check';
+import { addDaysToIsoDate, diffDaysIsoDate } from '../lib/follow-up-date';
+import {
+  getRequiredVitalKeys,
+  validateExamField,
+  validateExamForm,
+  VITAL_REQUIRED_MESSAGES,
+  type RequiredVitalKey,
+} from '../lib/exam-validation';
 import { validateVitals, VITAL_RANGES } from '../lib/vital-ranges';
+import { clearExamDrafts, useExamAutosave } from '../hooks/use-exam-autosave';
+import { BachMaiPrescriptionSheet } from './bach-mai-prescription-sheet';
+import { FieldError, RequiredLabel } from './form-field';
 import { MissingProfileFields } from './missing-profile-fields';
+import {
+  PrescriptionLineEditor,
+  type DraftDrugLine,
+  type MedicationType,
+} from './prescription-line-editor';
 import type { MemberCompletionSummary } from './visit-completion-summary';
-
-type MedicationType = 'SINGLE_INGREDIENT' | 'COMBINATION' | 'BIOLOGICAL';
-
-interface DraftDrugLine {
-  medicationName: string;
-  medicationType: MedicationType;
-  activeIngredient: string;
-  strength: string;
-  administrationRoute: string;
-  dosage: string;
-  frequency: string;
-  durationDays: string;
-  quantity: string;
-  unit: string;
-  changeType: 'NEW' | 'KEEP' | 'DOSE_CHANGED';
-  /** id dòng thuốc ở đơn đang dùng mà dòng này kế thừa (Giữ nguyên/Đổi liều). */
-  sourceDetailId?: string;
-}
 
 type OngoingDecision = 'KEEP' | 'DOSE_CHANGED' | 'STOP';
 
@@ -69,11 +68,60 @@ const emptyDrugLine = (): DraftDrugLine => ({
   administrationRoute: '',
   dosage: '',
   frequency: '',
-  durationDays: '',
+  durationDays: '7',
   quantity: '',
   unit: '',
   changeType: 'NEW',
 });
+
+function normalizeIsoDateOnly(iso?: string | null): string {
+  if (!iso) return '';
+  const m = String(iso).slice(0, 10).match(/^(\d{4}-\d{2}-\d{2})$/);
+  return m ? m[1] : '';
+}
+
+function formatIsoToVnDateInput(iso?: string | null): string {
+  const normalized = normalizeIsoDateOnly(iso);
+  if (!normalized) return '';
+  const [yyyy, mm, dd] = normalized.split('-');
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+function parseMaskedVnDate(raw: string): {
+  display: string;
+  iso: string;
+  error: string | null;
+} {
+  const digits = raw.replace(/\D/g, '').slice(0, 8);
+  let display = digits;
+  if (digits.length > 4) {
+    display = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+  } else if (digits.length > 2) {
+    display = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  }
+  if (!digits) return { display: '', iso: '', error: null };
+  if (digits.length < 8) return { display, iso: '', error: null };
+  const dd = Number(digits.slice(0, 2));
+  const mm = Number(digits.slice(2, 4));
+  const yyyy = Number(digits.slice(4, 8));
+  const d = new Date(Date.UTC(yyyy, mm - 1, dd));
+  const valid =
+    mm >= 1 &&
+    mm <= 12 &&
+    dd >= 1 &&
+    dd <= 31 &&
+    d.getUTCFullYear() === yyyy &&
+    d.getUTCMonth() === mm - 1 &&
+    d.getUTCDate() === dd;
+  if (!valid) {
+    return { display, iso: '', error: 'Ngày không hợp lệ.' };
+  }
+  return {
+    display,
+    iso: `${String(yyyy).padStart(4, '0')}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`,
+    error: null,
+  };
+}
 
 type OngoingDetail = NonNullable<
   BookVisitDetail['activePrescription']
@@ -255,12 +303,13 @@ export function MemberExamWizard({
   );
 
   // V. Xử trí & Đơn thuốc
+  const initialFollowUpIso = normalizeIsoDateOnly(
+    initialVisitDetail?.followUpDate ?? initialVisitDetail?.exam?.followUpDate,
+  );
   const [treatmentPlan, setTreatmentPlan] = useState(
     initialVisitDetail?.exam?.treatmentPlan ?? '',
   );
-  const [followUpDate, setFollowUpDate] = useState(
-    initialVisitDetail?.followUpDate ?? initialVisitDetail?.exam?.followUpDate ?? '',
-  );
+  const [followUpDate, setFollowUpDate] = useState(initialFollowUpIso);
 
   const ongoingPrescription = initialVisitDetail?.prescription
     ? null
@@ -279,6 +328,11 @@ export function MemberExamWizard({
   const [rxContext, setRxContext] = useState(() => ({
     ...emptyPrescriptionContext,
     weightKg: initialVitalValue(initialVitals, 'weightKg'),
+    address:
+      encounter.contract?.familyUnit?.homeAddress ||
+      encounter.contract?.familyUnit?.address ||
+      '',
+    phone: encounter.contract?.familyUnit?.representativeUser?.phone ?? '',
   }));
   const [allergyConfirmed, setAllergyConfirmed] = useState(false);
 
@@ -308,10 +362,95 @@ export function MemberExamWizard({
   };
 
   const [stepError, setStepError] = useState<string | null>(null);
-  const [draftFailed, setDraftFailed] = useState(false);
-  const [savingDraft, setSavingDraft] = useState(false);
-  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [vitalTouched, setVitalTouched] = useState<Record<string, boolean>>({});
+  const [apiErrors, setApiErrors] = useState<Record<string, string>>({});
+  const [followUpDisplay, setFollowUpDisplay] = useState(() =>
+    formatIsoToVnDateInput(initialFollowUpIso),
+  );
+  const [followUpError, setFollowUpError] = useState<string | null>(null);
+
+  const [patientDob, setPatientDob] = useState<string>(
+    initialVisitDetail?.patient.dateOfBirth ?? member.dateOfBirth ?? '',
+  );
+  const [patientGender, setPatientGender] = useState<string>(
+    initialVisitDetail?.patient.gender ?? member.gender ?? '',
+  );
+
+  const patientAgeMonthsAtVisit = useMemo(() => {
+    const todayVn = new Date(Date.now() + 7 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    return patientAgeMonths(patientDob || member.dateOfBirth, todayVn);
+  }, [patientDob, member.dateOfBirth]);
+
+  const requiredVitalKeys = useMemo(
+    () => new Set<keyof VisitVitals>(getRequiredVitalKeys(patientAgeMonthsAtVisit)),
+    [patientAgeMonthsAtVisit],
+  );
+
+  useEffect(() => {
+    const baseDate = String(encounter.scheduledDate ?? '').slice(0, 10);
+    const diff = followUpDate ? diffDaysIsoDate(baseDate, followUpDate) : null;
+    const nextDays = diff !== null && diff > 0 ? String(diff) : '';
+    setRxContext((prev) =>
+      prev.followUpDays === nextDays ? prev : { ...prev, followUpDays: nextDays },
+    );
+  }, [followUpDate, encounter.scheduledDate]);
+
+  const chiefComplaintRef = useRef<HTMLTextAreaElement | null>(null);
+  const clinicalFindingsRef = useRef<HTMLTextAreaElement | null>(null);
+  const treatmentPlanRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const markTouched = (field: string) =>
+    setTouched((prev) => ({ ...prev, [field]: true }));
+
+  const clearApiError = (field: string) =>
+    setApiErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+
+  const examFieldErrors = useMemo(() => {
+    const base = validateExamForm(
+      {
+        reasonForVisit: chiefComplaint,
+        examFindings: clinicalFindings,
+        primaryDiagnosis,
+        treatmentPlan,
+        includePrescription: false,
+        drugs: [],
+      },
+      { requireVitals: false },
+    );
+    return { ...base, ...apiErrors };
+  }, [chiefComplaint, clinicalFindings, primaryDiagnosis, treatmentPlan, apiErrors]);
+
+  const getExamError = (field: string): string | undefined =>
+    touched[field] || apiErrors[field] ? examFieldErrors[field] : undefined;
+
+  const getVitalError = (fieldKey: keyof VisitVitals, rawValue: string): string | undefined => {
+    if (!vitalTouched[fieldKey] && !apiErrors[fieldKey]) return undefined;
+    if (apiErrors[fieldKey]) return apiErrors[fieldKey];
+    if (!rawValue.trim()) {
+      if (requiredVitalKeys.has(fieldKey)) {
+        return VITAL_REQUIRED_MESSAGES[fieldKey as RequiredVitalKey];
+      }
+      return undefined;
+    }
+    const parsed = toOptionalNumber(rawValue);
+    if (fieldKey === 'heightCm') {
+      if (parsed === undefined || !Number.isFinite(parsed) || parsed < 30 || parsed > 250) {
+        return 'Chiều cao phải từ 30 đến 250 cm.';
+      }
+      return undefined;
+    }
+    const errs = validateVitals({ [fieldKey]: parsed });
+    return errs[fieldKey];
+  };
 
   const allergies = formatAllergies(member.allergies);
 
@@ -405,13 +544,6 @@ export function MemberExamWizard({
     [namedDrugs, member.allergies],
   );
 
-  const [patientDob, setPatientDob] = useState<string>(
-    initialVisitDetail?.patient.dateOfBirth ?? member.dateOfBirth ?? '',
-  );
-  const [patientGender, setPatientGender] = useState<string>(
-    initialVisitDetail?.patient.gender ?? member.gender ?? '',
-  );
-
   const visitForContext: BookVisitDetail = useMemo(() => {
     const base = initialVisitDetail ?? {
       id: encounterId,
@@ -467,35 +599,49 @@ export function MemberExamWizard({
     return null;
   };
 
-  const saveDraftToDb = async (): Promise<boolean> => {
-    const vitalErr = validateVitalsAll();
-    if (vitalErr) {
-      setStepError(vitalErr);
-      return false;
+  const validVitalsForDraft = (): VisitVitals | undefined => {
+    const raw = buildVitalsPayload();
+    const vitalErrors = validateVitals(raw);
+    const entries = Object.entries(raw).filter(
+      ([k, v]) => v !== undefined && !vitalErrors[k],
+    );
+    if (
+      raw.heightCm !== undefined &&
+      (!Number.isFinite(raw.heightCm) || raw.heightCm < 30 || raw.heightCm > 250)
+    ) {
+      return Object.fromEntries(entries.filter(([k]) => k !== 'heightCm')) as VisitVitals;
     }
-    setSavingDraft(true);
-    setDraftFailed(false);
-    setStepError(null);
-    try {
-      const vitals = cleanVitalsPayload();
-      const res = await medicalBooksApi.saveDraft(encounterId, {
+    return entries.length > 0 ? (Object.fromEntries(entries) as VisitVitals) : undefined;
+  };
+
+  const draftPayload = {
+    exam: buildExamPayload(),
+    vitals: validVitalsForDraft(),
+  };
+
+  const autosave = useExamAutosave({
+    key: `famidoc:exam-draft:${encounterId}:${member.id}`,
+    data: draftPayload,
+    save: async (payload) =>
+      medicalBooksApi.saveDraft(encounterId, {
         patientId: member.id,
-        exam: buildExamPayload(),
-        ...(vitals ? { vitals } : {}),
-      });
-      setDraftSavedAt(res?.savedAt ?? new Date().toISOString());
-      return true;
-    } catch (err) {
-      setDraftFailed(true);
-      setStepError(
-        err instanceof Error && err.message
-          ? err.message
-          : 'Không thể lưu nháp hồ sơ khám.',
-      );
-      return false;
-    } finally {
-      setSavingDraft(false);
+        exam: payload.exam,
+        ...(payload.vitals ? { vitals: payload.vitals } : {}),
+      }),
+    delayMs: 3000,
+  });
+
+  const formatHhMm = (d: Date) =>
+    `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+  const saveDraftToDb = async (): Promise<boolean> => {
+    const ok = await autosave.saveNow();
+    if (ok) {
+      toast.success(`Đã lưu nháp lúc ${formatHhMm(new Date())}`);
+    } else {
+      toast.error('Không thể lưu nháp hồ sơ khám.');
     }
+    return ok;
   };
 
   const validatePrescriptionStep = (): string | null => {
@@ -573,38 +719,78 @@ export function MemberExamWizard({
   };
 
   const handleConfirmMember = async () => {
-    if (!primaryDiagnosis) {
-      setStepError('Vui lòng chọn bệnh chính từ danh mục ICD-10.');
+    setTouched((prev) => ({
+      ...prev,
+      reasonForVisit: true,
+      examFindings: true,
+      primaryDiagnosis: true,
+      treatmentPlan: true,
+    }));
+    setVitalTouched((prev) => {
+      const next = { ...prev };
+      requiredVitalKeys.forEach((k) => {
+        next[k] = true;
+      });
+      return next;
+    });
+    setApiErrors({});
+
+    const baseErrors = validateExamForm(
+      {
+        reasonForVisit: chiefComplaint,
+        examFindings: clinicalFindings,
+        primaryDiagnosis,
+        treatmentPlan,
+        includePrescription: false,
+        drugs: [],
+      },
+      { requireVitals: false },
+    );
+    const rawVitalsByKey: Partial<Record<keyof VisitVitals, string>> = {
+      systolicBp,
+      diastolicBp,
+      heartRate,
+      temperature,
+      weightKg,
+    };
+    const requiredVitalErrors: Record<string, string> = {};
+    requiredVitalKeys.forEach((k) => {
+      const raw = rawVitalsByKey[k] ?? '';
+      if (!raw.trim()) {
+        requiredVitalErrors[k] = VITAL_REQUIRED_MESSAGES[k as RequiredVitalKey];
+      }
+    });
+    const errorCount =
+      Object.keys(baseErrors).length + Object.keys(requiredVitalErrors).length;
+    if (errorCount > 0) {
+      toast.error(`Còn ${errorCount} ô cần sửa.`);
+      if (baseErrors.reasonForVisit) chiefComplaintRef.current?.focus();
+      else if (baseErrors.examFindings) clinicalFindingsRef.current?.focus();
+      else if (baseErrors.treatmentPlan) treatmentPlanRef.current?.focus();
       return;
     }
-    if (!chiefComplaint.trim()) {
-      setStepError('Vui lòng nhập lý do khám.');
-      return;
-    }
-    if (!clinicalFindings.trim()) {
-      setStepError('Vui lòng nhập kết quả thăm khám.');
-      return;
-    }
+
     const vitalErr = validateVitalsAll();
     if (vitalErr) {
-      setStepError(vitalErr);
+      toast.error(vitalErr);
       return;
     }
-    if (!treatmentPlan.trim()) {
-      setStepError('Vui lòng nhập kế hoạch điều trị.');
+
+    if (followUpError) {
+      toast.error(followUpError);
       return;
     }
 
     const rxErr = validatePrescriptionStep();
     if (rxErr) {
-      setStepError(rxErr);
+      toast.error(rxErr);
       return;
     }
 
     const validDrugs = includePrescription ? namedDrugs : [];
     const recipientId = encounter.contract?.familyUnit?.representativeUser?.id ?? '';
     if (validDrugs.length > 0 && !recipientId) {
-      setStepError(
+      toast.error(
         'Hộ gia đình chưa có người đại diện nhận đơn — không thể gửi đơn thuốc. Liên hệ quản trị.',
       );
       return;
@@ -639,6 +825,8 @@ export function MemberExamWizard({
                   prescriptionInstructions.trim() ||
                   'Dùng thuốc theo đúng chỉ dẫn bác sĩ.',
                 details: validDrugs.map((d) => ({
+                  ...(d.drugCatalogItemId ? { drugCatalogItemId: d.drugCatalogItemId } : {}),
+                  ...(d.medicationCode ? { medicationCode: d.medicationCode } : {}),
                   medicationName: d.medicationName.trim(),
                   medicationType: d.medicationType,
                   ...(d.activeIngredient.trim()
@@ -663,13 +851,15 @@ export function MemberExamWizard({
             }
           : {}),
       });
+      clearExamDrafts();
+      toast.success('Đã xác nhận trang khám.');
 
       await onFinalized({
         patientId: member.id,
         patientName: member.fullName,
         attendanceStatus: 'EXAMINED',
-        icd10Code: primaryDiagnosis.code,
-        icd10Diagnosis: primaryDiagnosis.nameVi,
+        icd10Code: primaryDiagnosis!.code,
+        icd10Diagnosis: primaryDiagnosis!.nameVi,
         followUpDate: followUpDate.trim() || null,
         prescriptionSummary:
           validDrugs.length > 0
@@ -677,11 +867,8 @@ export function MemberExamWizard({
             : 'Không kê đơn thuốc',
       });
     } catch (err) {
-      setStepError(
-        err instanceof Error && err.message
-          ? err.message
-          : 'Không thể chốt hồ sơ thành viên.',
-      );
+      const mapped = notifyApiError(err, 'Không thể chốt hồ sơ thành viên.');
+      if (Object.keys(mapped).length > 0) setApiErrors(mapped);
     } finally {
       setSubmitting(false);
     }
@@ -824,31 +1011,7 @@ export function MemberExamWizard({
               Hồ sơ khám chữa bệnh tại nhà theo mẫu MS 15/BV1
             </p>
           </div>
-          <div className="flex items-center gap-2 text-[11px] text-slate-500">
-            {savingDraft && <span>Đang lưu nháp...</span>}
-            {!savingDraft && draftSavedAt && <span>Đã lưu nháp</span>}
-          </div>
         </div>
-
-        {stepError && (
-          <div
-            role="alert"
-            className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800 flex items-center justify-between gap-2"
-          >
-            <span>{stepError}</span>
-            {draftFailed && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={savingDraft}
-                onClick={() => void saveDraftToDb()}
-              >
-                Thử lại
-              </Button>
-            )}
-          </div>
-        )}
 
         {/* I. Hỏi bệnh */}
         <section className="space-y-3">
@@ -856,14 +1019,21 @@ export function MemberExamWizard({
             I. Hỏi bệnh
           </h3>
           <div className="space-y-1.5">
-            <Label htmlFor="chief-complaint">Lý do khám *</Label>
+            <RequiredLabel htmlFor="chief-complaint">Lý do khám</RequiredLabel>
             <Textarea
+              ref={chiefComplaintRef}
               id="chief-complaint"
+              aria-invalid={Boolean(getExamError('reasonForVisit'))}
               value={chiefComplaint}
-              onChange={(e) => setChiefComplaint(e.target.value)}
+              onChange={(e) => {
+                setChiefComplaint(e.target.value);
+                clearApiError('reasonForVisit');
+              }}
+              onBlur={() => markTouched('reasonForVisit')}
               placeholder="Triệu chứng chính, lý do thăm khám..."
               rows={2}
             />
+            <FieldError message={getExamError('reasonForVisit')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="anamnesis">Bệnh sử</Label>
@@ -927,7 +1097,14 @@ export function MemberExamWizard({
         </section>
 
         {/* II. Khám */}
-        <section className="space-y-3">
+        <section
+          className="space-y-3"
+          onFocus={() => {
+            if (chiefComplaint.trim()) {
+              void autosave.saveNow();
+            }
+          }}
+        >
           <h3 className="text-sm font-bold text-teal-900 border-b border-slate-100 pb-1">
             II. Khám
           </h3>
@@ -942,12 +1119,19 @@ export function MemberExamWizard({
                 initialVitals?.source === 'PREVIOUS'
                   ? initialVitals[field.key]
                   : undefined;
+              const vitalErr = getVitalError(field.key, field.value);
               return (
                 <div key={field.key} className="space-y-1">
                   <div className="flex items-center justify-between gap-1">
-                    <Label htmlFor={field.id} className="text-xs">
-                      {field.label}
-                    </Label>
+                    {requiredVitalKeys.has(field.key) ? (
+                      <RequiredLabel htmlFor={field.id} className="text-xs">
+                        {field.label}
+                      </RequiredLabel>
+                    ) : (
+                      <Label htmlFor={field.id} className="text-xs">
+                        {field.label}
+                      </Label>
+                    )}
                     {prevVal !== undefined && prevVal !== null && (
                       <span className="text-[11px] text-slate-500">
                         Lần trước: {prevVal}
@@ -960,14 +1144,22 @@ export function MemberExamWizard({
                     min={field.min}
                     max={field.max}
                     step={field.step}
+                    aria-invalid={Boolean(vitalErr)}
                     value={field.value}
-                    onChange={(e) => field.setter(e.target.value)}
+                    onChange={(e) => {
+                      field.setter(e.target.value);
+                      clearApiError(field.key);
+                    }}
+                    onBlur={() =>
+                      setVitalTouched((prev) => ({ ...prev, [field.key]: true }))
+                    }
                     placeholder={
                       prevVal !== undefined && prevVal !== null
                         ? String(prevVal)
                         : field.fallbackPlaceholder
                     }
                   />
+                  <FieldError message={vitalErr} />
                 </div>
               );
             })}
@@ -983,26 +1175,39 @@ export function MemberExamWizard({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="clinical-findings">Kết quả thăm khám *</Label>
+            <RequiredLabel htmlFor="clinical-findings">Kết quả thăm khám</RequiredLabel>
             <Textarea
+              ref={clinicalFindingsRef}
               id="clinical-findings"
+              aria-invalid={Boolean(getExamError('examFindings'))}
               value={clinicalFindings}
-              onChange={(e) => setClinicalFindings(e.target.value)}
+              onChange={(e) => {
+                setClinicalFindings(e.target.value);
+                clearApiError('examFindings');
+              }}
+              onBlur={() => markTouched('examFindings')}
               placeholder="Ghi nhận khám lâm sàng các cơ quan..."
               rows={3}
             />
+            <FieldError message={getExamError('examFindings')} />
           </div>
         </section>
 
         {/* III. Chẩn đoán */}
-        <DiagnosisSection
-          primaryDiagnosis={primaryDiagnosis}
-          secondaryDiagnoses={secondaryDiagnoses}
-          progression={progression as DiagnosisProgression}
-          onSelectPrimary={handleSelectPrimary}
-          onChangeSecondary={setSecondaryDiagnoses}
-          onChangeProgression={setProgression}
-        />
+        <div className="space-y-1">
+          <DiagnosisSection
+            primaryDiagnosis={primaryDiagnosis}
+            secondaryDiagnoses={secondaryDiagnoses}
+            progression={progression as DiagnosisProgression}
+            onSelectPrimary={(d) => {
+              handleSelectPrimary(d);
+              clearApiError('primaryDiagnosis');
+            }}
+            onChangeSecondary={setSecondaryDiagnoses}
+            onChangeProgression={setProgression}
+          />
+          <FieldError message={getExamError('primaryDiagnosis')} />
+        </div>
 
         {/* IV. Tủ thuốc ở nhà */}
         <HomeMedicationsTable
@@ -1019,23 +1224,60 @@ export function MemberExamWizard({
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2 space-y-1.5">
-              <Label htmlFor="treatment-plan">Kế hoạch điều trị *</Label>
+              <RequiredLabel htmlFor="treatment-plan">Kế hoạch điều trị</RequiredLabel>
               <Textarea
+                ref={treatmentPlanRef}
                 id="treatment-plan"
+                aria-invalid={Boolean(getExamError('treatmentPlan'))}
                 value={treatmentPlan}
-                onChange={(e) => setTreatmentPlan(e.target.value)}
+                onChange={(e) => {
+                  setTreatmentPlan(e.target.value);
+                  clearApiError('treatmentPlan');
+                }}
+                onBlur={() => markTouched('treatmentPlan')}
                 placeholder="Hướng dẫn theo dõi, chế độ sinh hoạt, tái khám..."
                 rows={3}
               />
+              <FieldError message={getExamError('treatmentPlan')} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="follow-up-date">Hẹn tái khám</Label>
               <Input
                 id="follow-up-date"
-                type="date"
-                value={followUpDate}
-                onChange={(e) => setFollowUpDate(e.target.value)}
+                type="text"
+                inputMode="numeric"
+                placeholder="dd/mm/yyyy"
+                aria-invalid={Boolean(followUpError)}
+                value={followUpDisplay}
+                onChange={(e) => {
+                  const parsed = parseMaskedVnDate(e.target.value);
+                  setFollowUpDisplay(parsed.display);
+                  setFollowUpDate(parsed.iso);
+                  setFollowUpError(parsed.error);
+                }}
               />
+              <FieldError message={followUpError} />
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {[3, 7, 14, 30].map((days) => (
+                  <Button
+                    key={days}
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-6 px-2 text-[11px]"
+                    onClick={() => {
+                      const base = String(encounter.scheduledDate ?? '').slice(0, 10);
+                      const nextIso = addDaysToIsoDate(base, days);
+                      if (!nextIso) return;
+                      setFollowUpDate(nextIso);
+                      setFollowUpDisplay(formatIsoToVnDateInput(nextIso));
+                      setFollowUpError(null);
+                    }}
+                  >
+                    +{days} ngày
+                  </Button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -1131,223 +1373,120 @@ export function MemberExamWizard({
                   </div>
                 )}
 
-                {drugs.map((drug, idx) => {
-                  const lineConflicts = allergyConflicts.filter(
-                    (c) => c.drugIndex === idx,
-                  );
-                  return (
-                    <div
-                      key={idx}
-                      className="rounded-xl border border-slate-200 bg-white p-3 space-y-2"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-700">
-                          Thuốc #{idx + 1}
-                          {drug.changeType === 'KEEP' && ' · Giữ nguyên'}
-                          {drug.changeType === 'DOSE_CHANGED' && ' · Đổi liều'}
-                        </span>
-                        {(drugs.length > 1 || drug.sourceDetailId) && (
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="ghost"
-                            onClick={() => {
-                              const sourceId = drug.sourceDetailId;
-                              if (sourceId) {
-                                setOngoingDecisions((prev) => {
-                                  const next = { ...prev };
-                                  delete next[sourceId];
-                                  return next;
-                                });
-                              }
-                              setDrugs((prev) => prev.filter((_, i) => i !== idx));
-                            }}
-                          >
-                            <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                          </Button>
-                        )}
-                      </div>
-                      <fieldset className="space-y-2">
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <Input
-                          disabled={drug.changeType === 'KEEP'}
-                          placeholder="Tên thuốc"
-                          value={drug.medicationName}
-                          onChange={(e) => {
-                            setAllergyConfirmed(false);
-                            setDrugs((prev) =>
-                              prev.map((d, i) =>
-                                i === idx ? { ...d, medicationName: e.target.value } : d,
-                              ),
-                            );
-                          }}
-                        />
-                        <select
-                          aria-label={`Loại thuốc ${idx + 1}`}
-                          disabled={drug.changeType === 'KEEP'}
-                          value={drug.medicationType}
-                          onChange={(e) =>
-                            setDrugs((prev) =>
-                              prev.map((d, i) =>
-                                i === idx
-                                  ? {
-                                      ...d,
-                                      medicationType: e.target.value as MedicationType,
-                                    }
-                                  : d,
-                              ),
-                            )
-                          }
-                          className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs disabled:opacity-60"
-                        >
-                          <option value="SINGLE_INGREDIENT">Đơn thành phần</option>
-                          <option value="COMBINATION">Phối hợp</option>
-                          <option value="BIOLOGICAL">Sinh phẩm</option>
-                        </select>
-                        <Input
-                          disabled={drug.changeType === 'KEEP'}
-                          placeholder="Hoạt chất (INN)"
-                          value={drug.activeIngredient}
-                          onChange={(e) => {
-                            setAllergyConfirmed(false);
-                            setDrugs((prev) =>
-                              prev.map((d, i) =>
-                                i === idx
-                                  ? { ...d, activeIngredient: e.target.value }
-                                  : d,
-                              ),
-                            );
-                          }}
-                        />
-                        <Input
-                          disabled={drug.changeType === 'KEEP'}
-                          placeholder="Hàm lượng (500mg)"
-                          value={drug.strength}
-                          onChange={(e) =>
-                            setDrugs((prev) =>
-                              prev.map((d, i) =>
-                                i === idx ? { ...d, strength: e.target.value } : d,
-                              ),
-                            )
-                          }
-                        />
-                        <select
-                          aria-label={`Đường dùng ${idx + 1}`}
-                          disabled={drug.changeType === 'KEEP'}
-                          value={drug.administrationRoute}
-                          onChange={(e) =>
-                            setDrugs((prev) =>
-                              prev.map((d, i) =>
-                                i === idx
-                                  ? { ...d, administrationRoute: e.target.value }
-                                  : d,
-                              ),
-                            )
-                          }
-                          className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs disabled:opacity-60"
-                        >
-                          <option value="">-- Đường dùng --</option>
-                          <option value="Uống">Uống</option>
-                          <option value="Tiêm">Tiêm</option>
-                          <option value="Bôi">Bôi</option>
-                          <option value="Nhỏ">Nhỏ</option>
-                          <option value="Khác">Khác</option>
-                        </select>
-                        <Input
-                          disabled={drug.changeType === 'KEEP'}
-                          placeholder="Liều dùng (1 viên)"
-                          value={drug.dosage}
-                          onChange={(e) =>
-                            setDrugs((prev) =>
-                              prev.map((d, i) =>
-                                i === idx ? { ...d, dosage: e.target.value } : d,
-                              ),
-                            )
-                          }
-                        />
-                        <Input
-                          disabled={drug.changeType === 'KEEP'}
-                          placeholder="Tần suất (2 lần/ngày)"
-                          value={drug.frequency}
-                          onChange={(e) =>
-                            setDrugs((prev) =>
-                              prev.map((d, i) =>
-                                i === idx ? { ...d, frequency: e.target.value } : d,
-                              ),
-                            )
-                          }
-                        />
-                        <Input
-                          type="number"
-                          min={1}
-                          max={90}
-                          placeholder="Số ngày (1–90)"
-                          value={drug.durationDays}
-                          onChange={(e) =>
-                            setDrugs((prev) =>
-                              prev.map((d, i) =>
-                                i === idx ? { ...d, durationDays: e.target.value } : d,
-                              ),
-                            )
-                          }
-                        />
-                        <Input
-                          type="number"
-                          min={1}
-                          placeholder="Tổng số lượng"
-                          value={drug.quantity}
-                          onChange={(e) =>
-                            setDrugs((prev) =>
-                              prev.map((d, i) =>
-                                i === idx ? { ...d, quantity: e.target.value } : d,
-                              ),
-                            )
-                          }
-                        />
-                        <Input
-                          disabled={drug.changeType === 'KEEP'}
-                          placeholder="Đơn vị (viên)"
-                          value={drug.unit}
-                          onChange={(e) =>
-                            setDrugs((prev) =>
-                              prev.map((d, i) =>
-                                i === idx ? { ...d, unit: e.target.value } : d,
-                              ),
-                            )
-                          }
-                        />
-                      </div>
-                      </fieldset>
-                      {lineConflicts.length > 0 && (
-                        <div className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-800 font-medium">
-                          Cảnh báo xung đột dị ứng:{' '}
-                          {lineConflicts
-                            .map((c) => `${c.allergenName} (${c.severity})`)
-                            .join(', ')}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                {drugs.map((drug, idx) => (
+                  <PrescriptionLineEditor
+                    key={idx}
+                    index={idx}
+                    drug={drug}
+                    canRemove={drugs.length > 1 || Boolean(drug.sourceDetailId)}
+                    conflicts={allergyConflicts.filter((c) => c.drugIndex === idx)}
+                    onChange={(updater) => {
+                      setAllergyConfirmed(false);
+                      setDrugs((prev) =>
+                        prev.map((d, i) => (i === idx ? updater(d) : d)),
+                      );
+                    }}
+                    onRemove={() => {
+                      const sourceId = drug.sourceDetailId;
+                      if (sourceId) {
+                        setOngoingDecisions((prev) => {
+                          const next = { ...prev };
+                          delete next[sourceId];
+                          return next;
+                        });
+                      }
+                      setDrugs((prev) => prev.filter((_, i) => i !== idx));
+                    }}
+                  />
+                ))}
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setDrugs((prev) => [...prev, emptyDrugLine()])}
-                >
-                  <Plus className="w-3.5 h-3.5 mr-1" />
-                  Thêm thuốc
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setDrugs((prev) => [...prev, emptyDrugLine()])}
+                  >
+                    <Plus className="w-3.5 h-3.5 mr-1" />
+                    Thêm thuốc
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const prevDetails = ongoingPrescription?.details ?? [];
+                      if (prevDetails.length === 0) {
+                        toast.info('Chưa có đơn thuốc trước để kê lại.');
+                        return;
+                      }
+                      setDrugs(
+                        prevDetails.map((detail) => ({
+                          medicationName: detail.medicationName,
+                          medicationType: detail.medicationType ?? 'SINGLE_INGREDIENT',
+                          activeIngredient: detail.activeIngredient ?? '',
+                          strength: detail.strength ?? '',
+                          administrationRoute: detail.administrationRoute ?? '',
+                          dosage: detail.dosage,
+                          frequency: detail.frequency,
+                          durationDays: String(detail.durationDays),
+                          quantity: String(detail.quantity),
+                          unit: detail.unit,
+                          changeType: 'NEW',
+                        })),
+                      );
+                    }}
+                  >
+                    Kê lại đơn lần trước
+                  </Button>
+                </div>
 
                 {hasNamedDrugs && (
-                  <div className="rounded-xl border border-slate-200 bg-white p-3">
-                    <PrescriptionContextFields
-                      visit={visitForContext}
-                      idPrefix="wizard-rx"
-                      value={rxContext}
-                      onChange={setRxContext}
-                    />
+                  <div className="space-y-4">
+                    <div className="rounded-xl border border-slate-200 bg-white p-3">
+                      <PrescriptionContextFields
+                        visit={visitForContext}
+                        idPrefix="wizard-rx"
+                        value={rxContext}
+                        onChange={setRxContext}
+                        hideFollowUpDaysInput
+                        compactForSheet
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-semibold text-slate-600">
+                        Xem trước Đơn thuốc (tự động đồng bộ theo dữ liệu vừa nhập)
+                      </p>
+                      <BachMaiPrescriptionSheet
+                        facilityName={visitForContext.facility?.facilityName}
+                        facilityAddress={visitForContext.facility?.address}
+                        departmentLabel="Khám tại nhà"
+                        prescriptionCode={visitForContext.prescription?.prescriptionCode}
+                        patientCode={member.id.slice(0, 10).toUpperCase()}
+                        orderCode={encounterId.slice(0, 12).toUpperCase()}
+                        patientName={member.fullName}
+                        dateOfBirth={visitForContext.patient.dateOfBirth}
+                        gender={visitForContext.patient.gender}
+                        identityDocument={rxContext.identityDocument || rxContext.citizenId}
+                        phone={rxContext.phone}
+                        insuranceNumber={rxContext.insuranceNumber}
+                        address={rxContext.address}
+                        diagnosis={
+                          selectedDiagnoses.length > 0
+                            ? selectedDiagnoses
+                                .map((d) => `${d.code} — ${d.nameVi}`)
+                                .join('; ')
+                            : '—'
+                        }
+                        weightKg={rxContext.weightKg || weightKg}
+                        caregiverName={rxContext.caregiverName}
+                        prescribedDate={encounter.scheduledDate}
+                        doctorName={visitForContext.doctorName}
+                        instructions={prescriptionInstructions}
+                        followUpDate={followUpDate}
+                        drugs={namedDrugs}
+                      />
+                    </div>
                   </div>
                 )}
 
@@ -1378,15 +1517,40 @@ export function MemberExamWizard({
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={savingDraft || submitting}
-            onClick={() => void saveDraftToDb()}
-          >
-            <Save className="w-4 h-4 mr-1.5" />
-            Lưu nháp
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={autosave.status === 'saving' || submitting}
+              onClick={() => void saveDraftToDb()}
+            >
+              <Save className="w-4 h-4 mr-1.5" />
+              Lưu nháp
+            </Button>
+            <span className="text-xs text-slate-500">
+              {autosave.status === 'saving' && 'Đang lưu…'}
+              {autosave.status === 'saved' &&
+                autosave.savedAt &&
+                `Đã lưu lúc ${formatHhMm(autosave.savedAt)}`}
+              {autosave.status === 'error' && (
+                <span className="text-rose-600 font-medium">
+                  Lưu lỗi —{' '}
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => void autosave.retry()}
+                  >
+                    Thử lại
+                  </button>
+                </span>
+              )}
+              {autosave.status === 'offline' && (
+                <span className="text-amber-700 font-medium">
+                  Mất mạng — đã lưu tạm trên máy
+                </span>
+              )}
+            </span>
+          </div>
           <Button
             type="button"
             disabled={

@@ -161,6 +161,10 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
       target: { value: 'I10' },
     });
     fireEvent.click(await screen.findByRole('option', { name: /I10/i }));
+    fireEvent.change(screen.getByLabelText(/Huyết áp tâm thu/i), { target: { value: '120' } });
+    fireEvent.change(screen.getByLabelText(/Huyết áp tâm trương/i), { target: { value: '80' } });
+    fireEvent.change(screen.getByLabelText(/Nhịp tim/i), { target: { value: '75' } });
+    fireEvent.change(screen.getByLabelText(/Nhiệt độ/i), { target: { value: '36.8' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/i }));
     await waitFor(() => {
@@ -314,9 +318,9 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
     expect(screen.queryByRole('button', { name: /Hoàn tất ca khám/i })).not.toBeInTheDocument();
   });
 
-  it('Task 17: chặn nút Khám trước giờ hẹn và hiển thị lỗi VISIT_NOT_STARTED từ server', async () => {
+  it('Task 17: mở khóa nút Khám trong ngày hẹn bất kể giờ; chỉ khóa khi ngày khám ở tương lai', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.setSystemTime(new Date('2026-11-26T06:00:00Z')); // 13:00 VN
+    vi.setSystemTime(new Date('2026-11-26T06:00:00Z')); // 13:00 VN ngày 26/11
     vi.mocked(encountersApi.getEncounterDetail).mockResolvedValueOnce({
       ...baseEncounter,
       encounterStatus: 'CONFIRMED',
@@ -324,9 +328,25 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
       scheduledTime: '14:00:00',
     } as any);
 
+    const { unmount } = render(<DoctorVisitWorkspace encounterId="enc-ws-1" />);
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: /^Khám$/i })[0]).not.toBeDisabled();
+    });
+    expect(screen.queryByText(/Chưa đến giờ khám/i)).not.toBeInTheDocument();
+    unmount();
+
+    vi.mocked(encountersApi.getEncounterDetail).mockResolvedValueOnce({
+      ...baseEncounter,
+      encounterStatus: 'CONFIRMED',
+      scheduledDate: '2026-11-27',
+      scheduledTime: '08:00:00',
+    } as any);
+
     render(<DoctorVisitWorkspace encounterId="enc-ws-1" />);
-    expect(await screen.findByText(/Chưa đến giờ khám — mở lúc 14:00/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Chưa đến ngày khám 27\/11\/2026/i)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Khám$/i })[0]).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: /Có mặt/i })[0]).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: /Đánh dấu vắng/i })[0]).toBeDisabled();
 
     vi.useRealTimers();
   });

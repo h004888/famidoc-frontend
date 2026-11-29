@@ -1,7 +1,17 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
+import { ApiError } from '@/lib/http/errors';
 import { MemberExamWizard } from '../member-exam-wizard';
+
+vi.mock('sonner', () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+  },
+}));
 import { medicalBooksApi, type BookVisitDetail } from '@/lib/api/medical-books.api';
 import { patientsApi } from '@/lib/api/patients.api';
 import { icd10Api } from '@/lib/api/icd10.api';
@@ -80,7 +90,7 @@ function makeVisitDetail(overrides: Partial<BookVisitDetail> = {}): BookVisitDet
   };
 }
 
-async function fillExamAndSelectPrimaryIcd(icd = 'J06.9', nameVi = 'Viêm họng cấp', longTermEligible = false) {
+async function fillExamFieldsAndIcd(icd = 'J06.9', nameVi = 'Viêm họng cấp', longTermEligible = false) {
   vi.mocked(icd10Api.search).mockResolvedValue([
     {
       code: icd,
@@ -107,6 +117,24 @@ async function fillExamAndSelectPrimaryIcd(icd = 'J06.9', nameVi = 'Viêm họng
   fireEvent.change(primaryInput, { target: { value: icd } });
   const option = await screen.findByRole('option', { name: new RegExp(icd, 'i') });
   fireEvent.click(option);
+}
+
+function fillRequiredVitals() {
+  const defaults: Array<[RegExp, string]> = [
+    [/Huyết áp tâm thu/i, '120'],
+    [/Huyết áp tâm trương/i, '80'],
+    [/Nhịp tim/i, '75'],
+    [/Nhiệt độ/i, '36.8'],
+  ];
+  for (const [label, value] of defaults) {
+    const input = screen.getByLabelText(label) as HTMLInputElement;
+    if (!input.value) fireEvent.change(input, { target: { value } });
+  }
+}
+
+async function fillExamAndSelectPrimaryIcd(icd = 'J06.9', nameVi = 'Viêm họng cấp', longTermEligible = false) {
+  await fillExamFieldsAndIcd(icd, nameVi, longTermEligible);
+  fillRequiredVitals();
 }
 
 function openPrescriptionSection() {
@@ -160,13 +188,13 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/i }));
 
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('Mất kết nối');
+    expect(await screen.findByText(/Lưu lỗi/)).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalled();
     expect(screen.getByLabelText(/Lý do khám/i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));
     await waitFor(() => {
-      expect(screen.getByText(/Đã lưu nháp/i)).toBeTruthy();
+      expect(screen.getByText(/Đã lưu lúc/)).toBeInTheDocument();
     });
   });
 
@@ -196,8 +224,11 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     fireEvent.change(screen.getByLabelText(/SpO2/i), { target: { value: '150' } });
     fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/i }));
 
-    expect((await screen.findByRole('alert')).textContent).toContain('SpO2 phải từ 50 đến 100');
-    expect(medicalBooksApi.saveDraft).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(medicalBooksApi.saveDraft).toHaveBeenCalled();
+    });
+    const draftWithBadSpo2 = vi.mocked(medicalBooksApi.saveDraft).mock.calls[0]?.[1];
+    expect(draftWithBadSpo2?.vitals?.spo2).toBeUndefined();
 
     fireEvent.change(screen.getByLabelText(/SpO2/i), { target: { value: '98' } });
     fireEvent.change(screen.getByLabelText(/Cân nặng/i), { target: { value: '62.5' } });
@@ -248,8 +279,7 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
 
-    const alertMissing = await screen.findByRole('alert');
-    expect(alertMissing.textContent).toContain('Dòng 1: thiếu');
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Dòng 1: thiếu'));
     expect(medicalBooksApi.confirm).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByPlaceholderText(/Hoạt chất/i), {
@@ -276,8 +306,8 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
 
     // Thiếu nơi cư trú -> chặn (Task 14A b)
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'Vui lòng nhập nơi cư trú của người bệnh.',
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('Vui lòng nhập nơi cư trú của người bệnh.'),
     );
 
     fireEvent.change(screen.getByLabelText(/Nơi cư trú/i), {
@@ -286,6 +316,7 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     fireEvent.change(screen.getByLabelText(/Số điện thoại/i), {
       target: { value: '0901234567' },
     });
+    fillRequiredVitals();
 
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
 
@@ -352,11 +383,12 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     fireEvent.change(screen.getByPlaceholderText(/Đơn vị/i), { target: { value: 'viên' } });
     fireEvent.change(screen.getByLabelText(/Nơi cư trú/i), { target: { value: '12 Lê Lợi' } });
     fireEvent.change(screen.getByLabelText(/Số điện thoại/i), { target: { value: '0901234567' } });
+    fillRequiredVitals();
 
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
 
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'Hộ gia đình chưa có người đại diện nhận đơn',
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('Hộ gia đình chưa có người đại diện nhận đơn'),
     );
     expect(medicalBooksApi.confirm).not.toHaveBeenCalled();
   });
@@ -415,16 +447,16 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
 
     // Thiếu hoạt chất
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'Thuốc 1: vui lòng nhập tên hoạt chất (INN).',
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('Thuốc 1: vui lòng nhập tên hoạt chất (INN).'),
     );
 
     fireEvent.change(screen.getByPlaceholderText(/Hoạt chất/i), { target: { value: 'Amoxicillin' } });
     // Xóa cân nặng -> chặn trẻ < 72 tháng
     fireEvent.change(screen.getAllByLabelText(/Cân nặng \(kg\)/i)[1], { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'Trẻ dưới 72 tháng tuổi cần có cân nặng và họ tên người đưa trẻ đến khám.',
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('Trẻ dưới 72 tháng tuổi cần có cân nặng và họ tên người đưa trẻ đến khám.'),
     );
   });
 
@@ -542,10 +574,12 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     fireEvent.change(screen.getByLabelText(/Số điện thoại/i), {
       target: { value: '0901234567' },
     });
+    fillRequiredVitals();
 
+    fillRequiredVitals();
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Cần bổ sung ngày sinh trước khi kê đơn.',
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('Cần bổ sung ngày sinh trước khi kê đơn.'),
     );
 
     fireEvent.change(screen.getByLabelText(/Ngày sinh bổ sung/i), {
@@ -567,9 +601,10 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       expect(screen.queryByText(/Thiếu ngày sinh/i)).not.toBeInTheDocument();
     });
 
+    fireEvent.change(screen.getAllByLabelText(/Cân nặng \(kg\) \*/i)[0], { target: { value: '15' } });
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Trẻ dưới 72 tháng tuổi cần có cân nặng và họ tên người đưa trẻ đến khám.',
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('Trẻ dưới 72 tháng tuổi cần có cân nặng và họ tên người đưa trẻ đến khám.'),
     );
   });
 
@@ -592,9 +627,9 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     expect(screen.getByText('V. Xử trí')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Vui lòng chọn bệnh chính từ danh mục ICD-10.',
-    );
+    expect(
+      screen.getByText('Vui lòng chọn bệnh chính từ danh mục ICD-10.'),
+    ).toBeInTheDocument();
     expect(medicalBooksApi.confirm).not.toHaveBeenCalled();
   });
 
@@ -714,10 +749,11 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     fireEvent.change(screen.getByPlaceholderText(/Đơn vị/i), { target: { value: 'viên' } });
     fireEvent.change(screen.getByLabelText(/Nơi cư trú/i), { target: { value: '12 Lê Lợi' } });
     fireEvent.change(screen.getByLabelText(/Số điện thoại/i), { target: { value: '0901234567' } });
+    fillRequiredVitals();
 
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Kê trên 30 ngày cần chẩn đoán thuộc Phụ lục VII.',
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('Kê trên 30 ngày cần chẩn đoán thuộc Phụ lục VII.'),
     );
     expect(medicalBooksApi.confirm).not.toHaveBeenCalled();
   });
@@ -791,8 +827,8 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       fillContext();
       fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
 
-      expect((await screen.findByRole('alert')).textContent).toContain(
-        'Vui lòng chọn Giữ nguyên, Đổi liều hoặc Ngừng cho thuốc Paracetamol 500mg.',
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringContaining('Vui lòng chọn Giữ nguyên, Đổi liều hoặc Ngừng cho thuốc Paracetamol 500mg.'),
       );
       expect(medicalBooksApi.confirm).not.toHaveBeenCalled();
     });
@@ -807,8 +843,8 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       fillContext();
 
       fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
-      expect((await screen.findByRole('alert')).textContent).toContain(
-        'Vui lòng ghi lý do ngừng thuốc.',
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringContaining('Vui lòng ghi lý do ngừng thuốc.'),
       );
       expect(medicalBooksApi.confirm).not.toHaveBeenCalled();
 
@@ -891,7 +927,7 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       fireEvent.change(screen.getByLabelText('Tên thuốc ở nhà 1'), {
         target: { value: 'Omega 3' },
       });
-      fireEvent.change(screen.getByLabelText('Nguồn gốc 1'), {
+      fireEvent.change(screen.getByLabelText('Xuất phát đơn thuốc'), {
         target: { value: 'SUPPLEMENT' },
       });
       fireEvent.change(screen.getByLabelText('Đánh giá 1'), {
@@ -954,7 +990,7 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
         target: { value: 'Theo dõi HA' },
       });
       fireEvent.change(screen.getByLabelText(/Hẹn tái khám/i), {
-        target: { value: '2026-12-28' },
+        target: { value: '28122026' },
       });
 
       const primaryInput = screen.getByLabelText(/Bệnh chính \(ICD-10\)/i);
@@ -962,6 +998,7 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       fireEvent.click(
         await screen.findByRole('option', { name: /I10 — Tăng huyết áp vô căn/i }),
       );
+      fillRequiredVitals();
 
       fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
 
@@ -1015,6 +1052,392 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
           }),
         );
       });
+    });
+  });
+
+  describe('Task 7 & Task 8: validate dưới ô, toast thay banner, nhãn thuốc cố định, tự tính tổng, ngày dd/mm/yyyy', () => {
+    it('(a)-(e) nhãn *, blur ô trống, submit hiện tất cả lỗi + toast thay banner, lỗi API invalidParams, và toast.success khi chốt', async () => {
+      render(
+        <MemberExamWizard
+          encounterId="enc-1"
+          encounter={baseEncounter}
+          member={baseMember}
+          initialVisitDetail={makeVisitDetail()}
+          onBackToOverview={vi.fn()}
+          onFinalized={vi.fn()}
+        />,
+      );
+
+      // (b) chưa chạm ô thì không hiện lỗi; blur Lý do khám trống -> hiện lỗi + aria-invalid
+      expect(screen.queryByText('Vui lòng nhập lý do khám.')).not.toBeInTheDocument();
+      const chiefInput = screen.getByLabelText(/Lý do khám/i);
+      fireEvent.focus(chiefInput);
+      fireEvent.blur(chiefInput);
+      expect(screen.getByText('Vui lòng nhập lý do khám.')).toBeInTheDocument();
+      expect(chiefInput).toHaveAttribute('aria-invalid', 'true');
+
+      // (c) bấm xác nhận khi thiếu nhiều ô -> hiện cùng lúc, toast.error('Còn N ô cần sửa'), không có banner role=alert
+      fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
+      expect(screen.getByText('Vui lòng nhập lý do khám.')).toBeInTheDocument();
+      expect(screen.getByText('Vui lòng nhập kết quả thăm khám.')).toBeInTheDocument();
+      expect(screen.getByText('Vui lòng nhập kế hoạch điều trị.')).toBeInTheDocument();
+      expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/Còn \d+ ô cần sửa/));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      // (d) API confirm trả invalidParams -> hiện dưới ô + toast.error(detail)
+      await fillExamAndSelectPrimaryIcd();
+      vi.mocked(medicalBooksApi.confirm).mockRejectedValueOnce(
+        new ApiError('Unprocessable Content', 422, {
+          error: {
+            detail: 'Kế hoạch điều trị chưa đạt.',
+            invalidParams: [
+              { field: 'treatmentPlan', message: 'Kế hoạch quá ngắn.' },
+            ],
+          },
+        }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
+      await waitFor(() => {
+        expect(screen.getByText('Kế hoạch quá ngắn.')).toBeInTheDocument();
+      });
+      expect(toast.error).toHaveBeenCalledWith('Kế hoạch điều trị chưa đạt.');
+
+      // (e) confirm thành công -> toast.success
+      vi.mocked(medicalBooksApi.confirm).mockResolvedValueOnce({
+        encounterId: 'enc-1',
+        finalizedAt: '2026-11-26T09:05:00.000Z',
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
+      await waitFor(() => {
+        expect(toast.success).toHaveBeenCalled();
+      });
+    });
+
+    it('Task 8: nhãn cố định, chip Sáng+Tối tự tính tổng 14, sửa tay ngừng tự tính, và hẹn tái khám dd/mm/yyyy', async () => {
+      render(
+        <MemberExamWizard
+          encounterId="enc-1"
+          encounter={baseEncounter}
+          member={baseMember}
+          initialVisitDetail={makeVisitDetail()}
+          onBackToOverview={vi.fn()}
+          onFinalized={vi.fn()}
+        />,
+      );
+
+      await fillExamAndSelectPrimaryIcd();
+      fireEvent.click(screen.getByRole('button', { name: /Thêm thuốc đang tự dùng/i }));
+      openPrescriptionSection();
+
+      expect(screen.getByLabelText('Tên thuốc')).toBeInTheDocument();
+      expect(screen.getByLabelText('Liều mỗi lần')).toBeInTheDocument();
+      expect(screen.getByLabelText('Tổng số lượng')).toBeInTheDocument();
+      expect(screen.getByLabelText('Xuất phát đơn thuốc')).toBeInTheDocument();
+
+      fireEvent.change(screen.getByLabelText('Liều mỗi lần'), {
+        target: { value: '1 viên' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Sáng' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Tối' }));
+
+      const qtyInput = screen.getByLabelText('Tổng số lượng') as HTMLInputElement;
+      expect(qtyInput.value).toBe('14');
+
+      fireEvent.change(qtyInput, { target: { value: '20' } });
+      fireEvent.change(screen.getByLabelText('Số ngày'), { target: { value: '10' } });
+      expect(qtyInput.value).toBe('20');
+
+      const followUpInput = screen.getByLabelText('Hẹn tái khám') as HTMLInputElement;
+      fireEvent.change(followUpInput, { target: { value: '31022026' } });
+      expect(screen.getByText('Ngày không hợp lệ.')).toBeInTheDocument();
+
+      fireEvent.change(followUpInput, { target: { value: '05122026' } });
+      expect(followUpInput.value).toBe('05/12/2026');
+    });
+
+    it('Task 11: bấm Kê lại đơn lần trước điền thuốc từ đơn trước; không có đơn trước -> toast.info', async () => {
+      const { unmount } = render(
+        <MemberExamWizard
+          encounterId="enc-1"
+          encounter={baseEncounter}
+          member={baseMember}
+          initialVisitDetail={makeVisitDetail({ activePrescription: null })}
+          onBackToOverview={vi.fn()}
+          onFinalized={vi.fn()}
+        />,
+      );
+
+      openPrescriptionSection();
+      fireEvent.click(screen.getByRole('button', { name: /Kê lại đơn lần trước/i }));
+      expect(toast.info).toHaveBeenCalledWith('Chưa có đơn thuốc trước để kê lại.');
+      unmount();
+
+      render(
+        <MemberExamWizard
+          encounterId="enc-1"
+          encounter={baseEncounter}
+          member={baseMember}
+          initialVisitDetail={makeVisitDetail({
+            activePrescription: {
+              id: 'rx-old',
+              prescriptionCode: 'RX-OLD',
+              status: 'ISSUED',
+              prescribedDate: '2026-10-01',
+              validUntil: '2026-10-31',
+              details: [
+                {
+                  id: 'd-1',
+                  medicationType: 'SINGLE_INGREDIENT',
+                  activeIngredient: 'Paracetamol',
+                  medicationName: 'Paracetamol 500mg',
+                  strength: '500mg',
+                  administrationRoute: 'Uống',
+                  dosage: '1 viên',
+                  frequency: '2 lần/ngày',
+                  durationDays: 5,
+                  quantity: 10,
+                  unit: 'Viên',
+                },
+                {
+                  id: 'd-2',
+                  medicationType: 'SINGLE_INGREDIENT',
+                  activeIngredient: 'Vitamin C',
+                  medicationName: 'Vitamin C 500mg',
+                  strength: '500mg',
+                  administrationRoute: 'Uống',
+                  dosage: '1 viên',
+                  frequency: '1 lần/ngày',
+                  durationDays: 7,
+                  quantity: 7,
+                  unit: 'Viên',
+                },
+              ],
+            },
+          })}
+          onBackToOverview={vi.fn()}
+          onFinalized={vi.fn()}
+        />,
+      );
+
+      openPrescriptionSection();
+      fireEvent.click(screen.getByRole('button', { name: /Kê lại đơn lần trước/i }));
+      expect(screen.getByDisplayValue('Paracetamol 500mg')).toBeInTheDocument();
+      expect(screen.getByDisplayValue('Vitamin C 500mg')).toBeInTheDocument();
+    });
+
+    it('Task 13: tự lưu sau 3s, bỏ trường sinh hiệu sai khi lưu nháp, và lưu ngay khi chuyển sang mục II', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        render(
+          <MemberExamWizard
+            encounterId="enc-1"
+            encounter={baseEncounter}
+            member={baseMember}
+            initialVisitDetail={makeVisitDetail()}
+            onBackToOverview={vi.fn()}
+            onFinalized={vi.fn()}
+          />,
+        );
+
+        fireEvent.change(screen.getByLabelText(/Lý do khám/i), {
+          target: { value: 'Ho nhiều' },
+        });
+        expect(medicalBooksApi.saveDraft).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(medicalBooksApi.saveDraft).toHaveBeenCalledTimes(1);
+        expect(await screen.findByText(/Đã lưu lúc/)).toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText(/Nhiệt độ/i), {
+          target: { value: '45' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/i }));
+        await waitFor(() => {
+          expect(medicalBooksApi.saveDraft).toHaveBeenCalledTimes(2);
+        });
+        expect(
+          vi.mocked(medicalBooksApi.saveDraft).mock.calls[1]?.[1]?.vitals?.temperature,
+        ).toBeUndefined();
+        expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Đã lưu nháp lúc/));
+
+        fireEvent.change(screen.getByLabelText(/Lý do khám/i), {
+          target: { value: 'Ho nhiều kèm sốt' },
+        });
+        fireEvent.focus(screen.getByLabelText(/Nhịp tim/i));
+        await waitFor(() => {
+          expect(medicalBooksApi.saveDraft).toHaveBeenCalledTimes(3);
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('chuẩn hóa initialVisitDetail.followUpDate dạng ISO datetime về dd/mm/yyyy hiển thị và YYYY-MM-DD khi lưu nháp', async () => {
+      render(
+        <MemberExamWizard
+          encounterId="enc-1"
+          encounter={baseEncounter}
+          member={baseMember}
+          initialVisitDetail={makeVisitDetail({
+            followUpDate: '2026-11-30T00:00:00.000Z',
+          })}
+          onBackToOverview={vi.fn()}
+          onFinalized={vi.fn()}
+        />,
+      );
+
+      expect(
+        (screen.getByLabelText(/Hẹn tái khám/i) as HTMLInputElement).value,
+      ).toBe('30/11/2026');
+
+      fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/i }));
+      await waitFor(() => {
+        expect(medicalBooksApi.saveDraft).toHaveBeenCalledWith(
+          'enc-1',
+          expect.objectContaining({
+            exam: expect.objectContaining({
+              followUpDate: '2026-11-30',
+            }),
+          }),
+        );
+      });
+    });
+  });
+});
+
+
+function daysAgoIso(days: number): string {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function labelHasStar(pattern: RegExp): boolean {
+  return Boolean(
+    screen.queryByText((_, el) => el?.tagName === 'LABEL' && pattern.test(el.textContent ?? '')),
+  );
+}
+
+describe('MemberExamWizard — sinh hiệu bắt buộc theo độ tuổi (Task 3)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(medicalBooksApi.saveDraft).mockResolvedValue({
+      encounterId: 'enc-1',
+      emrId: 'emr-1',
+      isFinalized: false,
+      savedAt: '2026-11-26T09:00:00.000Z',
+    });
+    vi.mocked(medicalBooksApi.confirm).mockResolvedValue({
+      encounterId: 'enc-1',
+      finalizedAt: '2026-11-26T09:05:00.000Z',
+    });
+  });
+
+  it('(a) người ≥ 6 tuổi: 4 sinh hiệu cốt lõi có dấu *, blur Nhiệt độ trống báo lỗi + aria-invalid', () => {
+    render(
+      <MemberExamWizard
+        encounterId="enc-1"
+        encounter={baseEncounter}
+        member={baseMember}
+        initialVisitDetail={makeVisitDetail()}
+        onBackToOverview={vi.fn()}
+        onFinalized={vi.fn()}
+      />,
+    );
+
+    expect(labelHasStar(/Huyết áp tâm thu\s*\*/)).toBe(true);
+    expect(labelHasStar(/Huyết áp tâm trương\s*\*/)).toBe(true);
+    expect(labelHasStar(/Nhịp tim \(lần\/phút\)\s*\*/)).toBe(true);
+    expect(labelHasStar(/Nhiệt độ \(°C\)\s*\*/)).toBe(true);
+    expect(labelHasStar(/SpO2 \(%\)\s*\*/)).toBe(false);
+
+    const tempInput = screen.getByLabelText(/Nhiệt độ/i);
+    fireEvent.focus(tempInput);
+    fireEvent.blur(tempInput);
+    expect(screen.getByText('Vui lòng nhập nhiệt độ.')).toBeInTheDocument();
+    expect(tempInput).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('(c) người ≥ 6 tuổi: chốt hồ sơ khi bỏ trống 4 sinh hiệu -> chặn, hiện 4 lỗi + toast "Còn 4 ô cần sửa."', async () => {
+    render(
+      <MemberExamWizard
+        encounterId="enc-1"
+        encounter={baseEncounter}
+        member={baseMember}
+        initialVisitDetail={makeVisitDetail()}
+        onBackToOverview={vi.fn()}
+        onFinalized={vi.fn()}
+      />,
+    );
+
+    await fillExamFieldsAndIcd();
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
+
+    expect(toast.error).toHaveBeenCalledWith('Còn 4 ô cần sửa.');
+    expect(screen.getByText('Vui lòng nhập huyết áp tâm thu.')).toBeInTheDocument();
+    expect(screen.getByText('Vui lòng nhập huyết áp tâm trương.')).toBeInTheDocument();
+    expect(screen.getByText('Vui lòng nhập nhịp tim.')).toBeInTheDocument();
+    expect(screen.getByText('Vui lòng nhập nhiệt độ.')).toBeInTheDocument();
+    expect(medicalBooksApi.confirm).not.toHaveBeenCalled();
+  });
+
+  it('(b) trẻ < 72 tháng: bắt buộc Nhịp tim, Nhiệt độ, Cân nặng; Huyết áp tùy chọn và vẫn chốt được', async () => {
+    const dob = daysAgoIso(90);
+    render(
+      <MemberExamWizard
+        encounterId="enc-1"
+        encounter={baseEncounter}
+        member={{ ...baseMember, dateOfBirth: dob }}
+        initialVisitDetail={makeVisitDetail({
+          patient: {
+            id: 'pat-1',
+            fullName: 'Nguyễn Văn An',
+            dateOfBirth: dob,
+            relationshipToHead: 'CHILD',
+            familyId: 'fam-1',
+            gender: 'MALE',
+          },
+        })}
+        onBackToOverview={vi.fn()}
+        onFinalized={vi.fn()}
+      />,
+    );
+
+    expect(labelHasStar(/Nhịp tim \(lần\/phút\)\s*\*/)).toBe(true);
+    expect(labelHasStar(/Nhiệt độ \(°C\)\s*\*/)).toBe(true);
+    expect(labelHasStar(/Cân nặng \(kg\)\s*\*/)).toBe(true);
+    expect(labelHasStar(/Huyết áp tâm thu\s*\*/)).toBe(false);
+    expect(labelHasStar(/Huyết áp tâm trương\s*\*/)).toBe(false);
+
+    await fillExamFieldsAndIcd();
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
+    expect(toast.error).toHaveBeenCalledWith('Còn 3 ô cần sửa.');
+    expect(medicalBooksApi.confirm).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/Nhịp tim/i), { target: { value: '120' } });
+    fireEvent.change(screen.getByLabelText(/Nhiệt độ/i), { target: { value: '36.8' } });
+    fireEvent.change(screen.getByLabelText(/Cân nặng/i), { target: { value: '5.5' } });
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
+
+    await waitFor(() => {
+      expect(medicalBooksApi.confirm).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('(d) Lưu nháp khi bỏ trống sinh hiệu vẫn gọi saveDraft', async () => {
+    render(
+      <MemberExamWizard
+        encounterId="enc-1"
+        encounter={baseEncounter}
+        member={baseMember}
+        initialVisitDetail={makeVisitDetail()}
+        onBackToOverview={vi.fn()}
+        onFinalized={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText(/Lý do khám/i), { target: { value: 'Ho' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/i }));
+    await waitFor(() => {
+      expect(medicalBooksApi.saveDraft).toHaveBeenCalled();
     });
   });
 });

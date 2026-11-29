@@ -115,12 +115,50 @@ describe('TodayBooksView & DoctorEncountersView (Task 9)', () => {
     expect(screen.queryByText('Gia đình Trần Văn Cường')).not.toBeInTheDocument();
 
     const openLink = screen.getByRole('link', { name: 'Mở sổ' });
-    expect(openLink.getAttribute('href')).toContain('encounterId=enc-1&step=start');
+    expect(openLink.getAttribute('href')).toBe('/doctor/encounters?encounterId=enc-1');
+    expect(openLink.getAttribute('href')).not.toContain('step=start');
 
     expect(screen.getByText('Tất cả gia đình')).toBeInTheDocument();
     expect(screen.queryByText(/Mô phỏng đơn ngoại trú/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Online$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Tại nhà$/i })).not.toBeInTheDocument();
+  });
+
+  it('tách ca bác sĩ đã hoàn tất sang nhóm "Đã hoàn tất hôm nay" với nút Xem tổng kết', async () => {
+    vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValue({
+      data: [
+        TODAY_ENCOUNTER,
+        {
+          ...TODAY_ENCOUNTER,
+          id: 'enc-done',
+          scheduledTime: '07:00:00',
+          doctorCompletedAt: '2026-11-29T04:48:00Z',
+          contract: {
+            ...TODAY_ENCOUNTER.contract!,
+            familyUnit: {
+              ...TODAY_ENCOUNTER.contract!.familyUnit!,
+              familyName: 'Gia đình Đã Khám Xong',
+            },
+          },
+        },
+      ],
+      pagination: { page: 1, pageSize: 50, totalItems: 2, totalPages: 1 },
+    });
+
+    render(<TodayBooksView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Đã hoàn tất hôm nay')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Sổ cần mở hôm nay')).toBeInTheDocument();
+
+    const openLinks = screen.getAllByRole('link', { name: 'Mở sổ' });
+    expect(openLinks).toHaveLength(1);
+    expect(openLinks[0].getAttribute('href')).toBe('/doctor/encounters?encounterId=enc-1');
+
+    const summaryLink = screen.getByRole('link', { name: 'Xem tổng kết' });
+    expect(summaryLink.getAttribute('href')).toBe('/doctor/encounters?encounterId=enc-done');
+    expect(screen.getByText('Gia đình Đã Khám Xong')).toBeInTheDocument();
   });
 
   it('hiển thị thông báo khi hôm nay không có lịch khám tại nhà', async () => {

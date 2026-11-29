@@ -91,16 +91,32 @@ export function TodayBooksView() {
     });
   }, [encounters, todayKey]);
 
-  const morningVisits = useMemo(
-    () => todayHomeVisits.filter((item) => getSessionGroup(item) === 'MORNING'),
+  const isDoctorDone = (item: EncounterItem) =>
+    Boolean(item.doctorCompletedAt) || item.encounterStatus === 'COMPLETED';
+
+  const pendingTodayVisits = useMemo(
+    () => todayHomeVisits.filter((item) => !isDoctorDone(item)),
     [todayHomeVisits],
   );
-  const afternoonVisits = useMemo(
-    () => todayHomeVisits.filter((item) => getSessionGroup(item) === 'AFTERNOON'),
+  const completedTodayVisits = useMemo(
+    () => todayHomeVisits.filter((item) => isDoctorDone(item)),
     [todayHomeVisits],
   );
 
-  const renderVisitGroup = (title: string, items: EncounterItem[]) => {
+  const morningVisits = useMemo(
+    () => pendingTodayVisits.filter((item) => getSessionGroup(item) === 'MORNING'),
+    [pendingTodayVisits],
+  );
+  const afternoonVisits = useMemo(
+    () => pendingTodayVisits.filter((item) => getSessionGroup(item) === 'AFTERNOON'),
+    [pendingTodayVisits],
+  );
+
+  const renderVisitGroup = (
+    title: string,
+    items: EncounterItem[],
+    actionLabel = 'Mở sổ',
+  ) => {
     if (items.length === 0) return null;
     return (
       <div className="space-y-2">
@@ -125,10 +141,10 @@ export function TodayBooksView() {
                   <td className="px-4 py-3 text-slate-700">{getFamilyAddress(item)}</td>
                   <td className="px-4 py-3 text-right">
                     <Link
-                      href={`/doctor/encounters?encounterId=${encodeURIComponent(item.id)}&step=start`}
+                      href={`/doctor/encounters?encounterId=${encodeURIComponent(item.id)}`}
                       className="inline-flex items-center rounded-md border border-slate-900 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-100"
                     >
-                      Mở sổ
+                      {actionLabel}
                     </Link>
                   </td>
                 </tr>
@@ -165,11 +181,23 @@ export function TodayBooksView() {
           </div>
         ) : (
           <div className="space-y-4">
+            {pendingTodayVisits.length === 0 && (
+              <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-900">
+                Đã khám xong toàn bộ các ca hôm nay.
+              </div>
+            )}
             {renderVisitGroup('Ca sáng', morningVisits)}
             {renderVisitGroup('Ca chiều', afternoonVisits)}
           </div>
         )}
       </section>
+
+      {!loading && completedTodayVisits.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="text-base font-semibold text-slate-900">Đã hoàn tất hôm nay</h2>
+          {renderVisitGroup('Bác sĩ đã hoàn tất ca khám', completedTodayVisits, 'Xem tổng kết')}
+        </section>
+      )}
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-slate-900">Tất cả gia đình</h2>

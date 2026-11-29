@@ -10,7 +10,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <AuthProvider>
       <TooltipProvider>
         {children}
-        <Toaster position="bottom-right" richColors />
+        <Toaster position="top-right" offset={80} richColors />
       </TooltipProvider>
     </AuthProvider>
   );
