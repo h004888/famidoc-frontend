@@ -451,4 +451,81 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
 
     vi.useRealTimers();
   });
+
+  it('unions partial contract.members with participants so household head is displayed first', async () => {
+    vi.mocked(encountersApi.getEncounterDetail).mockResolvedValueOnce({
+      ...baseEncounter,
+      participants: [
+        {
+          id: 'part-head',
+          patientId: 'pat-head',
+          attendanceStatus: 'PLANNED',
+          patient: {
+            id: 'pat-head',
+            fullName: 'Nguyễn Hoài Nam',
+            relationshipToHead: 'SELF',
+          },
+        },
+        {
+          id: 'part-child',
+          patientId: 'pat-child',
+          attendanceStatus: 'EXAMINED',
+          patient: {
+            id: 'pat-child',
+            fullName: 'Nguyễn Minh Hiếu',
+            relationshipToHead: 'CHILD',
+          },
+        },
+      ],
+      contract: {
+        ...baseEncounter.contract,
+        members: [
+          {
+            id: 'cm-child',
+            patientId: 'pat-child',
+            relationship: 'CHILD',
+            patient: {
+              id: 'pat-child',
+              fullName: 'Nguyễn Minh Hiếu',
+              relationshipToHead: 'CHILD',
+            },
+          },
+        ],
+      },
+    } as any);
+
+    render(<DoctorVisitWorkspace encounterId="enc-ws-1" />);
+
+    expect(await screen.findByText(/Danh sách thành viên hộ gia đình \(2\)/i)).toBeInTheDocument();
+    const sidebar = screen.getByRole('navigation', { name: /Danh sách thành viên/i });
+    const buttons = Array.from(sidebar.querySelectorAll('button'));
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].textContent).toContain('Nguyễn Hoài Nam');
+    expect(buttons[1].textContent).toContain('Nguyễn Minh Hiếu');
+  });
+
+  it('handleChangeAttendance upserts participant locally when patientId is not yet in encounter.participants', async () => {
+    vi.mocked(encountersApi.getEncounterDetail).mockResolvedValueOnce({
+      ...baseEncounter,
+      participants: [],
+    } as any);
+    vi.mocked(encountersApi.updateParticipantAttendance).mockResolvedValueOnce({
+      encounterId: 'enc-ws-1',
+      patientId: 'pat-1',
+      attendanceStatus: 'ABSENT',
+      absenceReason: 'Về quê',
+    });
+
+    render(<DoctorVisitWorkspace encounterId="enc-ws-1" />);
+    expect(await screen.findByText(/Danh sách thành viên hộ gia đình \(1\)/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Đánh dấu vắng/i })[0]);
+    const input = await screen.findByLabelText(/Lý do vắng/i);
+    fireEvent.change(input, { target: { value: 'Về quê' } });
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận vắng/i }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/Vắng — Về quê/i).length).toBeGreaterThanOrEqual(1);
+    });
+  });
 });

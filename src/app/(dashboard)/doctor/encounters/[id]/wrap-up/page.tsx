@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { encountersApi, type EncounterItem } from '@/lib/api';
+import { resolveEncounterMembers } from '@/features/doctor-encounters/lib/resolve-encounter-members';
 
 export default function DoctorEncounterWrapUpPage({
   params,
@@ -45,18 +46,37 @@ export default function DoctorEncounterWrapUpPage({
     };
   }, [id]);
 
-  const members =
-    encounter?.participants && encounter.participants.length > 0
-      ? encounter.participants.map((p) => ({
-          id: p.patientId,
-          fullName: p.patient?.fullName ?? 'Thành viên gia đình',
-        }))
-      : (encounter?.contract?.members ?? [])
-          .filter((m) => m.patientId)
-          .map((m) => ({
-            id: m.patientId as string,
-            fullName: m.patient?.fullName ?? 'Thành viên gia đình',
-          }));
+  const resolvedMembers = resolveEncounterMembers(encounter);
+  const resolvedIds = new Set(resolvedMembers.map((m) => m.id));
+  const fallbackIdOnlyMembers: Array<{ id: string; fullName: string }> = [];
+
+  for (const p of encounter?.participants ?? []) {
+    if (p.patientId && !resolvedIds.has(p.patientId)) {
+      resolvedIds.add(p.patientId);
+      fallbackIdOnlyMembers.push({
+        id: p.patientId,
+        fullName: p.patient?.fullName ?? 'Thành viên gia đình',
+      });
+    }
+  }
+
+  for (const m of encounter?.contract?.members ?? []) {
+    if (m.patientId && !resolvedIds.has(m.patientId)) {
+      resolvedIds.add(m.patientId);
+      fallbackIdOnlyMembers.push({
+        id: m.patientId,
+        fullName: m.patient?.fullName ?? 'Thành viên gia đình',
+      });
+    }
+  }
+
+  const members = [
+    ...resolvedMembers.map((m) => ({
+      id: m.id,
+      fullName: m.fullName || 'Thành viên gia đình',
+    })),
+    ...fallbackIdOnlyMembers,
+  ];
 
   const toggleMember = (patientId: string) => {
     setSelectedPatientIds((prev) =>

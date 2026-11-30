@@ -77,6 +77,7 @@ export interface EncounterPatient {
   fullName: string;
   dateOfBirth?: string | null;
   gender?: string | null;
+  relationshipToHead?: string | null;
   phone?: string;
   address?: string;
   allergies?: (string | { allergen: string })[];
