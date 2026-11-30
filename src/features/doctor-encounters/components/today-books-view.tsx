@@ -132,23 +132,40 @@ export function TodayBooksView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {items.map((item) => (
-                <tr key={item.id} className="bg-white">
-                  <td className="px-4 py-3 font-medium text-slate-900">
-                    {formatEncounterTime(item.scheduledTime) || '--:--'}
-                  </td>
-                  <td className="px-4 py-3 font-medium text-slate-900">{getFamilyTitle(item)}</td>
-                  <td className="px-4 py-3 text-slate-700">{getFamilyAddress(item)}</td>
-                  <td className="px-4 py-3 text-right">
-                    <Link
-                      href={`/doctor/encounters?encounterId=${encodeURIComponent(item.id)}`}
-                      className="inline-flex items-center rounded-md border border-slate-900 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-100"
-                    >
-                      {actionLabel}
-                    </Link>
-                  </td>
-                </tr>
-              ))}
+              {items.map((item) => {
+                const status = String(item.encounterStatus || '').toUpperCase();
+                const isWaitingFamilyArrival =
+                  !isDoctorDone(item) &&
+                  String(item.encounterType || '').toUpperCase() === 'HOME_VISIT' &&
+                  !item.familyConfirmedArrivalAt &&
+                  status !== 'DISPUTED' &&
+                  status !== 'NO_SHOW' &&
+                  status !== 'CANCELLED';
+                return (
+                  <tr key={item.id} className="bg-white">
+                    <td className="px-4 py-3 font-medium text-slate-900">
+                      {formatEncounterTime(item.scheduledTime) || '--:--'}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-slate-900">
+                      <div>{getFamilyTitle(item)}</div>
+                      {isWaitingFamilyArrival && (
+                        <span className="mt-1 inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800">
+                          Đang khóa • Chờ gia đình xác nhận
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-slate-700">{getFamilyAddress(item)}</td>
+                    <td className="px-4 py-3 text-right">
+                      <Link
+                        href={`/doctor/encounters?encounterId=${encodeURIComponent(item.id)}`}
+                        className="inline-flex items-center rounded-md border border-slate-900 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-100"
+                      >
+                        {actionLabel}
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

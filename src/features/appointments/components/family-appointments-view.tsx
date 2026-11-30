@@ -26,6 +26,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import {
   canFamilyConfirmAttendance,
+  canFamilyReportDoctorAbsent,
   canFamilyReviewEncounter,
   deriveDualLaneState,
   formatEncounterTime,
@@ -50,6 +51,8 @@ interface Appointment {
     | 'on_the_way'
     | 'arrived'
     | 'in_progress'
+    | 'pending_record'
+    | 'disputed'
     | 'completed'
     | 'cancelled';
   rawStatus: string;
@@ -150,7 +153,10 @@ function getCalendarPillStyle(apt: Appointment): string {
   if (apt.status === 'requested') {
     return 'bg-amber-50 text-amber-900 border-amber-200/80 hover:bg-amber-100/80';
   }
-  if (apt.status === 'arrived' || apt.status === 'in_progress') {
+  if (apt.status === 'disputed') {
+    return 'bg-rose-50 text-rose-900 border-rose-200/80 hover:bg-rose-100/80';
+  }
+  if (apt.status === 'arrived' || apt.status === 'in_progress' || apt.status === 'pending_record') {
     return 'bg-emerald-50 text-emerald-900 border-emerald-200/80 hover:bg-emerald-100/80';
   }
   if (apt.type === 'telehealth') {
@@ -194,6 +200,8 @@ function mapEncounterToAppointment(item: EncounterItem): Appointment {
     ON_THE_WAY: 'on_the_way',
     ARRIVED: 'arrived',
     IN_PROGRESS: 'in_progress',
+    PENDING_RECORD: 'pending_record',
+    DISPUTED: 'disputed',
     COMPLETED: 'completed',
     CANCELLED: 'cancelled',
     WRAP_UP: 'completed',
@@ -496,7 +504,8 @@ export function FamilyAppointmentsView() {
     s === 'confirmed' ||
     s === 'on_the_way' ||
     s === 'arrived' ||
-    s === 'in_progress';
+    s === 'in_progress' ||
+    s === 'pending_record';
 
   const filteredAppointments = appointments
     .filter((apt) => {
@@ -733,6 +742,7 @@ export function FamilyAppointmentsView() {
             enc,
             lane: deriveDualLaneState(enc, now),
             canConfirm: canFamilyConfirmAttendance(enc, now),
+            canReportNoShow: canFamilyReportDoctorAbsent(enc, now),
           }));
           const todayOrNeedConfirm = enriched.filter(
             (x) =>
@@ -749,7 +759,7 @@ export function FamilyAppointmentsView() {
           );
 
           const renderEncounterCard = (item: (typeof enriched)[number]) => {
-            const { enc, lane, canConfirm } = item;
+            const { enc, lane, canConfirm, canReportNoShow } = item;
             const doctorName =
               enc.doctor?.doctorName || enc.doctor?.user?.name || 'Bác sĩ phụ trách';
             const dateLabel = formatVnDate(String(enc.scheduledDate || '').slice(0, 10));
@@ -798,15 +808,17 @@ export function FamilyAppointmentsView() {
                       >
                         Bác sĩ ĐÃ ĐẾN
                       </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="border-red-300 text-red-700 hover:bg-red-50"
-                        onClick={() => setConfirmModal({ encounter: enc, mode: 'NO_SHOW' })}
-                      >
-                        Bác sĩ KHÔNG ĐẾN
-                      </Button>
+                      {canReportNoShow && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="border-red-300 text-red-700 hover:bg-red-50"
+                          onClick={() => setConfirmModal({ encounter: enc, mode: 'NO_SHOW' })}
+                        >
+                          Bác sĩ KHÔNG ĐẾN
+                        </Button>
+                      )}
                     </>
                   )}
                   {lane.hasFinalizedRecord && !lane.familyReportedNoShow && (
@@ -1510,21 +1522,23 @@ export function FamilyAppointmentsView() {
                         </Link>
                       </Button>
                     )}
-                  {selectedTimetableApt.type === 'home' &&
-                    selectedTimetableApt.status === 'arrived' && (
+                  {(() => {
+                    const rawEnc = rawEncounters.find((e) => e.id === selectedTimetableApt.id);
+                    if (!rawEnc || !canFamilyConfirmAttendance(rawEnc)) return null;
+                    return (
                       <Button
                         type="button"
                         size="sm"
                         onClick={() => {
-                          const id = selectedTimetableApt.id;
                           setSelectedTimetableApt(null);
-                          void handleConfirmArrival(id);
+                          setConfirmModal({ encounter: rawEnc, mode: 'ARRIVED' });
                         }}
                         className="bg-emerald-700 hover:bg-emerald-800 text-white"
                       >
-                        Xác nhận Bác sĩ đã đến nhà
+                        Xác nhận bác sĩ đến thăm khám
                       </Button>
-                    )}
+                    );
+                  })()}
                   {selectedTimetableApt.status === 'requested' && (
                     <Button
                       type="button"

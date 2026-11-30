@@ -9,6 +9,7 @@ import { FamilyVisitConfirmModal } from '@/features/appointments/components/fami
 import type { EncounterItem } from '@/lib/api/encounters.api';
 import {
   canFamilyConfirmAttendance,
+  canFamilyReportDoctorAbsent,
   canFamilyReviewEncounter,
   deriveDualLaneState,
   formatEncounterTime,
@@ -30,6 +31,7 @@ export function FamilyTodayVisitCard({
   const currentNow = now ?? new Date();
   const state = deriveDualLaneState(encounter, currentNow);
   const canConfirm = canFamilyConfirmAttendance(encounter, currentNow);
+  const canReportNoShow = canFamilyReportDoctorAbsent(encounter, currentNow);
   const stepper = getFamilyVisitStepper(encounter, currentNow);
 
   const doctorName =
@@ -150,7 +152,7 @@ export function FamilyTodayVisitCard({
               <p className="text-sm font-semibold text-slate-900">
                 Việc gia đình cần làm: Bác sĩ có đến khám hôm nay không?
               </p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className={canReportNoShow ? 'grid grid-cols-1 gap-3 sm:grid-cols-2' : 'grid grid-cols-1 gap-3'}>
                 <Button
                   type="button"
                   size="lg"
@@ -160,16 +162,18 @@ export function FamilyTodayVisitCard({
                   <CheckCircle2 className="h-5 w-5 shrink-0" />
                   <span>Bác sĩ ĐÃ ĐẾN khám</span>
                 </Button>
-                <Button
-                  type="button"
-                  size="lg"
-                  variant="outline"
-                  className="h-auto justify-start gap-2 border-red-300 py-3 text-left text-red-700 hover:bg-red-50"
-                  onClick={() => setModalMode('NO_SHOW')}
-                >
-                  <XCircle className="h-5 w-5 shrink-0" />
-                  <span>Bác sĩ KHÔNG ĐẾN</span>
-                </Button>
+                {canReportNoShow && (
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="outline"
+                    className="h-auto justify-start gap-2 border-red-300 py-3 text-left text-red-700 hover:bg-red-50"
+                    onClick={() => setModalMode('NO_SHOW')}
+                  >
+                    <XCircle className="h-5 w-5 shrink-0" />
+                    <span>Bác sĩ KHÔNG ĐẾN</span>
+                  </Button>
+                )}
               </div>
             </div>
           )}

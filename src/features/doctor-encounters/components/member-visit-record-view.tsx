@@ -6,12 +6,6 @@ import { Card } from '@/components/ui/card';
 import type { BookVisitDetail } from '@/lib/api/medical-books.api';
 import { BachMaiPrescriptionSheet } from './bach-mai-prescription-sheet';
 
-function formatVnDate(raw?: string | null): string {
-  if (!raw) return '—';
-  const [y, m, d] = String(raw).slice(0, 10).split('-');
-  return y && m && d ? `${d}/${m}/${y}` : String(raw);
-}
-
 const PROGRESSION_LABEL: Record<string, string> = {
   STABLE: 'Ổn định',
   IMPROVED: 'Cải thiện',
@@ -49,7 +43,6 @@ export function MemberVisitRecordView({
 
   const secondaryDiagnoses = (detail.diagnoses ?? []).filter((d) => !d.isPrimary);
   const progressionCode = detail.progression ?? detail.exam?.progression ?? '';
-  const followUpRaw = detail.followUpDate ?? detail.exam?.followUpDate ?? null;
 
   return (
     <div className="space-y-4">
@@ -232,10 +225,6 @@ export function MemberVisitRecordView({
               <span className="text-slate-500">Kế hoạch điều trị: </span>
               <strong className="text-slate-900">{detail.exam?.treatmentPlan || '—'}</strong>
             </p>
-            <p>
-              <span className="text-slate-500">Hẹn tái khám: </span>
-              <strong className="text-slate-900">{formatVnDate(followUpRaw)}</strong>
-            </p>
           </div>
           {detail.prescription && (
             <BachMaiPrescriptionSheet
@@ -259,7 +248,6 @@ export function MemberVisitRecordView({
               prescribedDate={detail.prescription.prescribedDate || detail.scheduledDate}
               doctorName={detail.doctorName}
               instructions={detail.prescription.instructions}
-              followUpDate={followUpRaw}
               drugs={detail.prescription.details}
             />
           )}

@@ -30,10 +30,18 @@ export function DoctorEncountersView({
     let active = true;
     (async () => {
       try {
-        const [detail, homeEnv] = await Promise.all([
-          encountersApi.getEncounterDetail(encounterId),
-          medicalBooksApi.homeEnvironment(encounterId).catch(() => null),
-        ]);
+        const detail = await encountersApi.getEncounterDetail(encounterId);
+        if (!active) return;
+        const isWaitingFamilyArrival =
+          String(detail.encounterType || '').toUpperCase() === 'HOME_VISIT' &&
+          !detail.familyConfirmedArrivalAt;
+        if (isWaitingFamilyArrival) {
+          setAutoStep('exam');
+          return;
+        }
+        const homeEnv = await medicalBooksApi
+          .homeEnvironment(encounterId)
+          .catch(() => null);
         if (!active) return;
         const participants = detail.participants ?? [];
         const presentCount = participants.filter((p) => p.attendanceStatus !== 'ABSENT').length;

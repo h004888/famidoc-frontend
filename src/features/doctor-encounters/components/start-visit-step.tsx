@@ -57,6 +57,7 @@ function formatIsoDateVi(isoDate?: string | null): string {
 
 function HomeEnvironmentFields({
   saving,
+  disabled = false,
   housingNotes,
   waterSource,
   pets,
@@ -72,6 +73,7 @@ function HomeEnvironmentFields({
   onCopyPrevious,
 }: {
   saving: boolean;
+  disabled?: boolean;
   housingNotes: string;
   waterSource: string;
   pets: string;
@@ -86,11 +88,12 @@ function HomeEnvironmentFields({
   onChangeSmokingInHouse: (v: boolean) => void;
   onCopyPrevious: () => void;
 }) {
+  const isDisabled = saving || disabled;
   return (
     <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-slate-900">Môi trường sống tại nhà</h2>
-        <Button type="button" variant="outline" disabled={saving} onClick={onCopyPrevious}>
+        <Button type="button" variant="outline" disabled={isDisabled} onClick={onCopyPrevious}>
           Lấy lại từ lần khám trước
         </Button>
       </div>
@@ -101,8 +104,9 @@ function HomeEnvironmentFields({
           <input
             type="text"
             value={housingNotes}
+            disabled={isDisabled}
             onChange={(e) => onChangeHousingNotes(e.target.value)}
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500"
           />
         </label>
         <label className="block space-y-1 text-sm">
@@ -110,8 +114,9 @@ function HomeEnvironmentFields({
           <input
             type="text"
             value={waterSource}
+            disabled={isDisabled}
             onChange={(e) => onChangeWaterSource(e.target.value)}
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500"
           />
         </label>
         <label className="block space-y-1 text-sm">
@@ -119,8 +124,9 @@ function HomeEnvironmentFields({
           <input
             type="text"
             value={pets}
+            disabled={isDisabled}
             onChange={(e) => onChangePets(e.target.value)}
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500"
           />
         </label>
         <label className="block space-y-1 text-sm">
@@ -128,8 +134,9 @@ function HomeEnvironmentFields({
           <input
             type="text"
             value={notes}
+            disabled={isDisabled}
             onChange={(e) => onChangeNotes(e.target.value)}
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500"
           />
         </label>
       </div>
@@ -139,6 +146,7 @@ function HomeEnvironmentFields({
           <input
             type="checkbox"
             checked={fallRisk}
+            disabled={isDisabled}
             onChange={(e) => onChangeFallRisk(e.target.checked)}
           />
           <span>Nguy cơ té ngã</span>
@@ -147,6 +155,7 @@ function HomeEnvironmentFields({
           <input
             type="checkbox"
             checked={smokingInHouse}
+            disabled={isDisabled}
             onChange={(e) => onChangeSmokingInHouse(e.target.checked)}
           />
           <span>Có người hút thuốc trong nhà</span>
@@ -155,6 +164,8 @@ function HomeEnvironmentFields({
     </section>
   );
 }
+
+const LOCKED_STATUSES = new Set(['DISPUTED', 'NO_SHOW', 'CANCELLED', 'COMPLETED']);
 
 export function StartVisitStep({ encounterId }: { encounterId: string }) {
   const router = useRouter();
@@ -379,7 +390,19 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
       }),
   });
 
+  const isLockedStatus = encounter
+    ? LOCKED_STATUSES.has(String(encounter.encounterStatus || '').toUpperCase())
+    : false;
+  const isWaitingFamilyArrival = Boolean(
+    encounter &&
+      !isLockedStatus &&
+      String(encounter.encounterType || '').toUpperCase() === 'HOME_VISIT' &&
+      !encounter.familyConfirmedArrivalAt,
+  );
+  const isFormLocked = isLockedStatus || isWaitingFamilyArrival;
+
   const handleCopyPrevious = async () => {
+    if (isFormLocked) return;
     setSaving(true);
     setError('');
     try {
@@ -403,6 +426,7 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
   };
 
   const handleStartVisit = async () => {
+    if (isFormLocked) return;
     setError('');
     setApiErrors({});
 
@@ -471,6 +495,24 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
         </Link>
       </div>
 
+      {isLockedStatus && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900"
+        >
+          Ca khám đang bị khóa — chỉ xem.
+        </div>
+      )}
+
+      {isWaitingFamilyArrival && (
+        <div
+          role="alert"
+          className="rounded-xl border border-sky-300 bg-sky-50 px-4 py-2.5 text-xs font-semibold text-sky-900"
+        >
+          Sổ khám đang khóa: Vui lòng yêu cầu gia đình xác nhận bác sĩ đã đến thăm khám để mở khóa Sổ khám.
+        </div>
+      )}
+
       {error && (
         <div
           role="alert"
@@ -491,13 +533,14 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
               ref={visitAddressRef}
               type="text"
               value={visitAddress}
+              disabled={saving || isFormLocked}
               aria-invalid={Boolean(visitAddressErr)}
               onChange={(e) => {
                 setVisitAddress(e.target.value);
                 setApiErrors((prev) => ({ ...prev, visitAddress: '' }));
               }}
               onBlur={() => markTouched('visitAddress')}
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 aria-[invalid=true]:border-red-500"
+              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500 aria-[invalid=true]:border-red-500"
             />
             {visitAddressErr && (
               <p className="text-xs font-medium text-red-600">{visitAddressErr}</p>
@@ -508,8 +551,9 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
             <input
               type="time"
               value={arrivalTime}
+              disabled={saving || isFormLocked}
               onChange={(e) => setArrivalTime(e.target.value)}
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500"
             />
           </label>
         </div>
@@ -522,13 +566,14 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
             <select
               ref={primaryInformantRef}
               value={primaryInformant}
+              disabled={saving || isFormLocked}
               aria-invalid={Boolean(informantErr)}
               onChange={(e) => {
                 setPrimaryInformant(e.target.value);
                 setApiErrors((prev) => ({ ...prev, primaryInformant: '' }));
               }}
               onBlur={() => markTouched('primaryInformant')}
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 aria-[invalid=true]:border-red-500"
+              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500 aria-[invalid=true]:border-red-500"
             >
               <option value="">-- Chọn người cung cấp thông tin --</option>
               {members.map((member) => (
@@ -551,10 +596,11 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
                   ref={otherNameRef}
                   type="text"
                   value={otherInformantName}
+                  disabled={saving || isFormLocked}
                   aria-invalid={Boolean(otherNameErr)}
                   onChange={(e) => setOtherInformantName(e.target.value)}
                   onBlur={() => markTouched('otherInformantName')}
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 aria-[invalid=true]:border-red-500"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500 aria-[invalid=true]:border-red-500"
                 />
                 {otherNameErr && (
                   <p className="text-xs font-medium text-red-600">{otherNameErr}</p>
@@ -568,10 +614,11 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
                   ref={otherRelationRef}
                   type="text"
                   value={otherInformantRelation}
+                  disabled={saving || isFormLocked}
                   aria-invalid={Boolean(otherRelationErr)}
                   onChange={(e) => setOtherInformantRelation(e.target.value)}
                   onBlur={() => markTouched('otherInformantRelation')}
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 aria-[invalid=true]:border-red-500"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500 aria-[invalid=true]:border-red-500"
                 />
                 {otherRelationErr && (
                   <p className="text-xs font-medium text-red-600">{otherRelationErr}</p>
@@ -610,6 +657,7 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
                           type="radio"
                           name={`attendance-${member.id}`}
                           checked={state.attendanceStatus === 'PRESENT'}
+                          disabled={saving || isFormLocked}
                           onChange={() =>
                             setAttendanceMap((prev) => ({
                               ...prev,
@@ -624,6 +672,7 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
                           type="radio"
                           name={`attendance-${member.id}`}
                           checked={state.attendanceStatus === 'ABSENT'}
+                          disabled={saving || isFormLocked}
                           onChange={() =>
                             setAttendanceMap((prev) => ({
                               ...prev,
@@ -644,6 +693,8 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
                     <input
                       type="text"
                       value={state.absenceReason}
+                      disabled={saving || isFormLocked}
+                      maxLength={255}
                       aria-invalid={Boolean(reasonErr)}
                       onChange={(e) =>
                         setAttendanceMap((prev) => ({
@@ -656,7 +707,7 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
                       }
                       onBlur={() => markTouched(`absenceReason.${member.id}`)}
                       placeholder="Lý do vắng mặt (bắt buộc)"
-                      className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 aria-[invalid=true]:border-red-500"
+                      className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500 aria-[invalid=true]:border-red-500"
                     />
                     {reasonErr && <p className="text-xs font-medium text-red-600">{reasonErr}</p>}
                   </div>
@@ -669,6 +720,7 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
 
       <HomeEnvironmentFields
         saving={saving}
+        disabled={isFormLocked}
         housingNotes={housingNotes}
         waterSource={waterSource}
         pets={pets}
@@ -685,7 +737,11 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
       />
 
       <div className="flex justify-end">
-        <Button type="button" disabled={saving} onClick={() => void handleStartVisit()}>
+        <Button
+          type="button"
+          disabled={saving || isFormLocked}
+          onClick={() => void handleStartVisit()}
+        >
           Bắt đầu khám
         </Button>
       </div>

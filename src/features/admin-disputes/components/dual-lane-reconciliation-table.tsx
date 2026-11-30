@@ -92,7 +92,7 @@ export function DualLaneReconciliationTable({
   return (
     <Card className="p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-bold text-slate-900">Đối soát Ca khám 2 làn</h2>
+        <h2 className="text-base font-bold text-slate-900">Đối soát Ca khám</h2>
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
@@ -116,7 +116,7 @@ export function DualLaneReconciliationTable({
             variant={filter === 'PENDING_RECORD' ? 'default' : 'outline'}
             onClick={() => setFilter('PENDING_RECORD')}
           >
-            Chờ hồ sơ 24h ({pendingRecordCount})
+            Chờ hoàn tất hồ sơ ({pendingRecordCount})
           </Button>
         </div>
       </div>
@@ -130,8 +130,8 @@ export function DualLaneReconciliationTable({
           <TableHeader>
             <TableRow>
               <TableHead>Ca khám</TableHead>
-              <TableHead>Làn Gia đình</TableHead>
-              <TableHead>Làn Bác sĩ</TableHead>
+              <TableHead>Xác nhận gia đình</TableHead>
+              <TableHead>Hồ sơ bác sĩ</TableHead>
               <TableHead>Trạng thái</TableHead>
               <TableHead className="text-right">Thao tác</TableHead>
             </TableRow>
@@ -156,8 +156,6 @@ export function DualLaneReconciliationTable({
                       <span className="font-semibold text-red-700">✕ BÁO KHÔNG ĐẾN</span>
                     ) : lane.familyConfirmed ? (
                       <span className="font-semibold text-emerald-700">✓ Có đến</span>
-                    ) : lane.autoClosedByTimeout ? (
-                      <span className="text-slate-600">Quá hạn 48h (Tự động đóng)</span>
                     ) : (
                       <span className="text-slate-600">Chưa xác nhận</span>
                     )}

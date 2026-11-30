@@ -24,7 +24,6 @@ import { VisitStepper } from './visit-stepper';
 import { HouseholdVisitOverview } from './household-visit-overview';
 import { MemberExamWizard } from './member-exam-wizard';
 import { MemberVisitRecordView } from './member-visit-record-view';
-import { PrescriptionChain, type PrescriptionChainItem } from './prescription-chain';
 import {
   VisitCompletionSummary,
   type MemberCompletionSummary,
@@ -76,7 +75,6 @@ export function DoctorVisitWorkspace({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [viewMode, setViewMode] = useState<WorkspaceViewMode>('overview');
-  const [memberTab, setMemberTab] = useState<'exam' | 'history'>('exam');
   const [activePatientId, setActivePatientId] = useState<string>(initialPatientId ?? '');
   const [visitDetailsByPatient, setVisitDetailsByPatient] = useState<
     Record<string, BookVisitDetail>
@@ -194,16 +192,21 @@ export function DoctorVisitWorkspace({
   const lane = deriveDualLaneState(encounter);
   const activeMember = members.find((m) => m.id === activePatientId) ?? members[0];
   const isLocked = LOCKED_STATUSES.has(String(encounter.encounterStatus));
+  const isWaitingFamilyArrival =
+    !isLocked &&
+    String(encounter.encounterType || '').toUpperCase() === 'HOME_VISIT' &&
+    !encounter.familyConfirmedArrivalAt;
   const beforeStartMessage =
     !isLocked &&
     encounter.encounterStatus === 'CONFIRMED' &&
     !isVisitDayReached(encounter.scheduledDate)
       ? `Chưa đến ngày khám ${formatScheduledDateVn(encounter.scheduledDate)}`
-      : null;
+      : isWaitingFamilyArrival
+        ? 'Sổ khám đang khóa: Vui lòng yêu cầu gia đình xác nhận bác sĩ đã đến thăm khám để mở khóa Sổ khám.'
+        : null;
 
   const handleStartExam = (patientId: string) => {
     setActivePatientId(patientId);
-    setMemberTab('exam');
     setViewMode('member-exam');
   };
 
@@ -262,7 +265,7 @@ export function DoctorVisitWorkspace({
         </Link>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <Badge variant="outline">
-            Làn Gia đình:{' '}
+            Xác nhận gia đình:{' '}
             {lane.familyConfirmed ? '✓ Đã xác nhận có đến' : 'Chờ gia đình xác nhận'}
           </Badge>
           {lane.remainingRecordHours !== null && !encounter.doctorCompletedAt && (
@@ -432,49 +435,7 @@ export function DoctorVisitWorkspace({
 
               {visitDetailStatus === 'ready' && activeVisitDetail && (
                 <div className="space-y-4">
-                  <div role="tablist" aria-label="Hồ sơ thành viên" className="flex gap-2 border-b border-slate-200 pb-2">
-                    <Button
-                      type="button"
-                      role="tab"
-                      aria-selected={memberTab === 'exam'}
-                      size="sm"
-                      variant={memberTab === 'exam' ? 'default' : 'outline'}
-                      onClick={() => setMemberTab('exam')}
-                    >
-                      Trang khám
-                    </Button>
-                    <Button
-                      type="button"
-                      role="tab"
-                      aria-selected={memberTab === 'history'}
-                      size="sm"
-                      variant={memberTab === 'history' ? 'default' : 'outline'}
-                      onClick={() => setMemberTab('history')}
-                    >
-                      Sổ cũ
-                    </Button>
-                  </div>
-
-                  {memberTab === 'history' ? (
-                    <PrescriptionChain
-                      prescriptions={(() => {
-                        const list: PrescriptionChainItem[] = [];
-                        const seen = new Set<string>();
-                        const items = [
-                          ...(activeVisitDetail.prescription ? [activeVisitDetail.prescription] : []),
-                          ...(activeVisitDetail.prescriptionHistory ?? []),
-                        ];
-                        for (const item of items) {
-                          if (!seen.has(item.id)) {
-                            seen.add(item.id);
-                            list.push(item);
-                          }
-                        }
-                        return list;
-                      })()}
-                      currentPrescriptionId={activeVisitDetail.prescription?.id}
-                    />
-                  ) : activeVisitDetail.isFinalized || isLocked ? (
+                  {activeVisitDetail.isFinalized || isLocked ? (
                     <MemberVisitRecordView
                       detail={activeVisitDetail}
                       onBackToOverview={() =>

@@ -187,7 +187,7 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
                 className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
               >
                 <Scale aria-hidden="true" className="h-4 w-4 shrink-0" />
-                <span>Đối soát ca khám 2 làn</span>
+                <span>Đối soát ca khám</span>
               </TabsTrigger>
             </TabsList>
             {senderTabs.map(({ role, label }) => (

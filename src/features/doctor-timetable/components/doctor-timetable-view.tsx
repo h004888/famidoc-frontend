@@ -194,11 +194,23 @@ function getStatusInfo(rawStatus: string) {
         className: 'bg-indigo-50 text-indigo-800 border-indigo-200',
         stepIndex: 2,
       };
+    case 'PENDING_RECORD':
+      return {
+        label: 'Đã xác nhận đến · Chờ hoàn tất hồ sơ',
+        className: 'bg-amber-50 text-amber-800 border-amber-200',
+        stepIndex: 2,
+      };
     case 'WRAP_UP':
       return {
         label: 'Chờ hoàn tất hồ sơ',
         className: 'bg-amber-50 text-amber-800 border-amber-200',
         stepIndex: 2,
+      };
+    case 'DISPUTED':
+      return {
+        label: 'Đang khiếu nại / Tranh chấp',
+        className: 'bg-rose-50 text-rose-700 border-rose-200',
+        stepIndex: -1,
       };
     case 'NO_SHOW':
       return {
@@ -311,7 +323,7 @@ export function DoctorTimetableView() {
   }, [encounters]);
 
   const isUpcomingStatus = (s: string) =>
-    ['CONFIRMED', 'ON_THE_WAY', 'ARRIVED', 'IN_PROGRESS'].includes(s);
+    ['CONFIRMED', 'ON_THE_WAY', 'ARRIVED', 'IN_PROGRESS', 'PENDING_RECORD'].includes(s);
 
   const counts = useMemo(() => {
     const active = encounters.filter((e) => e.encounterStatus !== 'CANCELLED');

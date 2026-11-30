@@ -670,7 +670,7 @@ export function DoctorDashboardView() {
           );
           if (activeTodayList.length === 0 && pendingRecordList.length === 0) return null;
           return (
-            <section aria-label="Ca khám cần xử lý theo 2 làn" className="space-y-3">
+            <section aria-label="Ca khám cần xử lý" className="space-y-3">
               {activeTodayList.map((enc) => {
                 const lane = deriveDualLaneState(enc, now);
                 return (
@@ -709,7 +709,7 @@ export function DoctorDashboardView() {
               {pendingRecordList.length > 0 && (
                 <div className="space-y-2">
                   <h2 className="text-sm font-bold text-amber-900">
-                    Ca cần bổ sung &amp; chốt hồ sơ (Hạn 24h)
+                    Ca cần bổ sung &amp; chốt hồ sơ (Hạn 23:59 ngày khám)
                   </h2>
                   {pendingRecordList.map((enc) => {
                     const lane = deriveDualLaneState(enc, now);

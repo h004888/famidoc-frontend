@@ -139,9 +139,11 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
     // 1. Mặc định hiển thị HouseholdVisitOverview
     expect(await screen.findByText(/Danh sách thành viên hộ gia đình \(1\)/i)).toBeInTheDocument();
 
-    // 2. Bấm Khám -> vào phiếu khám MS 15/BV1
+    // 2. Bấm Khám -> vào phiếu khám MS 15/BV1 (không còn tab Sổ cũ / tablist)
     fireEvent.click(screen.getAllByRole('button', { name: /^Khám$/i })[0]);
     expect(await screen.findByText(/I\. Hỏi bệnh/i)).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Sổ cũ/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: /Hồ sơ thành viên/i })).not.toBeInTheDocument();
 
     // Chưa chọn bệnh chính -> báo lỗi khi bấm Xác nhận trang khám
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
@@ -417,5 +419,36 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
     await waitFor(() => {
       expect(screen.getByRole('navigation', { name: /Danh sách thành viên/i }).textContent).toContain('●');
     });
+  });
+
+  it('R7: khóa Sổ khám (sidebar, điểm danh, nút Khám, ẩn Hoàn tất ca khám) khi HOME_VISIT trong ngày hẹn có familyConfirmedArrivalAt = null', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-11-26T02:00:00Z')); // 09:00 VN ngày 26/11
+    vi.mocked(encountersApi.getEncounterDetail).mockResolvedValueOnce({
+      ...baseEncounter,
+      encounterType: 'HOME_VISIT',
+      encounterStatus: 'CONFIRMED',
+      scheduledDate: '2026-11-26',
+      scheduledTime: '08:30:00',
+      familyConfirmedArrivalAt: null,
+    } as any);
+
+    render(<DoctorVisitWorkspace encounterId="enc-ws-1" />);
+
+    expect(
+      await screen.findByText(
+        /Sổ khám đang khóa: Vui lòng yêu cầu gia đình xác nhận bác sĩ đã đến thăm khám để mở khóa Sổ khám\./i,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Khám$/i })[0]).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: /Có mặt/i })[0]).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: /Đánh dấu vắng/i })[0]).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Hoàn tất ca khám/i })).not.toBeInTheDocument();
+
+    const sidebar = screen.getByRole('navigation', { name: /Danh sách thành viên/i });
+    const memberBtn = sidebar.querySelector('button');
+    expect(memberBtn).toBeDisabled();
+
+    vi.useRealTimers();
   });
 });

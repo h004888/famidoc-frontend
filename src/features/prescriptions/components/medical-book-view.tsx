@@ -1101,10 +1101,6 @@ function ReadVisit({
         prescribedDate: prescription.prescribedDate || visit.scheduledDate,
         doctorName: visit.doctorName,
         instructions: prescription.instructions,
-        followUpDate:
-          visit.followUpDate ??
-          (exam && 'followUpDate' in exam ? exam.followUpDate : null) ??
-          null,
         drugs: prescription.details,
         hideInternalMeta: true,
       }

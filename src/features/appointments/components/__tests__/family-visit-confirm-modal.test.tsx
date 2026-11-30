@@ -47,7 +47,7 @@ describe('FamilyVisitConfirmModal', () => {
     });
   });
 
-  it('F3a step 1: opens at confirm step without fake ✓ Xong or star form; Cancel closes without calling confirmArrival', async () => {
+  it('R5 ARRIVED mode: opens confirm dialog without star form; Cancel closes without calling confirmArrival', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     const onCompleted = vi.fn();
@@ -61,9 +61,7 @@ describe('FamilyVisitConfirmModal', () => {
       />,
     );
 
-    expect(
-      screen.getByText(/Bước 1\/2: Xác nhận bác sĩ đã đến • Bước 2\/2: Đánh giá buổi khám \(tùy chọn\)/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Xác nhận bác sĩ đến thăm khám/i)).toBeInTheDocument();
     expect(screen.queryByText(/✓ Xong/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '4 sao' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Gửi đánh giá/i })).not.toBeInTheDocument();
@@ -74,7 +72,7 @@ describe('FamilyVisitConfirmModal', () => {
     expect(onCompleted).not.toHaveBeenCalled();
   });
 
-  it('F3a: confirms arrival at step 1 then submits doctor review at step 2 without calling confirmArrival twice', async () => {
+  it('R5 ARRIVED mode: confirms arrival and immediately completes with reviewed=false without jumping to review step', async () => {
     const user = userEvent.setup();
     const onCompleted = vi.fn();
     render(
@@ -92,90 +90,16 @@ describe('FamilyVisitConfirmModal', () => {
     await waitFor(() => {
       expect(encountersApi.confirmArrival).toHaveBeenCalledTimes(1);
       expect(encountersApi.confirmArrival).toHaveBeenCalledWith('enc-101');
-      expect(
-        screen.getByText(/Bước 1\/2: Xác nhận \(✓ Xong\) • Bước 2\/2: Đánh giá buổi khám/i),
-      ).toBeInTheDocument();
-    });
-
-    await user.click(screen.getByRole('button', { name: '4 sao' }));
-    await user.type(screen.getByLabelText(/Lời nhắn thêm/i), 'Bác sĩ khám kỹ');
-    await user.click(screen.getByRole('button', { name: /Gửi đánh giá/i }));
-
-    await waitFor(() => {
-      expect(encountersApi.confirmArrival).toHaveBeenCalledTimes(1);
-      expect(reviewsApi.submitDoctorReview).toHaveBeenCalledWith({
-        encounterId: 'enc-101',
-        ratingStars: 4,
-        reviewComment: 'Bác sĩ khám kỹ',
-      });
-      expect(onCompleted).toHaveBeenCalledWith({ action: 'ARRIVED', reviewed: true });
-    });
-  });
-
-  it('F3a retry: retrying failed review at step 2 does NOT call confirmArrival again', async () => {
-    const user = userEvent.setup();
-    const onCompleted = vi.fn();
-    vi.mocked(reviewsApi.submitDoctorReview)
-      .mockRejectedValueOnce(new Error('Review failed'))
-      .mockResolvedValueOnce({ id: 'rev-2', success: true });
-
-    render(
-      <FamilyVisitConfirmModal
-        open
-        mode="ARRIVED"
-        encounter={sampleEncounter}
-        onClose={vi.fn()}
-        onCompleted={onCompleted}
-      />,
-    );
-
-    await user.click(screen.getByRole('button', { name: /Xác nhận bác sĩ đã đến/i }));
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Gửi đánh giá/i })).toBeInTheDocument();
-    });
-
-    await user.click(screen.getByRole('button', { name: /Gửi đánh giá/i }));
-    await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(/Review failed/i);
-    });
-
-    await user.click(screen.getByRole('button', { name: /Gửi đánh giá/i }));
-    await waitFor(() => {
-      expect(encountersApi.confirmArrival).toHaveBeenCalledTimes(1);
-      expect(reviewsApi.submitDoctorReview).toHaveBeenCalledTimes(2);
-      expect(onCompleted).toHaveBeenCalledWith({ action: 'ARRIVED', reviewed: true });
-    });
-  });
-
-  it('F3a skip: skipping review at step 2 calls onCompleted with reviewed=false and confirmArrival only once', async () => {
-    const user = userEvent.setup();
-    const onCompleted = vi.fn();
-    render(
-      <FamilyVisitConfirmModal
-        open
-        mode="ARRIVED"
-        encounter={sampleEncounter}
-        onClose={vi.fn()}
-        onCompleted={onCompleted}
-      />,
-    );
-
-    await user.click(screen.getByRole('button', { name: /Xác nhận bác sĩ đã đến/i }));
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Để sau, đóng lại/i })).toBeInTheDocument();
-    });
-
-    await user.click(screen.getByRole('button', { name: /Để sau, đóng lại/i }));
-
-    await waitFor(() => {
-      expect(encountersApi.confirmArrival).toHaveBeenCalledTimes(1);
-      expect(reviewsApi.submitDoctorReview).not.toHaveBeenCalled();
       expect(onCompleted).toHaveBeenCalledWith({ action: 'ARRIVED', reviewed: false });
     });
+
+    expect(reviewsApi.submitDoctorReview).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /Gửi đánh giá/i })).not.toBeInTheDocument();
   });
 
-  it('F3a error: stays on step 1 and shows alert when confirmArrival fails', async () => {
+  it('R5 ARRIVED error: stays open and shows alert when confirmArrival fails', async () => {
     const user = userEvent.setup();
+    const onCompleted = vi.fn();
     vi.mocked(encountersApi.confirmArrival).mockRejectedValueOnce(new Error('Chưa đến giờ khám'));
 
     render(
@@ -184,7 +108,7 @@ describe('FamilyVisitConfirmModal', () => {
         mode="ARRIVED"
         encounter={sampleEncounter}
         onClose={vi.fn()}
-        onCompleted={vi.fn()}
+        onCompleted={onCompleted}
       />,
     );
 
@@ -193,7 +117,7 @@ describe('FamilyVisitConfirmModal', () => {
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(/Chưa đến giờ khám/i);
     });
-    expect(screen.queryByText(/✓ Xong/i)).not.toBeInTheDocument();
+    expect(onCompleted).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /Gửi đánh giá/i })).not.toBeInTheDocument();
   });
 

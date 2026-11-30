@@ -38,7 +38,6 @@ import {
 import { HomeMedicationsTable } from './home-medications-table';
 import { buildClinicalContext } from '../lib/prescription-context';
 import { findAllergyConflicts } from '../lib/drug-allergy-check';
-import { addDaysToIsoDate, diffDaysIsoDate } from '../lib/follow-up-date';
 import {
   getRequiredVitalKeys,
   validateExamField,
@@ -73,55 +72,6 @@ const emptyDrugLine = (): DraftDrugLine => ({
   unit: '',
   changeType: 'NEW',
 });
-
-function normalizeIsoDateOnly(iso?: string | null): string {
-  if (!iso) return '';
-  const m = String(iso).slice(0, 10).match(/^(\d{4}-\d{2}-\d{2})$/);
-  return m ? m[1] : '';
-}
-
-function formatIsoToVnDateInput(iso?: string | null): string {
-  const normalized = normalizeIsoDateOnly(iso);
-  if (!normalized) return '';
-  const [yyyy, mm, dd] = normalized.split('-');
-  return `${dd}/${mm}/${yyyy}`;
-}
-
-function parseMaskedVnDate(raw: string): {
-  display: string;
-  iso: string;
-  error: string | null;
-} {
-  const digits = raw.replace(/\D/g, '').slice(0, 8);
-  let display = digits;
-  if (digits.length > 4) {
-    display = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
-  } else if (digits.length > 2) {
-    display = `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  }
-  if (!digits) return { display: '', iso: '', error: null };
-  if (digits.length < 8) return { display, iso: '', error: null };
-  const dd = Number(digits.slice(0, 2));
-  const mm = Number(digits.slice(2, 4));
-  const yyyy = Number(digits.slice(4, 8));
-  const d = new Date(Date.UTC(yyyy, mm - 1, dd));
-  const valid =
-    mm >= 1 &&
-    mm <= 12 &&
-    dd >= 1 &&
-    dd <= 31 &&
-    d.getUTCFullYear() === yyyy &&
-    d.getUTCMonth() === mm - 1 &&
-    d.getUTCDate() === dd;
-  if (!valid) {
-    return { display, iso: '', error: 'Ngày không hợp lệ.' };
-  }
-  return {
-    display,
-    iso: `${String(yyyy).padStart(4, '0')}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`,
-    error: null,
-  };
-}
 
 type OngoingDetail = NonNullable<
   BookVisitDetail['activePrescription']
@@ -303,13 +253,9 @@ export function MemberExamWizard({
   );
 
   // V. Xử trí & Đơn thuốc
-  const initialFollowUpIso = normalizeIsoDateOnly(
-    initialVisitDetail?.followUpDate ?? initialVisitDetail?.exam?.followUpDate,
-  );
   const [treatmentPlan, setTreatmentPlan] = useState(
     initialVisitDetail?.exam?.treatmentPlan ?? '',
   );
-  const [followUpDate, setFollowUpDate] = useState(initialFollowUpIso);
 
   const ongoingPrescription = initialVisitDetail?.prescription
     ? null
@@ -366,10 +312,6 @@ export function MemberExamWizard({
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [vitalTouched, setVitalTouched] = useState<Record<string, boolean>>({});
   const [apiErrors, setApiErrors] = useState<Record<string, string>>({});
-  const [followUpDisplay, setFollowUpDisplay] = useState(() =>
-    formatIsoToVnDateInput(initialFollowUpIso),
-  );
-  const [followUpError, setFollowUpError] = useState<string | null>(null);
 
   const [patientDob, setPatientDob] = useState<string>(
     initialVisitDetail?.patient.dateOfBirth ?? member.dateOfBirth ?? '',
@@ -389,15 +331,6 @@ export function MemberExamWizard({
     () => new Set<keyof VisitVitals>(getRequiredVitalKeys(patientAgeMonthsAtVisit)),
     [patientAgeMonthsAtVisit],
   );
-
-  useEffect(() => {
-    const baseDate = String(encounter.scheduledDate ?? '').slice(0, 10);
-    const diff = followUpDate ? diffDaysIsoDate(baseDate, followUpDate) : null;
-    const nextDays = diff !== null && diff > 0 ? String(diff) : '';
-    setRxContext((prev) =>
-      prev.followUpDays === nextDays ? prev : { ...prev, followUpDays: nextDays },
-    );
-  }, [followUpDate, encounter.scheduledDate]);
 
   const chiefComplaintRef = useRef<HTMLTextAreaElement | null>(null);
   const clinicalFindingsRef = useRef<HTMLTextAreaElement | null>(null);
@@ -523,7 +456,6 @@ export function MemberExamWizard({
       ...(generalExam.trim() ? { generalExam: generalExam.trim() } : {}),
       ...(selfCareNotes.trim() ? { selfCareNotes: selfCareNotes.trim() } : {}),
       ...(progression ? { progression } : {}),
-      ...(followUpDate.trim() ? { followUpDate: followUpDate.trim() } : {}),
       ...(diagnoses.length > 0 ? { diagnoses } : {}),
       ...(validHomeMeds.length > 0 ? { homeMedications: validHomeMeds } : {}),
     };
@@ -776,11 +708,6 @@ export function MemberExamWizard({
       return;
     }
 
-    if (followUpError) {
-      toast.error(followUpError);
-      return;
-    }
-
     const rxErr = validatePrescriptionStep();
     if (rxErr) {
       toast.error(rxErr);
@@ -860,7 +787,6 @@ export function MemberExamWizard({
         attendanceStatus: 'EXAMINED',
         icd10Code: primaryDiagnosis!.code,
         icd10Diagnosis: primaryDiagnosis!.nameVi,
-        followUpDate: followUpDate.trim() || null,
         prescriptionSummary:
           validDrugs.length > 0
             ? `${validDrugs[0].medicationName} (${validDrugs.length} thuốc)`
@@ -1222,63 +1148,22 @@ export function MemberExamWizard({
           <h3 className="text-sm font-bold text-teal-900 border-b border-slate-100 pb-1">
             V. Xử trí
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2 space-y-1.5">
-              <RequiredLabel htmlFor="treatment-plan">Kế hoạch điều trị</RequiredLabel>
-              <Textarea
-                ref={treatmentPlanRef}
-                id="treatment-plan"
-                aria-invalid={Boolean(getExamError('treatmentPlan'))}
-                value={treatmentPlan}
-                onChange={(e) => {
-                  setTreatmentPlan(e.target.value);
-                  clearApiError('treatmentPlan');
-                }}
-                onBlur={() => markTouched('treatmentPlan')}
-                placeholder="Hướng dẫn theo dõi, chế độ sinh hoạt, tái khám..."
-                rows={3}
-              />
-              <FieldError message={getExamError('treatmentPlan')} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="follow-up-date">Hẹn tái khám</Label>
-              <Input
-                id="follow-up-date"
-                type="text"
-                inputMode="numeric"
-                placeholder="dd/mm/yyyy"
-                aria-invalid={Boolean(followUpError)}
-                value={followUpDisplay}
-                onChange={(e) => {
-                  const parsed = parseMaskedVnDate(e.target.value);
-                  setFollowUpDisplay(parsed.display);
-                  setFollowUpDate(parsed.iso);
-                  setFollowUpError(parsed.error);
-                }}
-              />
-              <FieldError message={followUpError} />
-              <div className="flex flex-wrap gap-1 pt-0.5">
-                {[3, 7, 14, 30].map((days) => (
-                  <Button
-                    key={days}
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-6 px-2 text-[11px]"
-                    onClick={() => {
-                      const base = String(encounter.scheduledDate ?? '').slice(0, 10);
-                      const nextIso = addDaysToIsoDate(base, days);
-                      if (!nextIso) return;
-                      setFollowUpDate(nextIso);
-                      setFollowUpDisplay(formatIsoToVnDateInput(nextIso));
-                      setFollowUpError(null);
-                    }}
-                  >
-                    +{days} ngày
-                  </Button>
-                ))}
-              </div>
-            </div>
+          <div className="space-y-1.5">
+            <RequiredLabel htmlFor="treatment-plan">Kế hoạch điều trị</RequiredLabel>
+            <Textarea
+              ref={treatmentPlanRef}
+              id="treatment-plan"
+              aria-invalid={Boolean(getExamError('treatmentPlan'))}
+              value={treatmentPlan}
+              onChange={(e) => {
+                setTreatmentPlan(e.target.value);
+                clearApiError('treatmentPlan');
+              }}
+              onBlur={() => markTouched('treatmentPlan')}
+              placeholder="Hướng dẫn theo dõi, chế độ sinh hoạt, tái khám..."
+              rows={3}
+            />
+            <FieldError message={getExamError('treatmentPlan')} />
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-3">
@@ -1312,7 +1197,7 @@ export function MemberExamWizard({
                 {ongoingPrescription && (
                   <div className="rounded-xl border border-slate-300 bg-white p-3 space-y-2">
                     <p className="text-xs font-bold text-slate-900">
-                      Đơn đang dùng (#{ongoingPrescription.prescriptionCode})
+                      Đơn đang dùng
                     </p>
                     <p className="text-xs text-slate-600">
                       Chọn cách xử lý từng thuốc. Đơn mới sẽ thay cho đơn này.
@@ -1483,7 +1368,6 @@ export function MemberExamWizard({
                         prescribedDate={encounter.scheduledDate}
                         doctorName={visitForContext.doctorName}
                         instructions={prescriptionInstructions}
-                        followUpDate={followUpDate}
                         drugs={namedDrugs}
                       />
                     </div>

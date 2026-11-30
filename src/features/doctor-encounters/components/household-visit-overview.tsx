@@ -575,7 +575,7 @@ export function HouseholdVisitOverview({
         </div>
       </Card>
 
-      {!isLocked && (
+      {!isLocked && !beforeStartMessage && (
         <div className="flex flex-col items-end gap-2 pt-2">
           {pendingAttendance.length > 0 ? (
             <p className="text-xs font-medium text-amber-800">

@@ -47,10 +47,6 @@ export function FamilyVisitConfirmModal({
   onClose,
   onCompleted,
 }: FamilyVisitConfirmModalProps) {
-  const [step, setStep] = useState<'confirm' | 'review'>(
-    mode === 'REVIEW' ? 'review' : 'confirm',
-  );
-  const [arrivalConfirmed, setArrivalConfirmed] = useState(false);
   const [rating, setRating] = useState<number>(5);
   const [comment, setComment] = useState('');
   const [noShowOption, setNoShowOption] = useState<string>(NO_SHOW_OPTIONS[0]);
@@ -60,8 +56,6 @@ export function FamilyVisitConfirmModal({
 
   useEffect(() => {
     if (!open) return;
-    setStep(mode === 'REVIEW' ? 'review' : 'confirm');
-    setArrivalConfirmed(false);
     setRating(5);
     setComment('');
     setNoShowOption(NO_SHOW_OPTIONS[0]);
@@ -73,10 +67,6 @@ export function FamilyVisitConfirmModal({
 
   const handleDismiss = () => {
     if (submitting) return;
-    if (mode === 'ARRIVED' && arrivalConfirmed) {
-      onCompleted({ action: 'ARRIVED', reviewed: false });
-      return;
-    }
     onClose();
   };
 
@@ -85,8 +75,7 @@ export function FamilyVisitConfirmModal({
     setError('');
     try {
       await encountersApi.confirmArrival(encounter.id);
-      setArrivalConfirmed(true);
-      setStep('review');
+      onCompleted({ action: 'ARRIVED', reviewed: false });
     } catch (err) {
       setError(
         err instanceof Error && err.message
@@ -151,13 +140,6 @@ export function FamilyVisitConfirmModal({
 
   const renderReviewForm = () => (
     <div className="space-y-4">
-      {mode === 'ARRIVED' && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-sm text-emerald-900">
-          Đã ghi nhận bác sĩ CÓ ĐẾN khám. Hồ sơ &amp; đơn thuốc sẽ hiện ngay sau khi bác sĩ hoàn tất
-          ghi chép.
-        </div>
-      )}
-
       <div>
         <p className="mb-2 text-sm font-medium text-slate-900">
           Gia đình thấy buổi khám thế nào?
@@ -218,22 +200,22 @@ export function FamilyVisitConfirmModal({
   return (
     <Dialog open={open} onOpenChange={(next) => !next && handleDismiss()}>
       <DialogContent className="sm:max-w-lg">
-        {mode === 'ARRIVED' && step === 'confirm' ? (
+        {mode === 'ARRIVED' ? (
           <>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-lg">
                 <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                Xác nhận &amp; Đánh giá ca khám
+                Xác nhận bác sĩ đến thăm khám
               </DialogTitle>
               <DialogDescription>
-                Bước 1/2: Xác nhận bác sĩ đã đến • Bước 2/2: Đánh giá buổi khám (tùy chọn)
+                Xác nhận bác sĩ đã có mặt tại nhà để mở khóa Sổ khám sức khỏe gia đình.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4">
               <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-sm text-emerald-900">
-                Hệ thống sẽ ghi nhận bác sĩ CÓ ĐẾN khám. Hồ sơ &amp; đơn thuốc sẽ hiện ngay sau khi
-                bác sĩ hoàn tất ghi chép.
+                Hệ thống sẽ ghi nhận bác sĩ CÓ ĐẾN khám và mở khóa Sổ khám cho bác sĩ. Hồ sơ khám
+                &amp; đơn thuốc sẽ hiển thị sau khi bác sĩ hoàn tất buổi khám.
               </div>
 
               {error && (
@@ -254,20 +236,6 @@ export function FamilyVisitConfirmModal({
                 </Button>
               </div>
             </div>
-          </>
-        ) : mode === 'ARRIVED' && step === 'review' ? (
-          <>
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-lg">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                Xác nhận &amp; Đánh giá ca khám
-              </DialogTitle>
-              <DialogDescription>
-                Bước 1/2: Xác nhận (✓ Xong) • Bước 2/2: Đánh giá buổi khám
-              </DialogDescription>
-            </DialogHeader>
-
-            {renderReviewForm()}
           </>
         ) : mode === 'REVIEW' ? (
           <>

@@ -276,7 +276,9 @@ export function FamilyDashboardView() {
       .then((res) => {
         if (!isMounted || !Array.isArray(res.data)) return;
         const upcomingList = res.data.filter((e) =>
-          ['REQUESTED', 'CONFIRMED', 'IN_PROGRESS'].includes(String(e.encounterStatus))
+          ['REQUESTED', 'CONFIRMED', 'IN_PROGRESS', 'PENDING_RECORD'].includes(
+            String(e.encounterStatus)
+          )
         );
         const upcoming = upcomingList[0] ?? null;
         setUpcomingEncountersCount(upcomingList.length);

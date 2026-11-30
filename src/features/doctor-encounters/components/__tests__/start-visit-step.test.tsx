@@ -45,7 +45,8 @@ const MOCK_ENCOUNTER: EncounterItem = {
   doctorId: 'doc-1',
   encounterType: 'HOME_VISIT',
   category: 'PERIODIC_ROUTINE',
-  encounterStatus: 'CONFIRMED',
+  encounterStatus: 'PENDING_RECORD',
+  familyConfirmedArrivalAt: '2026-11-27T01:35:00.000Z',
   scheduledDate: '2026-11-27',
   scheduledTime: '08:30:00',
   participants: [
@@ -361,7 +362,7 @@ describe('StartVisitStep (Task 9)', () => {
     });
   });
 
-  it('DoctorEncountersView với encounterId không có step khi ca CONFIRMED chưa có môi trường sống -> tự điều hướng StartVisitStep', async () => {
+  it('DoctorEncountersView với encounterId không có step khi ca đã xác nhận đến chưa có môi trường sống -> tự điều hướng StartVisitStep', async () => {
     vi.mocked(encountersApi.getEncounterDetail).mockResolvedValueOnce(MOCK_ENCOUNTER);
     vi.mocked(medicalBooksApi.homeEnvironment).mockResolvedValueOnce(null);
 
@@ -370,5 +371,50 @@ describe('StartVisitStep (Task 9)', () => {
     await waitFor(() => {
       expect(screen.getByText('Bắt đầu buổi khám')).toBeInTheDocument();
     });
+  });
+
+  it('R7: khóa toàn bộ StartVisitStep (địa điểm, điểm danh, môi trường sống, Bắt đầu khám) khi HOME_VISIT có familyConfirmedArrivalAt = null', async () => {
+    vi.mocked(encountersApi.getEncounterDetail).mockResolvedValueOnce({
+      ...MOCK_ENCOUNTER,
+      encounterStatus: 'CONFIRMED',
+      familyConfirmedArrivalAt: null,
+    });
+
+    render(<StartVisitStep encounterId="enc-1" />);
+
+    expect(
+      await screen.findByText(
+        /Sổ khám đang khóa: Vui lòng yêu cầu gia đình xác nhận bác sĩ đã đến thăm khám để mở khóa Sổ khám\./i,
+      ),
+    ).toBeInTheDocument();
+
+    expect(screen.getByLabelText(/Địa điểm khám/i)).toBeDisabled();
+    expect(screen.getByLabelText(/Người cung cấp thông tin chính/i)).toBeDisabled();
+    expect(screen.getByLabelText('Nguồn nước')).toBeDisabled();
+    expect(screen.getAllByLabelText('Vắng')[0]).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Lấy lại từ lần khám trước' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Bắt đầu khám' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu khám' }));
+    expect(medicalBooksApi.saveHomeEnvironment).not.toHaveBeenCalled();
+  });
+
+  it('R7: DoctorEncountersView khi HOME_VISIT chưa có familyConfirmedArrivalAt hiển thị DoctorVisitWorkspace ở trạng thái khóa, không mở StartVisitStep chỉnh sửa', async () => {
+    const unconfirmed = {
+      ...MOCK_ENCOUNTER,
+      encounterStatus: 'CONFIRMED',
+      familyConfirmedArrivalAt: null,
+    };
+    vi.mocked(encountersApi.getEncounterDetail).mockResolvedValue(unconfirmed);
+
+    render(<DoctorEncountersView encounterId="enc-1" />);
+
+    expect(
+      await screen.findByText(
+        /Sổ khám đang khóa: Vui lòng yêu cầu gia đình xác nhận bác sĩ đã đến thăm khám để mở khóa Sổ khám\./i,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Bắt đầu khám' })).not.toBeInTheDocument();
+    expect(medicalBooksApi.homeEnvironment).not.toHaveBeenCalled();
   });
 });

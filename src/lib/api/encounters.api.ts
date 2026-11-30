@@ -153,11 +153,12 @@ export interface EncounterItem {
   lateCompletionReason?: string | null;
   sessionDeadlines?: {
     sessionWindow: 'MORNING' | 'AFTERNOON';
+    sessionStartAt?: string;
     sessionEndAt: string;
     reminder21hAt: string;
     recordDeadlineAt: string;
     escalationAt: string;
-    autoCloseAt: string;
+    autoCloseAt?: string;
   };
   scheduleStage?: EncounterScheduleStage;
   milestoneIndex?: number | null;
