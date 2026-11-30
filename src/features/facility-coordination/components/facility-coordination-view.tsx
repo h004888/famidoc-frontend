@@ -114,6 +114,34 @@ function getStatusBadge(rawStatus: string) {
         icon: 'stethoscope',
         stepIndex: 2,
       };
+    case 'PENDING_RECORD':
+      return {
+        label: 'Chờ ghi bệnh án',
+        className: 'bg-amber-50 text-amber-800 border-amber-200',
+        icon: 'edit_note',
+        stepIndex: 2,
+      };
+    case 'NO_SHOW':
+      return {
+        label: 'Vắng mặt',
+        className: 'bg-rose-50 text-rose-700 border-rose-200',
+        icon: 'person_off',
+        stepIndex: -1,
+      };
+    case 'DISPUTED':
+      return {
+        label: 'Đang tranh chấp',
+        className: 'bg-red-50 text-red-700 border-red-200',
+        icon: 'gavel',
+        stepIndex: -1,
+      };
+    case 'RESCHEDULING':
+      return {
+        label: 'Đang đổi lịch',
+        className: 'bg-amber-50 text-amber-800 border-amber-200',
+        icon: 'event_repeat',
+        stepIndex: 0,
+      };
     case 'COMPLETED':
       return {
         label: 'Đã hoàn thành',
@@ -348,12 +376,8 @@ export function FacilityCoordinationView() {
         <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 text-balance">
-              Điều Phối Lịch Khám Ngoại Viện Bác Sĩ
+              Lịch khám của bác sĩ
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
-              Giám sát tiến độ bác sĩ khám tại nhà, duyệt yêu cầu đổi lịch 3 bên và chủ động điều
-              phối lịch tới gia đình.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -386,57 +410,7 @@ export function FacilityCoordinationView() {
           </div>
         </header>
 
-        {/* 2. COMPACT OPERATIONAL STRIP */}
-        <section
-          aria-label="Tóm tắt vận hành lịch khám"
-          className="rounded-xl border border-slate-200/80 bg-white px-4 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs"
-        >
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium ${
-                pendingReschedules.length > 0
-                  ? 'bg-amber-50 text-amber-900 border border-amber-200'
-                  : 'bg-slate-50 text-slate-600'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[15px] text-amber-600">
-                pending_actions
-              </span>
-              <span>Chờ duyệt đổi lịch:</span>
-              <strong className="tabular-nums font-bold">{pendingReschedules.length}</strong>
-            </span>
-
-            <button
-              type="button"
-              onClick={() => setStatusFilter('LIVE')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-sky-50 text-slate-700 hover:text-sky-800 font-medium transition-colors cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[15px] text-sky-600">
-                directions_car
-              </span>
-              <span>Đang đi / Đang khám:</span>
-              <strong className="tabular-nums font-bold">{counts.live}</strong>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStatusFilter('CONFIRMED')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 font-medium transition-colors cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[15px] text-emerald-600">
-                event_available
-              </span>
-              <span>Đã xếp lịch:</span>
-              <strong className="tabular-nums font-bold">{counts.confirmed}</strong>
-            </button>
-          </div>
-
-          <span className="text-[11px] text-slate-500">
-            Chỉ hiển thị các ca khám tại nhà (3 bên)
-          </span>
-        </section>
-
-        {/* 3. PRIORITY QUEUE: PENDING 3-PARTY HOME_VISIT RESCHEDULES */}
+        {/* 2. PRIORITY QUEUE: PENDING 3-PARTY HOME_VISIT RESCHEDULES */}
         {pendingReschedules.length > 0 && (
           <section
             aria-label="Yêu cầu đổi lịch chờ CSYT phê duyệt"

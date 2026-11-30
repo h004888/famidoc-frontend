@@ -21,7 +21,6 @@ export interface MemberCompletionSummary {
   icd10Code?: string;
   icd10Diagnosis?: string;
   prescriptionSummary?: string;
-  followUpDate?: string | null;
 }
 
 export interface VisitCompletionSummaryProps {
@@ -32,14 +31,6 @@ export interface VisitCompletionSummaryProps {
   onSaveDraftAndExit?: () => void;
   onCompleteVisit?: (options?: { departureTime?: string }) => Promise<void> | void;
   onViewMember?: (patientId: string) => void;
-}
-
-function formatDateVn(raw?: string | null): string {
-  if (!raw) return '—';
-  const datePart = String(raw).slice(0, 10);
-  const [yyyy, mm, dd] = datePart.split('-');
-  if (yyyy && mm && dd) return `${dd}/${mm}/${yyyy}`;
-  return datePart;
 }
 
 export function VisitCompletionSummary({
@@ -66,7 +57,6 @@ export function VisitCompletionSummary({
       | (NonNullable<EncounterItem['clinicalEmrs']>[number] & {
           icd10Code?: string | null;
           icd10Diagnosis?: string | null;
-          followUpDate?: string | null;
         })
       | undefined;
 
@@ -108,8 +98,6 @@ export function VisitCompletionSummary({
           ? `${icd10Code} — ${icd10Diagnosis}`
           : icd10Code || icd10Diagnosis || '—';
 
-    const followUpDate = formatDateVn(local?.followUpDate ?? emr?.followUpDate ?? null);
-
     return {
       patientId: m.id,
       patientName: m.fullName,
@@ -120,7 +108,6 @@ export function VisitCompletionSummary({
       statusLabel,
       primaryDiagnosis,
       prescriptionSummary,
-      followUpDate,
     };
   });
 
@@ -163,7 +150,6 @@ export function VisitCompletionSummary({
                 <th className="py-2.5 px-4 font-semibold">Trạng thái</th>
                 <th className="py-2.5 px-4 font-semibold">Bệnh chính</th>
                 <th className="py-2.5 px-4 font-semibold">Đơn thuốc</th>
-                <th className="py-2.5 px-4 font-semibold">Hẹn tái khám</th>
                 {onViewMember && (
                   <th className="py-2.5 px-4 font-semibold text-right">Thao tác</th>
                 )}
@@ -181,9 +167,6 @@ export function VisitCompletionSummary({
                   <td className="py-3 px-4 text-slate-700">{item.primaryDiagnosis}</td>
                   <td className="py-3 px-4 text-slate-700 font-medium">
                     {item.prescriptionSummary}
-                  </td>
-                  <td className="py-3 px-4 text-slate-700 tabular-nums">
-                    {item.followUpDate}
                   </td>
                   {onViewMember && (
                     <td className="py-3 px-4 text-right">

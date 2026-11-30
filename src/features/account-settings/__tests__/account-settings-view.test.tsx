@@ -47,9 +47,17 @@ describe('AccountSettingsView - thích ứng theo vai trò', () => {
       role: 'ADMIN',
       avatarText: 'QT',
     };
+    vi.mocked(usersApi.getProfile).mockResolvedValue({
+      id: 'adm-1',
+      fullName: 'Quản trị viên Hệ thống',
+      email: 'admin@famidoc.vn',
+      phone: '0901888999',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+    });
   });
 
-  it('ẩn tab BHYT, badge BYT và các trường y tế gia đình khi vai trò là ADMIN', () => {
+  it('ẩn badge BYT và các trường y tế gia đình khi vai trò là ADMIN', () => {
     render(<AccountSettingsView />);
 
     expect(screen.getByRole('heading', { name: 'Quản trị viên Hệ thống' })).toBeInTheDocument();
@@ -63,7 +71,8 @@ describe('AccountSettingsView - thích ứng theo vai trò', () => {
     );
   });
 
-  it('hiển thị đầy đủ tab BHYT và các trường y tế khi vai trò là FAMILY', () => {
+  it('tải hồ sơ thật từ DB, lưu qua PATCH /api/v1/users/profile và không còn tab BHYT khi vai trò là FAMILY', async () => {
+    const user = userEvent.setup();
     mockRole = 'FAMILY';
     mockUser = {
       id: 'FAM-123',
@@ -74,13 +83,61 @@ describe('AccountSettingsView - thích ứng theo vai trò', () => {
       avatarText: 'NG',
     };
 
+    vi.mocked(usersApi.getProfile).mockResolvedValueOnce({
+      id: 'FAM-123',
+      fullName: 'Nguyễn Văn Vinh',
+      email: 'vinh@n0ai.cloud',
+      phone: '0912345678',
+      role: 'FAMILY_REP',
+      status: 'ACTIVE',
+      address: '123 Nguyễn Trãi, Quận 1, TP.HCM',
+      birthDate: '1990-05-15',
+      gender: 'MALE',
+      bloodType: 'O+',
+      allergies: 'Penicillin',
+    });
+    vi.mocked(usersApi.updateProfile).mockResolvedValueOnce({
+      id: 'FAM-123',
+      fullName: 'Nguyễn Văn Vinh',
+      email: 'vinh@n0ai.cloud',
+      phone: '0912345678',
+      role: 'FAMILY_REP',
+      status: 'ACTIVE',
+      address: '456 Lê Lợi, Quận 1, TP.HCM',
+      birthDate: '1990-05-15',
+      gender: 'MALE',
+      bloodType: 'O+',
+      allergies: 'Penicillin, Hải sản',
+    });
+
     render(<AccountSettingsView />);
 
     expect(screen.getByText(/Tài khoản Hộ gia đình/i)).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /Bảo hiểm Y tế & Ký quỹ/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText(/Ngày sinh/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Bảo hiểm Y tế & Ký quỹ/i)).not.toBeInTheDocument();
+
+    const addressInput = await screen.findByDisplayValue('123 Nguyễn Trãi, Quận 1, TP.HCM');
+    expect(screen.getByDisplayValue('1990-05-15')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Penicillin')).toBeInTheDocument();
+
+    await user.clear(addressInput);
+    await user.type(addressInput, '456 Lê Lợi, Quận 1, TP.HCM');
+    const allergiesInput = screen.getByLabelText(/Tiền sử dị ứng/i);
+    await user.clear(allergiesInput);
+    await user.type(allergiesInput, 'Penicillin, Hải sản');
+    await user.click(screen.getByRole('button', { name: /Lưu thay đổi hồ sơ/i }));
+
+    expect(usersApi.updateProfile).toHaveBeenCalledWith({
+      fullName: 'Nguyễn Văn Vinh',
+      address: '456 Lê Lợi, Quận 1, TP.HCM',
+      birthDate: '1990-05-15',
+      gender: 'MALE',
+      bloodType: 'O+',
+      allergies: 'Penicillin, Hải sản',
+    });
+    expect(mockApplySession).toHaveBeenCalledWith(
+      'FAMILY',
+      expect.objectContaining({ name: 'Nguyễn Văn Vinh' }),
+    );
   });
 
   it('gọi authApi.changePassword khi gửi biểu mẫu đổi mật khẩu hợp lệ', async () => {

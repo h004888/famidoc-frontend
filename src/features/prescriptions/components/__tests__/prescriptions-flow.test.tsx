@@ -133,6 +133,16 @@ describe('Chia sẻ đơn thuốc với gia đình', () => {
     render(<MedicalBookView initialPatientId="child-5" />);
     expect(await screen.findByText('Đã xác nhận')).toBeInTheDocument();
     expect(
+      screen.getByRole('button', { name: 'Lâm sàng' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByRole('button', { name: 'Đơn thuốc' }),
+    ).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Đơn thuốc' }));
+    expect(
+      screen.getByText('Lần khám này chưa có đơn thuốc được kê.'),
+    ).toBeInTheDocument();
+    expect(
       screen.queryByRole('button', { name: 'Xác nhận trang khám' }),
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /09\/11\/2026/ }));

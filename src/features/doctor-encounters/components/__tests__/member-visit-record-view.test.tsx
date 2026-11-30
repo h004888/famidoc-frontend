@@ -40,7 +40,6 @@ const fullDetail: BookVisitDetail = {
     progression: 'STABLE',
     selfCareNotes: 'Nghỉ ngơi',
     treatmentPlan: 'Theo dõi tại nhà',
-    followUpDate: '2026-11-30',
   },
   vitals: {
     systolicBp: 120,
@@ -101,7 +100,7 @@ describe('MemberVisitRecordView (Task 8)', () => {
     expect(screen.getByText(/IV\. Tủ thuốc ở nhà/i)).toBeInTheDocument();
     expect(screen.getByText(/Omega 3/)).toBeInTheDocument();
     expect(screen.getByText(/V\. Xử trí & Đơn thuốc/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/30\/11\/2026/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/Hẹn tái khám/i)).not.toBeInTheDocument();
     expect(screen.getByTestId('bach-mai-prescription-sheet')).toBeInTheDocument();
   });
 });

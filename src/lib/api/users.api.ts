@@ -9,11 +9,21 @@ export interface UserProfileDto {
   role: string;
   status: string;
   avatarUrl?: string | null;
+  address?: string | null;
+  birthDate?: string | null;
+  gender?: 'MALE' | 'FEMALE' | 'OTHER' | null;
+  bloodType?: string | null;
+  allergies?: string | null;
 }
 
 export interface UpdateUserProfilePayload {
   fullName?: string;
   avatarUrl?: string;
+  address?: string;
+  birthDate?: string;
+  gender?: 'MALE' | 'FEMALE' | 'OTHER';
+  bloodType?: string;
+  allergies?: string;
 }
 
 export const usersApi = {

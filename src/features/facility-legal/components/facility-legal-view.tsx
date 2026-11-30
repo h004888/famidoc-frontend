@@ -379,38 +379,14 @@ export function FacilityLegalView() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased">
       <main className="max-w-6xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6">
-        {/* Breadcrumb & Navigation */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Link href="/facility" className="hover:text-blue-600 transition-colors">
-              Cơ sở Y tế
-            </Link>
-            <span>/</span>
-            <span className="text-slate-800 font-medium">Hồ sơ Pháp lý &amp; Thẩm định Cấp 2</span>
-          </div>
-
-          <Link
-            href="/facility"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 shadow-2xs"
-          >
-            <span className="material-symbols-outlined text-sm">arrow_back</span>
-            <span>Về Tổng quan</span>
-          </Link>
-        </div>
-
         {/* Header Title Banner */}
         <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                Hồ Sơ Pháp Lý &amp; Giấy Phép Hoạt Động (GPHĐ)
+                Hồ Sơ Pháp Lý &amp; Giấy Phép Hoạt Động
               </h1>
-              {isVerifiedActive ? (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  Đã duyệt Cấp 2 · ACTIVE
-                </span>
-              ) : isWaitingReview ? (
+              {isVerifiedActive ? null : isWaitingReview ? (
                 <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
                   Đã nộp hồ sơ · Chờ Admin đối soát CSDL Quốc gia
@@ -428,13 +404,6 @@ export function FacilityLegalView() {
             <p className="text-xs sm:text-sm text-slate-500">
               Cơ sở Y tế: <span className="font-semibold text-slate-800">{facility?.facilityName}</span>
             </p>
-          </div>
-
-          <div className="flex items-center gap-2 self-start md:self-auto">
-            <div className="px-3.5 py-2 rounded-xl bg-blue-50/80 border border-blue-200/60 text-blue-900 text-xs">
-              <span className="block font-semibold">Quy chuẩn Thẩm định</span>
-              <span className="text-slate-600">Nghị định 96/2023/NĐ-CP &amp; CSDL Bộ Y Tế</span>
-            </div>
           </div>
         </div>
 
@@ -474,7 +443,7 @@ export function FacilityLegalView() {
               <div>
                 <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <span className="material-symbols-outlined text-blue-600 text-lg">policy</span>
-                  <span>1. Giấy Phép Hoạt Động Khám Bệnh, Chữa Bệnh (GPHĐ) &amp; Thuế</span>
+                  <span>1. Giấy Phép Hoạt Động Khám Bệnh, Chữa Bệnh &amp; Thuế</span>
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Thông tin theo đúng Giấy phép do Bộ Y Tế hoặc Sở Y Tế cấp có thẩm quyền
@@ -686,7 +655,7 @@ export function FacilityLegalView() {
 
             <VietQrPreviewCard
               qrUrl={previewQrUrl}
-              title="Xem trước mã VietQR động (Quick Link SVG)"
+              title="Xem trước mã VietQR động"
               subtitle="Mã QR được tạo tự động theo chuẩn NAPAS / VietQR. Bạn có thể dùng app ngân hàng quét thử để kiểm tra chính xác người nhận trước khi nộp hồ sơ."
               bankLabel={selectedBank ? `${selectedBank.shortName} (${selectedBank.name})` : bankName}
               bankBin={selectedBank?.bin || bankBin || null}

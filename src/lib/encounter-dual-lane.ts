@@ -1,7 +1,5 @@
 import type { EncounterItem } from '@/lib/api/encounters.api';
 
-export const RECORD_DEADLINE_HOURS = 24;
-export const AUTO_CLOSE_HOURS = 48;
 export const DEFAULT_VISIT_DURATION_MINUTES = 90;
 
 export type ReconciledEncounterStatus =
@@ -98,7 +96,7 @@ export function isEncounterActiveToday(
 export function canFamilyConfirmAttendance(
   encounter: Pick<
     EncounterItem,
-    'scheduledDate' | 'scheduledTime' | 'encounterStatus' | 'familyConfirmedArrivalAt'
+    'scheduledDate' | 'scheduledTime' | 'encounterStatus' | 'familyConfirmedArrivalAt' | 'sessionDeadlines'
   > & { encounterType?: string | null },
   now: Date = new Date(),
 ): boolean {
@@ -107,17 +105,55 @@ export function canFamilyConfirmAttendance(
   }
   if (encounter.familyConfirmedArrivalAt) return false;
   const status = String(encounter.encounterStatus || '').toUpperCase();
-  if (
-    status === 'CANCELLED' ||
-    status === 'NO_SHOW' ||
-    status === 'DISPUTED' ||
-    status === 'COMPLETED'
-  ) {
+  if (status !== 'CONFIRMED') {
     return false;
+  }
+  if (encounter.sessionDeadlines?.sessionStartAt) {
+    const startMs = new Date(encounter.sessionDeadlines.sessionStartAt).getTime();
+    if (!Number.isNaN(startMs)) {
+      return now.getTime() >= startMs;
+    }
   }
   const start = parseVnEncounterStart(encounter.scheduledDate, encounter.scheduledTime);
   if (!start) return false;
   return now.getTime() >= start.getTime();
+}
+
+export function getHomeVisitSessionEndMs(
+  encounter: Pick<EncounterItem, 'scheduledDate' | 'scheduledTime' | 'slotWindow' | 'sessionDeadlines'>,
+): number | null {
+  if (encounter.sessionDeadlines?.sessionEndAt) {
+    return new Date(encounter.sessionDeadlines.sessionEndAt).getTime();
+  }
+  const dateKey = normalizeDateKey(encounter.scheduledDate);
+  if (!dateKey) return null;
+  const timeMatch = String(encounter.scheduledTime ?? '08:00').match(/(\d{1,2}):(\d{2})/);
+  const startHour = timeMatch ? Number(timeMatch[1]) : 8;
+  const normalizedSlot = encounter.slotWindow?.trim().toUpperCase();
+  const sessionWindow =
+    normalizedSlot === 'AFTERNOON'
+      ? 'AFTERNOON'
+      : normalizedSlot === 'MORNING'
+        ? 'MORNING'
+        : startHour >= 12
+          ? 'AFTERNOON'
+          : 'MORNING';
+  return new Date(
+    `${dateKey}T${sessionWindow === 'MORNING' ? '11:30:00' : '17:30:00'}+07:00`,
+  ).getTime();
+}
+
+export function canFamilyReportDoctorAbsent(
+  encounter: Pick<
+    EncounterItem,
+    'scheduledDate' | 'scheduledTime' | 'slotWindow' | 'sessionDeadlines' | 'encounterStatus' | 'familyConfirmedArrivalAt'
+  > & { encounterType?: string | null },
+  now: Date = new Date(),
+): boolean {
+  if (!canFamilyConfirmAttendance(encounter, now)) return false;
+  const sessionEndMs = getHomeVisitSessionEndMs(encounter);
+  if (sessionEndMs === null) return false;
+  return now.getTime() > sessionEndMs;
 }
 
 export function deriveDualLaneState(
@@ -161,12 +197,6 @@ export function deriveDualLaneState(
     ? new Date(encounter.sessionDeadlines.recordDeadlineAt).getTime()
     : dateKey
       ? new Date(`${dateKey}T23:59:59+07:00`).getTime()
-      : null;
-
-  const autoCloseDeadlineMs = encounter.sessionDeadlines?.autoCloseAt
-    ? new Date(encounter.sessionDeadlines.autoCloseAt).getTime()
-    : sessionEndMs !== null
-      ? sessionEndMs + AUTO_CLOSE_HOURS * 3600 * 1000
       : null;
 
   const isOverdue =
@@ -235,29 +265,6 @@ export function deriveDualLaneState(
     };
   }
 
-  if (
-    !familyConfirmed &&
-    hasFinalizedRecord &&
-    autoCloseDeadlineMs !== null &&
-    now.getTime() >= autoCloseDeadlineMs
-  ) {
-    return {
-      reconciledStatus: 'COMPLETED',
-      familyConfirmed: false,
-      familyReportedNoShow: false,
-      doctorFinalizedCount,
-      doctorDraftCount,
-      hasFinalizedRecord: true,
-      isOverdue: false,
-      remainingRecordHours: 0,
-      autoClosedByTimeout: true,
-      allowReview: true,
-      autoCloseLocked: false,
-      familyStatusLabel: 'Hoàn tất • Đã có kết quả',
-      doctorStatusLabel: `Đã chốt (${Math.max(1, doctorFinalizedCount)} phiếu)`,
-    };
-  }
-
   if (familyConfirmed && !hasFinalizedRecord) {
     return {
       reconciledStatus: 'PENDING_RECORD',
@@ -269,7 +276,7 @@ export function deriveDualLaneState(
       isOverdue,
       remainingRecordHours,
       autoClosedByTimeout: false,
-      allowReview: true,
+      allowReview: false,
       autoCloseLocked: false,
       familyStatusLabel: 'Chờ bác sĩ gửi hồ sơ',
       doctorStatusLabel: doctorDraftCount > 0 ? 'Đang Nháp' : 'Chưa ghi nhận',
@@ -301,7 +308,7 @@ export function deriveDualLaneState(
 
   if (isPastSession && !hasFinalizedRecord) {
     return {
-      reconciledStatus: 'PENDING_RECORD',
+      reconciledStatus: 'ACTIVE',
       familyConfirmed,
       familyReportedNoShow: false,
       doctorFinalizedCount,
@@ -312,7 +319,7 @@ export function deriveDualLaneState(
       autoClosedByTimeout: false,
       allowReview: false,
       autoCloseLocked: false,
-      familyStatusLabel: 'Chờ xác nhận & hồ sơ',
+      familyStatusLabel: 'Chờ gia đình xác nhận',
       doctorStatusLabel: doctorDraftCount > 0 ? 'Đang Nháp' : 'Chưa ghi nhận',
     };
   }
@@ -369,8 +376,8 @@ export function getFamilyVisitStepper(
 
 export function formatRemainingRecordDeadline(hours: number | null): string {
   if (hours === null) return '';
-  if (hours <= 0) return 'Đã quá hạn 24 giờ';
-  return `Còn ${hours} giờ (trong hạn 24h)`;
+  if (hours <= 0) return 'Đã quá hạn 23:59 ngày khám';
+  return `Còn ${hours} giờ (hạn 23:59 ngày khám)`;
 }
 
 export function canFamilyReviewEncounter(

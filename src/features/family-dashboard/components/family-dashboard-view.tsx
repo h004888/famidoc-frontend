@@ -276,7 +276,9 @@ export function FamilyDashboardView() {
       .then((res) => {
         if (!isMounted || !Array.isArray(res.data)) return;
         const upcomingList = res.data.filter((e) =>
-          ['REQUESTED', 'CONFIRMED', 'IN_PROGRESS'].includes(String(e.encounterStatus))
+          ['REQUESTED', 'CONFIRMED', 'IN_PROGRESS', 'PENDING_RECORD'].includes(
+            String(e.encounterStatus)
+          )
         );
         const upcoming = upcomingList[0] ?? null;
         setUpcomingEncountersCount(upcomingList.length);
@@ -587,7 +589,7 @@ export function FamilyDashboardView() {
             </Link>
 
             <Link
-              href="/family/prescriptions"
+              href="/family/medical-book"
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-primary/40 hover:text-primary"
             >
               <span className="material-symbols-outlined text-[16px] leading-none text-teal-700">
@@ -738,7 +740,7 @@ export function FamilyDashboardView() {
                       Đặt lịch →
                     </Link>
                     <Link
-                      href="/family/prescriptions"
+                      href="/family/medical-book"
                       className="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-3 text-slate-700 transition-colors hover:border-primary hover:text-primary"
                     >
                       Đơn thuốc →
@@ -924,7 +926,7 @@ export function FamilyDashboardView() {
                   </div>
                 </div>
                 <Link
-                  href="/family/prescriptions"
+                  href="/family/medical-book"
                   className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-primary hover:text-primary"
                 >
                   <span>Xem đơn</span>

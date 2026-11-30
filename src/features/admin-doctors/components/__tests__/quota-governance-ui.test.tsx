@@ -52,9 +52,9 @@ describe('Quota Governance UI (Task 5.3)', () => {
       expect(screen.getAllByText('BS. Nguyễn Văn An').length).toBeGreaterThan(0);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Đề xuất Quota' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đề xuất hạn mức' }));
     expect(
-      screen.getByText('Đề xuất điều chỉnh Quota hộ gia đình')
+      screen.getByText('Đề xuất điều chỉnh hạn mức hộ gia đình')
     ).toBeInTheDocument();
 
     const maxInput = screen.getByRole('spinbutton');

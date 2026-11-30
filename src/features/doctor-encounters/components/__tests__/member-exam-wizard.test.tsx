@@ -822,7 +822,8 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       await fillExamAndSelectPrimaryIcd('I10', 'Tăng huyết áp vô căn', true);
       openPrescriptionSection();
 
-      expect(screen.getByText(/Đơn đang dùng \(#RX-PREV\)/)).toBeTruthy();
+      expect(screen.getByText('Đơn đang dùng')).toBeTruthy();
+      expect(screen.queryByText(/#RX-PREV/)).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Giữ nguyên Amlodipine (Amlor)' }));
       fillContext();
       fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
@@ -989,9 +990,8 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       fireEvent.change(screen.getByLabelText(/Kế hoạch điều trị/i), {
         target: { value: 'Theo dõi HA' },
       });
-      fireEvent.change(screen.getByLabelText(/Hẹn tái khám/i), {
-        target: { value: '28122026' },
-      });
+      expect(screen.queryByLabelText(/Hẹn tái khám/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /\+7 ngày/i })).not.toBeInTheDocument();
 
       const primaryInput = screen.getByLabelText(/Bệnh chính \(ICD-10\)/i);
       fireEvent.change(primaryInput, { target: { value: 'I10' } });
@@ -1006,10 +1006,11 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
         expect(onFinalized).toHaveBeenCalledWith(
           expect.objectContaining({
             patientId: 'pat-1',
-            followUpDate: '2026-12-28',
           }),
         );
       });
+      const confirmPayload = vi.mocked(medicalBooksApi.confirm).mock.calls[0]?.[1];
+      expect(confirmPayload?.exam).not.toHaveProperty('followUpDate');
     });
 
     it('chọn Giữ nguyên vẫn mở Số ngày và Tổng số lượng để gia hạn 60 ngày trong khi khóa Tên thuốc/Liều dùng', async () => {
@@ -1147,12 +1148,7 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       fireEvent.change(screen.getByLabelText('Số ngày'), { target: { value: '10' } });
       expect(qtyInput.value).toBe('20');
 
-      const followUpInput = screen.getByLabelText('Hẹn tái khám') as HTMLInputElement;
-      fireEvent.change(followUpInput, { target: { value: '31022026' } });
-      expect(screen.getByText('Ngày không hợp lệ.')).toBeInTheDocument();
-
-      fireEvent.change(followUpInput, { target: { value: '05122026' } });
-      expect(followUpInput.value).toBe('05/12/2026');
+      expect(screen.queryByLabelText(/Hẹn tái khám/i)).not.toBeInTheDocument();
     });
 
     it('Task 11: bấm Kê lại đơn lần trước điền thuốc từ đơn trước; không có đơn trước -> toast.info', async () => {
@@ -1272,35 +1268,26 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       }
     });
 
-    it('chuẩn hóa initialVisitDetail.followUpDate dạng ISO datetime về dd/mm/yyyy hiển thị và YYYY-MM-DD khi lưu nháp', async () => {
+    it('không hiển thị Hẹn tái khám và không gửi followUpDate khi lưu nháp', async () => {
       render(
         <MemberExamWizard
           encounterId="enc-1"
           encounter={baseEncounter}
           member={baseMember}
-          initialVisitDetail={makeVisitDetail({
-            followUpDate: '2026-11-30T00:00:00.000Z',
-          })}
+          initialVisitDetail={makeVisitDetail()}
           onBackToOverview={vi.fn()}
           onFinalized={vi.fn()}
         />,
       );
 
-      expect(
-        (screen.getByLabelText(/Hẹn tái khám/i) as HTMLInputElement).value,
-      ).toBe('30/11/2026');
+      expect(screen.queryByLabelText(/Hẹn tái khám/i)).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/i }));
       await waitFor(() => {
-        expect(medicalBooksApi.saveDraft).toHaveBeenCalledWith(
-          'enc-1',
-          expect.objectContaining({
-            exam: expect.objectContaining({
-              followUpDate: '2026-11-30',
-            }),
-          }),
-        );
+        expect(medicalBooksApi.saveDraft).toHaveBeenCalledTimes(1);
       });
+      const draftPayload = vi.mocked(medicalBooksApi.saveDraft).mock.calls[0]?.[1];
+      expect(draftPayload?.exam).not.toHaveProperty('followUpDate');
     });
   });
 });

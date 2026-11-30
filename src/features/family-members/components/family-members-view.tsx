@@ -1490,17 +1490,17 @@ export function FamilyMembersView() {
           setShowAddMemberModal(open);
         }}
       >
-        <DialogContent className="sm:max-w-lg max-h-[90vh] flex flex-col rounded-2xl p-0 overflow-hidden border-slate-200/80 gap-0 [&_[data-slot=dialog-close]]:text-white/85 [&_[data-slot=dialog-close]]:hover:text-white [&_[data-slot=dialog-close]]:hover:bg-white/15 [&_[data-slot=dialog-close]]:rounded-lg [&_[data-slot=dialog-close]]:p-1">
-          <DialogHeader className="px-6 pr-12 py-5 bg-primary text-primary-foreground text-left shrink-0">
+        <DialogContent className="sm:max-w-xl max-h-[90vh] flex flex-col rounded-2xl p-0 overflow-hidden border-slate-200/80 gap-0">
+          <DialogHeader className="px-6 pr-12 py-3.5 bg-slate-50/80 border-b border-slate-200/80 text-left shrink-0">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">person_add</span>
+              <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[19px]" aria-hidden="true">person_add</span>
               </div>
               <div className="min-w-0 flex-1">
-                <DialogTitle className="font-bold text-base text-white truncate">
+                <DialogTitle className="font-bold text-base text-slate-900 truncate">
                   Thêm thành viên gia đình
                 </DialogTitle>
-                <DialogDescription className="text-xs text-blue-100 truncate mt-0.5">
+                <DialogDescription className="text-xs text-slate-500 truncate mt-0.5">
                   {packageName} · {assignedDoctor?.fullName || 'Bác sĩ Gia đình FamiDoc'}
                   {remainingSlots !== null && memberLimit !== null
                     ? ` · Còn ${remainingSlots}/${memberLimit} suất trống`
@@ -1511,7 +1511,7 @@ export function FamilyMembersView() {
           </DialogHeader>
 
           <form onSubmit={handleAddMemberSubmit} noValidate className="flex flex-col flex-1 min-h-0">
-            <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4 text-xs">
               {addError && (
                 <div
                   ref={addErrorRef}
@@ -1542,6 +1542,22 @@ export function FamilyMembersView() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
+                  <Label htmlFor="add-member-dob" className="block font-semibold text-slate-700 mb-1">
+                    Ngày tháng năm sinh <span className="text-rose-500">*</span>
+                  </Label>
+                  <Input
+                    id="add-member-dob"
+                    type="date"
+                    required
+                    aria-invalid={Boolean(addError && Boolean(validateBirthDateInput(newBirthDate, true)))}
+                    max={getTodayIsoInVietnam()}
+                    value={newBirthDate}
+                    onChange={(e) => setNewBirthDate(e.target.value)}
+                    className="min-h-11 sm:h-10 rounded-xl bg-slate-50/50 focus:bg-white text-slate-900 font-semibold text-base sm:text-sm"
+                  />
+                </div>
+
+                <div>
                   <Label htmlFor="add-member-relation" className="block font-semibold text-slate-700 mb-1">
                     Quan hệ với chủ hộ
                   </Label>
@@ -1558,112 +1574,103 @@ export function FamilyMembersView() {
                     ))}
                   </select>
                 </div>
+              </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div className="sm:col-span-8">
+                  <Label className="block font-semibold text-slate-700 mb-1">
+                    Giới tính
+                  </Label>
+                  <div role="radiogroup" aria-label="Giới tính" className="grid grid-cols-3 gap-2">
+                    {(['Nam', 'Nữ', 'Khác'] as const).map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        aria-pressed={newGender === g}
+                        onClick={() => setNewGender(g)}
+                        className={`min-h-11 sm:min-h-10 py-2 rounded-xl font-semibold border transition-all cursor-pointer ${newGender === g
+                          ? 'bg-primary/10 border-primary text-primary'
+                          : 'border-slate-200 text-slate-600 hover:border-slate-300'
+                          }`}
+                      >
+                        {g}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="sm:col-span-4">
+                  <Label htmlFor="add-member-blood-type" className="block font-semibold text-slate-700 mb-1">
+                    Nhóm máu
+                  </Label>
+                  <select
+                    id="add-member-blood-type"
+                    value={newBloodType}
+                    onChange={(e) => setNewBloodType(e.target.value)}
+                    className="w-full min-h-11 sm:h-10 px-3 rounded-xl border border-input bg-slate-50/50 focus:bg-white text-slate-900 font-semibold text-base sm:text-sm focus:border-primary outline-none"
+                  >
+                    {BLOOD_TYPE_OPTIONS.map((bt) => (
+                      <option key={bt} value={bt}>
+                        {bt}
+                      </option>
+                    ))}
+                    <option value="Chưa rõ">Chưa rõ</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label htmlFor="add-member-dob" className="block font-semibold text-slate-700 mb-1">
-                    Ngày tháng năm sinh <span className="text-rose-500">*</span>
+                  <Label htmlFor="add-member-height" className="block font-semibold text-slate-700 mb-1">
+                    Chiều cao (cm) <span className="font-normal text-slate-500">(tùy chọn)</span>
                   </Label>
                   <Input
-                    id="add-member-dob"
-                    type="date"
-                    required
-                    aria-invalid={Boolean(addError && Boolean(validateBirthDateInput(newBirthDate, true)))}
-                    max={getTodayIsoInVietnam()}
-                    value={newBirthDate}
-                    onChange={(e) => setNewBirthDate(e.target.value)}
-                    className="min-h-11 sm:h-10 rounded-xl bg-slate-50/50 focus:bg-white text-slate-900 font-semibold text-base sm:text-sm"
+                    id="add-member-height"
+                    type="number"
+                    min={30}
+                    max={250}
+                    step="0.1"
+                    value={newHeightCm}
+                    onChange={(e) => setNewHeightCm(e.target.value)}
+                    placeholder="VD: 168"
+                    className="min-h-11 sm:h-10 rounded-xl bg-slate-50/50 focus:bg-white text-slate-900 text-base sm:text-sm"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="add-member-weight" className="block font-semibold text-slate-700 mb-1">
+                    Cân nặng (kg) <span className="font-normal text-slate-500">(tùy chọn)</span>
+                  </Label>
+                  <Input
+                    id="add-member-weight"
+                    type="number"
+                    min={1}
+                    max={300}
+                    step="0.1"
+                    value={newWeightKg}
+                    onChange={(e) => setNewWeightKg(e.target.value)}
+                    placeholder="VD: 62"
+                    className="min-h-11 sm:h-10 rounded-xl bg-slate-50/50 focus:bg-white text-slate-900 text-base sm:text-sm"
                   />
                 </div>
               </div>
 
-              <div>
-                <Label className="block font-semibold text-slate-700 mb-1">
-                  Giới tính
-                </Label>
-                <div role="radiogroup" aria-label="Giới tính" className="grid grid-cols-3 gap-2">
-                  {(['Nam', 'Nữ', 'Khác'] as const).map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      aria-pressed={newGender === g}
-                      onClick={() => setNewGender(g)}
-                      className={`min-h-11 sm:min-h-10 py-2 rounded-xl font-semibold border transition-all cursor-pointer ${newGender === g
-                        ? 'bg-primary/10 border-primary text-primary'
-                        : 'border-slate-200 text-slate-600 hover:border-slate-300'
-                        }`}
-                    >
-                      {g}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-slate-200/80 space-y-4">
-                <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
-                    medical_information
+              <details className="group rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-slate-800">
+                  <span className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-[17px] text-primary" aria-hidden="true">
+                      medical_information
+                    </span>
+                    <span>Thông tin y tế · Bệnh nền &amp; Dị ứng (Tùy chọn)</span>
                   </span>
-                  <span>Thông tin y tế</span>
-                </div>
+                  <span className="text-[11px] font-medium text-slate-500 group-open:hidden">
+                    Nhấn để bổ sung
+                  </span>
+                </summary>
 
-                <div className="space-y-4">
-                  <div>
-                    <Label htmlFor="add-member-blood-type" className="block font-semibold text-slate-700 mb-1.5">
-                      Nhóm máu
-                    </Label>
-                    <select
-                      id="add-member-blood-type"
-                      value={newBloodType}
-                      onChange={(e) => setNewBloodType(e.target.value)}
-                      className="w-full min-h-11 sm:h-10 px-3.5 rounded-xl border border-input bg-slate-50/50 focus:bg-white text-slate-900 font-semibold text-base sm:text-sm focus:border-primary outline-none"
-                    >
-                      {BLOOD_TYPE_OPTIONS.map((bt) => (
-                        <option key={bt} value={bt}>
-                          {bt}
-                        </option>
-                      ))}
-                      <option value="Chưa rõ">Chưa rõ</option>
-                    </select>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <Label htmlFor="add-member-height" className="block font-semibold text-slate-700 mb-1.5">
-                        Chiều cao (cm) <span className="font-normal text-slate-500">(tùy chọn)</span>
-                      </Label>
-                      <Input
-                        id="add-member-height"
-                        type="number"
-                        min={30}
-                        max={250}
-                        step="0.1"
-                        value={newHeightCm}
-                        onChange={(e) => setNewHeightCm(e.target.value)}
-                        placeholder="VD: 168"
-                        className="min-h-11 sm:h-10 rounded-xl bg-slate-50/50 focus:bg-white text-slate-900 text-base sm:text-sm"
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="add-member-weight" className="block font-semibold text-slate-700 mb-1.5">
-                        Cân nặng (kg) <span className="font-normal text-slate-500">(tùy chọn)</span>
-                      </Label>
-                      <Input
-                        id="add-member-weight"
-                        type="number"
-                        min={1}
-                        max={300}
-                        step="0.1"
-                        value={newWeightKg}
-                        onChange={(e) => setNewWeightKg(e.target.value)}
-                        placeholder="VD: 62"
-                        className="min-h-11 sm:h-10 rounded-xl bg-slate-50/50 focus:bg-white text-slate-900 text-base sm:text-sm"
-                      />
-                    </div>
-                  </div>
-
+                <div className="mt-3.5 space-y-4 border-t border-slate-200/70 pt-3.5">
                   <div>
                     <Label htmlFor="add-member-chronic" className="block font-semibold text-slate-700 mb-1.5">
-                      Bệnh nền đang theo dõi <span className="font-normal text-slate-500">(tùy chọn)</span>
+                      Bệnh nền đang theo dõi
                     </Label>
                     <Input
                       id="add-member-chronic"
@@ -1672,22 +1679,22 @@ export function FamilyMembersView() {
                       value={newChronic}
                       onChange={(e) => setNewChronic(e.target.value)}
                       placeholder="Để trống nếu không có (VD: Tăng huyết áp, Dạ dày)"
-                      className="min-h-11 sm:h-10 rounded-xl bg-slate-50/50 focus:bg-white text-slate-900 text-base sm:text-sm"
+                      className="min-h-11 sm:h-10 rounded-xl bg-white text-slate-900 text-base sm:text-sm"
                     />
                     <ChronicQuickChips value={newChronic} onChange={setNewChronic} />
                   </div>
-                </div>
 
-                <AllergyEditorBlock
-                  rows={newAllergyRows}
-                  onAdd={addDraftAllergyRow}
-                  onUpdate={updateDraftAllergyRow}
-                  onRemove={removeDraftAllergyRow}
-                />
-              </div>
+                  <AllergyEditorBlock
+                    rows={newAllergyRows}
+                    onAdd={addDraftAllergyRow}
+                    onUpdate={updateDraftAllergyRow}
+                    onRemove={removeDraftAllergyRow}
+                  />
+                </div>
+              </details>
             </div>
 
-            <div className="shrink-0 px-6 py-4 bg-slate-50/80 border-t border-slate-200/80 flex items-center gap-2.5">
+            <div className="shrink-0 px-6 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex items-center gap-2.5">
               <Button
                 type="button"
                 variant="outline"
@@ -1725,19 +1732,19 @@ export function FamilyMembersView() {
           }
         }}
       >
-        <DialogContent className="sm:max-w-lg max-h-[90vh] flex flex-col rounded-2xl p-0 overflow-hidden border-slate-200/80 gap-0 [&_[data-slot=dialog-close]]:text-white/85 [&_[data-slot=dialog-close]]:hover:text-white [&_[data-slot=dialog-close]]:hover:bg-white/15 [&_[data-slot=dialog-close]]:rounded-lg [&_[data-slot=dialog-close]]:p-1">
+        <DialogContent className="sm:max-w-xl max-h-[90vh] flex flex-col rounded-2xl p-0 overflow-hidden border-slate-200/80 gap-0">
           {editingMember && (
             <>
-              <DialogHeader className="px-6 pr-12 py-5 bg-primary text-primary-foreground text-left shrink-0">
+              <DialogHeader className="px-6 pr-12 py-3.5 bg-slate-50/80 border-b border-slate-200/80 text-left shrink-0">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-                    <span className="material-symbols-outlined text-[20px]" aria-hidden="true">edit</span>
+                  <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <span className="material-symbols-outlined text-[19px]" aria-hidden="true">edit</span>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <DialogTitle className="font-bold text-base text-white truncate">
+                    <DialogTitle className="font-bold text-base text-slate-900 truncate">
                       Cập nhật thông tin thành viên
                     </DialogTitle>
-                    <DialogDescription className="text-xs text-blue-100 truncate mt-0.5">
+                    <DialogDescription className="text-xs text-slate-500 truncate mt-0.5">
                       {editingMember.name} · {editingMember.relationship}
                     </DialogDescription>
                   </div>
@@ -1745,7 +1752,7 @@ export function FamilyMembersView() {
               </DialogHeader>
 
               <form onSubmit={handleUpdateMemberSubmit} noValidate className="flex flex-col flex-1 min-h-0">
-                <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+                <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4 text-xs">
                   {editError && (
                     <div
                       ref={editErrorRef}
@@ -1798,10 +1805,10 @@ export function FamilyMembersView() {
                             Vai trò trong gia đình
                           </span>
                           <div className="min-h-11 sm:h-10 px-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary">
-                              Chủ hộ (Đại diện)
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary shrink-0">
+                              Chủ hộ
                             </span>
-                            <span className="text-[11px] text-slate-600 truncate">
+                            <span className="text-[11px] text-slate-600">
                               Cố định theo tài khoản
                             </span>
                           </div>
@@ -1837,59 +1844,74 @@ export function FamilyMembersView() {
                     </div>
                   </div>
 
-                  <div>
-                    <Label className="block font-semibold text-slate-700 mb-1">Giới tính</Label>
-                    <div role="radiogroup" aria-label="Giới tính" className="grid grid-cols-3 gap-2">
-                      {(['Nam', 'Nữ', 'Khác'] as const).map((g) => (
-                        <button
-                          key={g}
-                          type="button"
-                          aria-pressed={editingMember.gender === g}
-                          onClick={() => setEditingMember({ ...editingMember, gender: g })}
-                          className={`min-h-11 sm:min-h-10 py-2 rounded-xl font-semibold border transition-all cursor-pointer ${editingMember.gender === g
-                            ? 'bg-primary/10 border-primary text-primary'
-                            : 'border-slate-200 text-slate-600 hover:border-slate-300'
-                            }`}
-                        >
-                          {g}
-                        </button>
-                      ))}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div className="sm:col-span-8">
+                      <Label className="block font-semibold text-slate-700 mb-1">Giới tính</Label>
+                      <div role="radiogroup" aria-label="Giới tính" className="grid grid-cols-3 gap-2">
+                        {(['Nam', 'Nữ', 'Khác'] as const).map((g) => (
+                          <button
+                            key={g}
+                            type="button"
+                            aria-pressed={editingMember.gender === g}
+                            onClick={() => setEditingMember({ ...editingMember, gender: g })}
+                            className={`min-h-11 sm:min-h-10 py-2 rounded-xl font-semibold border transition-all cursor-pointer ${editingMember.gender === g
+                              ? 'bg-primary/10 border-primary text-primary'
+                              : 'border-slate-200 text-slate-600 hover:border-slate-300'
+                              }`}
+                          >
+                            {g}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="sm:col-span-4">
+                      <Label htmlFor="edit-member-blood-type" className="block font-semibold text-slate-700 mb-1">
+                        Nhóm máu
+                      </Label>
+                      <select
+                        id="edit-member-blood-type"
+                        value={editingMember.bloodType}
+                        onChange={(e) =>
+                          setEditingMember({ ...editingMember, bloodType: e.target.value })
+                        }
+                        className="w-full min-h-11 sm:h-10 px-3 rounded-xl border border-input bg-slate-50/50 focus:bg-white text-slate-900 font-semibold text-base sm:text-sm focus:border-primary outline-none"
+                      >
+                        {BLOOD_TYPE_OPTIONS.map((bt) => (
+                          <option key={bt} value={bt}>
+                            {bt}
+                          </option>
+                        ))}
+                        <option value="Chưa rõ">Chưa rõ</option>
+                      </select>
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-slate-200/80 space-y-4">
-                    <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                      <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
-                        medical_information
+                  <details
+                    key={editingMember.id}
+                    open={
+                      Boolean(editChronicInput.trim()) ||
+                      editAllergyRows.length > 0 ||
+                      undefined
+                    }
+                    className="group rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-slate-800">
+                      <span className="flex items-center gap-2">
+                        <span className="material-symbols-outlined text-[17px] text-primary" aria-hidden="true">
+                          medical_information
+                        </span>
+                        <span>Thông tin y tế · Bệnh nền &amp; Dị ứng (Tùy chọn)</span>
                       </span>
-                      <span>Thông tin y tế</span>
-                    </div>
+                      <span className="text-[11px] font-medium text-slate-500 group-open:hidden">
+                        Nhấn để chỉnh sửa
+                      </span>
+                    </summary>
 
-                    <div className="space-y-4">
-                      <div>
-                        <Label htmlFor="edit-member-blood-type" className="block font-semibold text-slate-700 mb-1.5">
-                          Nhóm máu
-                        </Label>
-                        <select
-                          id="edit-member-blood-type"
-                          value={editingMember.bloodType}
-                          onChange={(e) =>
-                            setEditingMember({ ...editingMember, bloodType: e.target.value })
-                          }
-                          className="w-full min-h-11 sm:h-10 px-3.5 rounded-xl border border-input bg-slate-50/50 focus:bg-white text-slate-900 font-semibold text-base sm:text-sm focus:border-primary outline-none"
-                        >
-                          {BLOOD_TYPE_OPTIONS.map((bt) => (
-                            <option key={bt} value={bt}>
-                              {bt}
-                            </option>
-                          ))}
-                          <option value="Chưa rõ">Chưa rõ</option>
-                        </select>
-                      </div>
-
+                    <div className="mt-3.5 space-y-4 border-t border-slate-200/70 pt-3.5">
                       <div>
                         <Label htmlFor="edit-member-chronic" className="block font-semibold text-slate-700 mb-1.5">
-                          Bệnh nền đang theo dõi <span className="font-normal text-slate-500">(tùy chọn)</span>
+                          Bệnh nền đang theo dõi
                         </Label>
                         <Input
                           id="edit-member-chronic"
@@ -1898,22 +1920,22 @@ export function FamilyMembersView() {
                           value={editChronicInput}
                           onChange={(e) => setEditChronicInput(e.target.value)}
                           placeholder="Để trống nếu không có (VD: Tăng huyết áp, Dạ dày)"
-                          className="min-h-11 sm:h-10 rounded-xl bg-slate-50/50 focus:bg-white text-slate-900 text-base sm:text-sm"
+                          className="min-h-11 sm:h-10 rounded-xl bg-white text-slate-900 text-base sm:text-sm"
                         />
                         <ChronicQuickChips value={editChronicInput} onChange={setEditChronicInput} />
                       </div>
-                    </div>
 
-                    <AllergyEditorBlock
-                      rows={editAllergyRows}
-                      onAdd={addEditDraftAllergyRow}
-                      onUpdate={updateEditDraftAllergyRow}
-                      onRemove={removeEditDraftAllergyRow}
-                    />
-                  </div>
+                      <AllergyEditorBlock
+                        rows={editAllergyRows}
+                        onAdd={addEditDraftAllergyRow}
+                        onUpdate={updateEditDraftAllergyRow}
+                        onRemove={removeEditDraftAllergyRow}
+                      />
+                    </div>
+                  </details>
                 </div>
 
-                <div className="shrink-0 px-6 py-4 bg-slate-50/80 border-t border-slate-200/80 flex items-center gap-2.5">
+                <div className="shrink-0 px-6 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex items-center gap-2.5">
                   <Button
                     type="button"
                     variant="outline"

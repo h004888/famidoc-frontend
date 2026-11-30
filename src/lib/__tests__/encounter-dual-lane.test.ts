@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canFamilyConfirmAttendance,
+  canFamilyReportDoctorAbsent,
   canFamilyReviewEncounter,
   deriveDualLaneState,
   formatEncounterTime,
+  formatRemainingRecordDeadline,
 } from '@/lib/encounter-dual-lane';
 import type { EncounterItem } from '@/lib/api/encounters.api';
 
@@ -116,5 +119,97 @@ describe('encounter-dual-lane (2-tier Home Visit & 2-session SLA)', () => {
     expect(formatEncounterTime('08:00:00')).toBe('08:00');
     expect(formatEncounterTime(null)).toBe('—');
     expect(formatEncounterTime('')).toBe('—');
+  });
+
+  it('canFamilyReportDoctorAbsent chỉ trả true khi đã quá giờ kết thúc khung ca (11:30 Sáng / 17:30 Chiều)', () => {
+    const morningEnc = makeEncounter({
+      scheduledDate: '2026-11-25T00:00:00.000Z',
+      scheduledTime: '1970-01-01T08:00:00.000Z',
+      slotWindow: 'MORNING',
+      encounterStatus: 'CONFIRMED',
+      familyConfirmedArrivalAt: null,
+    });
+    expect(canFamilyConfirmAttendance(morningEnc, new Date('2026-11-25T09:00:00+07:00'))).toBe(true);
+    expect(canFamilyReportDoctorAbsent(morningEnc, new Date('2026-11-25T09:00:00+07:00'))).toBe(false);
+    expect(canFamilyReportDoctorAbsent(morningEnc, new Date('2026-11-25T11:30:00+07:00'))).toBe(false);
+    expect(canFamilyReportDoctorAbsent(morningEnc, new Date('2026-11-25T11:31:00+07:00'))).toBe(true);
+
+    const afternoonEnc = makeEncounter({
+      scheduledDate: '2026-11-25T00:00:00.000Z',
+      scheduledTime: '1970-01-01T13:30:00.000Z',
+      slotWindow: 'AFTERNOON',
+      encounterStatus: 'CONFIRMED',
+      familyConfirmedArrivalAt: null,
+    });
+    expect(canFamilyReportDoctorAbsent(afternoonEnc, new Date('2026-11-25T17:30:00+07:00'))).toBe(false);
+    expect(canFamilyReportDoctorAbsent(afternoonEnc, new Date('2026-11-25T17:31:00+07:00'))).toBe(true);
+  });
+
+  it('R5: canFamilyConfirmAttendance chỉ trả true khi encounterStatus === CONFIRMED (loại trừ REQUESTED và PENDING_RECORD)', () => {
+    const requestedEnc = makeEncounter({
+      encounterStatus: 'REQUESTED',
+      scheduledDate: '2026-11-25',
+      scheduledTime: '08:00:00',
+      familyConfirmedArrivalAt: null,
+    });
+    const pendingRecordEnc = makeEncounter({
+      encounterStatus: 'PENDING_RECORD',
+      scheduledDate: '2026-11-25',
+      scheduledTime: '08:00:00',
+      familyConfirmedArrivalAt: null,
+    });
+    const confirmedEnc = makeEncounter({
+      encounterStatus: 'CONFIRMED',
+      scheduledDate: '2026-11-25',
+      scheduledTime: '08:00:00',
+      familyConfirmedArrivalAt: null,
+    });
+    const now = new Date('2026-11-25T09:00:00+07:00');
+    expect(canFamilyConfirmAttendance(requestedEnc, now)).toBe(false);
+    expect(canFamilyConfirmAttendance(pendingRecordEnc, now)).toBe(false);
+    expect(canFamilyConfirmAttendance(confirmedEnc, now)).toBe(true);
+    expect(canFamilyReportDoctorAbsent(requestedEnc, new Date('2026-11-25T12:00:00+07:00'))).toBe(false);
+  });
+
+  it('R5: không cho phép đánh giá (allowReview=false) khi ca đang ở PENDING_RECORD chưa hoàn tất', () => {
+    const pendingEnc = makeEncounter({
+      encounterStatus: 'PENDING_RECORD',
+      familyConfirmedArrivalAt: '2026-11-25T02:05:00.000Z',
+      doctorCompletedAt: null,
+      doctorReview: null,
+    });
+    const state = deriveDualLaneState(pendingEnc, new Date('2026-11-25T10:00:00+07:00'));
+    expect(state.reconciledStatus).toBe('PENDING_RECORD');
+    expect(state.allowReview).toBe(false);
+    expect(canFamilyReviewEncounter(pendingEnc, state)).toBe(false);
+  });
+
+  it('R13: không tự động đóng autoClosedByTimeout sau 48h khi gia đình chưa xác nhận và formatRemainingRecordDeadline dùng 23:59 ngày khám', () => {
+    const unconfirmedPast72h = makeEncounter({
+      encounterStatus: 'CONFIRMED',
+      scheduledDate: '2026-11-25',
+      scheduledTime: '08:00:00',
+      familyConfirmedArrivalAt: null,
+      doctorCompletedAt: '2026-11-25T04:00:00.000Z',
+    });
+    const state = deriveDualLaneState(unconfirmedPast72h, new Date('2026-11-28T12:00:00+07:00'));
+    expect(state.autoClosedByTimeout).toBe(false);
+    expect(state.reconciledStatus).not.toBe('COMPLETED');
+
+    const unconfirmedPastSession = makeEncounter({
+      encounterStatus: 'CONFIRMED',
+      scheduledDate: '2026-11-25',
+      scheduledTime: '08:00:00',
+      familyConfirmedArrivalAt: null,
+      doctorCompletedAt: null,
+    });
+    const pastSessionState = deriveDualLaneState(
+      unconfirmedPastSession,
+      new Date('2026-11-25T12:00:00+07:00'),
+    );
+    expect(pastSessionState.reconciledStatus).toBe('ACTIVE');
+
+    expect(formatRemainingRecordDeadline(5)).toBe('Còn 5 giờ (hạn 23:59 ngày khám)');
+    expect(formatRemainingRecordDeadline(0)).toBe('Đã quá hạn 23:59 ngày khám');
   });
 });

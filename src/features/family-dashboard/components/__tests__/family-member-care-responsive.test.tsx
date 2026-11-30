@@ -517,18 +517,41 @@ describe('FamilyMemberCareView Integration & Responsive Layout', () => {
     expect(screen.queryByText(/Nguyễn Văn Phúc/i)).not.toBeInTheDocument();
   });
 
-  it('renders member documents summary card with links to document detail and documents tab', async () => {
+  it('renders member documents card with upload, view/download, and delete actions', async () => {
+    mockFetchMemberDocumentBlob.mockResolvedValueOnce(new Blob(['pdf']));
+    mockDeleteMemberDocument.mockResolvedValueOnce({ id: 'doc-1' });
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    URL.createObjectURL = vi.fn(() => 'blob:mock');
+    URL.revokeObjectURL = vi.fn();
+
     render(<FamilyMemberCareView memberId="mem-real-1" />);
 
     await waitFor(() => {
       expect(screen.getByText('Xét nghiệm mỡ máu Q3')).toBeInTheDocument();
     });
 
-    const docLink = screen.getByText('Xét nghiệm mỡ máu Q3').closest('a');
-    expect(docLink).not.toBeNull();
-    expect(docLink).toHaveAttribute('href', '/family/members/mem-real-1?doc=doc-1');
+    expect(
+      screen.getByRole('button', { name: /Tải tài liệu lên/i }),
+    ).toBeInTheDocument();
 
-    const viewAllLink = screen.getByRole('link', { name: /Xem tất cả/i });
-    expect(viewAllLink).toHaveAttribute('href', '/family/members/mem-real-1?tab=documents');
+    fireEvent.click(screen.getByRole('button', { name: /Xem \/ Tải/i }));
+    await waitFor(() => {
+      expect(mockFetchMemberDocumentBlob).toHaveBeenCalledWith(
+        'mem-real-1',
+        'doc-1',
+      );
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Xóa tài liệu Xét nghiệm mỡ máu Q3' }),
+    );
+    await waitFor(() => {
+      expect(mockDeleteMemberDocument).toHaveBeenCalledWith(
+        'mem-real-1',
+        'doc-1',
+      );
+    });
+    expect(screen.queryByText('Xét nghiệm mỡ máu Q3')).not.toBeInTheDocument();
+    openSpy.mockRestore();
   });
 });

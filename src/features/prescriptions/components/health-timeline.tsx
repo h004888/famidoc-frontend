@@ -30,7 +30,7 @@ function formatVnTime(iso: string) {
 
 function EventIcon({ type }: { type: TimelineEvent['type'] }) {
   if (type === 'VISIT') {
-    return <Stethoscope className="h-4 w-4 text-teal-700" aria-hidden="true" />;
+    return <Stethoscope className="h-4 w-4 text-primary" aria-hidden="true" />;
   }
   if (type === 'PRESCRIPTION') {
     return <Pill className="h-4 w-4 text-sky-700" aria-hidden="true" />;
@@ -46,7 +46,10 @@ function TimelineItem({
 }: {
   event: TimelineEvent;
   downloading: string;
-  onOpenVisit: (encounterId: string) => void;
+  onOpenVisit: (
+    encounterId: string,
+    defaultSubTab?: 'clinical' | 'prescription',
+  ) => void;
   onDownload: (id: string, name: string) => void;
 }) {
   return (
@@ -90,7 +93,11 @@ function TimelineItem({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => onOpenVisit(event.link.encounterId!)}
+                onClick={() =>
+                  event.type === 'PRESCRIPTION'
+                    ? onOpenVisit(event.link.encounterId!, 'prescription')
+                    : onOpenVisit(event.link.encounterId!)
+                }
               >
                 Xem chi tiết
               </Button>
@@ -123,7 +130,10 @@ export function HealthTimeline({
 }: {
   familyId: string;
   patientId: string;
-  onOpenVisit: (encounterId: string) => void;
+  onOpenVisit: (
+    encounterId: string,
+    defaultSubTab?: 'clinical' | 'prescription',
+  ) => void;
 }) {
   const [items, setItems] = useState<TimelineEvent[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);

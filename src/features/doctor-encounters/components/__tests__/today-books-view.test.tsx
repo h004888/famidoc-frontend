@@ -220,4 +220,33 @@ describe('TodayBooksView & DoctorEncountersView (Task 9)', () => {
     });
     expect(screen.getAllByText('Nguyễn Hoàng Nam').length).toBeGreaterThanOrEqual(1);
   });
+
+  it('R7: hiển thị nhãn Đang khóa • Chờ gia đình xác nhận cho ca HOME_VISIT chưa xác nhận đến và ẩn khi đã xác nhận', async () => {
+    vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValue({
+      data: [
+        { ...TODAY_ENCOUNTER, id: 'enc-unconfirmed', familyConfirmedArrivalAt: null },
+        {
+          ...TODAY_ENCOUNTER,
+          id: 'enc-confirmed',
+          encounterStatus: 'PENDING_RECORD',
+          familyConfirmedArrivalAt: '2026-11-30T01:30:00.000Z',
+          contract: {
+            ...TODAY_ENCOUNTER.contract!,
+            familyUnit: {
+              ...TODAY_ENCOUNTER.contract!.familyUnit!,
+              familyName: 'Gia đình Đã Xác Nhận',
+            },
+          },
+        },
+      ],
+      pagination: { page: 1, pageSize: 50, totalItems: 2, totalPages: 1 },
+    });
+
+    render(<TodayBooksView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Gia đình Đã Xác Nhận')).toBeInTheDocument();
+    });
+    expect(screen.getAllByText('Đang khóa • Chờ gia đình xác nhận')).toHaveLength(1);
+  });
 });

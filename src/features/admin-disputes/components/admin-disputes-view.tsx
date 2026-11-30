@@ -187,7 +187,7 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
                 className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
               >
                 <Scale aria-hidden="true" className="h-4 w-4 shrink-0" />
-                <span>Đối soát ca khám 2 làn</span>
+                <span>Đối soát ca khám</span>
               </TabsTrigger>
             </TabsList>
             {senderTabs.map(({ role, label }) => (
@@ -278,14 +278,23 @@ function ComplaintList({
       {data?.items.length === 0 && (
         <div
           className={cn(
-            'text-sm text-slate-600',
-            !facility && 'flex flex-col items-center gap-3 px-4 py-12 text-center'
+            'flex flex-col items-center justify-center gap-3 px-4 py-14 text-center text-sm text-slate-600',
+            facility && 'rounded-2xl border border-dashed border-slate-200 bg-white shadow-2xs'
           )}
         >
-          <ClipboardList aria-hidden="true" className="h-10 w-10 text-slate-300" />
-          <p className="font-medium text-slate-600">
-            {status ? 'Không có khiếu nại ở trạng thái đã chọn.' : 'Chưa có khiếu nại.'}
-          </p>
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-50 text-slate-400">
+            <ClipboardList aria-hidden="true" className="h-6 w-6" />
+          </div>
+          <div className="space-y-1">
+            <p className="font-semibold text-slate-700">
+              {status ? 'Không có khiếu nại ở trạng thái đã chọn.' : 'Chưa có khiếu nại.'}
+            </p>
+            <p className="text-xs text-slate-500">
+              {status
+                ? 'Thử chọn trạng thái khác hoặc nhấn Làm mới để kiểm tra lại.'
+                : 'Các phản ánh cần cơ sở y tế xác minh chuyên môn sẽ hiển thị tại đây.'}
+            </p>
+          </div>
         </div>
       )}
     </>
@@ -295,25 +304,33 @@ function ComplaintList({
     <>
       {facility ? (
         <div className="space-y-4">
-          <Card className="rounded-2xl border-slate-200/90 py-3 shadow-xs">
-            <CardContent className="flex flex-wrap items-center justify-between gap-3 px-4">
-              <h2 className="text-sm font-bold text-slate-900">Danh sách khiếu nại cần CSYT xác minh</h2>
+          <Card className="rounded-2xl border-slate-200/80 py-4 shadow-xs">
+            <CardContent className="flex flex-col justify-between gap-3 px-5 sm:flex-row sm:items-center">
+              <div className="space-y-0.5">
+                <h2 className="text-sm font-bold text-slate-900">Danh sách khiếu nại cần CSYT xác minh</h2>
+                {data && (
+                  <p className="text-xs text-slate-500 tabular-nums">
+                    Tổng số: <strong>{data.total}</strong> hồ sơ phản ánh
+                  </p>
+                )}
+              </div>
               {controls}
             </CardContent>
           </Card>
           {messages}
           {data?.items.map((item) => (
-            <Card key={item.id} className="rounded-2xl border-slate-200/90 shadow-xs hover:border-slate-300 transition-all">
-              <CardContent className="flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5">
+            <Card key={item.id} className="rounded-2xl border-slate-200/80 shadow-xs hover:border-slate-300 transition-all">
+              <CardContent className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-start sm:p-5">
                 <div className="min-w-0 flex-1 space-y-1.5 text-sm">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="font-bold text-slate-900 tabular-nums">{item.complaintCode}</h2>
                     <Badge variant="outline" className={cn('text-xs font-semibold', statusStyles[item.status])}>
                       {complaintStatusLabel[item.status]}
                     </Badge>
                   </div>
                   <p className="text-xs text-slate-500 font-medium">
-                    Người gửi: {item.complainantUser?.fullName} • CSYT: {item.contract?.facility?.facilityName}
+                    Người gửi: {item.complainantUser?.fullName || '—'}
+                    {item.createdAt ? ` • ${dateFormat.format(new Date(item.createdAt))}` : ''}
                   </p>
                   <p className="line-clamp-2 text-xs sm:text-sm text-slate-800 leading-relaxed">{item.description}</p>
                 </div>
@@ -321,7 +338,7 @@ function ComplaintList({
                   variant="outline"
                   size="sm"
                   onClick={() => setSelected(item)}
-                  className="rounded-xl text-xs font-semibold cursor-pointer"
+                  className="shrink-0 self-start rounded-xl text-xs font-semibold cursor-pointer"
                 >
                   Mở hồ sơ
                 </Button>

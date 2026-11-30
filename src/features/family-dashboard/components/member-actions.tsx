@@ -48,7 +48,7 @@ export function MemberQuickActionTasks({ memberId, allergies, severeNames, chron
     tasks.push({
       icon: 'medication',
       label: 'Danh sách thuốc đang dùng',
-      href: `/family/prescriptions?patientId=${memberId}`,
+      href: `/family/medical-book?patientId=${memberId}`,
       color: 'emerald',
     });
   }

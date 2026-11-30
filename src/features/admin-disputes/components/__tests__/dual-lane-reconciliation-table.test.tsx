@@ -109,12 +109,12 @@ describe('DualLaneReconciliationTable (O1) & AdminDisputesView integration', () 
 
     expect(screen.getByRole('button', { name: /Tất cả \(3\)/i })).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Cần xử lý: NO_SHOW\/DISPUTED \(1\)/i }),
+      screen.getByRole('button', { name: /Cần xử lý: Tranh chấp \/ Vắng mặt \(1\)/i }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Chờ hồ sơ 24h \(1\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Chờ hoàn tất hồ sơ \(1\)/i })).toBeInTheDocument();
 
-    expect(screen.getByText('Làn Gia đình')).toBeInTheDocument();
-    expect(screen.getByText('Làn Bác sĩ')).toBeInTheDocument();
+    expect(screen.getByText('Xác nhận gia đình')).toBeInTheDocument();
+    expect(screen.getByText('Hồ sơ bác sĩ')).toBeInTheDocument();
     expect(screen.getByText(/Bị khóa tự đóng/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Gửi nhắc bác sĩ/i }));
@@ -128,17 +128,17 @@ describe('DualLaneReconciliationTable (O1) & AdminDisputesView integration', () 
     );
   });
 
-  it('integrates Đối soát ca khám 2 làn tab into AdminDisputesView without breaking complaint tabs', async () => {
+  it('integrates Đối soát ca khám tab into AdminDisputesView without breaking complaint tabs', async () => {
     const user = userEvent.setup();
     render(<AdminDisputesView />);
 
     await waitFor(() => {
       expect(
-        screen.getByRole('tab', { name: /Đối soát ca khám 2 làn/i }),
+        screen.getByRole('tab', { name: /Đối soát ca khám/i }),
       ).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('tab', { name: /Đối soát ca khám 2 làn/i }));
+    await user.click(screen.getByRole('tab', { name: /Đối soát ca khám/i }));
     await waitFor(() => {
       expect(screen.getByText(/Hộ Phạm D/i)).toBeInTheDocument();
     });

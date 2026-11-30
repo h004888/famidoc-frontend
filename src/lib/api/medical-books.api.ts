@@ -121,7 +121,6 @@ export interface BookVisitDetail extends Omit<BookVisit, 'diagnosis'> {
   diagnoses?: VisitDiagnosis[];
   homeMedications?: HomeMedication[];
   homeEnvironment?: HomeEnvironment | null;
-  followUpDate?: string | null;
   progression?: 'STABLE' | 'IMPROVED' | 'WORSENED' | null;
   vitals?: (VisitVitals & { recordedAt: string; source: 'DRAFT' | 'PREVIOUS' }) | null;
   finalizedAt: string | null;

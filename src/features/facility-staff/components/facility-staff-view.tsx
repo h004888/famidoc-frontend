@@ -41,11 +41,11 @@ export interface DoctorStaff {
   totalReviews: number;
   status: 'active' | 'on_leave' | 'pending_approval';
   onboardingStatus?:
-    | 'PENDING_SUBMISSION'
-    | 'PENDING_FACILITY_REVIEW'
-    | 'FACILITY_VERIFIED'
-    | 'ACTIVE'
-    | 'SUSPENDED';
+  | 'PENDING_SUBMISSION'
+  | 'PENDING_FACILITY_REVIEW'
+  | 'FACILITY_VERIFIED'
+  | 'ACTIVE'
+  | 'SUSPENDED';
   email?: string;
   phone?: string;
   experienceYears?: number;
@@ -190,7 +190,7 @@ export function FacilityStaffView() {
         reason: quotaReason.trim(),
       });
       toast.success(
-        `Đã gửi đề xuất điều chỉnh Quota cho ${quotaTargetDoctor.name} lên ${parsedMax} hộ.`
+        `Đã gửi đề xuất điều chỉnh Hạn mức hộ cho ${quotaTargetDoctor.name} lên ${parsedMax} hộ.`
       );
       setQuotaTargetDoctor(null);
       setQuotaReason('');
@@ -352,7 +352,7 @@ export function FacilityStaffView() {
       };
 
       setStaffList((prev) => [newDoc, ...prev]);
-      fetchDoctors().catch(() => {});
+      fetchDoctors().catch(() => { });
 
       setIsModalOpen(false);
       setCreateError(null);
@@ -400,25 +400,25 @@ export function FacilityStaffView() {
     <div className="min-h-full bg-[#f5f6f8] text-[#0f172a] font-sans antialiased">
       <div className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Top Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1">
+        <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-4 lg:flex-row lg:items-center">
+          <div className="min-w-0">
+            <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600">
               <span className="material-symbols-outlined text-[17px]">badge</span>
-              <span>Cơ sở y tế • Nhân sự trực thuộc (Flow 2.1)</span>
+              <span>Cơ sở y tế • Nhân sự trực thuộc</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               Quản lý Đội ngũ Bác sĩ Trực thuộc
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            <p className="mt-1 text-xs text-slate-500 sm:text-sm">
               Khởi tạo tài khoản Bác sĩ trực thuộc, theo dõi tiến trình nộp CCHN và thẩm định Cấp 1 nội bộ.
             </p>
           </div>
 
-          <div className="grid w-full grid-cols-1 gap-2.5 sm:w-auto sm:grid-cols-3">
+          <div className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-3 lg:w-auto lg:shrink-0">
             <button
               type="button"
               onClick={handleRefreshList}
-              className="inline-flex h-10 w-full items-center justify-center gap-1.5 px-4 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold rounded-xl transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
+              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 sm:text-sm cursor-pointer whitespace-nowrap"
               title="Làm mới danh sách bác sĩ"
             >
               <span className="material-symbols-outlined text-[18px] text-slate-500">refresh</span>
@@ -428,7 +428,7 @@ export function FacilityStaffView() {
               type="button"
               disabled={hasExplicitNoActiveB2b}
               onClick={() => setIsImportModalOpen(true)}
-              className="inline-flex h-10 w-full items-center justify-center gap-1.5 px-4 border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs sm:text-sm rounded-xl transition-colors cursor-pointer whitespace-nowrap disabled:bg-slate-100 disabled:border-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed"
+              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 sm:text-sm cursor-pointer whitespace-nowrap disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
             >
               <span className="material-symbols-outlined text-[18px]">upload_file</span>
               <span>Import Excel</span>
@@ -437,7 +437,7 @@ export function FacilityStaffView() {
               type="button"
               disabled={hasExplicitNoActiveB2b}
               onClick={openCreateDoctorModal}
-              className="inline-flex h-10 w-full items-center justify-center gap-1.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm rounded-xl transition-all shadow-md shadow-blue-600/20 cursor-pointer whitespace-nowrap disabled:bg-slate-300 disabled:shadow-none disabled:cursor-not-allowed"
+              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white shadow-md shadow-blue-600/20 transition-all hover:bg-blue-700 sm:text-sm cursor-pointer whitespace-nowrap disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
             >
               <span className="material-symbols-outlined text-[18px]">person_add</span>
               <span>Thêm Bác Sĩ Mới</span>
@@ -494,20 +494,20 @@ export function FacilityStaffView() {
             />
           </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                aria-label="Lọc theo chuyên khoa"
-                value={filterDepartment}
-                onChange={(e) => setFilterDepartment(e.target.value)}
-                className="h-9 px-3 bg-slate-50 border border-input rounded-xl text-xs sm:text-sm font-medium text-slate-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <option value="all">Tất cả chuyên khoa</option>
-                {departmentOptions.map((dept) => (
-                  <option key={dept} value={dept}>
-                    {dept}
-                  </option>
-                ))}
-              </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Lọc theo chuyên khoa"
+              value={filterDepartment}
+              onChange={(e) => setFilterDepartment(e.target.value)}
+              className="h-9 px-3 bg-slate-50 border border-input rounded-xl text-xs sm:text-sm font-medium text-slate-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="all">Tất cả chuyên khoa</option>
+              {departmentOptions.map((dept) => (
+                <option key={dept} value={dept}>
+                  {dept}
+                </option>
+              ))}
+            </select>
 
             <select
               value={filterStatus}
@@ -523,25 +523,24 @@ export function FacilityStaffView() {
           </div>
         </div>
 
-        {/* Staff Table */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs sm:text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50/90 text-xs font-semibold text-slate-700">
+        {/* Staff Table (Fit-to-width, consistent typography, no horizontal scroll) */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+          <div className="hidden md:block">
+            <table className="w-full table-auto border-collapse text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
                 <tr>
-                  <th className="border-r border-slate-200 px-4 py-2.5 text-left">Bác sĩ &amp; Chức danh</th>
-                  <th className="border-r border-slate-200 px-4 py-2.5 text-left">Liên hệ &amp; Email</th>
-                  <th className="border-r border-slate-200 px-4 py-2.5 text-left">Chứng chỉ CCHN</th>
-                  <th className="border-r border-slate-200 px-4 py-2.5 text-left">Khoa phòng</th>
-                  <th className="border-r border-slate-200 px-4 py-2.5 text-left">Panel Cap</th>
-                  <th className="border-r border-slate-200 px-4 py-2.5 text-left">Trạng thái Onboarding</th>
-                  <th className="px-4 py-2.5 text-left">Thao tác</th>
+                  <th className="px-3.5 py-3 text-left">Bác sĩ &amp; Chuyên khoa</th>
+                  <th className="px-3.5 py-3 text-left">Liên hệ</th>
+                  <th className="px-3.5 py-3 text-left">Chứng chỉ CCHN</th>
+                  <th className="px-3.5 py-3 text-left">Hạn mức hộ</th>
+                  <th className="px-3.5 py-3 text-left">Trạng thái</th>
+                  <th className="px-3.5 py-3 text-left">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-slate-100">
                 {filteredStaff.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-4 py-12 text-left text-slate-500">
+                    <td colSpan={6} className="px-4 py-12 text-center text-xs text-slate-500">
                       Không tìm thấy bác sĩ nào phù hợp với điều kiện lọc.
                     </td>
                   </tr>
@@ -550,33 +549,34 @@ export function FacilityStaffView() {
                     const capPercent = doc.maxCap > 0 ? Math.round((doc.panelCap / doc.maxCap) * 100) : 0;
                     return (
                       <tr key={doc.id} className="transition-colors hover:bg-slate-50/70">
-                        <td className="border-r border-slate-200 px-4 py-3 text-left">
-                          <div className="font-bold text-slate-900">{doc.name}</div>
-                          <div className="text-[11px] text-slate-500">{doc.title}</div>
-                          <div className="mt-0.5 text-[10px] tracking-wide text-slate-400">ID: {doc.id}</div>
+                        <td className="px-3.5 py-3 text-left align-middle">
+                          <div className="text-xs font-bold text-slate-900">{doc.name}</div>
+                          <div className="mt-0.5 text-[11px] text-slate-500">{doc.title}</div>
                         </td>
 
-                        <td className="border-r border-slate-200 px-4 py-3 text-left">
-                          <div className="font-medium text-slate-800">{doc.email || '—'}</div>
-                          <div className="text-[11px] text-slate-500">{doc.phone || '—'}</div>
+                        <td className="px-3.5 py-3 text-left align-middle">
+                          <div className="max-w-[180px] truncate text-xs font-medium text-slate-800" title={doc.email || ''}>
+                            {doc.email || '—'}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                            {doc.phone || '—'}
+                          </div>
                         </td>
 
-                        <td className="border-r border-slate-200 px-4 py-3 text-left">
-                          <div className="text-xs font-semibold text-slate-700 tabular-nums">
+                        <td className="px-3.5 py-3 text-left align-middle">
+                          <div className="text-xs font-semibold text-slate-800 tabular-nums">
                             {doc.cchnNumber}
                           </div>
-                          <div className="text-[11px] text-slate-400">Cấp ngày: {doc.issueDate}</div>
+                          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                            Cấp ngày: {doc.issueDate}
+                          </div>
                         </td>
 
-                        <td className="border-r border-slate-200 px-4 py-3 text-left font-medium text-slate-600">
-                          {doc.department}
-                        </td>
-
-                        <td className="border-r border-slate-200 px-4 py-3 text-left">
-                          <div className="font-semibold text-slate-800 tabular-nums">
+                        <td className="px-3.5 py-3 text-left align-middle">
+                          <div className="text-xs font-semibold text-slate-800 tabular-nums whitespace-nowrap">
                             {doc.panelCap} / {doc.maxCap} hộ
                           </div>
-                          <div className="mt-1 h-1.5 w-20 rounded-full bg-slate-100">
+                          <div className="mt-1.5 h-1.5 w-16 rounded-full bg-slate-100">
                             <div
                               className={`h-1.5 rounded-full ${capPercent > 90
                                 ? 'bg-rose-500'
@@ -589,50 +589,48 @@ export function FacilityStaffView() {
                           </div>
                         </td>
 
-                        <td className="border-r border-slate-200 px-4 py-3 text-left whitespace-nowrap">
+                        <td className="px-3.5 py-3 text-left align-middle">
                           {doc.onboardingStatus === 'ACTIVE' || doc.status === 'active' ? (
-                            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
                               ✓ Đang hoạt động
                             </span>
                           ) : doc.onboardingStatus === 'FACILITY_VERIFIED' ? (
-                            <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
-                              ● Đã duyệt Cấp 1 (Chờ Admin)
+                            <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 whitespace-nowrap">
+                              ● Đã duyệt Cấp 1
                             </span>
                           ) : doc.onboardingStatus === 'PENDING_FACILITY_REVIEW' ? (
-                            <span className="animate-pulse rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700">
-                              ● Chờ CSYT duyệt Cấp 1
+                            <span className="inline-flex items-center animate-pulse rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 whitespace-nowrap">
+                              ● Chờ duyệt Cấp 1
                             </span>
                           ) : (
-                            <div className="inline-flex flex-col items-start gap-1">
-                              <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-                                {doc.rejectionReason ? 'Yêu cầu bổ sung hồ sơ' : 'Chờ BS nộp hồ sơ'}
-                              </span>
-                            </div>
+                            <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+                              {doc.rejectionReason ? 'Yêu cầu bổ sung' : 'Chờ BS nộp hồ sơ'}
+                            </span>
                           )}
                         </td>
 
-                        <td className="px-4 py-3 text-left whitespace-nowrap">
-                          <div className="flex items-center justify-start gap-2">
+                        <td className="px-3.5 py-3 text-left align-middle">
+                          <div className="flex flex-wrap items-center justify-start gap-1.5">
                             <Link
                               href={`/facility/doctors/${doc.id}`}
-                              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors border border-slate-200"
+                              className="rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200 whitespace-nowrap"
                             >
-                              Hồ sơ chuyên môn
+                              Hồ sơ
                             </Link>
                             {doc.onboardingStatus === 'ACTIVE' && (
                               <button
                                 type="button"
                                 onClick={() => handleOpenQuotaModal(doc)}
-                                className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-[#0037c1] rounded-lg text-xs font-semibold border border-blue-200 cursor-pointer"
+                                className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-[#0037c1] hover:bg-blue-100 cursor-pointer whitespace-nowrap"
                               >
-                                Đề xuất Quota
+                                Đề xuất hạn mức
                               </button>
                             )}
                             {doc.onboardingStatus === 'PENDING_FACILITY_REVIEW' && (
                               <button
                                 type="button"
                                 onClick={() => setConfirmApproveDoctor(doc)}
-                                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer"
+                                className="rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 cursor-pointer whitespace-nowrap"
                               >
                                 Duyệt Cấp 1
                               </button>
@@ -710,7 +708,7 @@ export function FacilityStaffView() {
         {quotaProposals.length > 0 && (
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-3">
             <h2 className="text-sm font-bold text-slate-900">
-              Lịch sử Đề xuất Điều chỉnh Quota ({quotaProposals.length})
+              Lịch sử Đề xuất Điều chỉnh Hạn mức ({quotaProposals.length})
             </h2>
             <div className="space-y-2">
               {quotaProposals.map((prop) => (
@@ -733,13 +731,12 @@ export function FacilityStaffView() {
                     )}
                   </div>
                   <span
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 self-start sm:self-center ${
-                      prop.status === 'APPROVED'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : prop.status === 'REJECTED'
-                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                          : 'bg-amber-50 text-amber-800 border border-amber-200'
-                    }`}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 self-start sm:self-center ${prop.status === 'APPROVED'
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : prop.status === 'REJECTED'
+                        ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                        : 'bg-amber-50 text-amber-800 border border-amber-200'
+                      }`}
                   >
                     {prop.status === 'APPROVED'
                       ? 'Đã duyệt'
@@ -760,7 +757,7 @@ export function FacilityStaffView() {
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
                   <h3 className="font-bold text-slate-900 text-base">
-                    Đề xuất điều chỉnh Quota hộ gia đình
+                    Đề xuất điều chỉnh hạn mức hộ gia đình
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {quotaTargetDoctor.name} • Đang giữ {quotaTargetDoctor.panelCap}/{quotaTargetDoctor.maxCap} hộ
@@ -958,7 +955,7 @@ export function FacilityStaffView() {
                       className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
                     />
                   )}
-                </div>  
+                </div>
 
                 <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
                   <button
@@ -986,11 +983,10 @@ export function FacilityStaffView() {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-in fade-in duration-150">
             <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
               <div
-                className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl font-bold ${
-                  createdDoctorInfo.mailSent
-                    ? 'bg-emerald-50 text-emerald-600'
-                    : 'bg-amber-50 text-amber-600'
-                }`}
+                className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl font-bold ${createdDoctorInfo.mailSent
+                  ? 'bg-emerald-50 text-emerald-600'
+                  : 'bg-amber-50 text-amber-600'
+                  }`}
               >
                 {createdDoctorInfo.mailSent ? '✓' : '!'}
               </div>

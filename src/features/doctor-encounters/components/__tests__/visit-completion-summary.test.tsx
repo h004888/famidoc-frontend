@@ -59,7 +59,7 @@ describe('VisitCompletionSummary (Task 20)', () => {
     expect(screen.getByText(/1 đơn thuốc/i)).toBeInTheDocument();
   });
 
-  it('Task 11: hiển thị bảng 3 thành viên (đã xác nhận, nháp, vắng), bệnh chính, hẹn tái khám, ô giờ rời nhà và khóa nút Hoàn tất buổi khám khi còn trang nháp', () => {
+  it('Task 11: hiển thị bảng 3 thành viên (đã xác nhận, nháp, vắng), bệnh chính, ô giờ rời nhà và khóa nút Hoàn tất buổi khám khi còn trang nháp', () => {
     const encounter = {
       id: 'enc-2',
       contractId: 'con-1',
@@ -97,7 +97,6 @@ describe('VisitCompletionSummary (Task 20)', () => {
             attendanceStatus: 'EXAMINED',
             icd10Code: 'I10',
             icd10Diagnosis: 'Tăng huyết áp',
-            followUpDate: '2026-12-27',
           },
         ]}
       />,
@@ -107,7 +106,7 @@ describe('VisitCompletionSummary (Task 20)', () => {
     // 1 header row + 3 member rows
     expect(rows).toHaveLength(4);
     expect(screen.getByText(/I10/)).toBeInTheDocument();
-    expect(screen.getByText('27/12/2026')).toBeInTheDocument();
+    expect(screen.queryByText(/Hẹn tái khám/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Vắng [–—] Đi học/i)).toBeInTheDocument();
 
     expect(screen.getByLabelText(/Giờ rời nhà/i)).toBeInTheDocument();

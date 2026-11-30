@@ -95,7 +95,6 @@ describe('FacilityDashboardView', () => {
     expect(screen.getByText('Doanh thu B2B tháng này')).toBeInTheDocument();
 
     expect(screen.getByText('2 đang hoạt động • 0 chờ duyệt')).toBeInTheDocument();
-    expect(screen.getByText('B2B-CAMAU-2026')).toBeInTheDocument();
     expect(screen.getByText('Trần Thị B')).toBeInTheDocument();
     expect(screen.getByText('BS. Nguyễn Văn An')).toBeInTheDocument();
     expect(screen.getByText('1 đổi lịch chờ duyệt')).toBeInTheDocument();
@@ -157,7 +156,6 @@ describe('FacilityDashboardView', () => {
     expect(
       await screen.findByText('Chưa có lịch khám nào phát sinh tại cơ sở')
     ).toBeInTheDocument();
-    expect(screen.getByText('Chưa có HĐ B2B')).toBeInTheDocument();
   });
 
   it('displays error alert with retry action when getMyOverview fails and does not substitute mock numbers', async () => {

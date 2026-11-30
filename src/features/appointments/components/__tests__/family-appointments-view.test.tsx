@@ -82,6 +82,14 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
           category: 'PERIODIC_ROUTINE',
           encounterStatus: 'CONFIRMED',
           familyConfirmedArrivalAt: null,
+          sessionDeadlines: {
+            sessionWindow: 'MORNING',
+            sessionStartAt: '2020-01-01T01:00:00.000Z',
+            sessionEndAt: '2020-01-01T04:30:00.000Z',
+            reminder21hAt: '2020-01-01T14:00:00.000Z',
+            recordDeadlineAt: '2020-01-01T16:59:59.000Z',
+            escalationAt: '2020-01-02T16:59:59.000Z',
+          },
           clinicalEmrs: [],
           doctor: { id: 'd-1', doctorName: 'BS. Trần Minh Tâm' },
         },
@@ -151,7 +159,7 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     const arrivedBtn = arrivedBtns[0];
 
     await user.click(arrivedBtn);
-    expect(screen.getByText(/Xác nhận & Đánh giá ca khám/i)).toBeInTheDocument();
+    expect(screen.getByText(/Xác nhận bác sĩ đến thăm khám/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Close/i }));
 
     await user.click(screen.getByRole('tab', { name: /Đã hoàn tất/i }));

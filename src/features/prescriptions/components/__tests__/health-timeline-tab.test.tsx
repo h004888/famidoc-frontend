@@ -172,20 +172,31 @@ describe('MemberBook timeline tab', () => {
       'pat-1',
     );
     expect(timelineTab).toHaveAttribute('aria-pressed', 'true');
-    const list = screen.getByRole('list', {
-      name: 'Dòng thời gian sổ khám',
-      hidden: true,
-    });
-    expect(list.closest('[hidden]')).not.toBeNull();
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+    expect(await screen.findByText('Cảm lạnh')).toBeInTheDocument();
 
-    const backBtn = await screen.findByRole('button', {
-      name: 'Quay lại dòng thời gian',
-    });
-    fireEvent.click(backBtn);
+    const closeBtn = screen.getByRole('button', { name: 'Đóng' });
+    fireEvent.click(closeBtn);
 
-    expect(list.closest('[hidden]')).toBeNull();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByText('Khám trang 1')).toBeInTheDocument();
     expect(screen.getByText('Khám trang 2')).toBeInTheDocument();
     expect(medicalBooksApi.timeline).toHaveBeenCalledTimes(2);
+  });
+
+  it('renders compact member pill bar without redundant headings or collapse button', async () => {
+    render(<MedicalBookView />);
+
+    const memberBtn = await screen.findByRole('button', {
+      name: /Thành viên 1/i,
+    });
+    expect(memberBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.queryByRole('button', { name: /Đóng lên/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { level: 2, name: 'Thành viên 1' }),
+    ).not.toBeInTheDocument();
   });
 });

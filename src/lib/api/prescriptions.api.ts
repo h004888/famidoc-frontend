@@ -60,7 +60,6 @@ export interface PrescriptionExam {
   generalExam?: string;
   selfCareNotes?: string;
   progression?: 'STABLE' | 'IMPROVED' | 'WORSENED';
-  followUpDate?: string;
 }
 
 export interface PrescriptionVisit {

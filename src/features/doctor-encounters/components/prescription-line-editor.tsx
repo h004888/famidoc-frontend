@@ -237,13 +237,13 @@ export function PrescriptionLineEditor({
         </div>
 
         {/* Dòng 2: Cách dùng */}
-        <div className="space-y-1.5">
+        <div className="space-y-2.5">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
             Cách dùng
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-            <div className="space-y-1 sm:col-span-3">
-              <Label htmlFor={`rx-${index}-dosage`} className="text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1">
+              <Label htmlFor={`rx-${index}-dosage`} className="text-xs whitespace-nowrap">
                 Liều mỗi lần
               </Label>
               <Input
@@ -270,55 +270,8 @@ export function PrescriptionLineEditor({
                 }}
               />
             </div>
-            <div className="space-y-1 sm:col-span-5">
-              <Label htmlFor={`rx-${index}-frequency`} className="text-xs">
-                Số lần/ngày
-              </Label>
-              <div className="flex flex-wrap gap-1 mb-1">
-                {SESSION_OPTIONS.map((session) => {
-                  const active = sessions.includes(session);
-                  return (
-                    <Button
-                      key={session}
-                      type="button"
-                      size="sm"
-                      variant={active ? 'default' : 'outline'}
-                      disabled={isKeep}
-                      aria-pressed={active}
-                      className="h-6 px-2 text-[11px]"
-                      onClick={() => toggleSession(session)}
-                    >
-                      {session}
-                    </Button>
-                  );
-                })}
-              </div>
-              <Input
-                id={`rx-${index}-frequency`}
-                disabled={isKeep}
-                placeholder="Tần suất (2 lần/ngày)"
-                value={drug.frequency}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  onChange((d) => {
-                    const nextQty = recomputeQuantity(
-                      d.dosage,
-                      d.sessions ?? [],
-                      val,
-                      d.durationDays,
-                      d.quantityManual,
-                    );
-                    return {
-                      ...d,
-                      frequency: val,
-                      ...(nextQty !== undefined ? { quantity: nextQty } : {}),
-                    };
-                  });
-                }}
-              />
-            </div>
-            <div className="space-y-1 sm:col-span-2">
-              <Label htmlFor={`rx-${index}-days`} className="text-xs">
+            <div className="space-y-1">
+              <Label htmlFor={`rx-${index}-days`} className="text-xs whitespace-nowrap">
                 Số ngày
               </Label>
               <Input
@@ -348,7 +301,7 @@ export function PrescriptionLineEditor({
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`rx-${index}-quantity`} className="text-xs">
+              <Label htmlFor={`rx-${index}-quantity`} className="text-xs whitespace-nowrap">
                 Tổng số lượng
               </Label>
               <Input
@@ -367,6 +320,56 @@ export function PrescriptionLineEditor({
                 }}
               />
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label htmlFor={`rx-${index}-frequency`} className="text-xs whitespace-nowrap">
+                Số lần/ngày
+              </Label>
+              <div className="flex flex-wrap gap-1">
+                {SESSION_OPTIONS.map((session) => {
+                  const active = sessions.includes(session);
+                  return (
+                    <Button
+                      key={session}
+                      type="button"
+                      size="sm"
+                      variant={active ? 'default' : 'outline'}
+                      disabled={isKeep}
+                      aria-pressed={active}
+                      className="h-6 px-2.5 text-[11px]"
+                      onClick={() => toggleSession(session)}
+                    >
+                      {session}
+                    </Button>
+                  );
+                })}
+              </div>
+            </div>
+            <Input
+              id={`rx-${index}-frequency`}
+              disabled={isKeep}
+              placeholder="Tần suất (2 lần/ngày)"
+              value={drug.frequency}
+              onChange={(e) => {
+                const val = e.target.value;
+                onChange((d) => {
+                  const nextQty = recomputeQuantity(
+                    d.dosage,
+                    d.sessions ?? [],
+                    val,
+                    d.durationDays,
+                    d.quantityManual,
+                  );
+                  return {
+                    ...d,
+                    frequency: val,
+                    ...(nextQty !== undefined ? { quantity: nextQty } : {}),
+                  };
+                });
+              }}
+            />
           </div>
         </div>
       </fieldset>

@@ -68,13 +68,17 @@ export default function FamilyReschedulePage() {
       setAlertMessage('Vui lòng chọn một ngày còn trống trên lịch.');
       return;
     }
+    if (!reason.trim()) {
+      setAlertMessage('Vui lòng nhập lý do đổi lịch để gửi tới bác sĩ.');
+      return;
+    }
     setSubmitting(true);
     setAlertMessage(null);
     try {
       await encountersApi.requestReschedule(encounterId, {
         proposedDate: selectedDay.date,
         proposedTime: slotWindow === 'MORNING' ? '08:00' : '13:30',
-        rescheduleReason: reason.trim() || 'Gia đình đề xuất đổi sang khung giờ thuận tiện hơn',
+        rescheduleReason: reason.trim(),
       });
       toast.success('Đã gửi đề xuất đổi lịch thành công.');
       router.push('/family/appointments');
@@ -165,6 +169,7 @@ export default function FamilyReschedulePage() {
           </div>
 
           <form
+            noValidate
             onSubmit={(e) => void handleSubmit(e)}
             className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4 text-xs"
           >
@@ -231,7 +236,6 @@ export default function FamilyReschedulePage() {
               <Label className="font-semibold text-slate-700">Lý do đổi lịch (*)</Label>
               <Textarea
                 rows={3}
-                required
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="VD: Sáng thứ 5 gia đình có việc bận, xin đổi sang thứ 7..."

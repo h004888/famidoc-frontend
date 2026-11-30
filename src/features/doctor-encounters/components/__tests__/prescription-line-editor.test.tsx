@@ -66,4 +66,36 @@ describe('inferMedicationType & PrescriptionLineEditor (Task 4)', () => {
     const updater = onChange.mock.calls[0][0] as (prev: DraftDrugLine) => DraftDrugLine;
     expect(updater(baseDrug).medicationType).toBe('COMBINATION');
   });
+
+  it('căn thẳng hàng 3 ô Liều mỗi lần / Số ngày / Tổng số lượng (whitespace-nowrap) và tách dòng riêng cho Số lần/ngày + chip Sáng/Trưa/Chiều/Tối', () => {
+    render(
+      <PrescriptionLineEditor
+        index={0}
+        drug={baseDrug}
+        canRemove={false}
+        conflicts={[]}
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+
+    const dosageLabel = screen.getByText('Liều mỗi lần');
+    const daysLabel = screen.getByText('Số ngày');
+    const qtyLabel = screen.getByText('Tổng số lượng');
+    expect(dosageLabel.className).toContain('whitespace-nowrap');
+    expect(daysLabel.className).toContain('whitespace-nowrap');
+    expect(qtyLabel.className).toContain('whitespace-nowrap');
+
+    const threeColGrid = qtyLabel.closest('.grid');
+    expect(threeColGrid?.className).toContain('sm:grid-cols-3');
+    expect(dosageLabel.closest('.grid')).toBe(threeColGrid);
+    expect(daysLabel.closest('.grid')).toBe(threeColGrid);
+
+    const freqInput = screen.getByLabelText('Số lần/ngày');
+    expect(freqInput.closest('.grid')).not.toBe(threeColGrid);
+    expect(screen.getByRole('button', { name: 'Sáng' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Trưa' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Chiều' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tối' })).toBeInTheDocument();
+  });
 });
