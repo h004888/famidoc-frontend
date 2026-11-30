@@ -21,6 +21,15 @@ import {
 
 type ReconciliationFilter = 'ALL' | 'DISPUTED' | 'PENDING_RECORD';
 
+const RECONCILED_STATUS_LABELS: Record<string, string> = {
+  DISPUTED: 'Tranh chấp / Vắng mặt',
+  PENDING_RECORD: 'Chờ ghi bệnh án',
+  COMPLETED: 'Đã hoàn thành',
+  ACTIVE: 'Đang diễn ra',
+  UPCOMING: 'Sắp diễn ra',
+  CANCELLED: 'Đã hủy',
+};
+
 export interface DualLaneReconciliationTableProps {
   encounters?: EncounterItem[];
   now?: Date;
@@ -50,7 +59,9 @@ export function DualLaneReconciliationTable({
       .getFacilityScheduleBoard()
       .then((res) => {
         if (mounted && Array.isArray(res?.encounters)) {
-          setEncounters(res.encounters);
+          setEncounters(
+            res.encounters.filter((enc) => enc.encounterType !== 'TELEHEALTH'),
+          );
         }
       })
       .catch(() => {})
@@ -90,8 +101,8 @@ export function DualLaneReconciliationTable({
   };
 
   return (
-    <Card className="p-4 sm:p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <Card className="gap-0 overflow-hidden py-0">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 px-4 py-3 sm:px-5">
         <h2 className="text-base font-bold text-slate-900">Đối soát Ca khám</h2>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -108,7 +119,7 @@ export function DualLaneReconciliationTable({
             variant={filter === 'DISPUTED' ? 'default' : 'outline'}
             onClick={() => setFilter('DISPUTED')}
           >
-            Cần xử lý: NO_SHOW/DISPUTED ({disputedCount})
+            Cần xử lý: Tranh chấp / Vắng mặt ({disputedCount})
           </Button>
           <Button
             type="button"
@@ -122,36 +133,67 @@ export function DualLaneReconciliationTable({
       </div>
 
       {loading ? (
-        <p className="text-sm text-slate-600">Đang tải dữ liệu đối soát...</p>
+        <p className="px-4 py-4 text-sm text-slate-600 sm:px-5">Đang tải dữ liệu đối soát...</p>
       ) : visibleRows.length === 0 ? (
-        <p className="text-sm text-slate-600">Không có ca khám nào trong bộ lọc này.</p>
+        <p className="px-4 py-4 text-sm text-slate-600 sm:px-5">Không có ca khám nào trong bộ lọc này.</p>
       ) : (
         <Table>
           <TableHeader>
-            <TableRow>
-              <TableHead>Ca khám</TableHead>
-              <TableHead>Xác nhận gia đình</TableHead>
-              <TableHead>Hồ sơ bác sĩ</TableHead>
-              <TableHead>Trạng thái</TableHead>
-              <TableHead className="text-right">Thao tác</TableHead>
+            <TableRow className="bg-slate-50/70 hover:bg-slate-50/70">
+              <TableHead className="px-4 text-xs font-semibold text-slate-600 sm:pl-5">Ca khám</TableHead>
+              <TableHead className="w-[1%] whitespace-nowrap px-3 text-xs font-semibold text-slate-600">Xác nhận gia đình</TableHead>
+              <TableHead className="px-3 text-xs font-semibold text-slate-600">Hồ sơ bác sĩ</TableHead>
+              <TableHead className="w-[1%] whitespace-nowrap px-3 text-xs font-semibold text-slate-600">Trạng thái</TableHead>
+              <TableHead className="w-[1%] whitespace-nowrap px-4 text-right text-xs font-semibold text-slate-600 sm:pr-5">Thao tác</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {visibleRows.map(({ enc, lane }) => {
-              const title =
+              const repName =
+                enc.contract?.familyUnit?.representativeUser?.fullName ||
+                enc.contract?.familyUnit?.representativeUser?.name;
+              const isFamilyVisit =
+                enc.visitScope === 'FAMILY' ||
+                (enc.participants && enc.participants.length > 1);
+              const familyTitle =
                 enc.contract?.familyUnit?.familyName ||
-                enc.patient?.fullName ||
-                enc.id;
+                (isFamilyVisit
+                  ? repName
+                    ? `Hộ ${repName}`
+                    : 'Toàn bộ gia đình'
+                  : enc.participants?.[0]?.patient?.fullName ||
+                    enc.patient?.fullName ||
+                    (repName ? `Hộ ${repName}` : 'Hộ gia đình'));
+              const doctorName =
+                enc.doctor?.doctorName || enc.doctor?.user?.name || 'Bác sĩ phụ trách';
+              const dateIso = enc.scheduledDate ? String(enc.scheduledDate).slice(0, 10) : '';
+              const [year, month, day] = dateIso.split('-');
+              const dateStr = year && month && day ? `${day}/${month}/${year}` : dateIso;
+              const timeStr = enc.scheduledTime
+                ? String(enc.scheduledTime).includes('T')
+                  ? String(enc.scheduledTime).slice(11, 16)
+                  : String(enc.scheduledTime).slice(0, 5)
+                : '';
+              const statusLabel =
+                RECONCILED_STATUS_LABELS[lane.reconciledStatus] ?? lane.reconciledStatus;
               return (
                 <TableRow key={enc.id}>
-                  <TableCell className="text-xs">
-                    <div className="font-bold text-slate-900">{title}</div>
-                    <div className="text-slate-500">
-                      {String(enc.scheduledDate).slice(0, 10)} •{' '}
-                      {String(enc.scheduledTime).slice(0, 5)}
+                  <TableCell className="space-y-0.5 px-4 py-2.5 text-xs sm:pl-5">
+                    <div className="font-bold text-slate-900">{familyTitle}</div>
+                    <div className="text-slate-600 tabular-nums">
+                      <span>Bác sĩ: {doctorName}</span>
+                      {dateStr && (
+                        <>
+                          <span className="mx-1.5 text-slate-300">•</span>
+                          <span className="text-slate-500">
+                            {dateStr}
+                            {timeStr ? ` ${timeStr}` : ''}
+                          </span>
+                        </>
+                      )}
                     </div>
                   </TableCell>
-                  <TableCell className="text-xs">
+                  <TableCell className="whitespace-nowrap px-3 py-2.5 text-xs">
                     {lane.familyReportedNoShow ? (
                       <span className="font-semibold text-red-700">✕ BÁO KHÔNG ĐẾN</span>
                     ) : lane.familyConfirmed ? (
@@ -160,7 +202,7 @@ export function DualLaneReconciliationTable({
                       <span className="text-slate-600">Chưa xác nhận</span>
                     )}
                   </TableCell>
-                  <TableCell className="text-xs">
+                  <TableCell className="px-3 py-2.5 text-xs">
                     <div className="font-medium text-slate-900">{lane.doctorStatusLabel}</div>
                     {lane.reconciledStatus === 'PENDING_RECORD' &&
                       lane.remainingRecordHours !== null && (
@@ -169,7 +211,7 @@ export function DualLaneReconciliationTable({
                         </div>
                       )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap px-3 py-2.5">
                     <Badge
                       variant="outline"
                       className={
@@ -180,13 +222,11 @@ export function DualLaneReconciliationTable({
                             : 'border-emerald-300 bg-emerald-50 text-emerald-800'
                       }
                     >
-                      {lane.reconciledStatus === 'DISPUTED'
-                        ? 'DISPUTED / NO_SHOW'
-                        : lane.reconciledStatus}
+                      {statusLabel}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-right">
-                    {lane.reconciledStatus === 'DISPUTED' && (
+                  <TableCell className="whitespace-nowrap px-4 py-2.5 text-right sm:pr-5">
+                    {lane.reconciledStatus === 'DISPUTED' ? (
                       <Button
                         type="button"
                         size="sm"
@@ -196,8 +236,7 @@ export function DualLaneReconciliationTable({
                         <ShieldAlert className="mr-1 h-3.5 w-3.5" />
                         Xử lý đối soát
                       </Button>
-                    )}
-                    {lane.reconciledStatus === 'PENDING_RECORD' && (
+                    ) : lane.reconciledStatus === 'PENDING_RECORD' ? (
                       <Button
                         type="button"
                         size="sm"
@@ -208,6 +247,8 @@ export function DualLaneReconciliationTable({
                         <Bell className="mr-1 h-3.5 w-3.5" />
                         {remindedIds[enc.id] ? 'Đã gửi nhắc' : 'Gửi nhắc bác sĩ'}
                       </Button>
+                    ) : (
+                      <span className="text-xs text-slate-400">—</span>
                     )}
                   </TableCell>
                 </TableRow>

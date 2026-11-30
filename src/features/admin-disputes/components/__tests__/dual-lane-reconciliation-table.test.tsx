@@ -109,7 +109,7 @@ describe('DualLaneReconciliationTable (O1) & AdminDisputesView integration', () 
 
     expect(screen.getByRole('button', { name: /Tất cả \(3\)/i })).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Cần xử lý: NO_SHOW\/DISPUTED \(1\)/i }),
+      screen.getByRole('button', { name: /Cần xử lý: Tranh chấp \/ Vắng mặt \(1\)/i }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Chờ hoàn tất hồ sơ \(1\)/i })).toBeInTheDocument();
 

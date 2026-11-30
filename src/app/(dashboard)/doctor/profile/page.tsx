@@ -5,7 +5,7 @@ export const instant = false;
 
 export const metadata = {
   title: 'Hồ sơ Bác sĩ & Trạng thái Hành nghề | FamiDoc Doctor',
-  description: 'Hồ sơ chuyên môn, CCHN và định mức dung lượng quản lý hộ gia đình của bác sĩ theo Flow 2.1',
+  description: 'Hồ sơ chuyên môn, chứng chỉ hành nghề và định mức quản lý hộ gia đình của bác sĩ',
 };
 
 export default function DoctorProfilePage() {
