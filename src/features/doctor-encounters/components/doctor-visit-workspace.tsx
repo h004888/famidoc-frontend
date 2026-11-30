@@ -19,6 +19,7 @@ import {
   formatEncounterTime,
   formatRemainingRecordDeadline,
 } from '@/lib/encounter-dual-lane';
+import { resolveEncounterMembers } from '../lib/resolve-encounter-members';
 import { isVisitDayReached, resolveVisitStep } from '../lib/visit-flow';
 import { VisitStepper } from './visit-stepper';
 import { HouseholdVisitOverview } from './household-visit-overview';
@@ -30,25 +31,7 @@ import {
 } from './visit-completion-summary';
 
 export function resolveWorkspaceMembers(encounter: EncounterItem | null): EncounterPatient[] {
-  if (!encounter) return [];
-  const fromContract =
-    encounter.contract?.members
-      ?.map((m) => m.patient)
-      .filter((p): p is EncounterPatient => Boolean(p)) ?? [];
-  const source =
-    fromContract.length > 0
-      ? fromContract
-      : encounter.participants
-          ?.map((p) => p.patient)
-          .filter((p): p is EncounterPatient => Boolean(p)) ?? [];
-
-  const resolved = source.length > 0 ? source : encounter.patient ? [encounter.patient] : [];
-  const seen = new Set<string>();
-  return resolved.filter((patient) => {
-    if (!patient.id || seen.has(patient.id)) return false;
-    seen.add(patient.id);
-    return true;
-  });
+  return resolveEncounterMembers(encounter);
 }
 
 function formatScheduledDateVn(rawDate?: string): string {
@@ -223,15 +206,30 @@ export function DoctorVisitWorkspace({
     );
     setEncounter((prev) => {
       if (!prev) return prev;
-      const participants = (prev.participants ?? []).map((p) =>
-        p.patientId === patientId
-          ? {
-              ...p,
+      const nextAbsenceReason =
+        res.absenceReason ?? (nextStatus === 'ABSENT' ? absenceReason ?? null : null);
+      const existingParticipants = prev.participants ?? [];
+      const exists = existingParticipants.some((p) => p.patientId === patientId);
+      const participants = exists
+        ? existingParticipants.map((p) =>
+            p.patientId === patientId
+              ? {
+                  ...p,
+                  attendanceStatus: nextStatus,
+                  absenceReason: nextAbsenceReason,
+                }
+              : p,
+          )
+        : [
+            ...existingParticipants,
+            {
+              id: `local-${patientId}`,
+              patientId,
               attendanceStatus: nextStatus,
-              absenceReason: res.absenceReason ?? (nextStatus === 'ABSENT' ? absenceReason ?? null : null),
-            }
-          : p,
-      );
+              absenceReason: nextAbsenceReason,
+              patient: resolveEncounterMembers(prev).find((m) => m.id === patientId),
+            },
+          ];
       return { ...prev, participants };
     });
   };

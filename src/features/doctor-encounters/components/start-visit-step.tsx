@@ -18,6 +18,7 @@ import {
   type SaveHomeEnvironmentBody,
 } from '@/lib/api/medical-books.api';
 import { formatEncounterTime } from '@/lib/encounter-dual-lane';
+import { resolveEncounterMembers } from '../lib/resolve-encounter-members';
 import { validateStartVisit } from '../lib/start-visit-validation';
 import { VisitStepper } from './visit-stepper';
 
@@ -25,27 +26,6 @@ type AttendanceState = {
   attendanceStatus: 'PRESENT' | 'ABSENT' | 'EXAMINED';
   absenceReason: string;
 };
-
-function resolveMembers(encounter: EncounterItem | null): EncounterPatient[] {
-  if (!encounter) return [];
-  const fromContract =
-    encounter.contract?.members
-      ?.map((m) => m.patient)
-      .filter((p): p is EncounterPatient => Boolean(p)) ?? [];
-  const source =
-    fromContract.length > 0
-      ? fromContract
-      : encounter.participants
-          ?.map((p) => p.patient)
-          .filter((p): p is EncounterPatient => Boolean(p)) ?? [];
-  const resolved = source.length > 0 ? source : encounter.patient ? [encounter.patient] : [];
-  const seen = new Set<string>();
-  return resolved.filter((patient) => {
-    if (!patient.id || seen.has(patient.id)) return false;
-    seen.add(patient.id);
-    return true;
-  });
-}
 
 function formatIsoDateVi(isoDate?: string | null): string {
   if (!isoDate) return '';
@@ -194,7 +174,7 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
   const otherNameRef = useRef<HTMLInputElement | null>(null);
   const otherRelationRef = useRef<HTMLInputElement | null>(null);
 
-  const members = useMemo(() => resolveMembers(encounter), [encounter]);
+  const members = useMemo(() => resolveEncounterMembers(encounter), [encounter]);
 
   const hydrateInformant = (rawName: string, membersList: EncounterPatient[]) => {
     const trimmed = rawName.trim();
@@ -287,7 +267,7 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
         if (!active) return;
         setEncounter(detail);
 
-        const membersList = resolveMembers(detail);
+        const membersList = resolveEncounterMembers(detail);
         const initialAttendance: Record<string, AttendanceState> = {};
         for (const member of membersList) {
           const existing = detail.participants?.find((p) => p.patientId === member.id);
