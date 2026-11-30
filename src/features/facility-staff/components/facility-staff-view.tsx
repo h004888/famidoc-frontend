@@ -617,6 +617,15 @@ export function FacilityStaffView() {
                             >
                               Hồ sơ
                             </Link>
+                            {doc.onboardingStatus === 'ACTIVE' && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenQuotaModal(doc)}
+                                className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-[#0037c1] hover:bg-blue-100 cursor-pointer whitespace-nowrap"
+                              >
+                                Đề xuất hạn mức
+                              </button>
+                            )}
                             {doc.onboardingStatus === 'PENDING_FACILITY_REVIEW' && (
                               <button
                                 type="button"
