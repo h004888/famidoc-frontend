@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
@@ -183,7 +182,7 @@ export function DoctorVerificationView() {
       } else {
         toast.error('Không tìm thấy tệp chứng chỉ hợp lệ để mở.');
       }
-    } catch (err: any) {
+    } catch (err) {
       toast.error(extractErrorMessage(err, 'Không thể tải tệp chứng chỉ từ máy chủ.'));
     } finally {
       setOpeningId(null);

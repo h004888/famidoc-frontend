@@ -17,7 +17,6 @@ import {
   prescriptionsApi,
   type FamilyPrescription,
 } from '@/lib/api/prescriptions.api';
-import { getStoredAuthSession } from '@/lib/auth-storage';
 import { type MemberHealthData } from './family-member-care-view';
 import {
   getAbnormalMetricSummaries,
@@ -63,12 +62,12 @@ function formatRelation(rel?: string, gender?: string | null): string {
   }
 }
 
-function formatAllergies(allergies?: any[]): string {
+function formatAllergies(allergies?: PatientDto['allergies']): string {
   if (!allergies || !Array.isArray(allergies) || allergies.length === 0) {
     return 'Không có tiền sử dị ứng thuốc';
   }
   return allergies
-    .map((a) => (typeof a === 'string' ? a : a.allergen || 'Dị ứng thuốc'))
+    .map((a) => (typeof a === 'string' ? a : (a as { allergen?: string }).allergen || 'Dị ứng thuốc'))
     .join(', ');
 }
 
@@ -197,6 +196,19 @@ function convertPatientsToMembersData(
   return result;
 }
 
+/**
+ * Đọc danh sách từ phản hồi API: mảng trần, `{ data: [...] }`
+ * hoặc (khi `allowNestedItems`) `{ data: { items: [...] } }`.
+ */
+function extractListPayload<T>(value: unknown, allowNestedItems = false): T[] {
+  if (Array.isArray(value)) return value;
+  const data = (value as { data?: unknown } | null | undefined)?.data;
+  if (data && Array.isArray(data)) return data;
+  if (!allowNestedItems) return [];
+  const items = (data as { items?: unknown } | null | undefined)?.items;
+  return items && Array.isArray(items) ? items : [];
+}
+
 function normalizeToContractListItem(
   raw: FourPartyContract | MedicalContractListItem
 ): MedicalContractListItem {
@@ -219,7 +231,7 @@ function normalizeToContractListItem(
     facilityName: item.facilityName || '',
     doctorId: item.doctorId ?? item.assignedDoctorId,
     doctorName: item.doctorName ?? item.assignedDoctorName,
-    doctorAvatarUrl: item.doctorAvatarUrl ?? (item as any).doctor?.user?.avatarUrl ?? null,
+    doctorAvatarUrl: item.doctorAvatarUrl ?? (item as { doctor?: { user?: { avatarUrl?: string | null } } }).doctor?.user?.avatarUrl ?? null,
     familyId: item.familyId || '',
     familyHeadName: item.familyHeadName ?? item.familyRepresentativeName,
     memberCount: item.memberCount ?? item.membersCount ?? 1,
@@ -239,13 +251,6 @@ function normalizeToContractListItem(
 }
 
 export function FamilyDashboardView() {
-  const [, setSession] = useState<{ user: any; role: string | null; token: string | null }>({
-    user: null,
-    role: 'FAMILY',
-    token: null,
-  });
-
-  const [, setContracts] = useState<MedicalContractListItem[]>([]);
   const [activeContract, setActiveContract] = useState<MedicalContractListItem | null>(null);
   const [realPatients, setRealPatients] = useState<PatientDto[]>([]);
   const [nextEncounter, setNextEncounter] = useState<EncounterItem | null>(null);
@@ -263,7 +268,6 @@ export function FamilyDashboardView() {
     let isMounted = true;
     setIsLoading(true);
     setErrorMessage(null);
-    setSession(getStoredAuthSession());
     prescriptionsApi
       .listForFamily(1)
       .then((res) => {
@@ -310,21 +314,12 @@ export function FamilyDashboardView() {
 
       const rawList =
         contractsRes.status === 'fulfilled'
-          ? Array.isArray(contractsRes.value)
-            ? contractsRes.value
-            : (contractsRes.value as any)?.data && Array.isArray((contractsRes.value as any).data)
-              ? (contractsRes.value as any).data
-              : (contractsRes.value as any)?.data?.items &&
-                  Array.isArray((contractsRes.value as any).data.items)
-                ? (contractsRes.value as any).data.items
-                : []
+          ? extractListPayload<FourPartyContract | MedicalContractListItem>(contractsRes.value, true)
           : [];
 
       const list: MedicalContractListItem[] = rawList.map(normalizeToContractListItem);
       const gateActive =
         gateRes.status === 'fulfilled' ? gateRes.value.activeContract : null;
-
-      setContracts(list);
 
       let found =
         list.find((c) => c.contractStatus === 'ACTIVE') || list[0] || null;
@@ -392,11 +387,7 @@ export function FamilyDashboardView() {
       .getFamilyMembers()
       .then(async (res) => {
         if (!isMounted) return;
-        const list = Array.isArray(res)
-          ? res
-          : (res as any)?.data && Array.isArray((res as any).data)
-          ? (res as any).data
-          : [];
+        const list = extractListPayload<PatientDto>(res);
         if (list.length > 0) {
           const activeList = list.filter((p: PatientDto) => !p.status || p.status === 'ACTIVE');
           const effectiveList = activeList.length > 0 ? activeList : list;

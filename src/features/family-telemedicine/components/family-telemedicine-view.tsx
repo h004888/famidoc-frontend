@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { Activity, Calendar, Stethoscope, User, VideoOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EncounterItem, encountersApi } from '@/lib/api/encounters.api';
 import { formatEncounterTime } from '@/lib/encounter-dual-lane';
-import { patientsApi } from '@/lib/api/patients.api';
+import { patientsApi, type VitalSignDto } from '@/lib/api/patients.api';
 import {
   TelehealthChatPanel,
   TelehealthVideoStage,
@@ -17,12 +17,11 @@ import {
 } from '@/features/telehealth-shared';
 
 export function FamilyTelemedicineView() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const encounterIdParam = searchParams.get('encounterId');
 
   const [encounter, setEncounter] = useState<EncounterItem | null>(null);
-  const [vitals, setVitals] = useState<any[]>([]);
+  const [vitals, setVitals] = useState<VitalSignDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);

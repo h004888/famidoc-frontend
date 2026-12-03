@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { FacilityContractsView } from '../facility-contracts-view';
 import { contractsApi } from '@/lib/api/contracts.api';
-import { facilitiesApi } from '@/lib/api/facilities.api';
 
 vi.mock('@documenso/embed-react', () => ({
   EmbedSignDocument: ({ token, host }: { token: string; host?: string }) => (

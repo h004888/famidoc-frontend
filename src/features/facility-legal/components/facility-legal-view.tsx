@@ -143,7 +143,7 @@ export function FacilityLegalView() {
       const url = await facilitiesApi.fetchLegalDocumentBlobUrl(facility.id, docType);
       window.open(url, '_blank', 'noopener,noreferrer');
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (err: any) {
+    } catch (err) {
       toast.error(extractErrorMessage(err, 'Không thể tải tài liệu pháp lý hiện có.'));
     }
   };
@@ -306,7 +306,7 @@ export function FacilityLegalView() {
         'Nộp hồ sơ pháp lý chuyên sâu thành công! Hồ sơ đã được chuyển tới Quản Trị Viên để thẩm định.'
       );
       router.replace('/facility');
-    } catch (err: any) {
+    } catch (err) {
       console.warn('Lỗi nộp hồ sơ pháp lý CSYT:', err);
       toast.error(extractErrorMessage(err, 'Không thể nộp hồ sơ pháp lý lên máy chủ.'));
     } finally {
@@ -370,7 +370,7 @@ export function FacilityLegalView() {
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-8">
-        <div className="w-9 h-9 border-3 border-blue-600/20 border-t-blue-600 rounded-full animate-spin" />
+        <div className="w-9 h-9 border-3 border-primary/20 border-t-primary rounded-full animate-spin" />
         <span className="text-xs font-medium text-slate-500 mt-3">Đang tải hồ sơ pháp lý cơ sở y tế...</span>
       </div>
     );
@@ -442,7 +442,7 @@ export function FacilityLegalView() {
             <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
               <div>
                 <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <span className="material-symbols-outlined text-blue-600 text-lg">policy</span>
+                  <span className="material-symbols-outlined text-primary text-lg">policy</span>
                   <span>1. Giấy Phép Hoạt Động Khám Bệnh, Chữa Bệnh &amp; Thuế</span>
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -461,7 +461,7 @@ export function FacilityLegalView() {
                   disabled={isFormLocked}
                   value={facilityName}
                   onChange={(e) => setFacilityName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 disabled:bg-slate-100 disabled:cursor-not-allowed"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed"
                   placeholder="Ví dụ: Bệnh viện Đa khoa Quốc tế FamiCare"
                 />
               </div>
@@ -475,7 +475,7 @@ export function FacilityLegalView() {
                   disabled={isFormLocked}
                   value={licenseNumber}
                   onChange={(e) => setLicenseNumber(e.target.value)}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.licenseNumber ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.licenseNumber ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
                   placeholder="Ví dụ: 08921/BYT-GPHĐ hoặc 01293/SYT-GPHĐ"
                 />
@@ -491,7 +491,7 @@ export function FacilityLegalView() {
                   disabled={isFormLocked}
                   value={licenseIssuer}
                   onChange={(e) => setLicenseIssuer(e.target.value)}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.licenseIssuer ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.licenseIssuer ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
                   placeholder="Ví dụ: Bộ Y Tế - Cục Quản lý Khám chữa bệnh"
                 />
@@ -508,7 +508,7 @@ export function FacilityLegalView() {
                   disabled={isFormLocked}
                   value={licenseDate}
                   onChange={(e) => setLicenseDate(e.target.value)}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.licenseDate ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.licenseDate ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
                 />
                 {errors.licenseDate && <p className="text-xs text-rose-600 font-medium">{errors.licenseDate}</p>}
@@ -523,7 +523,7 @@ export function FacilityLegalView() {
                   disabled={isFormLocked}
                   value={taxCode}
                   onChange={(e) => setTaxCode(e.target.value)}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.taxCode ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.taxCode ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
                   placeholder="Ví dụ: 0315892019 (10 hoặc 13 chữ số)"
                 />
@@ -539,7 +539,7 @@ export function FacilityLegalView() {
                   disabled={isFormLocked}
                   value={hotline}
                   onChange={(e) => setHotline(e.target.value)}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.hotline ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.hotline ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
                   placeholder="Ví dụ: 1900 8821 hoặc 028 3822 9999"
                 />
@@ -555,7 +555,7 @@ export function FacilityLegalView() {
                   disabled={isFormLocked}
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.address ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.address ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
                   placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành phố"
                 />
@@ -614,7 +614,7 @@ export function FacilityLegalView() {
                   onChange={(e) =>
                     setBankAccountNumber(e.target.value.replace(/\s+/g, '').slice(0, 19))
                   }
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 tracking-wide focus:outline-hidden focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.bankAccountNumber ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 tracking-wide focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.bankAccountNumber ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
                   placeholder="Ví dụ: 0071000889922"
                 />
@@ -631,7 +631,7 @@ export function FacilityLegalView() {
                   value={bankAccountHolder}
                   onChange={(e) => setBankAccountHolder(e.target.value.toUpperCase())}
                   onBlur={() => setBankAccountHolder((prev) => normalizeVietQrAccountHolder(prev))}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 uppercase focus:outline-hidden focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.bankAccountHolder ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 uppercase focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.bankAccountHolder ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
                   placeholder="Ví dụ: CTCP BENH VIEN QUOC TE FAMICARE"
                 />
@@ -707,7 +707,7 @@ export function FacilityLegalView() {
                       className="hidden"
                     />
                     <label htmlFor="operatingLicenseInput" className="cursor-pointer space-y-1.5 block">
-                      <span className="material-symbols-outlined text-2xl text-blue-600">cloud_upload</span>
+                      <span className="material-symbols-outlined text-2xl text-primary">cloud_upload</span>
                       <div className="text-xs font-semibold text-slate-800">
                         Chọn tệp scan GPHĐ KBCB
                       </div>
@@ -735,7 +735,7 @@ export function FacilityLegalView() {
                         <button
                           type="button"
                           onClick={() => handlePreviewExistingDoc('operating')}
-                          className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                          className="text-xs font-semibold text-primary hover:underline cursor-pointer"
                         >
                           Xem lại
                         </button>
@@ -784,7 +784,7 @@ export function FacilityLegalView() {
                       className="hidden"
                     />
                     <label htmlFor="businessLicenseInput" className="cursor-pointer space-y-1.5 block">
-                      <span className="material-symbols-outlined text-2xl text-blue-600">cloud_upload</span>
+                      <span className="material-symbols-outlined text-2xl text-primary">cloud_upload</span>
                       <div className="text-xs font-semibold text-slate-800">
                         Chọn tệp scan Giấy phép kinh doanh
                       </div>
@@ -812,7 +812,7 @@ export function FacilityLegalView() {
                         <button
                           type="button"
                           onClick={() => handlePreviewExistingDoc('business')}
-                          className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                          className="text-xs font-semibold text-primary hover:underline cursor-pointer"
                         >
                           Xem lại
                         </button>
@@ -846,7 +846,7 @@ export function FacilityLegalView() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-2 disabled:bg-slate-400 disabled:cursor-not-allowed"
+                className="w-full sm:w-auto px-6 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-primary/20 transition-all flex items-center justify-center gap-2 disabled:bg-slate-400 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? (
                   <>

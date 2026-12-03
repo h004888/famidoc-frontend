@@ -5,23 +5,11 @@ import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { LandingHeader, LandingFooter } from '@/features/landing';
-import type { PublicDoctorDetailDto } from '@/lib/api';
+import { publicApi, type PublicDoctorDetailDto } from '@/lib/api';
 import { DoctorPackageSelector } from './doctor-package-selector';
+import type { Facility, FacilityFeaturedDoctor } from './doctor-directory-view';
 
 
-
-function formatDate(value: string | Date): string {
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(date);
-}
 
 function DoctorDetailViewInner({
   initialDoctor,
@@ -37,7 +25,6 @@ function DoctorDetailViewInner({
   const fullTitle = doctor.academicTitle
     ? `${doctor.academicTitle} ${doctor.doctorName}`
     : doctor.doctorName;
-  const hasRating = doctor.stats.ratingAvg !== null;
   const hasCareModel =
     doctor.careModel.serviceModes.length > 0 ||
     doctor.careModel.commitments.length > 0;
@@ -346,8 +333,23 @@ function DoctorDetailViewInner({
   );
 }
 
-import { Facility } from './doctor-directory-view';
-import { publicApi } from '@/lib/api';
+interface FacilityDoctorCard {
+  id: string;
+  name: string;
+  title: string;
+  specialty: string;
+  avatarUrl: string;
+}
+
+function toFacilityDoctorCard(d: FacilityFeaturedDoctor): FacilityDoctorCard {
+  return {
+    id: d.id,
+    name: d.doctorName || d.fullName || d.name || 'Bác sĩ',
+    title: d.academicTitle || d.title || 'BS',
+    specialty: d.specialty || 'Chuyên khoa',
+    avatarUrl: d.avatarUrl || '/images/doctor-placeholder.jpg',
+  };
+}
 
 export interface DoctorDetailViewProps {
   id?: string;
@@ -367,21 +369,9 @@ function FacilityDetailViewInner({
 }: DoctorDetailViewProps) {
   const facilityId = initialFacility?.id ?? id;
 
-  const [facilityDoctors, setFacilityDoctors] = useState<Array<{
-    id: string;
-    name: string;
-    title: string;
-    specialty: string;
-    avatarUrl: string;
-  }>>(() =>
+  const [facilityDoctors, setFacilityDoctors] = useState<FacilityDoctorCard[]>(() =>
     initialFacility?.featuredDoctors && initialFacility.featuredDoctors.length > 0
-      ? initialFacility.featuredDoctors.map((d: any) => ({
-          id: d.id,
-          name: d.doctorName || d.fullName || d.name || 'Bác sĩ',
-          title: d.academicTitle || d.title || 'BS',
-          specialty: d.specialty || 'Chuyên khoa',
-          avatarUrl: d.avatarUrl || '/images/doctor-placeholder.jpg',
-        }))
+      ? initialFacility.featuredDoctors.map(toFacilityDoctorCard)
       : [],
   );
   const [isLoadingDoctors, setIsLoadingDoctors] = useState(
@@ -397,15 +387,7 @@ function FacilityDetailViewInner({
     }
 
     if (initialFacility.featuredDoctors && initialFacility.featuredDoctors.length > 0) {
-      setFacilityDoctors(
-        initialFacility.featuredDoctors.map((d: any) => ({
-          id: d.id,
-          name: d.doctorName || d.fullName || d.name || 'Bác sĩ',
-          title: d.academicTitle || d.title || 'BS',
-          specialty: d.specialty || 'Chuyên khoa',
-          avatarUrl: d.avatarUrl || '/images/doctor-placeholder.jpg',
-        }))
-      );
+      setFacilityDoctors(initialFacility.featuredDoctors.map(toFacilityDoctorCard));
       setIsLoadingDoctors(false);
       return;
     }
@@ -418,7 +400,7 @@ function FacilityDetailViewInner({
             if (!isMounted) return;
             const items = res?.items || [];
             setFacilityDoctors(
-              items.map((doc: any) => ({
+              items.map((doc) => ({
                 id: doc.id,
                 name: doc.doctorName || doc.fullName || 'Bác sĩ',
                 title: doc.academicTitle || 'BS',

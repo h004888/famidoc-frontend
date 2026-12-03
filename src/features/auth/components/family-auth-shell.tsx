@@ -49,7 +49,7 @@ const FEATURE_HIGHLIGHTS = [
 export function FamilyAuthShell({ dataPurpose, children }: FamilyAuthShellProps) {
   return (
     <div
-      className="text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-700 min-h-screen w-full flex items-stretch justify-center p-4 sm:p-6 py-8 lg:p-0 relative overflow-x-hidden"
+      className="text-slate-800 antialiased selection:bg-accent selection:text-primary min-h-screen w-full flex items-stretch justify-center p-4 sm:p-6 py-8 lg:p-0 relative overflow-x-hidden"
       style={{
         background: 'radial-gradient(120% 100% at 15% 10%, #FFFFFF 0%, #F4F9FF 38%, #E9F3FE 72%, #DCEBFE 100%)',
       }}
@@ -66,7 +66,7 @@ export function FamilyAuthShell({ dataPurpose, children }: FamilyAuthShellProps)
           <div className="px-8 pt-8 pb-4 xl:px-14 xl:pt-10 xl:pb-5 relative z-20">
             <Link
               href="/"
-              className="inline-block mb-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl group"
+              className="inline-block mb-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl group"
               data-purpose="main-logo"
             >
               <img
@@ -79,7 +79,7 @@ export function FamilyAuthShell({ dataPurpose, children }: FamilyAuthShellProps)
             <div className="max-w-xl mb-5" data-purpose="hero-copy">
               <h2 className="text-2xl xl:text-[28px] font-bold text-slate-900 leading-[1.26] tracking-tight">
                 Bảo vệ bản thân &amp; gia đình bạn —
-                <span className="block text-blue-600 mt-1 font-bold">
+                <span className="block text-primary mt-1 font-bold">
                   Đặt lịch khám trực tuyến dễ dàng.
                 </span>
               </h2>
@@ -92,9 +92,9 @@ export function FamilyAuthShell({ dataPurpose, children }: FamilyAuthShellProps)
               {FEATURE_HIGHLIGHTS.map((item) => (
                 <div
                   key={item.lines.join('-')}
-                  className="bg-white/85 backdrop-blur-sm border border-blue-100/90 rounded-2xl p-2.5 xl:p-3 flex flex-col items-center text-center shadow-2xs"
+                  className="bg-white/85 backdrop-blur-sm border border-border rounded-2xl p-2.5 xl:p-3 flex flex-col items-center text-center shadow-2xs"
                 >
-                  <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mb-1.5">
+                  <div className="w-8 h-8 rounded-full bg-accent text-primary flex items-center justify-center mb-1.5">
                     {item.icon}
                   </div>
                   <span className="text-[11px] xl:text-xs font-semibold text-slate-700 leading-tight">

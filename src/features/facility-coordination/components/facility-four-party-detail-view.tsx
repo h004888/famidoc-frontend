@@ -25,14 +25,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { TOTAL_PARTIES } from '@/features/four-party-contract/lib/contract-display';
 
 export interface FacilityFourPartyDetailViewProps {
   contractId: string;
   /** Chu kỳ tự cập nhật khi chờ đủ 4/4 chữ ký (ms). Mặc định 10000ms. */
   pollingIntervalMs?: number;
 }
-
-const TOTAL_PARTIES = 4;
 
 function formatSignedDateTime(value?: string | null): string | null {
   if (!value) return null;

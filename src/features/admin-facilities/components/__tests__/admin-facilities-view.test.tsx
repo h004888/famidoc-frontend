@@ -34,24 +34,6 @@ describe('AdminFacilitiesView - Quản trị & Thẩm định Cơ sở Y tế (A
     createdAt: '2026-11-14T08:00:00.000Z',
   };
 
-  const mockLegalSubmittedFacility = {
-    id: 'FAC-TEST-004',
-    facilityName: 'Bệnh viện Chờ Thẩm Định',
-    representativeName: 'BS. Lê Minh D',
-    email: 'legal@hospital.vn',
-    phone: '0912345999',
-    address: '88 Nguyễn Du, Hà Nội',
-    onboardingStatus: 'LEGAL_SUBMITTED' as const,
-    status: 'PENDING' as const,
-    operatingLicense: 'GPHD-888/BYT',
-    taxCode: '0108887776',
-    bankName: 'Vietcombank',
-    bankAccount: '001100887766',
-    bankAccountHolder: 'BV CHO THAM DINH',
-    hasLegalDocument: true,
-    createdAt: '2026-11-14T09:00:00.000Z',
-  };
-
   const mockActiveFacility = {
     id: 'FAC-TEST-002',
     facilityName: 'Phòng khám Đa khoa Bình An',

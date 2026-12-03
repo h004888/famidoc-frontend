@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { contractsApi, encountersApi } from '@/lib/api';
+import { getMonthGridDays } from '@/lib/calendar-dates';
 
 type SlotWindow = 'MORNING' | 'AFTERNOON';
 
@@ -27,31 +28,6 @@ const QUICK_TAGS = [
   'Tư vấn dinh dưỡng',
 ];
 
-function getMonthGridDays(anchorIso: string) {
-  const base = new Date(`${anchorIso}T00:00:00`);
-  const safe = Number.isNaN(base.getTime()) ? new Date() : base;
-  const year = safe.getFullYear();
-  const month = safe.getMonth();
-  const firstOfMonth = new Date(year, month, 1);
-  const lastOfMonth = new Date(year, month + 1, 0);
-  const startOffset = firstOfMonth.getDay();
-  const totalCells = Math.ceil((startOffset + lastOfMonth.getDate()) / 7) * 7;
-
-  const cells: { iso: string; dayNumber: number; isCurrentMonth: boolean }[] = [];
-  for (let i = 0; i < totalCells; i++) {
-    const d = new Date(year, month, 1 - startOffset + i);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    cells.push({
-      iso: `${yyyy}-${mm}-${dd}`,
-      dayNumber: d.getDate(),
-      isCurrentMonth: d.getMonth() === month,
-    });
-  }
-  return cells;
-}
-
 export default function BookVideoConsultationPage() {
   const router = useRouter();
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -62,7 +38,7 @@ export default function BookVideoConsultationPage() {
   const [doctorId, setDoctorId] = useState('');
   const [doctorName, setDoctorName] = useState('Bác sĩ phụ trách');
   const [remainingText, setRemainingText] = useState('');
-  const [monthAnchor, setMonthAnchor] = useState(todayIso.slice(0, 7));
+  const [monthAnchor] = useState(todayIso.slice(0, 7));
   const [days, setDays] = useState<VideoDayAvailability[]>([]);
   const [nearestSlot, setNearestSlot] = useState<{
     date: string;
@@ -111,7 +87,7 @@ export default function BookVideoConsultationPage() {
   const reloadAvailability = React.useCallback(async () => {
     if (!doctorId || !contractId) return;
     try {
-      const res = await (encountersApi as any).getDoctorVideoAvailability(
+      const res = await encountersApi.getDoctorVideoAvailability(
         doctorId,
         monthAnchor,
         contractId,

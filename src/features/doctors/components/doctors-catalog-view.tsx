@@ -81,8 +81,8 @@ export function DoctorsCatalogView() {
     <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
       {/* Header */}
       <div className="space-y-2">
-        <h1 className="text-2xl font-bold text-on-surface">Tra cứu Danh bạ Bác sĩ</h1>
-        <p className="text-sm text-on-surface-variant">
+        <h1 className="text-2xl font-bold text-foreground">Tra cứu Danh bạ Bác sĩ</h1>
+        <p className="text-sm text-muted-foreground">
           Tìm kiếm và đặt lịch khám với {mockDoctorsList.length} bác sĩ chuyên khoa trên toàn quốc
         </p>
       </div>
@@ -96,8 +96,8 @@ export function DoctorsCatalogView() {
           onChange={(e) => handleSearchChange(e.target.value)}
           aria-label="Tìm kiếm bác sĩ"
           className={cn(
-            'w-full h-10 rounded-lg border-outline-variant bg-surface-container-lowest',
-            'px-4 pr-10 text-sm text-on-surface placeholder:text-muted-foreground'
+            'w-full h-10 rounded-lg border-border bg-background',
+            'px-4 pr-10 text-sm text-foreground placeholder:text-muted-foreground'
           )}
         />
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground material-symbols-outlined text-lg">
@@ -119,7 +119,7 @@ export function DoctorsCatalogView() {
               'focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2',
               selectedSpecialty === specialty
                 ? 'bg-primary text-white'
-                : 'bg-surface-container-lowest text-on-surface hover:bg-primary-container/10'
+                : 'bg-background text-foreground hover:bg-primary/10'
             )}
           >
             {specialty}
@@ -137,14 +137,14 @@ export function DoctorsCatalogView() {
           <span className="material-symbols-outlined text-5xl text-muted-foreground">
             person_off
           </span>
-          <p className="text-sm font-medium text-on-surface-variant">
+          <p className="text-sm font-medium text-muted-foreground">
             Không tìm thấy bác sĩ phù hợp
           </p>
           <Button
             type="button"
             onClick={clearFilters}
             aria-label="Xóa bộ lọc"
-            className="min-h-[40px] rounded-lg px-4 py-2 text-xs font-semibold bg-[#0046c0] hover:bg-[#003899] text-white"
+            className="min-h-[40px] rounded-lg px-4 py-2 text-xs font-semibold bg-primary hover:bg-primary/90 text-white"
           >
             Xóa bộ lọc
           </Button>
@@ -163,7 +163,7 @@ export function DoctorsCatalogView() {
           </div>
 
           {/* Results info */}
-          <div className="flex items-center justify-between text-xs text-on-surface-variant">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>
               Hiển thị {paginatedDoctors.length} trong tổng {filteredDoctors.length} bác sĩ
             </span>

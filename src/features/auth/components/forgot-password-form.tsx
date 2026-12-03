@@ -53,20 +53,20 @@ export function ForgotPasswordForm() {
 
   return (
     <div
-      className="min-h-screen w-full flex flex-col items-center justify-center p-4 sm:p-6 py-10 text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-700"
+      className="min-h-screen w-full flex flex-col items-center justify-center p-4 sm:p-6 py-10 text-slate-800 antialiased selection:bg-accent selection:text-primary"
       style={{
         background:
           'radial-gradient(120% 100% at 15% 10%, #FFFFFF 0%, #F4F9FF 38%, #E9F3FE 72%, #DCEBFE 100%)',
       }}
     >
       {/* Focused Recovery Card */}
-      <div className="w-full max-w-[460px] bg-white rounded-3xl p-6 sm:p-8 xl:p-9 shadow-[0_20px_50px_rgba(26,86,219,0.08)] border border-blue-100/80">
+      <div className="w-full max-w-[460px] bg-white rounded-3xl p-6 sm:p-8 xl:p-9 shadow-[0_20px_50px_rgba(0,55,193,0.08)] border border-border">
         {/* Card Header */}
         <div className="mb-6" data-purpose="card-header">
           <div className="flex items-center justify-between mb-5 pb-4 border-b border-slate-100">
             <Link
               href="/"
-              className="inline-flex items-center rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-transform hover:scale-[1.02]"
+              className="inline-flex items-center rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-transform hover:scale-[1.02]"
               data-purpose="main-logo"
             >
               <img
@@ -80,7 +80,7 @@ export function ForgotPasswordForm() {
               className={`inline-flex items-center justify-center w-10 h-10 rounded-xl border ${
                 submitted
                   ? 'bg-emerald-50 border-emerald-200/80 text-emerald-600'
-                  : 'bg-blue-50 border-blue-100 text-blue-600'
+                  : 'bg-accent border-primary/20 text-primary'
               }`}
               aria-hidden="true"
             >
@@ -117,7 +117,7 @@ export function ForgotPasswordForm() {
             <div className="space-y-2.5">
               <Link
                 href="/login"
-                className="w-full h-11 sm:h-12 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-blue-600/25 flex items-center justify-center gap-2 transition-all text-sm"
+                className="w-full h-11 sm:h-12 bg-primary hover:bg-primary-hover active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-primary/25 flex items-center justify-center gap-2 transition-all text-sm"
               >
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 <span>Quay lại đăng nhập</span>
@@ -141,7 +141,7 @@ export function ForgotPasswordForm() {
                   setSubmitted(false);
                   setError(null);
                 }}
-                className="text-xs sm:text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
+                className="text-xs sm:text-sm font-semibold text-primary hover:text-primary-hover hover:underline cursor-pointer"
               >
                 Dùng email hoặc số điện thoại khác
               </button>
@@ -160,7 +160,7 @@ export function ForgotPasswordForm() {
                 className={`relative rounded-xl border transition-all bg-slate-50/50 overflow-hidden ${
                   error
                     ? 'border-red-500 ring-1 ring-red-500 bg-red-50/20'
-                    : 'border-slate-200 focus-within:bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 hover:border-slate-300'
+                    : 'border-slate-200 focus-within:bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 hover:border-slate-300'
                 }`}
               >
                 <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -193,7 +193,7 @@ export function ForgotPasswordForm() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-11 sm:h-12 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-blue-600/25 flex items-center justify-center gap-2 transition-all disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer text-sm"
+              className="w-full h-11 sm:h-12 bg-primary hover:bg-primary-hover active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-primary/25 flex items-center justify-center gap-2 transition-all disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer text-sm"
             >
               {loading ? (
                 <>
@@ -211,7 +211,7 @@ export function ForgotPasswordForm() {
             <div className="pt-4 border-t border-slate-100 text-center">
               <Link
                 href="/login"
-                className="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold text-primary hover:text-primary-hover hover:underline transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 <span>Quay lại đăng nhập</span>

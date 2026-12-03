@@ -1,4 +1,4 @@
-import type { PatientAllergyDto, PatientDocumentType } from '@/lib/api';
+import type { PatientAllergyDto } from '@/lib/api';
 
 /* ──────────────── constants & label maps ──────────────── */
 
@@ -111,24 +111,8 @@ export function hasAbnormalVitals(parsed: ParsedVitals | null, allSigns: { isAbn
 
 /* ──────────────── allergy helpers ──────────────── */
 
-export function allergyCount(allergies: readonly PatientAllergyDto[]): number {
-  return allergies?.length ?? 0;
-}
-
-export function hasSevereAllergy(allergies: readonly PatientAllergyDto[]): boolean {
-  return allergies?.some(a => a.severity === 'LIFE_THREATENING_ANAPHYLAXIS') ?? false;
-}
-
 export function severeAllergenNames(allergies: readonly PatientAllergyDto[]): string[] {
   return allergies.filter(a => a.severity === 'LIFE_THREATENING_ANAPHYLAXIS').map(a => a.allergenName);
-}
-
-export function severityBadgeClass(sev: string): string {
-  switch (sev) {
-    case 'LIFE_THREATENING_ANAPHYLAXIS': return 'bg-rose-50 text-rose-700 border-rose-200';
-    case 'MODERATE': return 'bg-orange-50 text-orange-700 border-orange-200';
-    default: return 'bg-amber-50 text-amber-700 border-amber-200';
-  }
 }
 
 /* ──────────────── document helpers ──────────────── */
@@ -152,8 +136,6 @@ export function formatFileSize(kb?: number): string {
 }
 
 /* ──────────────── time formatting ──────────────── */
-
-const VN_TZ = 'Asia/Ho_Chi_Minh';
 
 export function formatVnShortDateTime(rawIso: string): string {
   try {

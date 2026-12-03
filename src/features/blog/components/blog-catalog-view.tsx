@@ -59,7 +59,7 @@ export function BlogCatalogView() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Tìm kiếm cẩm nang: Telehealth, Bác sĩ gia đình, Dinh dưỡng, EHR..."
-                  className="w-full pl-11 pr-4 py-3 rounded-2xl bg-white text-slate-900 placeholder:text-slate-400 text-xs sm:text-sm font-medium shadow-md focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  className="w-full pl-11 pr-4 py-3 rounded-2xl bg-white text-slate-900 placeholder:text-slate-400 text-xs sm:text-sm font-medium shadow-md focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
             </div>
@@ -82,7 +82,7 @@ export function BlogCatalogView() {
                   onClick={() => setSelectedCategory(cat.id)}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                     selectedCategory === cat.id
-                      ? 'bg-blue-600 text-white shadow-xs'
+                      ? 'bg-primary text-white shadow-xs'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
@@ -114,7 +114,7 @@ export function BlogCatalogView() {
               {filteredPosts.map((post) => (
                 <article
                   key={post.id}
-                  className="bg-white rounded-2xl overflow-hidden border border-slate-200/90 shadow-xs hover:border-blue-400 hover:shadow-lg transition-all duration-300 flex flex-col justify-between group"
+                  className="bg-white rounded-2xl overflow-hidden border border-slate-200/90 shadow-xs hover:border-primary/50 hover:shadow-lg transition-all duration-300 flex flex-col justify-between group"
                 >
                   <div>
                     {/* Ảnh Thumbnail */}
@@ -126,7 +126,7 @@ export function BlogCatalogView() {
                       />
                       <div className="absolute top-3 left-3 flex items-center gap-2">
                         {post.pillarNum && (
-                          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0046c0] text-white shadow-xs">
+                          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-primary text-white shadow-xs">
                             {post.pillarNum}
                           </span>
                         )}
@@ -143,12 +143,12 @@ export function BlogCatalogView() {
                     {/* Nội Dung Tóm Tắt */}
                     <div className="p-6 space-y-3">
                       <div className="flex items-center gap-2 text-xs text-slate-500">
-                        <span className="font-semibold text-blue-700">{post.author.name}</span>
+                        <span className="font-semibold text-primary">{post.author.name}</span>
                         <span>·</span>
                         <span>{post.publishedAt}</span>
                       </div>
 
-                      <h2 className="text-lg sm:text-xl font-bold text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-2 leading-snug">
+                      <h2 className="text-lg sm:text-xl font-bold text-slate-900 group-hover:text-primary transition-colors line-clamp-2 leading-snug">
                         <Link href={`/blog/${post.slug}`}>
                           {post.title}
                         </Link>
@@ -179,7 +179,7 @@ export function BlogCatalogView() {
                     </span>
                     <Link
                       href={`/blog/${post.slug}`}
-                      className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-blue-600 group-hover:text-blue-800 transition-colors"
+                      className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-primary group-hover:text-primary-hover transition-colors"
                     >
                       <span>Xem hướng dẫn chi tiết</span>
                       <span className="material-symbols-outlined text-sm group-hover:translate-x-1 transition-transform">

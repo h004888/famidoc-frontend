@@ -11,17 +11,6 @@ export const CONTRACT_STATUSES = [
 
 export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
 
-export const CONTRACT_STATUS_LABELS: Record<ContractStatus, string> = {
-  DRAFT: 'Bản thảo',
-  FAMILY_SIGNED: 'Gia đình đã ký',
-  PLATFORM_SIGNED: 'Nền tảng đã duyệt',
-  FACILITY_ASSIGNED: 'CSYT đã phân công',
-  DOCTOR_ACCEPTED: 'Bác sĩ đã chấp thuận',
-  PENDING_PAYMENT: 'Chờ thanh toán',
-  ACTIVE: 'Đang hiệu lực',
-  CANCELLED: 'Đã hủy',
-};
-
 export const CONTRACT_TRANSITION_MAP: Record<ContractStatus, ContractStatus[]> = {
   DRAFT: ['FAMILY_SIGNED', 'CANCELLED'],
   FAMILY_SIGNED: ['PLATFORM_SIGNED', 'CANCELLED'],

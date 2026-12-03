@@ -2,33 +2,12 @@
 
 import type { PatientAllergyDto } from '@/lib/api';
 import Link from 'next/link';
-import { Button } from '@/components/ui/button';
-import * as MP from '../utils/member-profile.util';
 
 const TASK_COLORS: Record<string, { bg: string; text: string; border: string; iconBg: string; ringHover: string }> = {
   emerald: { bg: 'bg-emerald-50/80', text: 'text-emerald-800', border: 'border-emerald-200', iconBg: 'bg-emerald-100', ringHover: 'hover:ring-emerald-300' },
   rose:    { bg: 'bg-rose-50/80',   text: 'text-rose-800',   border: 'border-rose-200',   iconBg: 'bg-rose-100',   ringHover: 'hover:ring-rose-300' },
   amber:   { bg: 'bg-amber-50/80',  text: 'text-amber-800',  border: 'border-amber-200',  iconBg: 'bg-amber-100',  ringHover: 'hover:ring-amber-300' },
 };
-
-/* ═══════════════════════════════════════════════════
-   Alert bar — abnormal vitals warning
-   ═══════════════════════════════════════════════════ */
-
-export function MemberAlertBar({ memberName }: { memberName: string }) {
-  return (
-    <div role="alert" aria-live="polite" className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
-      <span className="material-symbols-outlined text-[22px] text-amber-600 shrink-0" aria-hidden="true">warning_amber</span>
-      <p className="text-sm font-medium text-amber-900 flex-1">
-        Có chỉ số sức khỏe cần lưu ý — vui lòng theo dõi sát và thông báo cho{' '}
-        <span className="font-semibold">{memberName}</span> hoặc bác sĩ nếu triệu chứng kéo dài.
-      </p>
-      <Button asChild variant="ghost" size="sm" className="shrink-0 h-8 px-3 text-xs text-amber-800 hover:bg-amber-100 border border-amber-300">
-        <Link href="#vitals-section">Xem chi tiết</Link>
-      </Button>
-    </div>
-  );
-}
 
 /* ═══════════════════════════════════════════════════
    Quick action task cards

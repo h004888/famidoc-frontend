@@ -3,14 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion';
 import {
   contractsApi,
   matchingApi,
@@ -33,13 +26,6 @@ export interface DoctorContractInitiationPanelProps {
   requestedMembers: number;
   /** Đường dẫn trang theo dõi ký hợp đồng sau khi khởi tạo (mặc định `/booking/tracking`). */
   trackingPath?: string;
-}
-
-interface SourceMeta {
-  kind: 'TRACK_A' | 'TRACK_B' | 'ADMIN_QUEUE' | 'EXISTING_CONTRACT';
-  badgeText: string;
-  rationale?: string | null;
-  compositeScore?: number | null;
 }
 
 interface ExistingContractContext {
@@ -124,10 +110,6 @@ export function DoctorContractInitiationPanel({
   const [selectedWard, setSelectedWard] = useState<string>('');
   const [addressDetail, setAddressDetail] = useState<string>('');
   const [addressError, setAddressError] = useState<string | null>(null);
-  const [sourceMeta, setSourceMeta] = useState<SourceMeta>({
-    kind: 'TRACK_A',
-    badgeText: 'Track A · Bác sĩ gia đình đã chọn',
-  });
   const [memberCount, setMemberCount] = useState<number>(1);
   const [additionalTerms, setAdditionalTerms] = useState<string>('');
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
@@ -154,10 +136,6 @@ export function DoctorContractInitiationPanel({
         let resolvedPackageId = packageIdProp;
         let targetDoctorId = doctorIdProp;
         let desiredMembersInput = requestedMembers;
-        let nextSourceMeta: SourceMeta = {
-          kind: 'TRACK_A',
-          badgeText: 'Track A · Bác sĩ gia đình đã chọn',
-        };
         let fallbackFacilityFromSource: PublicDoctorDetailDto['facility'] = null;
         let fallbackPkgFromSource: PublicDoctorCarePackageDto | null = null;
 
@@ -170,10 +148,6 @@ export function DoctorContractInitiationPanel({
           resolvedPackageId = resolvedPackageId ?? contract.servicePackage?.id;
           targetDoctorId = targetDoctorId ?? contract.doctor?.id;
           desiredMembersInput = contract.memberCount ?? desiredMembersInput;
-          nextSourceMeta = {
-            kind: 'EXISTING_CONTRACT',
-            badgeText: `Hợp đồng #${contract.contractNumber}`,
-          };
         } else if (matchSessionId) {
           // 2. Ngữ cảnh Track B (TypeSafe Jev Matching)
           const session = await matchingApi.getMatchingSession(matchSessionId);
@@ -205,12 +179,6 @@ export function DoctorContractInitiationPanel({
             maxMembers: session.package.maxMembers,
             additionalMemberMonthlyPrice:
               session.package.additionalMemberMonthlyPrice,
-          };
-          nextSourceMeta = {
-            kind: 'TRACK_B',
-            badgeText: 'Track B · Hệ thống gợi ý bác sĩ phù hợp',
-            rationale: session.rationale,
-            compositeScore: session.compositeScore,
           };
         } else if (queueId) {
           // 3. Ngữ cảnh Hàng chờ điều phối Admin đã gán bác sĩ
@@ -246,13 +214,6 @@ export function DoctorContractInitiationPanel({
                 queue.package.additionalMemberMonthlyPrice,
             };
           }
-          nextSourceMeta = {
-            kind: 'ADMIN_QUEUE',
-            badgeText: 'Điều phối từ Hàng chờ Quản trị viên',
-            rationale: queue.adminNote
-              ? `Ghi chú điều phối: ${queue.adminNote}`
-              : null,
-          };
         }
 
         if (!resolvedPackageId || !targetDoctorId) {
@@ -341,7 +302,6 @@ export function DoctorContractInitiationPanel({
         setSelectedCity(parsedAddr.city);
         setSelectedWard(parsedAddr.ward);
         setAddressDetail(parsedAddr.detail);
-        setSourceMeta(nextSourceMeta);
         setMemberCount(clampedMembers);
         setAdditionalTerms(contractContext?.additionalTerms ?? '');
         setLoadError(null);

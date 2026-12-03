@@ -22,17 +22,6 @@ export interface FamilyMemberRecord {
   chronicConditions?: string;
 }
 
-export interface DoctorCapacityOption {
-  id: string;
-  name: string;
-  title: string;
-  specialty: string;
-  cchn: string;
-  activePanelCount: number;
-  maxPanelCapacity: number; // Max 30 per BR-04
-  isAvailable: boolean;
-}
-
 export interface ContractWorkflowData {
   contractCode: string;
   packageName: string;
@@ -86,39 +75,6 @@ const STORAGE_KEY = 'famidoc_4party_contract_v1';
 
 let cachedSnapshot: ContractWorkflowData | null = null;
 let lastRawString: string | null = null;
-
-export const INITIAL_DOCTOR_CANDIDATES: DoctorCapacityOption[] = [
-  {
-    id: 'DOC-7901',
-    name: 'BS.CKII Trần Thanh Mai',
-    title: 'Bác sĩ Gia đình & Nội Tim Mạch',
-    specialty: 'Y học Gia đình - CCHN: 004128/HCM',
-    cchn: '004128/HCM',
-    activePanelCount: 18,
-    maxPanelCapacity: 30, // BR-04 ceiling
-    isAvailable: true,
-  },
-  {
-    id: 'DOC-7902',
-    name: 'ThS.BS Nguyễn Hoài Nam',
-    title: 'Bác sĩ Gia đình & Lão khoa',
-    specialty: 'Y học Gia đình - CCHN: 005319/HCM',
-    cchn: '005319/HCM',
-    activePanelCount: 24,
-    maxPanelCapacity: 30,
-    isAvailable: true,
-  },
-  {
-    id: 'DOC-7903',
-    name: 'BS.CKI Lê Thị Kim Oanh',
-    title: 'Bác sĩ Nhi & Y học Gia đình',
-    specialty: 'Nhi khoa - CCHN: 003921/HCM',
-    cchn: '003921/HCM',
-    activePanelCount: 30,
-    maxPanelCapacity: 30,
-    isAvailable: false, // BR-04: BLOCKED capacity limit
-  },
-];
 
 export const DEFAULT_WORKFLOW_STATE: ContractWorkflowData = {
   contractCode: 'CTR-4P-2026-88219',

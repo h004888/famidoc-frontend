@@ -7,11 +7,10 @@ import { contractsApi, type StaffingContractItem } from '@/lib/api/contracts.api
 import { extractErrorMessage } from '@/lib/api';
 import { formatEncounterTime } from '@/lib/encounter-dual-lane';
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from 'recharts';
-import { KpiStatCard, DashboardChartCard } from '@/components/dashboard';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { DashboardChartCard } from '@/components/dashboard';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { Progress } from '@/components/ui/progress';
 
@@ -89,20 +88,6 @@ const ENCOUNTER_STATUS_LABELS: Record<string, { label: string; className: string
     className: 'border-rose-200 bg-rose-50 text-rose-700',
   },
 };
-
-function formatDateVi(rawDate: string): string {
-  if (!rawDate) return '—';
-  const parts = rawDate.slice(0, 10).split('-');
-  if (parts.length !== 3) return rawDate;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'BN';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
 
 export function FacilityDashboardView() {
   const [facilityName, setFacilityName] = useState<string>('Cơ sở Y tế Đối tác');

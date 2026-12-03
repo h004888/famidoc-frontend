@@ -39,7 +39,7 @@ export function Pagination({ currentPage, totalPages, onPageChange }: Pagination
           'transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2',
           currentPage === 1
             ? 'text-muted-foreground cursor-not-allowed opacity-50'
-            : 'text-on-surface hover:bg-primary-container/10 hover:text-primary'
+            : 'text-foreground hover:bg-primary/10 hover:text-primary'
         )}
       >
         Trước
@@ -58,7 +58,7 @@ export function Pagination({ currentPage, totalPages, onPageChange }: Pagination
               'transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2',
               page === currentPage
                 ? 'bg-primary text-white font-bold'
-                : 'text-on-surface hover:bg-primary-container/10 hover:text-primary'
+                : 'text-foreground hover:bg-primary/10 hover:text-primary'
             )}
           >
             {page}
@@ -76,7 +76,7 @@ export function Pagination({ currentPage, totalPages, onPageChange }: Pagination
           'transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2',
           currentPage === totalPages
             ? 'text-muted-foreground cursor-not-allowed opacity-50'
-            : 'text-on-surface hover:bg-primary-container/10 hover:text-primary'
+            : 'text-foreground hover:bg-primary/10 hover:text-primary'
         )}
       >
         Sau

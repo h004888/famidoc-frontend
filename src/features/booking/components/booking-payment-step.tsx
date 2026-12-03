@@ -15,12 +15,9 @@ import {
   type MedicalContractDetailDto,
   type VietQRPaymentRequestDto,
 } from '@/lib/api/contracts.api';
-import { TelehealthQuotaCallout } from '@/features/appointments/components/telehealth-quota-callout';
 import {
   getSupportCaseStatusLabel,
   isOpenSupportCaseStatus,
-  supportCasesApi,
-  type SupportCaseSummary,
 } from '@/lib/api/support-cases.api';
 import {
   encountersApi,
@@ -33,259 +30,28 @@ import {
   readBlockingReasonsFromError,
 } from '@/lib/payment-blocking-reasons';
 import { useBookingNavigationOptional } from './booking-navigation-context';
+import {
+  BookingPaymentActivated,
+  PaymentCountdown,
+} from './booking-payment-activated';
+import {
+  formatVnd,
+  GENERIC_BLOCKING_MESSAGE,
+  isClosedPayment,
+  isPaidContractActive,
+  loadPaymentStateSingleFlight,
+  resetInFlightPaymentLoadsForTest,
+  REVIEW_REASON_LABELS,
+  type OpenPaymentIssue,
+  type PaymentLoadOutcome,
+} from './booking-payment.utils';
+
+export { resetInFlightPaymentLoadsForTest };
 
 export interface BookingPaymentStepProps {
   contractId?: string;
   addendumId?: string;
   pollingIntervalMs?: number;
-}
-
-function formatVnd(amount: number): string {
-  return `${amount.toLocaleString('vi-VN')} đ`;
-}
-
-function formatRemaining(expiresAt: string | undefined): number {
-  if (!expiresAt) return 0;
-  return Math.max(0, Date.parse(expiresAt) - Date.now());
-}
-
-function formatClock(ms: number): string {
-  const totalSeconds = Math.floor(ms / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-}
-
-/**
- * Đồng hồ đếm ngược tính lại từ mốc tuyệt đối mỗi giây để không trôi khi tab bị treo.
- * Dừng khi hết hạn hoặc tab ẩn.
- */
-function PaymentCountdown({
-  expiresAt,
-  onExpire,
-}: {
-  expiresAt: string | undefined;
-  onExpire: () => void;
-}) {
-  const [remainingMs, setRemainingMs] = useState(() => formatRemaining(expiresAt));
-  const expiredRef = useRef(false);
-
-  useEffect(() => {
-    expiredRef.current = false;
-    if (!expiresAt) return;
-
-    const tick = () => {
-      if (document.visibilityState === 'hidden') return;
-      const next = formatRemaining(expiresAt);
-      setRemainingMs(next);
-      if (next <= 0 && !expiredRef.current) {
-        expiredRef.current = true;
-        onExpire();
-      }
-    };
-
-    // Đồng bộ ngay một lần sau khi mount thay vì setState trực tiếp trong effect.
-    tick();
-
-    const timer = setInterval(tick, 1000);
-    document.addEventListener('visibilitychange', tick);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', tick);
-    };
-  }, [expiresAt, onExpire]);
-
-  const isUrgent = remainingMs > 0 && remainingMs <= 60_000;
-
-  return (
-    <span
-      data-testid="payment-countdown"
-      aria-live="polite"
-      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm font-semibold tabular-nums ${
-        isUrgent
-          ? 'border-amber-300 bg-amber-50 text-amber-900'
-          : 'border-slate-200 bg-slate-50 text-slate-700'
-      }`}
-    >
-      <span className="material-symbols-outlined text-[16px]">timer</span>
-      <span>Còn {formatClock(remainingMs)}</span>
-    </span>
-  );
-}
-
-type OpenPaymentIssue = Pick<SupportCaseSummary, 'id' | 'caseCode' | 'status'>;
-
-type PaymentLoadOutcome =
-  | { kind: 'active'; payment: VietQRPaymentRequestDto | null }
-  | { kind: 'payment'; payment: VietQRPaymentRequestDto; openIssue?: OpenPaymentIssue }
-  | { kind: 'needs_signing'; message: string; blockingReasons: string[] }
-  | { kind: 'error'; message: string; blockingReasons: string[] };
-
-const REVIEW_REASON_LABELS: Record<string, string> = {
-  LATE_PAYMENT: 'Giao dịch chuyển khoản đến sau khi mã VietQR hết hạn 15 phút.',
-  WRONG_ACCOUNT: 'Giao dịch chuyển sai số tài khoản hoặc ngân hàng thụ hưởng.',
-  AMOUNT_MISMATCH: 'Số tiền chuyển khoản không khớp với số tiền trên hóa đơn.',
-  SUPERSEDED_REQUEST: 'Giao dịch sử dụng mã thanh toán cũ đã được thay thế.',
-  CANCELLED_REQUEST: 'Giao dịch chuyển vào mã thanh toán đã hủy.',
-  ALREADY_PAID: 'Mã thanh toán này đã được ghi nhận giao dịch trước đó.',
-  CONTRACT_UNAVAILABLE: 'Hợp đồng hiện không ở trạng thái sẵn sàng kích hoạt.',
-  BEFORE_REQUEST: 'Thời gian giao dịch xảy ra trước khi mã thanh toán được tạo.',
-  FUTURE_TRANSACTION: 'Thời gian giao dịch không hợp lệ.',
-  DUPLICATE_BANK_REFERENCE: 'Mã tham chiếu ngân hàng bị trùng lặp.',
-  MISSING_CODE: 'Nội dung chuyển khoản thiếu mã thanh toán.',
-  AMBIGUOUS_CODE: 'Nội dung chuyển khoản chứa nhiều mã thanh toán không rõ ràng.',
-  UNKNOWN_CODE: 'Mã thanh toán trong nội dung chuyển khoản không khớp.',
-};
-
-const GENERIC_BLOCKING_MESSAGE =
-  'Hợp đồng chưa đủ điều kiện để thanh toán VietQR. Vui lòng xem chi tiết bên dưới.';
-
-function isClosedPayment(payment: VietQRPaymentRequestDto) {
-  return payment.status === 'EXPIRED' || payment.status === 'CANCELLED';
-}
-
-async function isPaidContractActive(
-  payment: VietQRPaymentRequestDto,
-  contractId: string,
-  addendumId?: string,
-): Promise<boolean> {
-  if (addendumId || payment.addendumId || payment.status !== 'PAID' || payment.contractId !== contractId) {
-    return false;
-  }
-  if (payment.activation) return payment.activation.activated;
-
-  const gate = await contractsApi.getFamilyGateStatus().catch(() => null);
-  if (gate?.activeContract?.id === contractId) return true;
-
-  const detail = await contractsApi.getMedicalContractDetail(contractId).catch(() => null);
-  return detail?.contractStatus === 'ACTIVE';
-}
-
-async function resolveIssuedPayment(
-  request: VietQRPaymentRequestDto,
-  contractId: string,
-  addendumId?: string,
-): Promise<PaymentLoadOutcome> {
-  const latest =
-    request.status === 'PAID' && !addendumId && !request.activation
-      ? await contractsApi.getPaymentStatus(request.id).catch(() => null)
-      : null;
-  const payment = latest?.status === 'PAID' && latest.id === request.id ? latest : request;
-  return {
-    kind: (await isPaidContractActive(payment, contractId, addendumId)) ? 'active' : 'payment',
-    payment,
-  };
-}
-
-async function resolvePaymentOrContractState(
-  contractId: string,
-  addendumId?: string,
-): Promise<PaymentLoadOutcome> {
-  const storageKey = `famidoc:payment-request:${contractId}:${addendumId ?? ''}`;
-  try {
-    // Kiểm tra hồ sơ đang đối soát trước khi phát mã mới, kể cả sau khi tải lại trang.
-    const openCases = await supportCasesApi.list({
-      type: 'PAYMENT_ISSUE',
-      contractId,
-      onlyOpen: true,
-      limit: 50,
-    }).catch(() => null);
-    const openIssue = openCases?.items.find((item) =>
-      item.invoiceId &&
-      isOpenSupportCaseStatus(item.status) &&
-      (item.invoice?.addendumId ?? undefined) === addendumId,
-    );
-    if (openIssue?.invoiceId) {
-      const request = await contractsApi.getPaymentStatus(openIssue.invoiceId);
-      const outcome = await resolveIssuedPayment(request, contractId, addendumId);
-      return outcome.kind === 'payment' ? { ...outcome, openIssue } : outcome;
-    }
-
-    const request = addendumId
-      ? await contractsApi.createVietQRPayment(contractId, addendumId)
-      : await contractsApi.createVietQRPayment(contractId);
-    try {
-      sessionStorage.setItem(storageKey, request.id);
-    } catch {
-      // Bộ nhớ trình duyệt có thể bị vô hiệu hóa.
-    }
-    return await resolveIssuedPayment(request, contractId, addendumId);
-  } catch (error) {
-    // Giữ lại từng lý do backend trả về để gia đình biết còn thiếu bước nào.
-    const blockingReasons = readBlockingReasonsFromError(error);
-    try {
-      const previousRequestId = sessionStorage.getItem(storageKey);
-      if (previousRequestId) {
-        const request = await contractsApi.getPaymentStatus(previousRequestId);
-        if (
-          request.status === 'PAID' &&
-          request.contractId === contractId &&
-          (request.addendumId ?? undefined) === addendumId
-        ) {
-          const active = await isPaidContractActive(request, contractId, addendumId);
-          return { kind: active ? 'active' : 'payment', payment: request };
-        }
-      }
-    } catch {
-      // Giữ lỗi khởi tạo nếu chưa lấy được trạng thái yêu cầu đã tạo.
-    }
-    try {
-      const detail = await contractsApi.getMedicalContractDetail(contractId);
-      if (!addendumId && detail?.contractStatus === 'PAID_PENDING_APPROVAL') {
-        if (typeof window !== 'undefined') {
-          window.location.assign(`/booking/status?contractId=${encodeURIComponent(contractId)}`);
-        }
-        return { kind: 'active', payment: null };
-      }
-      if (!addendumId && detail?.contractStatus === 'ACTIVE') {
-        return { kind: 'active', payment: null };
-      }
-      if (detail?.contractStatus === 'PENDING_APPROVAL') {
-        return {
-          kind: 'needs_signing',
-          message:
-            'Hợp đồng chưa hoàn tất đủ 4 chữ ký số trên Documenso để mở thanh toán VietQR.',
-          blockingReasons,
-        };
-      }
-    } catch {
-      // Giữ nguyên thông báo lỗi khởi tạo VietQR nếu không đọc được chi tiết hợp đồng.
-    }
-    return {
-      kind: 'error',
-      message:
-        blockingReasons.length > 0
-          ? GENERIC_BLOCKING_MESSAGE
-          : error instanceof Error
-            ? error.message
-            : 'Không thể khởi tạo yêu cầu thanh toán VietQR.',
-      blockingReasons,
-    };
-  }
-}
-
-const inFlightPaymentLoads = new Map<string, Promise<PaymentLoadOutcome>>();
-
-function loadPaymentStateSingleFlight(
-  contractId: string,
-  addendumId?: string,
-): Promise<PaymentLoadOutcome> {
-  const key = `${contractId}:${addendumId ?? ''}`;
-  const existing = inFlightPaymentLoads.get(key);
-  if (existing) {
-    return existing;
-  }
-  const promise = resolvePaymentOrContractState(contractId, addendumId).finally(() => {
-    if (inFlightPaymentLoads.get(key) === promise) {
-      inFlightPaymentLoads.delete(key);
-    }
-  });
-  inFlightPaymentLoads.set(key, promise);
-  return promise;
-}
-
-export function resetInFlightPaymentLoadsForTest() {
-  inFlightPaymentLoads.clear();
 }
 
 /**
@@ -629,116 +395,12 @@ export function BookingPaymentStep({
 
   if (isActivated) {
     return (
-      <section
-        data-testid="booking-payment-success"
-        className="rounded-2xl border border-emerald-200 bg-white p-6 sm:p-8 text-center space-y-5"
-      >
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
-          <span className="material-symbols-outlined text-[30px]">verified</span>
-        </div>
-        <div className="space-y-2">
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900">
-            Chúc mừng! Gói chăm sóc gia đình đã được kích hoạt
-          </h1>
-          <p className="mx-auto max-w-lg text-xs sm:text-sm text-slate-600 leading-relaxed">
-            Hợp đồng 4 bên đã có hiệu lực. Bạn có thể khai báo hồ sơ thành viên và bắt đầu sử dụng
-            toàn bộ tính năng chăm sóc sức khỏe gia đình.
-          </p>
-        </div>
-        {firstEncounter && (
-          <div
-            data-testid="booking-payment-first-encounter"
-            className="mx-auto max-w-lg rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-left space-y-2.5"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
-                Lộ trình Khám tại nhà đã chốt sẵn ({scheduledEncounters.length} mốc)
-              </span>
-              <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 border border-emerald-200">
-                Đã xác nhận
-              </span>
-            </div>
-            <div className="space-y-1.5">
-              {scheduledEncounters.slice(0, 3).map((enc, idx) => {
-                const rawTime = enc.scheduledTime?.includes('T')
-                  ? enc.scheduledTime.slice(11, 16)
-                  : enc.scheduledTime?.slice(0, 5) || '08:00';
-                const hour = Number.parseInt(rawTime.split(':')[0] || '8', 10);
-                const slotLabel =
-                  hour < 12 ? 'Khung Sáng (08:00 - 11:30)' : 'Khung Chiều (13:30 - 17:30)';
-                const isManual =
-                  enc.encounterStatus === 'REQUESTED' &&
-                  (enc.cancelReason?.includes('MANUAL_SLOT_REQUIRED') ||
-                    String(enc.scheduleStage) === 'MANUAL_SLOT_REQUIRED');
-                return (
-                  <div
-                    key={enc.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/90 border border-emerald-100 px-3 py-2 text-xs"
-                  >
-                    <span className="font-semibold text-slate-900 tabular-nums">
-                      Mốc {idx + 1}: {enc.scheduledDate?.slice(0, 10).split('-').reverse().join('/')} ·{' '}
-                      {slotLabel}
-                    </span>
-                    <span
-                      className={`font-semibold ${
-                        isManual ? 'text-amber-700' : 'text-emerald-700'
-                      }`}
-                    >
-                      {isManual ? 'Chờ BS xếp tay' : 'Đã chốt'}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-        {activatedContractDetail && (
-          <div className="mx-auto max-w-lg">
-            <TelehealthQuotaCallout
-              videoPolicy={activatedContractDetail.servicePackage?.videoQuotaPolicy ?? 'FIXED'}
-              remainingTelehealth={activatedContractDetail.remainingTelehealth ?? 0}
-              totalTelehealth={activatedContractDetail.servicePackage?.telehealthQuota ?? 0}
-              doctorName={
-                activatedContractDetail.doctor?.doctorName ||
-                activatedContractDetail.doctor?.user?.fullName
-              }
-              canBook
-            />
-          </div>
-        )}
-        {encountersLoaded && scheduledEncounters.length === 0 && (
-          <div className="mx-auto max-w-lg rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-left text-xs text-amber-900 space-y-1">
-            <div className="font-bold">Lưu ý khởi tạo lịch Khám tại nhà</div>
-            <p>
-              Nếu gói có lượt Khám tại nhà nhưng chưa hiển thị lịch, vui lòng kiểm tra địa chỉ nhà
-              hoặc bổ sung hồ sơ thành viên gia đình. Quỹ Tư vấn Video sẽ được đặt theo nhu cầu.
-            </p>
-          </div>
-        )}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
-          <Link
-            href="/family/appointments"
-            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs sm:text-sm font-bold text-white transition-colors hover:bg-emerald-800"
-          >
-            <span className="material-symbols-outlined text-[18px]">calendar_month</span>
-            <span>Xem lịch khám</span>
-          </Link>
-          <Link
-            href="/family/members"
-            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-emerald-900 transition-colors hover:bg-emerald-50"
-          >
-            <span className="material-symbols-outlined text-[18px]">group_add</span>
-            <span>Thêm hồ sơ thành viên</span>
-          </Link>
-          <Link
-            href="/family"
-            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-          >
-            <span className="material-symbols-outlined text-[18px]">dashboard</span>
-            <span>Vào Bảng điều khiển Gia đình</span>
-          </Link>
-        </div>
-      </section>
+      <BookingPaymentActivated
+        firstEncounter={firstEncounter}
+        scheduledEncounters={scheduledEncounters}
+        encountersLoaded={encountersLoaded}
+        activatedContractDetail={activatedContractDetail}
+      />
     );
   }
 
