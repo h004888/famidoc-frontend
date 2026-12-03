@@ -48,10 +48,6 @@ export function isRestrictedDoctorPathForProfile(
   return normalized === '/doctor' || normalized.startsWith('/doctor/');
 }
 
-export function isRestrictedDoctorPath(pathname: string | null | undefined): boolean {
-  return isRestrictedDoctorPathForProfile(pathname, null);
-}
-
 export function isDoctorProfileActive(profile: DoctorProfileDto | null): boolean {
   if (!profile) return false;
   return profile.onboardingStatus === 'ACTIVE';

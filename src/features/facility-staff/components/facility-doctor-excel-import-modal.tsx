@@ -262,7 +262,7 @@ export function FacilityDoctorExcelImportModal({
                   type="button"
                   onClick={() => void handleDownloadTemplate()}
                   disabled={isDownloadingTemplate}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-blue-200 text-blue-700 hover:bg-blue-50 text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-primary/25 text-primary hover:bg-accent text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-60"
                 >
                   <span className="material-symbols-outlined text-[16px]">
                     download
@@ -287,7 +287,7 @@ export function FacilityDoctorExcelImportModal({
                   type="file"
                   accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   onChange={handleFileChange}
-                  className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer"
+                  className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-primary file:text-white hover:file:bg-primary/90 cursor-pointer"
                 />
                 {selectedFile && (
                   <p className="text-xs text-slate-600">
@@ -308,7 +308,7 @@ export function FacilityDoctorExcelImportModal({
                 <button
                   type="submit"
                   disabled={!selectedFile || isPreviewing}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <span className="material-symbols-outlined text-[16px]">
                     fact_check
@@ -584,7 +584,7 @@ export function FacilityDoctorExcelImportModal({
                   type="button"
                   disabled={selectedValidDoctors.length === 0 || isConfirming}
                   onClick={() => void handleConfirmImport()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <span className="material-symbols-outlined text-[16px]">
                     group_add
@@ -684,7 +684,7 @@ export function FacilityDoctorExcelImportModal({
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-semibold cursor-pointer"
                 >
                   Hoàn tất
                 </button>

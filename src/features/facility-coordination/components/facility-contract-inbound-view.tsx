@@ -6,7 +6,6 @@ import { type FourPartyContract } from '@/features/four-party-contract';
 import { contractsApi } from '@/lib/api';
 import { facilitiesApi } from '@/lib/api/facilities.api';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';

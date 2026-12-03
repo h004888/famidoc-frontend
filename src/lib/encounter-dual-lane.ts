@@ -1,7 +1,5 @@
 import type { EncounterItem } from '@/lib/api/encounters.api';
 
-export const DEFAULT_VISIT_DURATION_MINUTES = 90;
-
 export type ReconciledEncounterStatus =
   | 'UPCOMING'
   | 'ACTIVE'

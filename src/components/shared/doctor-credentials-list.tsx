@@ -51,7 +51,7 @@ export function DoctorCredentialsList({ doctorId, credentials = [] }: DoctorCred
       } else {
         toast.error('Không tìm thấy tệp chứng chỉ hợp lệ để mở.');
       }
-    } catch (err: any) {
+    } catch (err) {
       toast.error(extractErrorMessage(err, 'Không thể tải tệp chứng chỉ từ máy chủ.'));
     } finally {
       setOpeningId(null);

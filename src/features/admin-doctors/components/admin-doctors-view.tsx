@@ -3,7 +3,12 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { doctorsApi, type DoctorCredentialDto } from '@/lib/api/doctors.api';
+import { doctorsApi, type DoctorCredentialDto, type DoctorProfileDto } from '@/lib/api/doctors.api';
+
+type RawAdminDoctor = DoctorProfileDto & {
+  fullName?: string;
+  status?: string;
+};
 import { extractErrorMessage } from '@/lib/api';
 import { Pagination } from '@/components/ui/pagination';
 import { DashboardPageShell } from '@/components/shared';
@@ -44,9 +49,9 @@ export function AdminDoctorsView() {
     setIsLoading(true);
     setLoadError(undefined);
     try {
-      const data: any[] = await doctorsApi.getAdminDoctors();
+      const data = (await doctorsApi.getAdminDoctors()) as RawAdminDoctor[];
       if (Array.isArray(data)) {
-        const mapped: DoctorRow[] = data.map((d: any) => {
+        const mapped: DoctorRow[] = data.map((d: RawAdminDoctor) => {
           const creds: DoctorCredentialDto[] = Array.isArray(d.credentials) ? d.credentials : [];
           const cred = creds.find((c) => c.credentialType === 'PRACTICE_LICENSE_CCHN');
           return {
@@ -214,7 +219,7 @@ export function AdminDoctorsView() {
         </div>
 
         <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
             <span className="material-symbols-outlined text-2xl">stethoscope</span>
           </div>
           <div>
@@ -264,7 +269,7 @@ export function AdminDoctorsView() {
             }}
             className={`px-3 py-1.5 rounded-xl transition-colors ${
               statusFilter === 'PENDING_FACILITY_REVIEW'
-                ? 'bg-blue-600 text-white'
+                ? 'bg-primary text-white'
                 : 'bg-blue-50 text-blue-800 hover:bg-blue-100'
             }`}
           >

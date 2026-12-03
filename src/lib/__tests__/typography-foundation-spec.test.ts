@@ -93,7 +93,7 @@ describe('FamiDoc Typography Foundation Specification', () => {
     expect(designMd).not.toContain('fontFamily: Inter');
     expect(designMd).not.toContain('fontFamily: Poppins');
     expect(designMd).toContain('fontFamily: Be Vietnam Pro');
-    expect(designMd).toContain('Fonts: Be Vietnam Pro');
+    expect(designMd).toContain('**Primary Font Family:** `Be Vietnam Pro`');
   });
 
   it('enforces universal FamiDoc typography across all .tsx files in src/app, src/components, and src/features', () => {

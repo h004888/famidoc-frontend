@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   AlertTriangle,
@@ -22,7 +22,6 @@ import {
   medicalBooksApi,
   type BookVisitDetail,
   type HomeMedication,
-  type VisitDiagnosis,
   type VisitVitals,
 } from '@/lib/api/medical-books.api';
 import { patientAgeMonths } from '@/lib/prescription-rules';
@@ -40,7 +39,6 @@ import { buildClinicalContext } from '../lib/prescription-context';
 import { findAllergyConflicts } from '../lib/drug-allergy-check';
 import {
   getRequiredVitalKeys,
-  validateExamField,
   validateExamForm,
   VITAL_REQUIRED_MESSAGES,
   type RequiredVitalKey,
@@ -53,90 +51,19 @@ import { MissingProfileFields } from './missing-profile-fields';
 import {
   PrescriptionLineEditor,
   type DraftDrugLine,
-  type MedicationType,
 } from './prescription-line-editor';
 import type { MemberCompletionSummary } from './visit-completion-summary';
-
-type OngoingDecision = 'KEEP' | 'DOSE_CHANGED' | 'STOP';
-
-const emptyDrugLine = (): DraftDrugLine => ({
-  medicationName: '',
-  medicationType: 'SINGLE_INGREDIENT',
-  activeIngredient: '',
-  strength: '',
-  administrationRoute: '',
-  dosage: '',
-  frequency: '',
-  durationDays: '7',
-  quantity: '',
-  unit: '',
-  changeType: 'NEW',
-});
-
-type OngoingDetail = NonNullable<
-  BookVisitDetail['activePrescription']
->['details'][number];
-
-const drugLineFromOngoing = (
-  detail: OngoingDetail,
-  changeType: 'KEEP' | 'DOSE_CHANGED',
-): DraftDrugLine => ({
-  medicationName: detail.medicationName,
-  medicationType: detail.medicationType ?? 'SINGLE_INGREDIENT',
-  activeIngredient: detail.activeIngredient ?? '',
-  strength: detail.strength ?? '',
-  administrationRoute: detail.administrationRoute ?? '',
-  dosage: detail.dosage,
-  frequency: detail.frequency,
-  durationDays: String(detail.durationDays),
-  quantity: String(detail.quantity),
-  unit: detail.unit,
-  changeType,
-  sourceDetailId: detail.id,
-});
-
-function toSelectedDiagnosis(
-  d?: VisitDiagnosis | null,
-): SelectedDiagnosis | null {
-  if (!d?.icd10Code) return null;
-  return {
-    code: d.icd10Code,
-    nameVi: d.nameSnapshot ?? d.icd10Code,
-    longTermEligible: Boolean(d.longTermEligible),
-  };
-}
-
-function toOptionalNumber(raw: string): number | undefined {
-  const n = Number(raw.trim());
-  return raw.trim() && Number.isFinite(n) ? n : undefined;
-}
-
-function formatAllergies(allergies: EncounterPatient['allergies']): string[] {
-  if (!Array.isArray(allergies)) return [];
-  return allergies
-    .map((item) =>
-      typeof item === 'string'
-        ? item
-        : item?.allergen ?? (item as { allergenName?: string })?.allergenName,
-    )
-    .filter((item): item is string => Boolean(item && item.trim()));
-}
-
-function formatVnDate(iso?: string): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }).format(d);
-}
-
-function initialVitalValue(
-  vitals: BookVisitDetail['vitals'],
-  key: keyof VisitVitals,
-): string {
-  if (!vitals || vitals.source !== 'DRAFT') return '';
-  const v = vitals[key];
-  return v !== undefined && v !== null ? String(v) : '';
-}
+import {
+  drugLineFromOngoing,
+  emptyDrugLine,
+  formatAllergies,
+  formatVnDate,
+  initialVitalValue,
+  toOptionalNumber,
+  toSelectedDiagnosis,
+  type OngoingDecision,
+  type OngoingDetail,
+} from './member-exam-wizard.utils';
 
 export interface MemberExamWizardProps {
   encounterId: string;
@@ -286,7 +213,6 @@ export function MemberExamWizard({
     detail: OngoingDetail,
     decision: OngoingDecision,
   ) => {
-    setStepError(null);
     setAllergyConfirmed(false);
     setOngoingDecisions((prev) => ({ ...prev, [detail.id]: decision }));
     setDrugs((prev) => {
@@ -307,7 +233,6 @@ export function MemberExamWizard({
     });
   };
 
-  const [stepError, setStepError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [vitalTouched, setVitalTouched] = useState<Record<string, boolean>>({});
@@ -724,7 +649,6 @@ export function MemberExamWizard({
     }
 
     setSubmitting(true);
-    setStepError(null);
     try {
       const vitals = cleanVitalsPayload();
       const discontinuedMedications = (ongoingPrescription?.details ?? [])
@@ -903,7 +827,6 @@ export function MemberExamWizard({
       nameVi: item.nameVi,
       longTermEligible: item.longTermEligible,
     });
-    setStepError(null);
   };
 
   return (
@@ -1173,7 +1096,6 @@ export function MemberExamWizard({
                 checked={includePrescription}
                 onChange={(e) => {
                   setIncludePrescription(e.target.checked);
-                  setStepError(null);
                 }}
               />
               <span>Kê đơn thuốc</span>
@@ -1189,7 +1111,6 @@ export function MemberExamWizard({
                     onSaved={(dob, gender) => {
                       setPatientDob(dob);
                       if (gender) setPatientGender(gender);
-                      setStepError(null);
                     }}
                   />
                 )}
@@ -1244,7 +1165,6 @@ export function MemberExamWizard({
                               value={stopReasons[detail.id] ?? ''}
                               onChange={(e) => {
                                 const value = e.target.value;
-                                setStepError(null);
                                 setStopReasons((prev) => ({
                                   ...prev,
                                   [detail.id]: value,

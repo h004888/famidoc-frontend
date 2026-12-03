@@ -49,10 +49,6 @@ export function clampSelectorMemberCount(
   return Math.min(Math.max(safeMin, count), safeMax);
 }
 
-export function clampMemberCount(count: number, maxMembers: number): number {
-  return clampSelectorMemberCount(count, 1, maxMembers);
-}
-
 export function calculatePackagePrice(
   pkg: Pick<
     PublicDoctorCarePackageDto,

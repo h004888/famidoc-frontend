@@ -17,55 +17,6 @@ export interface OfficialContractViewerProps {
   onBack?: () => void;
 }
 
-const DEFAULT_OFFICIAL_CONTRACT: FourPartyContract = {
-  id: 'contract-001',
-  contractNumber: 'FMD-2026-REGR821',
-  status: 'ACTIVE',
-  packageId: 'pkg-family-gold',
-  packageName: 'Gói Chăm Sóc Sức Khỏe Toàn Diện Gia Đình (12 Tháng)',
-  packagePrice: 9600000,
-  durationMonths: 12,
-  familyId: 'fam-101',
-  familyRepresentativeName: 'Nguyễn Văn An',
-  familyRepresentativePhone: '0901234567',
-  familyRepresentativeEmail: 'nguyenvanan@example.com',
-  familyAddress: '123 Nguyễn Thị Minh Khai, Phường 6, Quận 3, TP.HCM',
-  facilityId: 'fac-01',
-  facilityName: 'Bệnh viện Đại học Y Dược TP.HCM',
-  facilityAddress: '215 Hồng Bàng, Phường 11, Quận 5, TP.HCM',
-  doctorId: 'doc-01',
-  doctorName: 'BS. CKII Lê Hoàng Nam',
-  doctorTitle: 'Bác sĩ Gia đình Trưởng khoa',
-  createdAt: '2026-11-01T09:00:00Z',
-  activatedAt: '2026-11-01T10:15:00Z',
-  signatures: {
-    family: {
-      signedBy: 'Nguyễn Văn An',
-      signerRole: 'FAMILY',
-      signedAt: '2026-11-01T09:15:00Z',
-      sha256Hash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-    },
-    platform: {
-      signedBy: 'FamiDoc Platform TSA CA',
-      signerRole: 'PLATFORM',
-      signedAt: '2026-11-01T09:30:00Z',
-      sha256Hash: 'a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0',
-    },
-    facility: {
-      signedBy: 'Bệnh viện Đại học Y Dược TP.HCM - Đại diện TS.BS Trần Minh',
-      signerRole: 'FACILITY',
-      signedAt: '2026-11-01T09:45:00Z',
-      sha256Hash: 'b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef01a',
-    },
-    doctor: {
-      signedBy: 'BS. CKII Lê Hoàng Nam',
-      signerRole: 'DOCTOR',
-      signedAt: '2026-11-01T10:00:00Z',
-      sha256Hash: 'c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef01ab2',
-    },
-  },
-};
-
 export function OfficialContractViewer({
   contract: propContract,
   onPrint,

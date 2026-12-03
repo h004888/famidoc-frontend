@@ -6,8 +6,25 @@ import { toast } from 'sonner';
 import {
   doctorsApi,
   type CreateFacilityDoctorPayload,
+  type DoctorCredentialDto,
+  type DoctorProfileDto,
   type DoctorQuotaProposalDto,
 } from '@/lib/api/doctors.api';
+
+type RawFacilityDoctor = DoctorProfileDto & {
+  fullName?: string;
+  cchnNumber?: string;
+  cchnIssueDate?: string;
+  onboardingStatus?: DoctorStaff['onboardingStatus'];
+};
+
+interface CreatedDoctorRecord {
+  id?: string;
+  mailSent?: boolean;
+  mailWarning?: string;
+  email?: string;
+  phone?: string;
+}
 import { extractErrorMessage } from '@/lib/api';
 import { DOCTOR_ACADEMIC_TITLE_OPTIONS } from '@/lib/constants/doctor-academic-titles';
 import {
@@ -58,7 +75,6 @@ export function FacilityStaffView() {
     facilityProfile !== null && facilityProfile.hasActiveStaffingContract === false;
 
   const [staffList, setStaffList] = useState<DoctorStaff[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [filterDepartment, setFilterDepartment] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -97,15 +113,14 @@ export function FacilityStaffView() {
 
   // Tải danh sách bác sĩ trực tiếp từ Backend API
   const fetchDoctors = async () => {
-    setIsLoading(true);
     setFetchError(null);
     try {
-      const docs = await doctorsApi.getFacilityDoctors();
+      const docs = (await doctorsApi.getFacilityDoctors()) as RawFacilityDoctor[];
       if (Array.isArray(docs)) {
-        const mapped: DoctorStaff[] = docs.map((d: any, idx: number) => {
-          const creds = Array.isArray(d.credentials) ? d.credentials : [];
+        const mapped: DoctorStaff[] = docs.map((d: RawFacilityDoctor, idx: number) => {
+          const creds: DoctorCredentialDto[] = Array.isArray(d.credentials) ? d.credentials : [];
           const cred =
-            creds.find((c: any) => c.credentialType === 'PRACTICE_LICENSE_CCHN') ||
+            creds.find((c) => c.credentialType === 'PRACTICE_LICENSE_CCHN') ||
             (creds.length > 0 ? creds[0] : null);
           const cchnNumber =
             cred?.certificateNumber ||
@@ -141,8 +156,6 @@ export function FacilityStaffView() {
       const msg = extractErrorMessage(err, 'Không thể tải danh sách bác sĩ trực thuộc từ máy chủ.');
       setFetchError(msg);
       setStaffList([]);
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -254,7 +267,7 @@ export function FacilityStaffView() {
       );
       toast.success(`Đã duyệt Cấp 1 cho Bác sĩ. Hồ sơ đã chuyển sang Admin để đối soát CSDL Quốc gia.`);
       await fetchDoctors();
-    } catch (err: any) {
+    } catch (err) {
       console.warn('Lỗi thẩm định Cấp 1:', err);
       toast.error(extractErrorMessage(err, 'Không thể thẩm định Cấp 1 trên máy chủ.'));
     } finally {
@@ -322,8 +335,11 @@ export function FacilityStaffView() {
     };
 
     try {
-      const res: any = await doctorsApi.createFacilityDoctor(payload);
-      const createdRecord = res?.data ?? res;
+      const res = (await doctorsApi.createFacilityDoctor(payload)) as
+        | { data?: CreatedDoctorRecord }
+        | CreatedDoctorRecord;
+      const createdRecord: CreatedDoctorRecord =
+        res && typeof res === 'object' && 'data' in res && res.data ? res.data : (res as CreatedDoctorRecord);
       const createdId = createdRecord?.id || 'doc-new';
       const mailSent = createdRecord?.mailSent !== false;
       const mailWarning =
@@ -378,8 +394,9 @@ export function FacilityStaffView() {
           mailWarning || 'Tài khoản đã được tạo nhưng gửi email thông tin đăng nhập thất bại.'
         );
       }
-    } catch (err: any) {
-      console.warn('Lỗi khi gọi API khởi tạo Bác sĩ:', err?.message || err);
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      console.warn('Lỗi khi gọi API khởi tạo Bác sĩ:', errMsg);
       const errorMsg = extractErrorMessage(
         err,
         'Không thể khởi tạo Bác sĩ trên máy chủ. Vui lòng kiểm tra trạng thái kích hoạt CSYT và Hợp đồng B2B.'
@@ -402,7 +419,7 @@ export function FacilityStaffView() {
         {/* Top Header */}
         <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-4 lg:flex-row lg:items-center">
           <div className="min-w-0">
-            <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600">
+            <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
               <span className="material-symbols-outlined text-[17px]">badge</span>
               <span>Cơ sở y tế • Nhân sự trực thuộc</span>
             </div>
@@ -428,7 +445,7 @@ export function FacilityStaffView() {
               type="button"
               disabled={hasExplicitNoActiveB2b}
               onClick={() => setIsImportModalOpen(true)}
-              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 sm:text-sm cursor-pointer whitespace-nowrap disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-primary/20 bg-accent px-4 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 sm:text-sm cursor-pointer whitespace-nowrap disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
             >
               <span className="material-symbols-outlined text-[18px]">upload_file</span>
               <span>Import Excel</span>
@@ -437,7 +454,7 @@ export function FacilityStaffView() {
               type="button"
               disabled={hasExplicitNoActiveB2b}
               onClick={openCreateDoctorModal}
-              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white shadow-md shadow-blue-600/20 transition-all hover:bg-blue-700 sm:text-sm cursor-pointer whitespace-nowrap disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-white shadow-md shadow-primary/20 transition-all hover:bg-primary/90 sm:text-sm cursor-pointer whitespace-nowrap disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
             >
               <span className="material-symbols-outlined text-[18px]">person_add</span>
               <span>Thêm Bác Sĩ Mới</span>
@@ -621,7 +638,7 @@ export function FacilityStaffView() {
                               <button
                                 type="button"
                                 onClick={() => handleOpenQuotaModal(doc)}
-                                className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-[#0037c1] hover:bg-blue-100 cursor-pointer whitespace-nowrap"
+                                className="rounded-lg border border-primary/20 bg-accent px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/15 cursor-pointer whitespace-nowrap"
                               >
                                 Đề xuất hạn mức
                               </button>
@@ -630,7 +647,7 @@ export function FacilityStaffView() {
                               <button
                                 type="button"
                                 onClick={() => setConfirmApproveDoctor(doc)}
-                                className="rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 cursor-pointer whitespace-nowrap"
+                                className="rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-primary/90 cursor-pointer whitespace-nowrap"
                               >
                                 Duyệt Cấp 1
                               </button>
@@ -692,7 +709,7 @@ export function FacilityStaffView() {
                       <button
                         type="button"
                         onClick={() => setConfirmApproveDoctor(doc)}
-                        className="rounded-lg bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                        className="rounded-lg bg-primary hover:bg-primary/90 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
                       >
                         Duyệt Cấp 1
                       </button>
@@ -812,7 +829,7 @@ export function FacilityStaffView() {
                   <button
                     type="submit"
                     disabled={isSubmittingQuota}
-                    className="px-4 py-2 bg-[#0037c1] hover:bg-[#002c9a] text-white rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-60"
+                    className="px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-60"
                   >
                     {isSubmittingQuota ? 'Đang gửi...' : 'Gửi đề xuất lên Admin'}
                   </button>
@@ -968,7 +985,7 @@ export function FacilityStaffView() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/20 transition-colors cursor-pointer disabled:opacity-60"
+                    className="px-5 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-bold shadow-md shadow-primary/20 transition-colors cursor-pointer disabled:opacity-60"
                   >
                     {isSubmitting ? 'Đang tạo...' : 'Khởi tạo Bác sĩ'}
                   </button>
@@ -1045,7 +1062,7 @@ export function FacilityStaffView() {
                 <button
                   type="button"
                   onClick={() => setCreatedDoctorInfo(null)}
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/20 transition-colors cursor-pointer"
+                  className="px-5 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-bold shadow-md shadow-primary/20 transition-colors cursor-pointer"
                 >
                   Đã hiểu &amp; Đóng
                 </button>

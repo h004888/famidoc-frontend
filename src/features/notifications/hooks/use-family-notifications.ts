@@ -1,40 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { isFamilyRole } from '@/components/layout/family-subscription-gate';
 import { useAuth } from '@/features/auth/context/auth-context';
-import { unwrapApiEnvelope } from '@/lib/api/envelope';
-import { httpClient } from '@/lib/api/http-client';
+import {
+  formatNotificationTime,
+  markNotificationsRead,
+  useNotificationFeed,
+  type NotificationItem,
+} from './use-notification-feed';
 
-export interface FamilyNotification {
-  id: string;
-  title: string;
-  content: string;
-  type: string;
-  referenceId: string | null;
-  isRead: boolean;
-  createdAt: string;
-}
-
-interface NotificationPage {
-  items: FamilyNotification[];
-  total: number;
-  unreadCount: number;
-}
+export type FamilyNotification = NotificationItem;
 
 export const PRESCRIPTION_NOTIFICATION = 'PRESCRIPTION_SHARED';
 const refreshEvent = 'famidoc:notifications-refresh';
-const endpoint = '/api/v1/notifications';
-const timeFormatter = new Intl.DateTimeFormat('vi-VN', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-  timeZone: 'Asia/Ho_Chi_Minh',
-});
 
 export function getNotificationTime(item: FamilyNotification) {
-  return timeFormatter.format(new Date(item.createdAt));
+  return formatNotificationTime(item);
 }
-
 export function getNotificationAction(item: FamilyNotification) {
   const supportQuery = item.referenceId
     ? '?supportCaseId=' + encodeURIComponent(item.referenceId)
@@ -120,81 +102,17 @@ export function useFamilyNotifications(
   limit = 20,
   filter = 'all',
 ) {
-  const key = userId ? `${userId}:${page}:${limit}:${filter}` : '';
-  const [result, setResult] = useState<{
-    key: string;
-    data?: NotificationPage;
-    error?: string;
-  }>();
-  const [version, setVersion] = useState(0);
-
-  useEffect(() => {
-    if (!key) return;
-    let controller: AbortController | undefined;
-    const load = () => {
-      controller?.abort();
-      const request = new AbortController();
-      controller = request;
-      httpClient
-        .get(
-          endpoint,
-          {
-            page,
-            limit,
-            unreadOnly: filter === 'unread' ? 'true' : undefined,
-            type:
-              filter === 'prescriptions'
-                ? PRESCRIPTION_NOTIFICATION
-                : undefined,
-          },
-          { signal: request.signal, cache: 'no-store' },
-        )
-        .then(
-          (response) => {
-            if (!request.signal.aborted)
-              setResult({
-                key,
-                data: unwrapApiEnvelope<NotificationPage>(response),
-              });
-          },
-          () => {
-            if (!request.signal.aborted) {
-              setResult((current) => ({
-                key,
-                data: current?.key === key ? current.data : undefined,
-                error: 'Chưa tải được thông báo.',
-              }));
-            }
-          },
-        );
-    };
-    load();
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') load();
-    }, 30_000);
-    window.addEventListener('focus', load);
-    window.addEventListener(refreshEvent, load);
-    return () => {
-      controller?.abort();
-      window.clearInterval(timer);
-      window.removeEventListener('focus', load);
-      window.removeEventListener(refreshEvent, load);
-    };
-  }, [filter, key, limit, page, version]);
-
-  const visible = result?.key === key ? result : undefined;
-  return { ...visible, reload: () => setVersion((value) => value + 1) };
+  return useNotificationFeed<FamilyNotification>({
+    refreshEvent,
+    errorMessage: 'Chưa tải được thông báo.',
+    userId,
+    page,
+    limit,
+    filter,
+    type: filter === 'prescriptions' ? PRESCRIPTION_NOTIFICATION : undefined,
+  });
 }
 
 export async function markFamilyNotificationsRead(ids: string[]) {
-  if (!ids.length) return;
-  const outcomes = await Promise.allSettled(
-    ids.map((id) =>
-      httpClient.patch(`${endpoint}/${encodeURIComponent(id)}/read`),
-    ),
-  );
-  window.dispatchEvent(new Event(refreshEvent));
-  if (outcomes.some((outcome) => outcome.status === 'rejected')) {
-    throw new Error('Chưa đánh dấu được một số thông báo. Vui lòng thử lại.');
-  }
+  return markNotificationsRead(ids, refreshEvent);
 }

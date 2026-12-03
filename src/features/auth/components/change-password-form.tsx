@@ -95,7 +95,7 @@ export function ChangePasswordForm() {
       <div className="w-full max-w-md bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-lg space-y-6">
         {/* Header Icon & Title */}
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center mx-auto shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-accent text-primary border border-primary/20 flex items-center justify-center mx-auto shadow-xs">
             <span className="material-symbols-outlined text-2xl">lock_reset</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -132,7 +132,7 @@ export function ChangePasswordForm() {
                   value={oldPassword}
                   onChange={(e) => setOldPassword(e.target.value)}
                   placeholder="Nhập mật khẩu hiện tại"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 pr-10"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary pr-10"
                 />
                 <button
                   type="button"
@@ -157,7 +157,7 @@ export function ChangePasswordForm() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Tối thiểu 8 ký tự, có hoa, thường, số, ký tự đặc biệt"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 pr-10"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary pr-10"
                 />
                 <button
                   type="button"
@@ -202,7 +202,7 @@ export function ChangePasswordForm() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Nhập lại chính xác mật khẩu mới"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 pr-10"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary pr-10"
                 />
                 <button
                   type="button"
@@ -219,7 +219,7 @@ export function ChangePasswordForm() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:bg-slate-300 disabled:cursor-not-allowed mt-2"
+              className="w-full py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-primary/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:bg-slate-300 disabled:cursor-not-allowed mt-2"
             >
               {loading ? (
                 <>
@@ -237,7 +237,7 @@ export function ChangePasswordForm() {
         )}
 
         <div className="text-center pt-2 border-t border-slate-100">
-          <Link href={loginHref} className="text-xs text-slate-500 hover:text-blue-600 transition-colors">
+          <Link href={loginHref} className="text-xs text-slate-500 hover:text-primary transition-colors">
             Quay lại trang Đăng nhập
           </Link>
         </div>

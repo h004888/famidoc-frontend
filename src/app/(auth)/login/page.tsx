@@ -13,8 +13,8 @@ export default function LoginPage() {
     <Suspense
       fallback={
         <div className="w-full min-h-screen mx-auto my-auto p-12 text-center flex flex-col items-center justify-center gap-3">
-          <div className="w-8 h-8 border-3 border-[#0037c1]/20 border-t-[#0037c1] rounded-full animate-spin" />
-          <span className="text-xs font-medium text-on-surface-variant">
+          <div className="w-8 h-8 border-3 border-primary/20 border-t-primary rounded-full animate-spin" />
+          <span className="text-xs font-medium text-muted-foreground">
             Đang tải cổng đăng nhập y tế FamiDoc...
           </span>
         </div>

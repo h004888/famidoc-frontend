@@ -302,8 +302,4 @@ export function notifyApiError(
   toast.error(message);
   return extractInvalidParams(error);
 }
-
-/** Hiển thị toast thành công dùng chung. */
-export function notifySuccess(message: string): void {
-  toast.success(message);
-}
+

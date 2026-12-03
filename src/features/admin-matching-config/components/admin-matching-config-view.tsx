@@ -323,7 +323,7 @@ export function AdminMatchingConfigView() {
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-2 border-b border-slate-200/70">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center shadow-sm shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-indigo-700 text-white flex items-center justify-center shadow-sm shrink-0">
                 <span aria-hidden="true" className="material-symbols-outlined text-[24px]">psychology</span>
               </div>
               <div>
@@ -363,7 +363,7 @@ export function AdminMatchingConfigView() {
                 </div>
                 <p className="text-xs sm:text-sm text-slate-500 mt-0.5 max-w-3xl">
                   Quản trị model decision chuẩn{' '}
-                  <code className="text-xs font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">/v1/systemone</code>
+                  <code className="text-xs font-semibold text-primary bg-accent px-1.5 py-0.5 rounded">/v1/systemone</code>
                   , tên model Ollama/Cloud, kiểu chấm điểm và công thức phân bổ trọng số 70/30 tại runtime.
                 </p>
               </div>
@@ -385,7 +385,7 @@ export function AdminMatchingConfigView() {
         <Card className="border-blue-100 bg-gradient-to-r from-blue-50/60 via-indigo-50/30 to-white shadow-xs overflow-hidden">
           <CardContent className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center shrink-0 shadow-xs">
                 <span aria-hidden="true" className="material-symbols-outlined text-[18px]">auto_awesome</span>
               </div>
               <div className="space-y-0.5">
@@ -405,7 +405,7 @@ export function AdminMatchingConfigView() {
                 onClick={() => applyPreset('ollama-local')}
                 className="bg-white hover:bg-blue-50 hover:border-blue-200 text-xs font-medium shadow-2xs transition-all"
               >
-                <span aria-hidden="true" className="material-symbols-outlined text-[16px] mr-1 text-blue-600">computer</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-[16px] mr-1 text-primary">computer</span>
                 Ollama Local (d3:4b)
               </Button>
               <Button
@@ -456,7 +456,7 @@ export function AdminMatchingConfigView() {
               <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4">
                 <div className="space-y-1">
                   <CardTitle className="flex items-center gap-2.5 text-base font-semibold text-slate-900">
-                    <span className="w-7 h-7 rounded-lg bg-blue-50 text-[#0037c1] flex items-center justify-center shrink-0">
+                    <span className="w-7 h-7 rounded-lg bg-accent text-primary flex items-center justify-center shrink-0">
                       <span aria-hidden="true" className="material-symbols-outlined text-[18px]">neurology</span>
                     </span>
                     <span>1. Kết nối Endpoint &amp; Model Decision (/v1/systemone)</span>
@@ -512,7 +512,7 @@ export function AdminMatchingConfigView() {
                         disabled={isDiscovering}
                         className="shrink-0 bg-white hover:bg-slate-50 text-xs font-medium"
                       >
-                        <span aria-hidden="true" className="material-symbols-outlined text-[16px] mr-1.5 text-blue-600">
+                        <span aria-hidden="true" className="material-symbols-outlined text-[16px] mr-1.5 text-primary">
                           {isDiscovering ? 'sync' : 'travel_explore'}
                         </span>
                         {isDiscovering
@@ -563,8 +563,8 @@ export function AdminMatchingConfigView() {
                             }
                             className={`h-6 px-2 text-[11px] tabular-nums rounded-md ${
                               form.modelName === m.name
-                                ? 'bg-blue-600 text-white'
-                                : 'bg-white hover:bg-blue-50 text-slate-700'
+                                ? 'bg-primary text-white'
+                                : 'bg-white hover:bg-accent text-slate-700'
                             }`}
                           >
                             {m.name}
@@ -691,7 +691,7 @@ export function AdminMatchingConfigView() {
                 <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between text-xs font-medium gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block" />
+                      <span className="w-2.5 h-2.5 rounded-full bg-primary inline-block" />
                       <span className="font-semibold text-slate-800">
                         Độ phù hợp Model AI: {fitPercent}%
                       </span>
@@ -718,7 +718,7 @@ export function AdminMatchingConfigView() {
                   {/* Dual ProgressBar */}
                   <div className="w-full h-3 rounded-full bg-slate-200 overflow-hidden flex">
                     <div
-                      className="h-full bg-gradient-to-r from-blue-600 to-indigo-600 transition-all duration-300"
+                      className="h-full bg-gradient-to-r from-primary to-indigo-600 transition-all duration-300"
                       style={{ width: `${fitPercent}%` }}
                       title={`Độ phù hợp AI: ${fitPercent}%`}
                     />
@@ -824,9 +824,9 @@ export function AdminMatchingConfigView() {
                             : {}),
                         }));
                       }}
-                      className="tabular-nums text-xs sm:text-sm font-semibold text-blue-700"
+                      className="tabular-nums text-xs sm:text-sm font-semibold text-primary"
                     />
-                    <p className="text-[11px] text-blue-700/80">Mặc định 0.70</p>
+                    <p className="text-[11px] text-primary/80">Mặc định 0.70</p>
                   </div>
 
                   <div className="space-y-1.5 rounded-lg border border-teal-100 bg-teal-50/30 p-3 shadow-2xs">
@@ -885,9 +885,9 @@ export function AdminMatchingConfigView() {
                   variant="outline"
                   onClick={handleTestConnection}
                   disabled={isTesting}
-                  className="border-[#0037c1]/40 text-[#00258b] bg-blue-50/40 hover:bg-blue-100/60 font-semibold text-xs shrink-0 shadow-2xs"
+                  className="border-primary/40 text-primary bg-primary/5 hover:bg-primary/10 font-semibold text-xs shrink-0 shadow-2xs"
                 >
-                  <span aria-hidden="true" className="material-symbols-outlined text-[16px] mr-1.5 text-[#0037c1]">
+                  <span aria-hidden="true" className="material-symbols-outlined text-[16px] mr-1.5 text-primary">
                     {isTesting ? 'sync' : 'network_check'}
                   </span>
                   {isTesting
@@ -972,7 +972,7 @@ export function AdminMatchingConfigView() {
                                       )}
                                     </div>
                                     <div className="text-right tabular-nums shrink-0">
-                                      <span className="text-base font-bold text-[#00258b] tabular-nums">
+                                      <span className="text-base font-bold text-primary tabular-nums">
                                         {s.fitScore.toFixed(4)}
                                       </span>
                                       <div className="text-[10px] text-slate-400">
@@ -986,7 +986,7 @@ export function AdminMatchingConfigView() {
                                     <div
                                       className={`h-full rounded-full ${
                                         s.fitScore >= 0.6
-                                          ? 'bg-gradient-to-r from-blue-600 to-indigo-600'
+                                          ? 'bg-gradient-to-r from-primary to-indigo-600'
                                           : 'bg-amber-400'
                                       }`}
                                       style={{ width: `${scorePercent}%` }}
@@ -1017,7 +1017,7 @@ export function AdminMatchingConfigView() {
                 <Button
                   type="submit"
                   disabled={isSaving || !isWeightsValid}
-                  className="bg-[#0037c1] hover:bg-[#00258b] text-white text-xs font-semibold shadow-xs transition-colors"
+                  className="bg-primary hover:bg-primary/90 text-white text-xs font-semibold shadow-xs transition-colors"
                 >
                   <span aria-hidden="true" className="material-symbols-outlined text-[16px] mr-1.5">save</span>
                   {isSaving ? 'Đang lưu cấu hình...' : 'Lưu cấu hình'}

@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext } from 'react';
+import { createContext } from 'react';
 
 /** Shared member info passed from page → layout (breadcrumb) */
 export interface MemberContextValue {
@@ -9,7 +9,3 @@ export interface MemberContextValue {
 }
 
 export const MemberContext = createContext<MemberContextValue>({ id: null, name: null });
-
-export function useMemberName(): string | null {
-  return useContext(MemberContext).name;
-}

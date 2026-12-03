@@ -94,7 +94,7 @@ function StatusBadge({ status }: { status: EncounterStatus }) {
           variant="outline"
           className="gap-1.5 rounded-full border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-800"
         >
-          <span className="h-1.5 w-1.5 rounded-full bg-blue-600" aria-hidden="true" />
+          <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
           <span>Đã xác nhận</span>
         </Badge>
       );
@@ -650,7 +650,7 @@ export function AdminTelehealthView() {
           <DialogContent className="max-h-[90vh] gap-0 overflow-hidden rounded-3xl border-slate-200 p-0 sm:max-w-2xl [&>[data-slot=dialog-close]]:top-4 [&>[data-slot=dialog-close]]:right-4 [&>[data-slot=dialog-close]]:rounded-full [&>[data-slot=dialog-close]]:bg-white/15 [&>[data-slot=dialog-close]]:p-1.5 [&>[data-slot=dialog-close]]:text-white [&>[data-slot=dialog-close]]:opacity-90 [&>[data-slot=dialog-close]]:hover:bg-white/25">
             {selectedEncounter && (
               <>
-                <DialogHeader className="bg-gradient-to-r from-[#09253b] to-[#0037c1] p-5 text-left text-white sm:p-6">
+                <DialogHeader className="bg-gradient-to-r from-[#09253b] to-primary p-5 text-left text-white sm:p-6">
                   <div className="flex flex-wrap items-center gap-2 pr-8 text-xs font-medium text-blue-100">
                     <span>Hồ sơ ca khám</span>
                     <span aria-hidden="true">•</span>

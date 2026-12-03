@@ -1,12 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { toast } from 'sonner';
 import {
   extractErrorMessage,
   patientsApi,
-  type PatientAllergyDto,
   type PatientDocumentDto,
   type PatientDocumentType,
 } from '@/lib/api';
@@ -23,99 +21,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
 import * as MP from '../utils/member-profile.util';
-
-/* ═══════════════════════════════════════════════════
-   Pathology + Allergies — combined smart card
-   ═══════════════════════════════════════════════════ */
-
-export function MemberPathologySidebar({ memberId, chronicDiseases, allergies }: {
-  memberId: string;
-  chronicDiseases: string;
-  allergies: readonly PatientAllergyDto[];
-}) {
-  const severeNames = MP.severeAllergenNames(allergies);
-  const hasSevereAllergy = severeNames.length > 0;
-
-  return (
-    <Card className="border-slate-200 bg-white shadow-sm">
-      <CardHeader className="pb-4 bg-gradient-to-r from-slate-50/80 to-transparent">
-        <CardTitle className="text-base flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[20px] text-indigo-600" aria-hidden="true">medical_information</span>
-            Bệnh lý &amp; Dị ứng
-          </span>
-          <Button asChild variant="ghost" size="sm" className="h-8 px-3 text-xs text-slate-500 hover:text-primary transition-colors">
-            <Link href="#pathology-tab">Chỉnh sửa →</Link>
-          </Button>
-        </CardTitle>
-      </CardHeader>
-
-      <CardContent className="space-y-5 pt-2">
-        {/* Chronic conditions */}
-        <div>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-2">
-            Bệnh nền mạn tính
-          </span>
-          {chronicDiseases ? (
-            <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-              <p className="text-sm text-slate-800 leading-relaxed">{chronicDiseases}</p>
-            </div>
-          ) : (
-            <div className="flex items-center gap-3 p-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50">
-              <span className="material-symbols-outlined text-[20px] text-slate-300 shrink-0" aria-hidden="true">not_listed_location</span>
-              <p className="text-sm text-slate-500">Chưa ghi nhận bệnh nền mạn tính</p>
-            </div>
-          )}
-        </div>
-
-        <Separator className="bg-slate-100" />
-
-        {/* Allergies */}
-        <div>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-2">
-            Tiền sử dị ứng ({allergies.length})
-          </span>
-          {allergies.length === 0 ? (
-            <div className="flex items-center gap-3 p-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50">
-              <span className="material-symbols-outlined text-[20px] text-emerald-400 shrink-0" aria-hidden="true">check_circle</span>
-              <p className="text-sm text-slate-500">Không ghi nhận dị ứng</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {/* Severe allergy alert */}
-              {hasSevereAllergy && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-3 flex items-center gap-3">
-                  <span className="material-symbols-outlined text-[20px] text-rose-600 shrink-0" aria-hidden="true">warning_amber</span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-rose-700">Cảnh báo dị ứng nặng</p>
-                    <p className="text-xs text-rose-600 mt-0.5">
-                      Các tác nhân: <span className="font-semibold">{severeNames.join(', ')}</span>
-                    </p>
-                  </div>
-                </div>
-              )}
-              {/* All allergy badges */}
-              <div className="flex flex-wrap gap-2">
-                {allergies.map(a => (
-                  <Badge
-                    key={a.id || a.allergenName}
-                    variant="outline"
-                    className={`text-sm font-medium ${MP.severityBadgeClass(a.severity)}`}
-                  >
-                    {a.allergenName}
-                    {a.severity === 'LIFE_THREATENING_ANAPHYLAXIS' && <span className="ml-1 opacity-60">🔴</span>}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
 
 /* ═══════════════════════════════════════════════════
    Documents — modern compact card

@@ -6,9 +6,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { facilitiesApi, type AdminFacilityItem } from '@/lib/api/facilities.api';
 import { adminApi } from '@/lib/api/admin.api';
-import { useAdminQuery } from '@/hooks/use-admin-query';
 import { useVietQrBanks } from '@/hooks/use-vietqr-banks';
-import { AdminPageNavigation } from '@/components/shared/admin-page-navigation';
 import {
   contractsApi,
   normalizeStaffingContract,
@@ -31,41 +29,6 @@ function formatContractDate(value?: string): string {
   if (!value) return '—';
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('vi-VN');
-}
-
-function FacilityAuditTimeline({ id }: { id: string }) {
-  const [page, setPage] = useState(1);
-  const load = useCallback(() => adminApi.auditLogs({ page, resourceName: 'HealthcareFacility', resourceId: id }), [page, id]);
-  const { data, loading, error, refresh } = useAdminQuery(load);
-  const labels: Record<string, string> = {
-    FACILITY_REGISTRATION_SUBMITTED: 'Đã nộp đăng ký hợp tác',
-    FACILITY_ACCOUNT_APPROVED: 'Đã duyệt tài khoản',
-    FACILITY_ACCOUNT_REJECTED: 'Đã từ chối đăng ký',
-    FACILITY_INVITE_RESENT: 'Đã gửi lại mã đặt mật khẩu',
-    FACILITY_LEGAL_PROFILE_SUBMITTED: 'Đã nộp hồ sơ pháp lý',
-    FACILITY_LEGAL_VERIFIED: 'Đã duyệt hồ sơ pháp lý',
-    FACILITY_LEGAL_REJECTED: 'Đã yêu cầu bổ sung hồ sơ pháp lý',
-  };
-  return (
-    <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
-      <h3 className="font-semibold">Lịch sử thẩm định</h3>
-      {loading && <p role="status">Đang tải lịch sử…</p>}
-      {error && <p role="alert">{error} <button className="underline" onClick={refresh}>Thử lại</button></p>}
-      {data?.items.length === 0 && <p className="text-sm text-slate-500">Chưa có sự kiện trong nhật ký.</p>}
-      {data && data.items.length > 0 && (
-        <>
-          <ol className="divide-y divide-slate-200">
-            {data.items.map((event) => <li key={event.id} className="space-y-1 py-3 text-sm">
-              <p className="font-medium">{labels[event.action] ?? event.action}</p>
-              <p className="text-slate-500">{new Date(event.timestamp).toLocaleString('vi-VN')} · {event.actorUser?.fullName ?? 'Hệ thống'}</p>
-              {event.details?.reason && <p>{event.details.reason}</p>}
-            </li>)}
-          </ol>
-          <AdminPageNavigation page={page} total={data.total} limit={data.limit} onPage={setPage} />
-        </>
-      )}
-    </section>
-  );
 }
 
 export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewProps) {
@@ -200,7 +163,7 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
         prev ? { ...prev, onboardingStatus: 'ACTIVE', status: 'ACTIVE', legalRejectionReason: null } : null
       );
       toast.success(`Thẩm định pháp lý thành công! CSYT "${facility.facilityName}" đã chính thức chuyển sang trạng thái ACTIVE.`);
-    } catch (err: any) {
+    } catch (err) {
       toast.error(extractErrorMessage(err, 'Không thể hậu kiểm pháp lý.'));
     } finally {
       setIsActionLoading(false);
@@ -223,7 +186,7 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
       toast.success('Đã gửi thông báo từ chối / yêu cầu bổ sung hồ sơ tới cơ sở y tế.');
       setRejectReason('');
       setShowRejectModal(false);
-    } catch (err: any) {
+    } catch (err) {
       toast.error(extractErrorMessage(err, 'Không thể từ chối hồ sơ.'));
     } finally {
       setIsActionLoading(false);
@@ -235,7 +198,7 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
     try {
       const url = await facilitiesApi.fetchLegalDocumentBlobUrl(facility.id, docType);
       window.open(url, '_blank', 'noopener,noreferrer');
-    } catch (err: any) {
+    } catch (err) {
       toast.error(extractErrorMessage(err, 'Không thể tải bản scan hồ sơ pháp lý.'));
     }
   };

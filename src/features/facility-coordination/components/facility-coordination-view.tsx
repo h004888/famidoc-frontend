@@ -22,6 +22,7 @@ import {
   type EncounterRescheduleRequestItem,
 } from '@/lib/api/encounters.api';
 import { isEncounterActiveToday } from '@/lib/encounter-dual-lane';
+import { formatVnDate } from '@/lib/calendar-dates';
 
 interface FacilityScheduleItem {
   id: string;
@@ -34,12 +35,6 @@ interface FacilityScheduleItem {
   address: string;
   rawStatus: string;
   pendingReschedule: EncounterRescheduleRequestItem | null;
-}
-
-function formatVnDate(isoDate: string): string {
-  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate;
-  const [yyyy, mm, dd] = isoDate.split('-');
-  return `${dd}/${mm}/${yyyy}`;
 }
 
 function formatDayHeading(isoDate: string, todayIso: string): string {

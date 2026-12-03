@@ -4,7 +4,6 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { FacilityLegalView } from '../facility-legal-view';
 import { AdminFacilitiesView } from '@/features/admin-facilities/components/admin-facilities-view';
 import { facilitiesApi } from '@/lib/api/facilities.api';
-import { doctorsApi } from '@/lib/api/doctors.api';
 import { FACILITY_GATE_REFRESH_EVENT } from '@/components/layout/facility-verification-gate';
 
 const mockRouterReplace = vi.fn();

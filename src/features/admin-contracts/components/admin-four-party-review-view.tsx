@@ -22,34 +22,13 @@ import {
 } from '@/features/four-party-contract';
 import { contractsApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { TOTAL_PARTIES, formatSignedDateTime, countSignedParties } from '@/features/four-party-contract/lib/contract-display';
 
 export interface AdminFourPartyReviewViewProps {
   contract?: FourPartyContract;
   contractId?: string;
   onSignSuccess?: (updatedContract: FourPartyContract) => void;
   pollingIntervalMs?: number;
-}
-
-const TOTAL_PARTIES = 4;
-
-function formatSignedDateTime(value?: string): string | null {
-  if (!value) return null;
-  const ts = Date.parse(value);
-  if (Number.isNaN(ts)) return null;
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(ts));
-}
-
-function countSignedParties(contract: FourPartyContract): number {
-  const sigs = contract.signatures;
-  if (!sigs) return 0;
-  return [sigs.family, sigs.facility, sigs.doctor, sigs.platform].filter(Boolean)
-    .length;
 }
 
 export function AdminFourPartyReviewView({

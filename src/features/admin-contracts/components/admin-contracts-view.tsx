@@ -22,6 +22,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { CreateB2BContractDialog } from './create-b2b-contract-dialog';
+import { formatCurrencyVnd, formatShortDate } from '@/features/four-party-contract/lib/contract-display';
 
 type ContractKind = 'FOUR_PARTY' | 'B2B';
 type TypeFilter = 'ALL' | ContractKind;
@@ -53,24 +54,6 @@ interface UnifiedAdminContractRow {
 }
 
 const PAGE_SIZE = 8;
-
-function formatCurrencyVnd(amount: number): string {
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-  }).format(amount);
-}
-
-function formatShortDate(value?: string): string {
-  if (!value) return '—';
-  const ts = Date.parse(value);
-  if (Number.isNaN(ts)) return '—';
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(new Date(ts));
-}
 
 function mapMedicalRow(contract: FourPartyContract): UnifiedAdminContractRow {
   const familySigned = Boolean(contract.signatures?.family);

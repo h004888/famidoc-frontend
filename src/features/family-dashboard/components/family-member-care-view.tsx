@@ -25,8 +25,6 @@ export interface MemberHealthData {
   upcomingVisit?: { doctor: string; specialty: string; hospital: string; time: string; date: string; mode: 'home' | 'telehealth'; note: string; };
 }
 
-export const INITIAL_FAMILY_MEMBERS_DATA: Record<string, MemberHealthData> = {};
-
 /* ═══════════════════════════════════════════════════
    Main Component — Health Profile at a Glance
    ═══════════════════════════════════════════════════ */

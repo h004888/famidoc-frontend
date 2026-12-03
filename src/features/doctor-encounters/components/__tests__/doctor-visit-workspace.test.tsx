@@ -4,7 +4,6 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DoctorVisitWorkspace } from '../doctor-visit-workspace';
 import { encountersApi } from '@/lib/api/encounters.api';
 import { medicalBooksApi } from '@/lib/api/medical-books.api';
-import { patientsApi } from '@/lib/api/patients.api';
 import { icd10Api } from '@/lib/api/icd10.api';
 
 vi.mock('@/lib/api/icd10.api', () => ({

@@ -114,7 +114,7 @@ export function DoctorContractsView() {
       setShowSignModal(false);
       setAgreedEthics(false);
       await loadContracts();
-    } catch (err: any) {
+    } catch (err) {
       console.warn('Lỗi ký số bác sĩ:', err);
       toast.error(extractErrorMessage(err, 'Không thể hoàn tất chữ ký số bác sĩ trên máy chủ.'));
     } finally {

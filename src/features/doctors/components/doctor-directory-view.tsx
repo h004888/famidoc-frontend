@@ -4,7 +4,6 @@ import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { LandingHeader, LandingFooter } from '@/features/landing';
 import { publicApi, type DoctorClinicalTier } from '@/lib/api';
-import { Button } from '@/components/ui/button';
 import { Pagination } from '@/components/ui/pagination';
 import { DoctorDetailView } from './doctor-detail-view';
 
@@ -302,61 +301,6 @@ const MOCK_DOCTORS: Doctor[] = [
       'Bác sĩ Đa khoa Y học Cổ truyền - Đại học Y Hà Nội (2006)',
     ],
     schedule: 'Thứ 2 - Chủ Nhật: 08:00 - 18:00 (Trị liệu bấm huyệt tại nhà)',
-  },
-];
-
-const MOCK_FACILITIES: Facility[] = [
-  {
-    id: 'fac-01',
-    name: 'Bệnh viện Đại học Y Hà Nội',
-    type: 'Bệnh viện Tuyến Trung Ương',
-    address: 'Số 1 Tôn Thất Tùng, Phường Kim Liên, Đống Đa, Hà Nội',
-    city: 'Hà Nội',
-    phone: '1900 6422',
-    workingHours: '06:30 - 17:00 (Thứ 2 - Thứ 7)',
-    imageUrl: '/images/medsev/home-one/1.jpg',
-    specialties: ['Nội tổng quát', 'Tim mạch can thiệp', 'Tiêu hóa', 'Nhi khoa', 'Cơ xương khớp'],
-    privileges: ['Lối đi ưu tiên FamiDoc Fast-Track', 'Bảo lãnh viện phí trực tiếp', 'Liên kết dữ liệu EMR hồ sơ bệnh án'],
-    bedCount: '500+ giường',
-  },
-  {
-    id: 'fac-02',
-    name: 'Bệnh viện Đại học Y Dược TP.HCM',
-    type: 'Bệnh viện Tuyến Trung Ương',
-    address: '215 Hồng Bàng, Phường 11, Quận 5, TP. Hồ Chí Minh',
-    city: 'TP. Hồ Chí Minh',
-    phone: '(028) 3855 4269',
-    workingHours: '06:00 - 16:30 (Thứ 2 - Thứ 7)',
-    imageUrl: '/images/medsev/home-one/4.jpg',
-    specialties: ['Y học Gia đình', 'Tim mạch học', 'Nội tiết', 'Lão khoa', 'Thần kinh'],
-    privileges: ['Ưu tiên lịch khám cùng Trưởng khoa', 'Miễn chờ xét nghiệm máu & Chẩn đoán hình ảnh', 'Bác sĩ FamiDoc hỗ trợ nhập viện'],
-    bedCount: '1.000+ giường',
-  },
-  {
-    id: 'fac-03',
-    name: 'Bệnh viện Đa khoa Quốc tế Vinmec Times City',
-    type: 'Bệnh viện Đa Khoa Quốc Tế',
-    address: '458 Minh Khai, Phường Vĩnh Tuy, Hai Bà Trưng, Hà Nội',
-    city: 'Hà Nội',
-    phone: '(024) 3974 3556',
-    workingHours: '08:00 - 17:00 (Cấp cứu 24/7)',
-    imageUrl: '/images/medsev/home-one/6.jpg',
-    specialties: ['Nhi khoa quốc tế', 'Sản phụ khoa cao cấp', 'Y học hạt nhân', 'Tầm soát ung thư sớm'],
-    privileges: ['Tiêu chuẩn JCI Hoa Kỳ', 'Phòng nội trú VIP đơn lập', 'Giảm 10% dịch vụ cho hội viên FamiDoc Pro'],
-    bedCount: '600+ giường',
-  },
-  {
-    id: 'fac-04',
-    name: 'Phòng khám Đa khoa FamiDoc Center Sài Gòn',
-    type: 'Phòng khám Đa Khoa Kỹ Thuật Cao',
-    address: '68 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
-    city: 'TP. Hồ Chí Minh',
-    phone: '1900 8821',
-    workingHours: '07:30 - 20:30 (Cả ngày Lễ & Tết)',
-    imageUrl: '/images/medsev/home-one/7.jpg',
-    specialties: ['Bác sĩ Gia đình Trực tiếp', 'Xét nghiệm tại chỗ 15 phút', 'Siêu âm Doppler màu', 'Tiêm chủng chuẩn GSP'],
-    privileges: ['Cơ sở điều phối bác sĩ khám tại nhà', 'Không phải bốc số chờ đợi', 'Hồ sơ điện tử đồng bộ tức thì'],
-    bedCount: '20 giường lưu viện ngắn hạn',
   },
 ];
 

@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import type { FourPartyContract } from '@/features/four-party-contract';
 import { contractsApi, publicApi, type PublicPackageItemDto } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { formatCurrencyVnd, formatShortDate, countSignedParties } from '@/features/four-party-contract/lib/contract-display';
 
 export interface DoctorContractsInboundViewProps {
   initialContracts?: FourPartyContract[];
@@ -25,31 +26,6 @@ type StatusFilter = 'all' | 'pending' | 'payment' | 'active' | 'other';
 type SortOption = 'newest' | 'oldest' | 'price_desc';
 
 const PAGE_SIZE = 8;
-
-function formatCurrencyVnd(amount: number): string {
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-  }).format(amount);
-}
-
-function formatShortDate(value?: string): string {
-  if (!value) return '—';
-  const ts = Date.parse(value);
-  if (Number.isNaN(ts)) return '—';
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(new Date(ts));
-}
-
-function countSignedParties(contract: FourPartyContract): number {
-  const sigs = contract.signatures;
-  if (!sigs) return 0;
-  return [sigs.family, sigs.facility, sigs.doctor, sigs.platform].filter(Boolean)
-    .length;
-}
 
 function isContractPendingForDoctor(c: FourPartyContract): boolean {
   const familySigned = Boolean(c.signatures?.family) || c.status !== 'DRAFT';

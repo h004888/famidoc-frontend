@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -13,9 +12,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import {
   encountersApi,
   type EncounterItem,
@@ -25,6 +21,14 @@ import {
   deriveDualLaneState,
   formatRemainingRecordDeadline,
 } from '@/lib/encounter-dual-lane';
+import {
+  formatMonthYearLabel,
+  formatVnDate,
+  getMonthGridDays,
+  getSessionBucket,
+  getSundayWeekDays,
+  shiftIsoDate,
+} from '@/lib/calendar-dates';
 
 function getTodayVnIsoDate(): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -37,21 +41,6 @@ function getTodayVnIsoDate(): string {
   const m = parts.find((p) => p.type === 'month')?.value ?? '01';
   const d = parts.find((p) => p.type === 'day')?.value ?? '01';
   return `${y}-${m}-${d}`;
-}
-
-function formatVnDate(isoDate: string): string {
-  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate;
-  const [yyyy, mm, dd] = isoDate.split('-');
-  return `${dd}/${mm}/${yyyy}`;
-}
-
-function formatDayHeading(isoDate: string, todayIso: string): string {
-  const parsed = new Date(`${isoDate}T00:00:00`);
-  if (Number.isNaN(parsed.getTime())) return isoDate;
-  const weekdays = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
-  const wd = weekdays[parsed.getDay()];
-  const formatted = formatVnDate(isoDate);
-  return isoDate === todayIso ? `Hôm nay · ${wd}, ${formatted}` : `${wd}, ${formatted}`;
 }
 
 function getEncounterTime(enc: EncounterItem): string {
@@ -72,18 +61,6 @@ function canRequestRescheduleByDeadline(isoDate: string): boolean {
   return Date.now() <= deadlineUtcMs;
 }
 
-function getSessionBucket(time: string): 'morning' | 'afternoon' {
-  const hour = Number.parseInt(time.split(':')[0] || '8', 10);
-  if (!Number.isFinite(hour) || hour < 12) return 'morning';
-  return 'afternoon';
-}
-
-function getSessionLabel(bucket: 'morning' | 'afternoon' | 'evening'): string {
-  if (bucket === 'morning') return 'Buổi sáng';
-  if (bucket === 'afternoon') return 'Buổi chiều';
-  return 'Buổi tối';
-}
-
 function getPatientLabel(enc: EncounterItem): string {
   const repName =
     enc.contract?.familyUnit?.representativeUser?.fullName ||
@@ -95,76 +72,6 @@ function getPatientLabel(enc: EncounterItem): string {
   if (singleParticipant) return singleParticipant;
   if (enc.patient?.fullName) return enc.patient.fullName;
   return repName ? `Hộ ${repName}` : 'Thành viên gia đình';
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'BN';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-function getWeekDays(anchorIso: string): { iso: string; dayLabel: string; shortDate: string }[] {
-  const base = new Date(`${anchorIso}T00:00:00`);
-  const safe = Number.isNaN(base.getTime()) ? new Date() : base;
-  const day = safe.getDay();
-  const sunday = new Date(safe);
-  sunday.setDate(safe.getDate() - day);
-  const labels = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-  return labels.map((dayLabel, idx) => {
-    const d = new Date(sunday);
-    d.setDate(sunday.getDate() + idx);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    return { iso: `${yyyy}-${mm}-${dd}`, dayLabel, shortDate: `${dd}/${mm}` };
-  });
-}
-
-function getMonthGridDays(anchorIso: string): {
-  iso: string;
-  dayNumber: number;
-  isCurrentMonth: boolean;
-}[] {
-  const base = new Date(`${anchorIso}T00:00:00`);
-  const safe = Number.isNaN(base.getTime()) ? new Date() : base;
-  const year = safe.getFullYear();
-  const month = safe.getMonth();
-  const firstOfMonth = new Date(year, month, 1);
-  const lastOfMonth = new Date(year, month + 1, 0);
-  const startOffset = firstOfMonth.getDay();
-  const totalCells = Math.ceil((startOffset + lastOfMonth.getDate()) / 7) * 7;
-
-  const cells: { iso: string; dayNumber: number; isCurrentMonth: boolean }[] = [];
-  for (let i = 0; i < totalCells; i++) {
-    const d = new Date(year, month, 1 - startOffset + i);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    cells.push({
-      iso: `${yyyy}-${mm}-${dd}`,
-      dayNumber: d.getDate(),
-      isCurrentMonth: d.getMonth() === month,
-    });
-  }
-  return cells;
-}
-
-function formatMonthYearLabel(anchorIso: string): string {
-  const base = new Date(`${anchorIso}T00:00:00`);
-  const safe = Number.isNaN(base.getTime()) ? new Date() : base;
-  return `Tháng ${safe.getMonth() + 1}, ${safe.getFullYear()}`;
-}
-
-function shiftIsoDate(anchorIso: string, deltaDays: number, deltaMonths = 0): string {
-  const base = new Date(`${anchorIso}T00:00:00`);
-  const safe = Number.isNaN(base.getTime()) ? new Date() : base;
-  if (deltaMonths !== 0) safe.setMonth(safe.getMonth() + deltaMonths);
-  if (deltaDays !== 0) safe.setDate(safe.getDate() + deltaDays);
-  const yyyy = safe.getFullYear();
-  const mm = String(safe.getMonth() + 1).padStart(2, '0');
-  const dd = String(safe.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
 }
 
 function getStatusInfo(rawStatus: string) {
@@ -239,13 +146,6 @@ function getStatusInfo(rawStatus: string) {
   }
 }
 
-const PROGRESS_STEPS = [
-  { label: 'Đã xếp', step: 0 },
-  { label: 'Đã đến', step: 1 },
-  { label: 'Đang khám', step: 2 },
-  { label: 'Hoàn thành', step: 3 },
-];
-
 export function DoctorTimetableView() {
   const [encounters, setEncounters] = useState<EncounterItem[]>([]);
   const [pendingReschedules, setPendingReschedules] = useState<EncounterRescheduleRequestItem[]>(
@@ -265,13 +165,6 @@ export function DoctorTimetableView() {
   const [actionId, setActionId] = useState<string | null>(null);
   const [selectedTelehealthTimes, setSelectedTelehealthTimes] = useState<Record<string, string>>({});
   const [selectedWeeklyEnc, setSelectedWeeklyEnc] = useState<EncounterItem | null>(null);
-
-  const [rescheduleTarget, setRescheduleTarget] = useState<EncounterItem | null>(null);
-  const [rescheduleDate, setRescheduleDate] = useState(todayIso);
-  const [rescheduleTime, setRescheduleTime] = useState('09:30');
-  const [rescheduleReason, setRescheduleReason] = useState('');
-  const [rescheduleError, setRescheduleError] = useState('');
-  const [submittingReschedule, setSubmittingReschedule] = useState(false);
 
   const loadTimetableAndRequests = useCallback(async () => {
     setLoadError(null);
@@ -360,17 +253,6 @@ export function DoctorTimetableView() {
     return filteredEncounters.find((enc) => getEncounterDate(enc) >= todayIso) ?? null;
   }, [filteredEncounters, todayIso]);
 
-  const groupedByDate = useMemo(() => {
-    const map = new Map<string, EncounterItem[]>();
-    for (const enc of filteredEncounters) {
-      const key = getEncounterDate(enc) || 'Chưa xác định ngày';
-      const list = map.get(key) ?? [];
-      list.push(enc);
-      map.set(key, list);
-    }
-    return Array.from(map.entries());
-  }, [filteredEncounters]);
-
   const handleConfirmTelehealth = async (
     encounterId: string,
     confirmed: boolean,
@@ -426,48 +308,7 @@ export function DoctorTimetableView() {
     }
   };
 
-  const handleOpenRescheduleModal = (enc: EncounterItem) => {
-    setRescheduleTarget(enc);
-    setRescheduleDate(getEncounterDate(enc) || todayIso);
-    setRescheduleTime(getEncounterTime(enc) || '09:30');
-    setRescheduleReason('');
-    setRescheduleError('');
-  };
-
-  const handleSubmitReschedule = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!rescheduleTarget) return;
-    if (!rescheduleReason.trim()) {
-      setRescheduleError('Vui lòng nhập lý do xin đổi lịch.');
-      return;
-    }
-    setRescheduleError('');
-    setSubmittingReschedule(true);
-    try {
-      await encountersApi.requestReschedule(rescheduleTarget.id, {
-        proposedDate: rescheduleDate,
-        proposedTime: rescheduleTime,
-        rescheduleReason: rescheduleReason.trim(),
-      });
-      toast.success(
-        rescheduleTarget.encounterType === 'TELEHEALTH'
-          ? 'Đã gửi đề xuất đổi giờ Tư vấn Video tới Gia đình.'
-          : 'Đã gửi yêu cầu đổi lịch tới Gia đình và Cơ sở Y tế phê duyệt.'
-      );
-      setRescheduleTarget(null);
-      await loadTimetableAndRequests();
-    } catch (err) {
-      setRescheduleError(
-        err instanceof Error
-          ? err.message
-          : 'Không thể gửi yêu cầu đổi lịch. Vui lòng kiểm tra quy định báo trước tối thiểu 4 giờ.'
-      );
-    } finally {
-      setSubmittingReschedule(false);
-    }
-  };
-
-  const weekDays = useMemo(() => getWeekDays(calendarAnchorIso), [calendarAnchorIso]);
+  const weekDays = useMemo(() => getSundayWeekDays(calendarAnchorIso), [calendarAnchorIso]);
 
   return (
     <div className="min-h-screen bg-[#f5f6f8] text-slate-900 font-sans antialiased">
@@ -1200,103 +1041,6 @@ export function DoctorTimetableView() {
                     )}
                 </div>
               </div>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* DIALOG: BÁC SĨ XIN ĐỔI LỊCH */}
-      <Dialog
-        open={Boolean(rescheduleTarget)}
-        onOpenChange={(open) => !open && setRescheduleTarget(null)}
-      >
-        <DialogContent className="sm:max-w-md rounded-2xl">
-          {rescheduleTarget && (
-            <>
-              <DialogHeader>
-                <DialogTitle className="text-base font-bold text-slate-900">
-                  Bác sĩ xin đổi lịch khám
-                </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500">
-                  {rescheduleTarget.encounterType === 'TELEHEALTH'
-                    ? 'Đổi giờ Tư vấn Video chỉ cần Gia đình đồng ý (2 bên, báo trước tối thiểu 4 giờ).'
-                    : 'Đổi lịch Khám tại nhà cần Gia đình và Cơ sở Y tế cùng đồng ý (3 bên, báo trước tối thiểu 4 giờ).'}
-                </DialogDescription>
-              </DialogHeader>
-
-              <form onSubmit={(e) => void handleSubmitReschedule(e)} className="space-y-4">
-                {rescheduleError && (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
-                  >
-                    {rescheduleError}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="doc-reschedule-date" className="text-xs font-semibold">
-                      Ngày mới
-                    </Label>
-                    <Input
-                      id="doc-reschedule-date"
-                      type="date"
-                      min={todayIso}
-                      value={rescheduleDate}
-                      onChange={(e) => setRescheduleDate(e.target.value)}
-                      required
-                      className="h-10 rounded-xl text-xs tabular-nums"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="doc-reschedule-time" className="text-xs font-semibold">
-                      Giờ mới
-                    </Label>
-                    <Input
-                      id="doc-reschedule-time"
-                      type="time"
-                      value={rescheduleTime}
-                      onChange={(e) => setRescheduleTime(e.target.value)}
-                      required
-                      className="h-10 rounded-xl text-xs tabular-nums"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="doc-reschedule-reason" className="text-xs font-semibold">
-                    Lý do xin đổi lịch
-                  </Label>
-                  <Textarea
-                    id="doc-reschedule-reason"
-                    rows={3}
-                    value={rescheduleReason}
-                    onChange={(e) => setRescheduleReason(e.target.value)}
-                    placeholder="Ví dụ: Có ca cấp cứu đột xuất tại bệnh viện..."
-                    required
-                    className="rounded-xl text-xs resize-none"
-                  />
-                </div>
-
-                <div className="flex gap-2.5 pt-2 border-t border-slate-100">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setRescheduleTarget(null)}
-                    className="flex-1 rounded-xl font-semibold"
-                  >
-                    Hủy
-                  </Button>
-                  <Button
-                    type="submit"
-                    disabled={submittingReschedule}
-                    className="flex-1 rounded-xl font-semibold"
-                  >
-                    {submittingReschedule ? 'Đang gửi...' : 'Gửi yêu cầu'}
-                  </Button>
-                </div>
-              </form>
             </>
           )}
         </DialogContent>

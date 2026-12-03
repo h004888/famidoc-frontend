@@ -4,8 +4,7 @@ import { PrescriptionContextSummary } from './prescription-context-summary';
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, ClipboardList, Pill } from 'lucide-react';
-import { patientsApi, type PatientDto } from '@/lib/api/patients.api';
+import { ArrowLeft, Pill } from 'lucide-react';
 import { DashboardPageShell } from '@/components/shared';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -14,7 +13,6 @@ import {
   prescriptionsApi,
   type FamilyPrescription,
   type FamilyPrescriptionDetail,
-  type PrescriptionPage,
 } from '@/lib/api/prescriptions.api';
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', {
@@ -51,184 +49,18 @@ function PrescriptionStatus({ record }: { record: FamilyPrescription }) {
   );
 }
 
-export function FamilyPrescriptionsView({ patientId }: { patientId?: string }) {
-  const [selectedPatientId, setSelectedPatientId] = useState<string | undefined>(patientId);
-  const [members, setMembers] = useState<PatientDto[]>([]);
-  const [page, setPage] = useState(1);
-  const [reload, setReload] = useState(0);
-  const [records, setRecords] =
-    useState<PrescriptionPage<FamilyPrescription> | null>(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    patientsApi.getFamilyMembers().then((res) => {
-      if (Array.isArray(res)) setMembers(res);
-    }).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    prescriptionsApi.listForFamily(page, selectedPatientId, controller.signal).then(
-      (data) => {
-        if (!controller.signal.aborted) setRecords(data);
-      },
-      (failure) => {
-        if (!controller.signal.aborted)
-          setError(
-            prescriptionErrorMessage(failure, 'Chưa tải được đơn thuốc.'),
-          );
-      },
-    );
-    return () => controller.abort();
-  }, [page, selectedPatientId, reload]);
-
-  function changePage(next: number) {
-    setRecords(null);
-    setError('');
-    if (page === next) setReload((value) => value + 1);
-    else setPage(next);
-  }
-
-  return (
-    <DashboardPageShell containerClassName="max-w-5xl">
-      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-teal-200/70 bg-gradient-to-br from-white to-teal-50 p-5 sm:p-7">
-        <div className="flex items-center gap-4">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
-            <ClipboardList size={23} aria-hidden="true" />
-          </span>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Đơn thuốc</h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Xem đơn và lời dặn bác sĩ đã chia sẻ với bạn.
-            </p>
-          </div>
-        </div>
-        {patientId && (
-          <Link
-            className="text-sm font-semibold text-teal-800 hover:underline"
-            href="/family/medical-book"
-          >
-            Xem tất cả thành viên
-          </Link>
-        )}
-      </header>
-
-      {members.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Lọc đơn thuốc theo thành viên">
-          <Button
-            type="button"
-            size="sm"
-            variant={!selectedPatientId ? 'default' : 'outline'}
-            onClick={() => {
-              setSelectedPatientId(undefined);
-              changePage(1);
-            }}
-          >
-            Tất cả
-          </Button>
-          {members.map((m) => (
-            <Button
-              key={m.id}
-              type="button"
-              size="sm"
-              variant={selectedPatientId === m.id ? 'default' : 'outline'}
-              onClick={() => {
-                setSelectedPatientId(m.id);
-                changePage(1);
-              }}
-            >
-              {m.fullName}
-            </Button>
-          ))}
-        </div>
-      )}
-
-      {error && (
-        <Card className="items-start gap-3 p-5">
-          <p role="alert" className="text-sm text-red-700">
-            {error}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => changePage(page)}
-          >
-            Tải lại
-          </Button>
-        </Card>
-      )}
-      {!records && !error && (
-        <div role="status" aria-label="Đang tải danh sách đơn thuốc" className="space-y-3">
-          <div className="h-24 rounded-xl bg-slate-100 animate-pulse" />
-          <div className="h-24 rounded-xl bg-slate-100 animate-pulse" />
-        </div>
-      )}
-      {records && records.items.length === 0 && (
-        <Card className="items-center gap-3 p-8 text-center">
-          <Pill size={23} className="text-teal-700" aria-hidden="true" />
-          <h2 className="font-semibold">Chưa có đơn thuốc</h2>
-          <p className="text-sm text-slate-600">
-            Đơn bác sĩ chia sẻ sẽ xuất hiện tại đây.
-          </p>
-        </Card>
-      )}
-      <ul className="space-y-3">
-        {records?.items.map((record) => (
-          <li key={record.id}>
-            <Link
-              href={`/family/prescriptions/${record.id}`}
-              className="group block rounded-xl border border-slate-200 bg-white p-4 outline-offset-4 transition-colors hover:border-teal-400 sm:p-5"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 space-y-1">
-                  <h2 className="text-base font-semibold">
-                    {record.patient.fullName}
-                  </h2>
-                  <p className="text-sm text-slate-600">
-                    {record.doctorName} · {dateLabel(record.prescribedDate)}
-                  </p>
-                </div>
-                <PrescriptionStatus record={record} />
-              </div>
-              <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-teal-800 group-hover:underline">
-                Xem đơn thuốc <ArrowRight size={16} aria-hidden="true" />
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {(page > 1 || records?.hasNextPage) && (
-        <nav
-          aria-label="Phân trang đơn thuốc"
-          className="flex items-center justify-between gap-3"
-        >
-          <Button
-            type="button"
-            variant="outline"
-            disabled={page === 1}
-            onClick={() => changePage(page - 1)}
-          >
-            Trang trước
-          </Button>
-          <span className="text-sm text-slate-600">Trang {page}</span>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!records?.hasNextPage}
-            onClick={() => changePage(page + 1)}
-          >
-            Trang sau
-          </Button>
-        </nav>
-      )}
-    </DashboardPageShell>
-  );
-}
-
 export function FamilyPrescriptionDetailView({ id }: { id: string }) {
   const [record, setRecord] = useState<FamilyPrescriptionDetail | null>(null);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  // Kết luận khám có thể được backend đính kèm vào chi tiết đơn (ngoài DTO chuẩn).
+  const exam = (
+    record as
+      | (FamilyPrescriptionDetail & {
+          exam?: { icd10Diagnosis?: string; icd10Code?: string; treatmentPlan?: string };
+        })
+      | null
+  )?.exam;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -404,13 +236,13 @@ export function FamilyPrescriptionDetailView({ id }: { id: string }) {
             </h2>
             <p className="text-sm text-slate-700">
               <span className="font-semibold">Chẩn đoán:</span>{' '}
-              {(record as any).exam?.icd10Diagnosis || record.diagnosis || 'Chưa ghi nhận'}
-              {(record as any).exam?.icd10Code ? ` (${(record as any).exam.icd10Code})` : ''}
+              {exam?.icd10Diagnosis || record.diagnosis || 'Chưa ghi nhận'}
+              {exam?.icd10Code ? ` (${exam.icd10Code})` : ''}
             </p>
-            {(record as any).exam?.treatmentPlan && (
+            {exam?.treatmentPlan && (
               <p className="text-sm text-slate-700">
                 <span className="font-semibold">Dặn dò:</span>{' '}
-                {(record as any).exam.treatmentPlan}
+                {exam.treatmentPlan}
               </p>
             )}
           </Card>

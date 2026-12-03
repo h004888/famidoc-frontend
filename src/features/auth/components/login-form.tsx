@@ -2,12 +2,11 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { loginSchema, LoginRole } from '../schemas/auth.schema';
 import { useAuth } from '../context/auth-context';
 import { AuthUser } from '@/lib/auth-storage';
 import { authApi, mapBackendRoleToFrontendRole } from '@/lib/api/auth.api';
-import { useRouter } from 'next/navigation';
 import { resolveReturnUrl } from '../return-url';
 import {
   getCurrentBrowserHost,
@@ -18,9 +17,7 @@ import {
 } from '@/lib/portal-routing';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { FamilyAuthShell } from './family-auth-shell';
 
 export function LoginForm() {
@@ -127,7 +124,7 @@ export function LoginForm() {
 
   return (
     <FamilyAuthShell dataPurpose="login-screen">
-      <div className="w-full max-w-[460px] sm:max-w-[500px] lg:max-w-[520px] xl:max-w-[540px] bg-white rounded-3xl p-6 sm:p-8 xl:p-10 shadow-[0_20px_50px_rgba(26,86,219,0.08)] border border-blue-100/80 relative">
+      <div className="w-full max-w-[460px] sm:max-w-[500px] lg:max-w-[520px] xl:max-w-[540px] bg-white rounded-3xl p-6 sm:p-8 xl:p-10 shadow-[0_20px_50px_rgba(0,55,193,0.08)] border border-border relative">
             {/* Form Header */}
             <div className="mb-6" data-purpose="card-header">
               {/* Brand Logo Header (hiển thị trên mobile/tablet khi cột trái ẩn) */}
@@ -193,7 +190,7 @@ export function LoginForm() {
                 <div
                   className={`relative rounded-xl border transition-all bg-slate-50/50 overflow-hidden ${errors.email
                     ? 'border-red-500 ring-1 ring-red-500 bg-red-50/20'
-                    : 'border-slate-200 focus-within:bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 hover:border-slate-300'
+                    : 'border-slate-200 focus-within:bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 hover:border-slate-300'
                     }`}
                 >
                   <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -227,7 +224,7 @@ export function LoginForm() {
                 <div
                   className={`relative rounded-xl border transition-all bg-slate-50/50 overflow-hidden ${errors.password
                     ? 'border-red-500 ring-1 ring-red-500 bg-red-50/20'
-                    : 'border-slate-200 focus-within:bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 hover:border-slate-300'
+                    : 'border-slate-200 focus-within:bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 hover:border-slate-300'
                     }`}
                 >
                   <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -250,7 +247,7 @@ export function LoginForm() {
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    className="absolute inset-y-0 right-0 px-3.5 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:text-blue-600 cursor-pointer"
+                    className="absolute inset-y-0 right-0 px-3.5 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:text-primary cursor-pointer"
                   >
                     {showPassword ? (
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -280,13 +277,13 @@ export function LoginForm() {
                     id="login-remember"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 rounded text-blue-600 accent-blue-600 border-slate-300 focus:ring-blue-500 cursor-pointer"
+                    className="w-4 h-4 rounded text-primary accent-primary border-slate-300 focus:ring-primary cursor-pointer"
                   />
                   <span className="text-xs sm:text-sm text-slate-600 font-medium">Ghi nhớ đăng nhập</span>
                 </label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs sm:text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline transition-colors"
+                  className="text-xs sm:text-sm font-semibold text-primary hover:text-primary-hover hover:underline transition-colors"
                 >
                   Quên mật khẩu?
                 </Link>
@@ -298,7 +295,7 @@ export function LoginForm() {
                   type="submit"
                   disabled={loading}
                   aria-label="Đăng nhập hệ thống"
-                  className="w-full h-11 sm:h-12 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-blue-600/25 flex items-center justify-center space-x-2 transition-all disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer text-sm"
+                  className="w-full h-11 sm:h-12 bg-primary hover:bg-primary-hover active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-primary/25 flex items-center justify-center space-x-2 transition-all disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer text-sm"
                 >
                   {loading ? (
                     <>
@@ -354,7 +351,7 @@ export function LoginForm() {
               {/* Register Link */}
               <div className="text-xs sm:text-sm text-slate-600">
                 Chưa có tài khoản?{' '}
-                <Link href="/register" className="font-semibold text-blue-600 hover:text-blue-700 hover:underline">
+                <Link href="/register" className="font-semibold text-primary hover:text-primary-hover hover:underline">
                   Đăng ký ngay
                 </Link>
               </div>

@@ -60,7 +60,7 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
       toast.success(
         `Đã ghi nhận phê duyệt CCHN. Bác sĩ ${doctor.doctorName} đã được kích hoạt ACTIVE trên toàn nền tảng.`
       );
-    } catch (err: any) {
+    } catch (err) {
       toast.error(extractErrorMessage(err, 'Không thể phê duyệt Platform.'));
     } finally {
       setIsActionLoading(false);
@@ -80,7 +80,7 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
       toast.success('Đã gửi thông báo từ chối hồ sơ chuyên môn tới CSYT và Bác sĩ.');
       setRejectReason('');
       setShowRejectModal(false);
-    } catch (err: any) {
+    } catch (err) {
       toast.error(extractErrorMessage(err, 'Không thể từ chối hồ sơ.'));
     } finally {
       setIsActionLoading(false);

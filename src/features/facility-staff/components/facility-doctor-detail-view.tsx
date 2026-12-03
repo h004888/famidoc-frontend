@@ -69,7 +69,7 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
       toast.success(
         `Đã hoàn tất duyệt Tầng 1! Hồ sơ của BS. ${doctor.doctorName} đã được chuyển lên Quản trị viên FamiDoc thẩm định Tầng 2.`
       );
-    } catch (err: any) {
+    } catch (err) {
       toast.error(extractErrorMessage(err, 'Không thể duyệt cấp 1 cho bác sĩ.'));
     } finally {
       setIsActionLoading(false);
@@ -97,7 +97,7 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
       toast.success('Đã gửi thông báo yêu cầu cập nhật lại hồ sơ tới bác sĩ.');
       setRejectReason('');
       setShowRejectModal(false);
-    } catch (err: any) {
+    } catch (err) {
       toast.error(extractErrorMessage(err, 'Không thể gửi yêu cầu chỉnh sửa.'));
     } finally {
       setIsActionLoading(false);

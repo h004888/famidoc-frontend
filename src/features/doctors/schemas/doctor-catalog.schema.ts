@@ -24,30 +24,3 @@ export const doctorCatalogFilterSchema = z.object({
 // TypeScript types từ Zod schemas
 export type DoctorItem = z.infer<typeof doctorItemSchema>;
 export type DoctorCatalogFilter = z.infer<typeof doctorCatalogFilterSchema>;
-
-/**
- * Helper function thuần túy: lọc và phân trang dữ liệu bác sĩ
- */
-export function filterAndPaginateDoctors(
-  doctors: DoctorItem[],
-  filter: DoctorCatalogFilter
-): DoctorItem[] {
-  let filtered = [...doctors];
-
-  // Lọc theo chuyên khoa
-  if (filter.specialty) {
-    filtered = filtered.filter((d) => d.specialty === filter.specialty);
-  }
-
-  // Lọc theo từ khóa tìm kiếm (tên hoặc CCHN)
-  if (filter.searchTerm) {
-    const term = filter.searchTerm.toLowerCase();
-    filtered = filtered.filter(
-      (d) => d.name.toLowerCase().includes(term) || d.cchn.toLowerCase().includes(term)
-    );
-  }
-
-  // Phân trang
-  const start = (filter.page - 1) * filter.limit;
-  return filtered.slice(start, start + filter.limit);
-}

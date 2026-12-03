@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { toast } from 'sonner';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { registerFamilySchema } from '../schemas/auth.schema';
 import { resolveReturnUrl } from '../return-url';
@@ -11,11 +10,7 @@ import { isFamilyPortalRole } from '@/lib/portal-routing';
 import { authApi, mapRegistrationErrorToFields } from '@/lib/api/auth.api';
 import { ApiError } from '@/lib/http/errors';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { FamilyAuthShell } from './family-auth-shell';
 
 export function RegisterForm() {
@@ -169,7 +164,7 @@ export function RegisterForm() {
 
   return (
     <FamilyAuthShell dataPurpose="registration-screen">
-      <div className="w-full max-w-[460px] sm:max-w-[540px] lg:max-w-[560px] xl:max-w-[580px] bg-white rounded-3xl p-6 sm:p-8 xl:p-9 shadow-[0_20px_50px_rgba(26,86,219,0.08)] border border-blue-100/80 relative">
+      <div className="w-full max-w-[460px] sm:max-w-[540px] lg:max-w-[560px] xl:max-w-[580px] bg-white rounded-3xl p-6 sm:p-8 xl:p-9 shadow-[0_20px_50px_rgba(0,55,193,0.08)] border border-border relative">
         {/* Form Header */}
         <div className="mb-5" data-purpose="card-header">
           {/* Brand Logo (hiển thị trên mobile/tablet khi cột trái ẩn) */}
@@ -192,7 +187,7 @@ export function RegisterForm() {
             <>
                 {/* Gói đăng ký đính kèm (nếu có từ URL ?packageId=...) */}
                 {preselectedPackage && (
-                  <div className="mb-3 py-1.5 px-3 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold flex items-center justify-between border border-blue-100">
+                  <div className="mb-3 py-1.5 px-3 rounded-xl bg-accent text-primary text-xs font-semibold flex items-center justify-between border border-primary/20">
                     <div className="flex items-center gap-2">
                       <span className="w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[10px]">
                         ✓
@@ -201,7 +196,7 @@ export function RegisterForm() {
                         Đang đăng ký cho gói: <strong className="uppercase">{preselectedPackage}</strong>
                       </span>
                     </div>
-                    <Link href="/packages" className="text-xs text-blue-600 underline hover:text-blue-800">
+                    <Link href="/packages" className="text-xs text-primary underline hover:text-primary-hover">
                       Đổi gói
                     </Link>
                   </div>
@@ -231,7 +226,7 @@ export function RegisterForm() {
                 <div
                   className={`relative rounded-xl border transition-all bg-slate-50/50 overflow-hidden ${errors.fullName
                     ? 'border-red-500 ring-1 ring-red-500 bg-red-50/20'
-                    : 'border-slate-200 focus-within:bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 hover:border-slate-300'
+                    : 'border-slate-200 focus-within:bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 hover:border-slate-300'
                     }`}
                 >
                   <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -269,7 +264,7 @@ export function RegisterForm() {
                   <div
                     className={`relative rounded-xl border transition-all bg-slate-50/50 overflow-hidden ${errors.email
                       ? 'border-red-500 ring-1 ring-red-500 bg-red-50/20'
-                      : 'border-slate-200 focus-within:bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 hover:border-slate-300'
+                      : 'border-slate-200 focus-within:bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 hover:border-slate-300'
                       }`}
                   >
                     <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -305,7 +300,7 @@ export function RegisterForm() {
                   <div
                     className={`relative flex rounded-xl border transition-all bg-slate-50/50 overflow-hidden ${errors.phone
                       ? 'border-red-500 ring-1 ring-red-500 bg-red-50/20'
-                      : 'border-slate-200 focus-within:bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 hover:border-slate-300'
+                      : 'border-slate-200 focus-within:bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 hover:border-slate-300'
                       }`}
                   >
                     <div className="flex items-center pl-3 pr-2 border-r border-slate-200 text-slate-600 bg-slate-100/70 text-xs font-medium space-x-1 select-none shrink-0">
@@ -344,7 +339,7 @@ export function RegisterForm() {
                   <div
                     className={`relative rounded-xl border transition-all bg-slate-50/50 overflow-hidden ${errors.password
                       ? 'border-red-500 ring-1 ring-red-500 bg-red-50/20'
-                      : 'border-slate-200 focus-within:bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 hover:border-slate-300'
+                      : 'border-slate-200 focus-within:bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 hover:border-slate-300'
                       }`}
                   >
                     <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -368,7 +363,7 @@ export function RegisterForm() {
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label="Toggle password"
-                      className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:text-blue-600 cursor-pointer"
+                      className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:text-primary cursor-pointer"
                     >
                       {showPassword ? (
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -398,7 +393,7 @@ export function RegisterForm() {
                   <div
                     className={`relative rounded-xl border transition-all bg-slate-50/50 overflow-hidden ${errors.confirmPassword
                       ? 'border-red-500 ring-1 ring-red-500 bg-red-50/20'
-                      : 'border-slate-200 focus-within:bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 hover:border-slate-300'
+                      : 'border-slate-200 focus-within:bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 hover:border-slate-300'
                       }`}
                   >
                     <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -422,7 +417,7 @@ export function RegisterForm() {
                       type="button"
                       onClick={() => setShowConfirmPassword((prev) => !prev)}
                       aria-label="Toggle confirm password"
-                      className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:text-blue-600 cursor-pointer"
+                      className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:text-primary cursor-pointer"
                     >
                       {showConfirmPassword ? (
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -447,7 +442,7 @@ export function RegisterForm() {
 
               {/* Modern & Polished Password Strength Indicator Panel */}
               <div
-                className="rounded-xl sm:rounded-2xl bg-gradient-to-br from-slate-50/90 via-blue-50/30 to-indigo-50/20 p-2 sm:p-2.5 border border-blue-100/70 shadow-xs space-y-1.5"
+                className="rounded-xl sm:rounded-2xl bg-gradient-to-br from-slate-50/90 via-accent/40 to-accent/20 p-2 sm:p-2.5 border border-border shadow-xs space-y-1.5"
                 data-purpose="password-strength-panel"
               >
                 {/* Header Row: Label, Dynamic Multi-segment Progress Bar & Status Badge */}
@@ -466,7 +461,7 @@ export function RegisterForm() {
                           : strengthScore === 2
                             ? 'bg-amber-500'
                             : strengthScore === 3
-                              ? 'bg-blue-500'
+                              ? 'bg-primary'
                               : 'bg-emerald-500';
                       return (
                         <div
@@ -487,7 +482,7 @@ export function RegisterForm() {
                         : strengthScore === 2
                           ? 'bg-amber-50 text-amber-700 border-amber-200/70'
                           : strengthScore === 3
-                            ? 'bg-blue-50 text-blue-700 border-blue-200/70'
+                            ? 'bg-accent text-primary border-primary/20'
                             : 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
                       }`}
                   >
@@ -554,15 +549,15 @@ export function RegisterForm() {
                     name="acceptTerms"
                     checked={formData.acceptTerms}
                     onChange={handleChange}
-                    className="mt-0.5 rounded text-blue-600 accent-blue-600 focus:ring-blue-500 border-slate-300 w-4 h-4 cursor-pointer shrink-0"
+                    className="mt-0.5 rounded text-primary accent-primary focus:ring-primary border-slate-300 w-4 h-4 cursor-pointer shrink-0"
                   />
                   <span className="text-xs text-slate-600 leading-snug">
                     Tôi đồng ý với{' '}
-                    <Link href="/privacy" className="text-blue-600 font-semibold hover:text-blue-700 hover:underline">
+                    <Link href="/privacy" className="text-primary font-semibold hover:text-primary-hover hover:underline">
                       Chính sách bảo mật y tế
                     </Link>{' '}
                     &amp;{' '}
-                    <Link href="/terms" className="text-blue-600 font-semibold hover:text-blue-700 hover:underline">
+                    <Link href="/terms" className="text-primary font-semibold hover:text-primary-hover hover:underline">
                       Điều khoản dịch vụ Khám bệnh từ xa
                     </Link>
                     .
@@ -575,7 +570,7 @@ export function RegisterForm() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full h-11 sm:h-12 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-blue-600/25 flex items-center justify-center space-x-2 transition-all disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer text-sm"
+                  className="w-full h-11 sm:h-12 bg-primary hover:bg-primary-hover active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-primary/25 flex items-center justify-center space-x-2 transition-all disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer text-sm"
                 >
                   {loading ? (
                     <>
@@ -598,7 +593,7 @@ export function RegisterForm() {
               {/* Sign-in Link */}
               <div className="text-xs sm:text-sm text-slate-600">
                 Đã có tài khoản?{' '}
-                <Link href="/login" className="font-semibold text-blue-600 hover:text-blue-700 hover:underline">
+                <Link href="/login" className="font-semibold text-primary hover:text-primary-hover hover:underline">
                   Đăng nhập ngay
                 </Link>
               </div>

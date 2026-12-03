@@ -24,11 +24,11 @@ export function BlogDetailView({ post }: BlogDetailViewProps) {
         <div className="bg-white border-b border-slate-200/80">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
             <nav className="flex items-center gap-2 text-xs text-slate-500 flex-wrap">
-              <Link href="/" className="hover:text-blue-600 transition-colors">
+              <Link href="/" className="hover:text-primary transition-colors">
                 Trang chủ
               </Link>
               <span>/</span>
-              <Link href="/blog" className="hover:text-blue-600 transition-colors">
+              <Link href="/blog" className="hover:text-primary transition-colors">
                 Cẩm nang &amp; Đào tạo Y tế
               </Link>
               <span>/</span>
@@ -44,7 +44,7 @@ export function BlogDetailView({ post }: BlogDetailViewProps) {
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
             <div className="flex flex-wrap items-center gap-2.5">
               {post.pillarNum && (
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#0046c0] border border-blue-200 shadow-2xs">
+                <span className="px-3 py-1 rounded-full text-xs font-bold bg-accent text-primary border border-primary/20 shadow-2xs">
                   {post.pillarNum} · {post.pillarBadge}
                 </span>
               )}
@@ -75,7 +75,7 @@ export function BlogDetailView({ post }: BlogDetailViewProps) {
               <div>
                 <div className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                   <span>{post.author.name}</span>
-                  <span className="material-symbols-outlined text-[15px] text-blue-600" title="Chuyên gia xác thực CCHN">
+                  <span className="material-symbols-outlined text-[15px] text-primary" title="Chuyên gia xác thực CCHN">
                     verified
                   </span>
                 </div>
@@ -102,15 +102,15 @@ export function BlogDetailView({ post }: BlogDetailViewProps) {
           )}
 
           {/* Hộp Mục Tiêu Đào Tạo & Huấn Luyện (Learning Objectives) */}
-          <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-blue-50/70 via-indigo-50/40 to-white border border-blue-200/80 shadow-xs space-y-3">
-            <div className="flex items-center gap-2 text-sm font-bold text-blue-900">
-              <span className="material-symbols-outlined text-lg text-blue-700">school</span>
+          <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-accent/70 via-accent/30 to-white border border-primary/20 shadow-xs space-y-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-primary-deep">
+              <span className="material-symbols-outlined text-lg text-primary">school</span>
               <span>Mục Tiêu Đào Tạo &amp; Giá Trị Chăm Sóc Hướng Đến</span>
             </div>
             <ul className="space-y-2">
               {post.learningObjectives.map((obj: string, idx: number) => (
                 <li key={idx} className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
-                  <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] shrink-0 mt-0.5 font-bold">
+                  <span className="w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center text-[10px] shrink-0 mt-0.5 font-bold">
                     ✓
                   </span>
                   <span>{obj}</span>
@@ -122,7 +122,7 @@ export function BlogDetailView({ post }: BlogDetailViewProps) {
           {/* Phần Mở Đầu / Bối Cảnh (Overview) */}
           <section className="space-y-3">
             <h2 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
-              <span className="w-2 h-5 rounded-full bg-blue-600" />
+              <span className="w-2 h-5 rounded-full bg-primary" />
               <span>Tổng quan giải pháp y tế</span>
             </h2>
             <p className="text-sm sm:text-base text-slate-700 leading-relaxed font-normal">
@@ -133,7 +133,7 @@ export function BlogDetailView({ post }: BlogDetailViewProps) {
           {/* Các Bước Hướng Dẫn & Đào Tạo Thực Tế (Training Steps) */}
           <section className="space-y-4">
             <h2 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
-              <span className="w-2 h-5 rounded-full bg-blue-600" />
+              <span className="w-2 h-5 rounded-full bg-primary" />
               <span>Quy trình 4 bước thực hiện chuẩn y khoa</span>
             </h2>
 
@@ -141,10 +141,10 @@ export function BlogDetailView({ post }: BlogDetailViewProps) {
               {post.steps.map((step: BlogTrainingStep) => (
                 <div
                   key={step.stepNumber}
-                  className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:border-blue-200 transition-colors space-y-2.5"
+                  className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:border-primary/30 transition-colors space-y-2.5"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="w-8 h-8 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 font-bold flex items-center justify-center text-xs tabular-nums shrink-0">
+                    <span className="w-8 h-8 rounded-xl bg-accent text-primary border border-primary/20 font-bold flex items-center justify-center text-xs tabular-nums shrink-0">
                       {step.stepNumber}
                     </span>
                     <h3 className="text-sm sm:text-base font-bold text-slate-900">
@@ -189,7 +189,7 @@ export function BlogDetailView({ post }: BlogDetailViewProps) {
           {post.faqs.length > 0 && (
             <section className="space-y-4">
               <h2 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
-                <span className="w-2 h-5 rounded-full bg-blue-600" />
+                <span className="w-2 h-5 rounded-full bg-primary" />
                 <span>Giải đáp thắc mắc thường gặp</span>
               </h2>
 
@@ -197,7 +197,7 @@ export function BlogDetailView({ post }: BlogDetailViewProps) {
                 {post.faqs.map((faq: BlogFaq, idx: number) => (
                   <div key={idx} className="p-4 sm:p-5 rounded-xl bg-white border border-slate-200/90 space-y-1.5">
                     <div className="text-sm font-bold text-slate-900 flex items-start gap-2">
-                      <span className="text-blue-600 font-bold">Q:</span>
+                      <span className="text-primary font-bold">Q:</span>
                       <span>{faq.question}</span>
                     </div>
                     <div className="text-xs sm:text-sm text-slate-600 leading-relaxed pl-5">
@@ -210,7 +210,7 @@ export function BlogDetailView({ post }: BlogDetailViewProps) {
           )}
 
           {/* Banner Kêu Gọi Hành Động (CTA Box) */}
-          <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-r from-blue-700 via-indigo-700 to-slate-900 text-white flex flex-col sm:flex-row items-center justify-between gap-5 shadow-lg">
+          <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-r from-primary via-primary-deep to-slate-900 text-white flex flex-col sm:flex-row items-center justify-between gap-5 shadow-lg">
             <div className="space-y-1.5 text-center sm:text-left">
               <h3 className="text-lg sm:text-xl font-bold">
                 Bảo vệ sức khỏe gia đình bạn ngay hôm nay
@@ -222,7 +222,7 @@ export function BlogDetailView({ post }: BlogDetailViewProps) {
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <Link
                 href="/packages"
-                className="px-5 py-2.5 rounded-xl bg-white text-blue-900 font-bold text-xs sm:text-sm hover:bg-blue-50 transition-colors shadow-sm"
+                className="px-5 py-2.5 rounded-xl bg-white text-primary-deep font-bold text-xs sm:text-sm hover:bg-accent transition-colors shadow-sm"
               >
                 Chọn gói chăm sóc
               </Link>
@@ -241,7 +241,7 @@ export function BlogDetailView({ post }: BlogDetailViewProps) {
               <h3 className="text-base sm:text-lg font-bold text-slate-900">
                 Khám phá các trụ cột chăm sóc khác
               </h3>
-              <Link href="/blog" className="text-xs font-semibold text-blue-600 hover:underline">
+              <Link href="/blog" className="text-xs font-semibold text-primary hover:underline">
                 Xem tất cả cẩm nang
               </Link>
             </div>
@@ -251,20 +251,20 @@ export function BlogDetailView({ post }: BlogDetailViewProps) {
                 <Link
                   key={rel.slug}
                   href={`/blog/${rel.slug}`}
-                  className="p-4 rounded-xl bg-white border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all flex flex-col justify-between group"
+                  className="p-4 rounded-xl bg-white border border-slate-200 hover:border-primary/50 hover:shadow-md transition-all flex flex-col justify-between group"
                 >
                   <div className="space-y-2">
-                    <span className="text-[11px] font-bold text-blue-600 uppercase tracking-wider">
+                    <span className="text-[11px] font-bold text-primary uppercase tracking-wider">
                       {rel.pillarNum || rel.categoryLabel}
                     </span>
-                    <h4 className="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-blue-600 transition-colors line-clamp-2">
+                    <h4 className="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-primary transition-colors line-clamp-2">
                       {rel.title}
                     </h4>
                     <p className="text-xs text-slate-500 line-clamp-2 font-normal">
                       {rel.subtitle}
                     </p>
                   </div>
-                  <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] font-semibold text-blue-600">
+                  <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] font-semibold text-primary">
                     <span>Đọc tiếp</span>
                     <span className="material-symbols-outlined text-sm group-hover:translate-x-1 transition-transform">
                       arrow_forward

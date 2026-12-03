@@ -216,7 +216,7 @@ export function DoctorProfileView() {
           {/* Card 2: Cơ sở Y tế Trực thuộc */}
           <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-accent text-primary flex items-center justify-center shrink-0">
                 <span className="material-symbols-outlined text-lg">local_hospital</span>
               </div>
               <h2 className="text-sm font-bold text-slate-900">Cơ sở Y tế Trực thuộc</h2>
@@ -255,7 +255,7 @@ export function DoctorProfileView() {
           <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <span className="material-symbols-outlined text-xl text-blue-600">monitor_heart</span>
+                <span className="material-symbols-outlined text-xl text-primary">monitor_heart</span>
                 <h2 className="text-base font-bold text-slate-900">Trạng thái hành nghề</h2>
               </div>
 
@@ -268,7 +268,7 @@ export function DoctorProfileView() {
             </div>
 
             <div className="flex items-start gap-4">
-              <div className="w-11 h-11 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+              <div className="w-11 h-11 rounded-full bg-accent text-primary flex items-center justify-center shrink-0 mt-0.5">
                 <span className="material-symbols-outlined text-xl">calendar_month</span>
               </div>
 
@@ -291,7 +291,7 @@ export function DoctorProfileView() {
                           ? 'bg-rose-500'
                           : usagePercent >= 85
                           ? 'bg-amber-500'
-                          : 'bg-blue-600'
+                          : 'bg-primary'
                       }`}
                       style={{ width: `${usagePercent}%` }}
                     />
@@ -311,12 +311,12 @@ export function DoctorProfileView() {
               className="flex items-center justify-between pb-4 border-b border-slate-100 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded"
             >
               <div className="flex items-center gap-2.5">
-                <span className="material-symbols-outlined text-xl text-blue-600">workspace_premium</span>
-                <h2 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
+                <span className="material-symbols-outlined text-xl text-primary">workspace_premium</span>
+                <h2 className="text-base font-bold text-slate-900 group-hover:text-primary transition-colors">
                   Chứng chỉ &amp; Văn bằng
                 </h2>
               </div>
-              <span className="material-symbols-outlined text-xl text-blue-600 group-hover:translate-x-0.5 transition-transform">
+              <span className="material-symbols-outlined text-xl text-primary group-hover:translate-x-0.5 transition-transform">
                 chevron_right
               </span>
             </Link>
@@ -335,7 +335,7 @@ export function DoctorProfileView() {
                     <div className="flex items-center gap-3.5 min-w-0">
                       <div
                         className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                          cred ? 'bg-blue-50 text-blue-600' : 'bg-amber-50 text-amber-600'
+                          cred ? 'bg-accent text-primary' : 'bg-amber-50 text-amber-600'
                         }`}
                       >
                         <span className="material-symbols-outlined text-lg">
@@ -364,7 +364,7 @@ export function DoctorProfileView() {
                           type="button"
                           onClick={() => handleOpenCredentialFile(cred)}
                           disabled={isOpening}
-                          className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline disabled:opacity-50 px-2 py-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                          className="text-xs font-semibold text-primary hover:text-primary/80 hover:underline disabled:opacity-50 px-2 py-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                         >
                           {isOpening ? 'Đang mở...' : 'Xem tệp'}
                         </button>
