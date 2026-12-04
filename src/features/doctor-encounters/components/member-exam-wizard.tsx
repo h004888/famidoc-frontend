@@ -35,6 +35,7 @@ import {
   type SelectedDiagnosis,
 } from './diagnosis-section';
 import { HomeMedicationsTable } from './home-medications-table';
+import { FollowUpContextPanel } from './follow-up-context-panel';
 import { buildClinicalContext } from '../lib/prescription-context';
 import { findAllergyConflicts } from '../lib/drug-allergy-check';
 import {
@@ -107,6 +108,21 @@ export function MemberExamWizard({
   );
   const [informantRelation, setInformantRelation] = useState(
     initialVisitDetail?.exam?.informantRelation ?? '',
+  );
+  const [includeReferral, setIncludeReferral] = useState(
+    Boolean(initialVisitDetail?.referralOrder),
+  );
+  const [referralTargetFacility, setReferralTargetFacility] = useState(
+    initialVisitDetail?.referralOrder?.targetFacilityName ?? '',
+  );
+  const [referralReason, setReferralReason] = useState(
+    initialVisitDetail?.referralOrder?.reasonForReferral ?? '',
+  );
+  const [referralClinicalSummary, setReferralClinicalSummary] = useState(
+    initialVisitDetail?.referralOrder?.clinicalSummary ?? '',
+  );
+  const [referralTransportation, setReferralTransportation] = useState(
+    initialVisitDetail?.referralOrder?.transportationMethod ?? '',
   );
 
   // II. Khám
@@ -648,6 +664,16 @@ export function MemberExamWizard({
       return;
     }
 
+    if (
+      includeReferral &&
+      (!referralTargetFacility.trim() || !referralReason.trim())
+    ) {
+      setStepError(
+        'Vui lòng nhập cơ sở/chuyên khoa gợi ý và nội dung cần kiểm tra cho phiếu chỉ định.',
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
       const vitals = cleanVitalsPayload();
@@ -702,6 +728,21 @@ export function MemberExamWizard({
             }
           : {}),
       });
+      if (includeReferral) {
+        await medicalBooksApi.upsertReferralOrder(encounterId, member.id, {
+          targetFacilityName: referralTargetFacility.trim(),
+          reasonForReferral: referralReason.trim(),
+          clinicalSummary:
+            referralClinicalSummary.trim() ||
+            clinicalFindings.trim() ||
+            primaryDiagnosis?.nameVi ||
+            chiefComplaint.trim() ||
+            'Cần khám chuyên khoa / xét nghiệm bổ sung để chẩn đoán xác định.',
+          ...(referralTransportation.trim()
+            ? { transportationMethod: referralTransportation.trim() }
+            : {}),
+        });
+      }
       clearExamDrafts();
       toast.success('Đã xác nhận trang khám.');
 
@@ -849,6 +890,14 @@ export function MemberExamWizard({
           </span>
         </div>
       )}
+
+      <FollowUpContextPanel
+        context={initialVisitDetail?.previousVisitContext}
+        onReviewReferral={async (referralId) => {
+          await medicalBooksApi.reviewReferralOrder(referralId);
+          toast.success('Đã đánh dấu đối chiếu kết quả chỉ định.');
+        }}
+      />
 
       <Card className="p-4 sm:p-5 border border-slate-200 bg-white space-y-6">
         <div className="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
@@ -1318,6 +1367,68 @@ export function MemberExamWizard({
               </div>
             )}
           </div>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+          <label className="flex items-center gap-2 text-sm font-semibold text-slate-900 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={includeReferral}
+              onChange={(e) => setIncludeReferral(e.target.checked)}
+              className="h-4 w-4 rounded border-slate-300 text-primary"
+            />
+            <span>Chỉ định bệnh nhân đi khám chuyên khoa / xét nghiệm thêm (Nếu cần)</span>
+          </label>
+          {includeReferral && (
+            <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="referral-target-facility">
+                  Cơ sở y tế / Chuyên khoa gợi ý *
+                </Label>
+                <Input
+                  id="referral-target-facility"
+                  value={referralTargetFacility}
+                  onChange={(e) => setReferralTargetFacility(e.target.value)}
+                  placeholder="VD: Khoa Tim mạch - BV Bạch Mai"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="referral-transportation">
+                  Lưu ý di chuyển (tùy chọn)
+                </Label>
+                <Input
+                  id="referral-transportation"
+                  value={referralTransportation}
+                  onChange={(e) => setReferralTransportation(e.target.value)}
+                  placeholder="VD: Tự di chuyển / Cần người nhà đi cùng"
+                />
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <Label htmlFor="referral-reason">
+                  Lý do &amp; nội dung cần kiểm tra *
+                </Label>
+                <Textarea
+                  id="referral-reason"
+                  rows={2}
+                  value={referralReason}
+                  onChange={(e) => setReferralReason(e.target.value)}
+                  placeholder="VD: Siêu âm tim, điện tâm đồ để xác định nguyên nhân đau ngực"
+                />
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <Label htmlFor="referral-clinical-summary">
+                  Tóm tắt lâm sàng gửi tuyến trên (tự điền từ bệnh án nếu để trống)
+                </Label>
+                <Textarea
+                  id="referral-clinical-summary"
+                  rows={2}
+                  value={referralClinicalSummary}
+                  onChange={(e) => setReferralClinicalSummary(e.target.value)}
+                  placeholder="VD: Bệnh nhân đau ngực trái khi gắng sức, HA 150/90 mmHg..."
+                />
+              </div>
+            </div>
+          )}
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
