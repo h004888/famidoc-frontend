@@ -20,6 +20,8 @@ import {
 export interface UseLivekitTelehealthRoomOptions {
   encounterId?: string | null;
   enabled?: boolean;
+  /** Gọi khi bác sĩ chia sẻ ghi chú tư vấn trong lúc gọi (DataChannel CONSULT_NOTE_SHARED). */
+  onConsultNoteShared?: () => void;
 }
 
 export interface LivekitTelehealthRoomState {
@@ -39,7 +41,16 @@ export interface LivekitTelehealthRoomState {
   remoteMicMuted: boolean;
   remoteCamMuted: boolean;
   messages: TelehealthMessageDto[];
+  /** Lỗi chặn kết nối (lấy token / kết nối LiveKit) — cần hiện cho người dùng. */
   error: string | null;
+  /** Cảnh báo thiết bị (không có quyền mic/cam, thiết bị đang bận...). */
+  mediaWarning: string | null;
+  /** Trình duyệt chặn tự phát âm thanh → cần người dùng bấm "Bật âm thanh". */
+  audioBlocked: boolean;
+  /** Bác sĩ đã kết thúc hẳn buổi tư vấn. */
+  sessionEnded: boolean;
+  startAudio: () => Promise<void>;
+  retry: () => void;
   toggleMic: () => Promise<void>;
   toggleCam: () => Promise<void>;
   toggleScreenShare: () => Promise<void>;
@@ -63,11 +74,42 @@ function mapConnectionQuality(q: ConnectionQuality): NetworkQualityScore {
   }
 }
 
+function describeMediaError(kind: 'micro' | 'camera' | 'chia sẻ màn hình', err: unknown): string | null {
+  const name = err instanceof Error ? err.name : '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    if (kind === 'chia sẻ màn hình') return null; // Người dùng bấm Hủy — không phải lỗi.
+    return `Trình duyệt chưa được cấp quyền ${kind}. Hãy bấm biểu tượng ổ khóa trên thanh địa chỉ để cho phép.`;
+  }
+  if (name === 'NotReadableError' || name === 'AbortError') {
+    return `Không mở được ${kind}: thiết bị đang được ứng dụng/tab khác sử dụng.`;
+  }
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+    return `Không tìm thấy ${kind} trên máy này.`;
+  }
+  return `Không bật được ${kind}${err instanceof Error && err.message ? `: ${err.message}` : '.'}`;
+}
+
+export function describeConnectError(err: unknown): string {
+  const message = err instanceof Error ? err.message : '';
+  if (!message) return 'Không thể kết nối phòng khám. Vui lòng thử lại.';
+  if (/could not establish|websocket|signal connection|failed to fetch/i.test(message)) {
+    return `Không kết nối được máy chủ Video (${message}). Kiểm tra mạng hoặc cấu hình LIVEKIT_PUBLIC_URL.`;
+  }
+  return message;
+}
+
 export function useLivekitTelehealthRoom({
   encounterId,
   enabled = true,
+  onConsultNoteShared,
 }: UseLivekitTelehealthRoomOptions): LivekitTelehealthRoomState {
   const roomRef = useRef<Room | null>(null);
+  const messagesRef = useRef<TelehealthMessageDto[]>([]);
+  const noteSharedRef = useRef(onConsultNoteShared);
+  useEffect(() => {
+    noteSharedRef.current = onConsultNoteShared;
+  }, [onConsultNoteShared]);
+
   const [connectionState, setConnectionState] = useState<ConnectionState>(
     ConnectionState.Disconnected,
   );
@@ -75,8 +117,8 @@ export function useLivekitTelehealthRoom({
   const [isFallbackChat, setIsFallbackChat] = useState(false);
   const [session, setSession] = useState<TelehealthSessionDto | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [isMicEnabled, setIsMicEnabled] = useState(true);
-  const [isCamEnabled, setIsCamEnabled] = useState(true);
+  const [isMicEnabled, setIsMicEnabled] = useState(false);
+  const [isCamEnabled, setIsCamEnabled] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [remoteParticipant, setRemoteParticipant] = useState<RemoteParticipant | null>(null);
   const [localCameraTrack, setLocalCameraTrack] = useState<Track | null>(null);
@@ -87,6 +129,14 @@ export function useLivekitTelehealthRoom({
   const [remoteCamMuted, setRemoteCamMuted] = useState(false);
   const [messages, setMessages] = useState<TelehealthMessageDto[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [mediaWarning, setMediaWarning] = useState<string | null>(null);
+  const [audioBlocked, setAudioBlocked] = useState(false);
+  const [sessionEnded, setSessionEnded] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   const syncTracks = useCallback((room: Room) => {
     const camPub = room.localParticipant.getTrackPublication(Track.Source.Camera);
@@ -144,25 +194,31 @@ export function useLivekitTelehealthRoom({
       dynacast: true,
     });
     roomRef.current = room;
+    setError(null);
+    setMediaWarning(null);
+    setSessionEnded(false);
+    setConnectionState(ConnectionState.Connecting);
 
     const handleStateChange = (state: ConnectionState) => {
       if (cancelled) return;
       setConnectionState(state);
-      const fallback =
-        state === ConnectionState.Reconnecting || state === ConnectionState.Disconnected;
-      setIsFallbackChat(fallback);
-      if (fallback) {
+      if (state === ConnectionState.Reconnecting) {
+        setIsFallbackChat(true);
         telehealthApi
           .reportTelemetry(encounterId, { isFallbackChat: true, networkQualityScore: 'LOST' })
           .catch(() => {});
       } else if (state === ConnectionState.Connected) {
-        telehealthApi
-          .reportTelemetry(encounterId, { isFallbackChat: false })
-          .catch(() => {});
+        setIsFallbackChat(false);
+        telehealthApi.reportTelemetry(encounterId, { isFallbackChat: false }).catch(() => {});
       }
     };
 
     room.on(RoomEvent.ConnectionStateChanged, handleStateChange);
+    room.on(RoomEvent.Disconnected, () => {
+      if (cancelled) return;
+      setConnectionState(ConnectionState.Disconnected);
+      syncTracks(room);
+    });
     room.on(RoomEvent.ParticipantConnected, () => syncTracks(room));
     room.on(RoomEvent.ParticipantDisconnected, () => syncTracks(room));
     room.on(RoomEvent.TrackSubscribed, () => syncTracks(room));
@@ -171,6 +227,9 @@ export function useLivekitTelehealthRoom({
     room.on(RoomEvent.TrackUnmuted, () => syncTracks(room));
     room.on(RoomEvent.LocalTrackPublished, () => syncTracks(room));
     room.on(RoomEvent.LocalTrackUnpublished, () => syncTracks(room));
+    room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+      if (!cancelled) setAudioBlocked(!room.canPlaybackAudio);
+    });
     room.on(
       RoomEvent.ConnectionQualityChanged,
       (quality: ConnectionQuality, participant: Participant) => {
@@ -196,6 +255,12 @@ export function useLivekitTelehealthRoom({
           setMessages((prev) =>
             prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming],
           );
+        } else if (parsed?.type === 'SESSION_ENDED') {
+          setSessionEnded(true);
+          setIsFallbackChat(false);
+          room.disconnect().catch(() => {});
+        } else if (parsed?.type === 'CONSULT_NOTE_SHARED') {
+          noteSharedRef.current?.();
         }
       } catch {
         // Ignore malformed data packets
@@ -204,47 +269,70 @@ export function useLivekitTelehealthRoom({
 
     (async () => {
       try {
-        setError(null);
-        const [tokenRes, initialMessages] = await Promise.all([
-          telehealthApi.issueSessionToken(encounterId),
-          telehealthApi.listMessages(encounterId),
-        ]);
+        // Lấy token TRƯỚC (tạo phiên), rồi mới đọc chat — tránh 2 request cùng tạo phiên.
+        const tokenRes = await telehealthApi.issueSessionToken(encounterId);
         if (cancelled) return;
         setSession(tokenRes.session);
-        setMessages(initialMessages);
+        if (tokenRes.session?.endedAt) {
+          setSessionEnded(true);
+          return;
+        }
+
+        telehealthApi
+          .listMessages(encounterId)
+          .then((initial) => {
+            if (!cancelled) setMessages(initial);
+          })
+          .catch(() => {});
 
         await room.connect(tokenRes.url, tokenRes.token);
         if (cancelled) {
           await room.disconnect();
           return;
         }
+
+        // Bật mic và camera ĐỘC LẬP: demo 2 tab trên 1 máy (webcam bận) vẫn còn tiếng.
+        const warnings: string[] = [];
         try {
-          await room.localParticipant.enableCameraAndMicrophone();
-        } catch {
-          // User may deny camera/mic; keep room connected for chat/audio
+          await room.localParticipant.setMicrophoneEnabled(true);
+        } catch (err) {
+          const w = describeMediaError('micro', err);
+          if (w) warnings.push(w);
         }
-        syncTracks(room);
+        try {
+          await room.localParticipant.setCameraEnabled(true);
+        } catch (err) {
+          const w = describeMediaError('camera', err);
+          if (w) warnings.push(w);
+        }
+        if (!cancelled) {
+          setMediaWarning(warnings.length > 0 ? warnings.join(' ') : null);
+          setAudioBlocked(!room.canPlaybackAudio);
+          syncTracks(room);
+        }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Không thể kết nối phòng khám.');
-          setIsFallbackChat(true);
+          setError(describeConnectError(err));
+          setConnectionState(ConnectionState.Disconnected);
         }
       }
     })();
 
     return () => {
       cancelled = true;
+      room.removeAllListeners();
       room.disconnect().catch(() => {});
       roomRef.current = null;
     };
-  }, [encounterId, enabled, syncTracks]);
+  }, [encounterId, enabled, syncTracks, attempt]);
 
-  // HTTP polling fallback when media/DataChannel is degraded
+  // HTTP polling fallback khi media/DataChannel không ổn định (không reset mỗi tin nhắn).
   useEffect(() => {
-    if (!encounterId || !enabled || !isFallbackChat) return;
+    if (!encounterId || !enabled || !isFallbackChat || !session) return;
     const interval = setInterval(async () => {
       try {
-        const lastId = messages[messages.length - 1]?.id;
+        const current = messagesRef.current;
+        const lastId = current[current.length - 1]?.id;
         const newer = await telehealthApi.listMessages(encounterId, lastId);
         if (newer.length > 0) {
           setMessages((prev) => {
@@ -258,29 +346,56 @@ export function useLivekitTelehealthRoom({
       }
     }, 4000);
     return () => clearInterval(interval);
-  }, [encounterId, enabled, isFallbackChat, messages]);
+  }, [encounterId, enabled, isFallbackChat, session]);
+
+  const retry = useCallback(() => {
+    setError(null);
+    setAttempt((n) => n + 1);
+  }, []);
+
+  const startAudio = useCallback(async () => {
+    const room = roomRef.current;
+    if (!room) return;
+    try {
+      await room.startAudio();
+    } finally {
+      setAudioBlocked(!room.canPlaybackAudio);
+    }
+  }, []);
 
   const toggleMic = useCallback(async () => {
     const room = roomRef.current;
     if (!room) return;
-    const next = !room.localParticipant.isMicrophoneEnabled;
-    await room.localParticipant.setMicrophoneEnabled(next);
+    try {
+      await room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled);
+      setMediaWarning(null);
+    } catch (err) {
+      setMediaWarning(describeMediaError('micro', err));
+    }
     syncTracks(room);
   }, [syncTracks]);
 
   const toggleCam = useCallback(async () => {
     const room = roomRef.current;
     if (!room) return;
-    const next = !room.localParticipant.isCameraEnabled;
-    await room.localParticipant.setCameraEnabled(next);
+    try {
+      await room.localParticipant.setCameraEnabled(!room.localParticipant.isCameraEnabled);
+      setMediaWarning(null);
+    } catch (err) {
+      setMediaWarning(describeMediaError('camera', err));
+    }
     syncTracks(room);
   }, [syncTracks]);
 
   const toggleScreenShare = useCallback(async () => {
     const room = roomRef.current;
     if (!room) return;
-    const next = !room.localParticipant.isScreenShareEnabled;
-    await room.localParticipant.setScreenShareEnabled(next);
+    try {
+      await room.localParticipant.setScreenShareEnabled(!room.localParticipant.isScreenShareEnabled);
+    } catch (err) {
+      const w = describeMediaError('chia sẻ màn hình', err);
+      if (w) setMediaWarning(w);
+    }
     syncTracks(room);
   }, [syncTracks]);
 
@@ -307,7 +422,9 @@ export function useLivekitTelehealthRoom({
       await roomRef.current.disconnect().catch(() => {});
     }
     if (!encounterId) return null;
-    return telehealthApi.endSession(encounterId);
+    const ended = await telehealthApi.endSession(encounterId);
+    setSessionEnded(true);
+    return ended;
   }, [encounterId]);
 
   return {
@@ -328,6 +445,11 @@ export function useLivekitTelehealthRoom({
     remoteCamMuted,
     messages,
     error,
+    mediaWarning,
+    audioBlocked,
+    sessionEnded,
+    startAudio,
+    retry,
     toggleMic,
     toggleCam,
     toggleScreenShare,

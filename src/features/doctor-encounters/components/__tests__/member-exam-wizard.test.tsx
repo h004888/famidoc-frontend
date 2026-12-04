@@ -501,13 +501,13 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     expect(confirmBtn).not.toBeDisabled();
   });
 
-  it('shows Thiếu ngày sinh block, blocks prescription until filled, and saves profile without requiring gender', async () => {
+  it('shows Thiếu thông tin cơ bản block, blocks prescription until DOB and gender are filled, and saves both', async () => {
     vi.mocked(medicalBooksApi.saveDraft).mockResolvedValue({} as any);
     vi.mocked(medicalBooksApi.updateVisitPatientProfile).mockResolvedValue({
       id: 'pat-1',
       dateOfBirth: '2022-05-01T00:00:00.000Z',
-      gender: null,
-      profileCompleteness: { isComplete: false, missing: ['gender'] },
+      gender: 'MALE',
+      profileCompleteness: { isComplete: true, missing: [] },
     } as any);
 
     const memberNoDob: EncounterPatient = {
@@ -539,7 +539,7 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     await fillExamAndSelectPrimaryIcd();
     openPrescriptionSection();
 
-    expect(screen.getByText(/Thiếu ngày sinh/i)).toBeInTheDocument();
+    expect(screen.getByText(/Thiếu thông tin cơ bản của người bệnh/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText(/Tên thuốc/i), {
       target: { value: 'Paracetamol' },
@@ -585,6 +585,9 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     fireEvent.change(screen.getByLabelText(/Ngày sinh bổ sung/i), {
       target: { value: '2022-05-01' },
     });
+    fireEvent.change(screen.getByLabelText(/Giới tính bổ sung/i), {
+      target: { value: 'MALE' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /Lưu hồ sơ/i }));
 
     await waitFor(() => {
@@ -593,12 +596,13 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
         {
           patientId: 'pat-1',
           dateOfBirth: '2022-05-01',
+          gender: 'MALE',
         },
       );
     });
 
     await waitFor(() => {
-      expect(screen.queryByText(/Thiếu ngày sinh/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Thiếu thông tin cơ bản của người bệnh/i)).not.toBeInTheDocument();
     });
 
     fireEvent.change(screen.getAllByLabelText(/Cân nặng \(kg\) \*/i)[0], { target: { value: '15' } });

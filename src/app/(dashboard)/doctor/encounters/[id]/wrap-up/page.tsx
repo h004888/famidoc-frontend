@@ -1,14 +1,18 @@
 'use client';
 
-import React, { use, useEffect, useState } from 'react';
+import React, { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Textarea } from '@/components/ui/textarea';
 import { encountersApi, type EncounterItem } from '@/lib/api';
-import { resolveEncounterMembers } from '@/features/doctor-encounters/lib/resolve-encounter-members';
+import {
+  telehealthApi,
+  type ConsultNoteDto,
+  type TelehealthMemberDto,
+} from '@/lib/api/telehealth.api';
+import { ConsultNoteEditor } from '@/features/telehealth-shared';
 
 export default function DoctorEncounterWrapUpPage({
   params,
@@ -18,25 +22,29 @@ export default function DoctorEncounterWrapUpPage({
   const { id } = use(params);
   const router = useRouter();
   const [encounter, setEncounter] = useState<EncounterItem | null>(null);
+  const [members, setMembers] = useState<TelehealthMemberDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedPatientIds, setSelectedPatientIds] = useState<string[]>([]);
-  const [soapNote, setSoapNote] = useState('');
+  const [notes, setNotes] = useState<ConsultNoteDto[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const data = await encountersApi.getEncounterDetail(id);
+        const [detail, memberList] = await Promise.all([
+          encountersApi.getEncounterDetail(id),
+          telehealthApi.listMembers(id),
+        ]);
+        if (cancelled) return;
+        setEncounter(detail);
+        setMembers(memberList);
+        setSelectedPatientIds(memberList.filter((m) => m.isParticipant).map((m) => m.id));
+      } catch (err) {
         if (!cancelled) {
-          setEncounter(data);
-          const initialIds = (data.participants ?? []).map((p) => p.patientId).filter(Boolean);
-          if (initialIds.length === 1) {
-            setSelectedPatientIds(initialIds);
-          }
+          setLoadError(err instanceof Error ? err.message : 'Không tải được buổi khám.');
         }
-      } catch {
-        if (!cancelled) setEncounter(null);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -46,43 +54,26 @@ export default function DoctorEncounterWrapUpPage({
     };
   }, [id]);
 
-  const resolvedMembers = resolveEncounterMembers(encounter);
-  const resolvedIds = new Set(resolvedMembers.map((m) => m.id));
-  const fallbackIdOnlyMembers: Array<{ id: string; fullName: string }> = [];
-
-  for (const p of encounter?.participants ?? []) {
-    if (p.patientId && !resolvedIds.has(p.patientId)) {
-      resolvedIds.add(p.patientId);
-      fallbackIdOnlyMembers.push({
-        id: p.patientId,
-        fullName: p.patient?.fullName ?? 'Thành viên gia đình',
-      });
-    }
-  }
-
-  for (const m of encounter?.contract?.members ?? []) {
-    if (m.patientId && !resolvedIds.has(m.patientId)) {
-      resolvedIds.add(m.patientId);
-      fallbackIdOnlyMembers.push({
-        id: m.patientId,
-        fullName: m.patient?.fullName ?? 'Thành viên gia đình',
-      });
-    }
-  }
-
-  const members = [
-    ...resolvedMembers.map((m) => ({
-      id: m.id,
-      fullName: m.fullName || 'Thành viên gia đình',
-    })),
-    ...fallbackIdOnlyMembers,
-  ];
+  // Thành viên đã có ghi chú chắc chắn đã được tư vấn → tự tick.
+  const handleNotesChange = useCallback((next: ConsultNoteDto[]) => {
+    setNotes(next);
+    setSelectedPatientIds((prev) => {
+      const withNotes = next.filter((n) => n.conditionSummary.trim()).map((n) => n.patientId);
+      const merged = Array.from(new Set([...prev, ...withNotes]));
+      return merged.length === prev.length ? prev : merged;
+    });
+  }, []);
 
   const toggleMember = (patientId: string) => {
     setSelectedPatientIds((prev) =>
       prev.includes(patientId) ? prev.filter((p) => p !== patientId) : [...prev, patientId],
     );
   };
+
+  const isCompleted = encounter?.encounterStatus === 'COMPLETED';
+  const missingNotes = selectedPatientIds.filter(
+    (pid) => !notes.some((n) => n.patientId === pid && n.conditionSummary.trim()),
+  );
 
   const handleComplete = async () => {
     if (selectedPatientIds.length === 0) {
@@ -91,10 +82,8 @@ export default function DoctorEncounterWrapUpPage({
     }
     setSubmitting(true);
     try {
-      await encountersApi.finalizeEncounter(id, {
-        plan: soapNote.trim() || 'Tư vấn theo dõi tại nhà — Không kê đơn',
-      });
-      toast.success('Đã hoàn tất hồ sơ buổi Tư vấn Video.');
+      await telehealthApi.completeEncounter(id, selectedPatientIds);
+      toast.success('Đã hoàn tất buổi Tư vấn Video. Gia đình đã nhận được lời dặn.');
       router.push('/doctor/encounters');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể hoàn tất hồ sơ.');
@@ -107,79 +96,97 @@ export default function DoctorEncounterWrapUpPage({
     return <div className="p-6 text-xs text-slate-500">Đang tải thông tin buổi khám...</div>;
   }
 
+  if (loadError) {
+    return (
+      <div className="p-6">
+        <Card className="mx-auto max-w-lg space-y-3 p-6">
+          <p role="alert" className="text-sm text-rose-700">
+            {loadError}
+          </p>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/doctor/encounters">Quay lại danh sách ca khám</Link>
+          </Button>
+        </Card>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#f5f6f8] py-6 px-4 sm:px-6 lg:px-8">
-      <Card className="max-w-2xl mx-auto p-6 space-y-5">
+    <div className="min-h-screen bg-[#f5f6f8] px-4 py-6 sm:px-6 lg:px-8">
+      <Card className="mx-auto max-w-3xl space-y-5 p-6">
         <div className="space-y-1">
           <h1 className="text-xl font-bold text-slate-900">
-            Hoàn tất buổi Tư vấn Video · Gán hồ sơ bệnh án
+            Hoàn tất buổi Tư vấn Video · Lời dặn cho gia đình
           </h1>
           <p className="text-xs text-slate-500">
-            Mã buổi khám: {id} · Chọn đích danh thành viên thực tế đã được tư vấn để lưu Sổ khám.
+            Mã buổi khám: {id} · Trạng thái: {encounter?.encounterStatus ?? '—'}
           </p>
         </div>
 
-        <div className="space-y-2">
+        <section className="space-y-2">
           <div className="text-xs font-semibold text-slate-700">
-            1. Thành viên thực tế được tư vấn (*Bắt buộc ≥ 1 người):
+            1. Thành viên thực tế được tư vấn (*bắt buộc ≥ 1 người):
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {members.map((m) => {
               const checked = selectedPatientIds.includes(m.id);
               return (
                 <label
                   key={m.id}
-                  className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-medium cursor-pointer ${
+                  className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-xs font-medium ${
                     checked ? 'border-primary bg-primary/5 text-primary' : 'border-slate-200 bg-white'
                   }`}
                 >
                   <input
                     type="checkbox"
                     checked={checked}
+                    disabled={isCompleted}
                     onChange={() => toggleMember(m.id)}
                   />
                   <span>{m.fullName}</span>
                 </label>
               );
             })}
+            {members.length === 0 && (
+              <p className="text-xs text-slate-500">Hợp đồng chưa có thành viên nào.</p>
+            )}
           </div>
-        </div>
+        </section>
 
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-700">
-              2. Ghi nhận chuyên môn (SOAP) & Dặn dò:
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="text-[11px] h-7"
-              onClick={() => setSoapNote('Tư vấn theo dõi tại nhà — Không kê đơn')}
-            >
-              Mẫu nhanh: Không kê đơn
-            </Button>
+        <section className="space-y-2">
+          <div className="text-xs font-semibold text-slate-700">
+            2. Ghi chú khám & lời dặn (bệnh ghi nhận, thuốc, ăn uống, vận động):
           </div>
-          <Textarea
-            rows={4}
-            value={soapNote}
-            onChange={(e) => setSoapNote(e.target.value)}
-            placeholder="Nhập đánh giá lâm sàng và hướng dẫn theo dõi cho thành viên đã chọn..."
-            className="text-xs"
-          />
-        </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-3">
+            <ConsultNoteEditor
+              encounterId={id}
+              readOnly={isCompleted}
+              onNotesChange={handleNotesChange}
+            />
+          </div>
+          {!isCompleted && missingNotes.length > 0 && (
+            <p className="text-[11px] text-amber-700">
+              {missingNotes.length} thành viên đã chọn chưa có “Tình trạng / bệnh ghi nhận”. Gia đình
+              sẽ không có lời dặn cho người này.
+            </p>
+          )}
+        </section>
 
-        <div className="flex flex-wrap justify-between gap-2 pt-2 border-t border-slate-100">
+        <div className="flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-2">
           <Button asChild variant="outline" size="sm">
             <Link href="/doctor/encounters">Lưu nháp (làm sau)</Link>
           </Button>
           <Button
             type="button"
             size="sm"
-            disabled={submitting || selectedPatientIds.length === 0}
+            disabled={submitting || isCompleted || selectedPatientIds.length === 0}
             onClick={() => void handleComplete()}
           >
-            {submitting ? 'Đang lưu...' : '✓ Hoàn tất & Lưu Sổ khám bệnh'}
+            {isCompleted
+              ? 'Đã hoàn tất'
+              : submitting
+                ? 'Đang lưu...'
+                : '✓ Hoàn tất & Gửi lời dặn cho gia đình'}
           </Button>
         </div>
       </Card>

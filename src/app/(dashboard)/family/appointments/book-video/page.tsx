@@ -28,9 +28,20 @@ const QUICK_TAGS = [
   'Tư vấn dinh dưỡng',
 ];
 
+/** Ngày hôm nay theo giờ Việt Nam (toISOString() là UTC → lệch ngày trước 07:00). */
+function vnTodayIso(): string {
+  return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return d.toISOString().slice(0, 7);
+}
+
 export default function BookVideoConsultationPage() {
   const router = useRouter();
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const [todayIso] = useState(vnTodayIso);
 
   const [step, setStep] = useState<1 | 2>(1);
   const [loading, setLoading] = useState(true);
@@ -38,7 +49,10 @@ export default function BookVideoConsultationPage() {
   const [doctorId, setDoctorId] = useState('');
   const [doctorName, setDoctorName] = useState('Bác sĩ phụ trách');
   const [remainingText, setRemainingText] = useState('');
-  const [monthAnchor] = useState(todayIso.slice(0, 7));
+  const [monthAnchor, setMonthAnchor] = useState(todayIso.slice(0, 7));
+  const minMonth = todayIso.slice(0, 7);
+  // Bác sĩ nhận lịch Video tối đa 30 ngày tới.
+  const maxMonth = new Date(Date.now() + (7 + 30 * 24) * 60 * 60 * 1000).toISOString().slice(0, 7);
   const [days, setDays] = useState<VideoDayAvailability[]>([]);
   const [nearestSlot, setNearestSlot] = useState<{
     date: string;
@@ -118,6 +132,10 @@ export default function BookVideoConsultationPage() {
     );
   };
 
+  const selectedSlot =
+    selectedWindow === 'MORNING' ? selectedDayInfo?.morning : selectedDayInfo?.afternoon;
+  const selectedTime = selectedSlot?.candidateTimes?.[0];
+
   const handleConfirmBooking = async () => {
     if (!contractId) return;
     setSubmitting(true);
@@ -128,6 +146,8 @@ export default function BookVideoConsultationPage() {
         visitScope: 'FAMILY',
         desiredDate: selectedDate,
         slotWindow: selectedWindow,
+        // Ca trong ngày: giờ gợi ý (vd 14:15) thay vì mốc đầu buổi đã qua.
+        ...(selectedTime ? { desiredTime: `${selectedTime}:00` } : {}),
         quickTags: selectedTags,
         reason: reason.trim() || undefined,
       } as any);
@@ -206,7 +226,29 @@ export default function BookVideoConsultationPage() {
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-bold">Chọn ngày trên lịch</h2>
                   <div className="flex items-center gap-2 text-xs">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2"
+                      aria-label="Tháng trước"
+                      disabled={monthAnchor <= minMonth}
+                      onClick={() => setMonthAnchor((m) => shiftMonth(m, -1))}
+                    >
+                      ‹
+                    </Button>
                     <span className="font-semibold tabular-nums">{monthAnchor}</span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2"
+                      aria-label="Tháng sau"
+                      disabled={monthAnchor >= maxMonth}
+                      onClick={() => setMonthAnchor((m) => shiftMonth(m, 1))}
+                    >
+                      ›
+                    </Button>
                   </div>
                 </div>
                 <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-slate-500">
@@ -313,6 +355,9 @@ export default function BookVideoConsultationPage() {
                     ? 'Khung Sáng (08:00 – 11:30)'
                     : 'Khung Chiều (13:30 – 17:30)'}
                 </strong>
+                {selectedDate === todayIso && selectedTime && (
+                  <> · gọi sớm nhất lúc <strong>{selectedTime}</strong> hôm nay</>
+                )}
               </div>
               <div>
                 Bác sĩ: <strong>{doctorName}</strong>

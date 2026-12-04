@@ -448,7 +448,8 @@ export const telehealthApi = {
     if (caption?.trim()) {
       formData.append('caption', caption.trim());
     }
-    const res = await httpClient.post<any>(
+    // multipart: phải dùng upload() để không bị JSON.stringify(FormData) thành "{}".
+    const res = await httpClient.upload<any>(
       `/api/v1/telehealth/sessions/${encounterId}/messages/attachment`,
       formData,
     );
@@ -456,13 +457,121 @@ export const telehealthApi = {
   },
 
   fetchAttachmentBlob: async (encounterId: string, messageId: string): Promise<Blob> => {
-    const res = await httpClient.get<Blob>(
+    return httpClient.getBlob(
       `/api/v1/telehealth/sessions/${encounterId}/messages/${messageId}/attachment`,
-      { responseType: 'blob' } as any,
     );
-    return res as unknown as Blob;
+  },
+
+  listMembers: async (encounterId: string): Promise<TelehealthMemberDto[]> => {
+    const res = await httpClient.get<any>(`/api/v1/telehealth/sessions/${encounterId}/members`);
+    return unwrapApiEnvelope<TelehealthMemberDto[]>(res) ?? [];
+  },
+
+  getClinicalSnapshot: async (encounterId: string): Promise<FamilyClinicalSnapshotDto> => {
+    const res = await httpClient.get<any>(`/api/v1/telehealth/sessions/${encounterId}/snapshot`);
+    return unwrapApiEnvelope<FamilyClinicalSnapshotDto>(res);
+  },
+
+  listConsultNotes: async (encounterId: string): Promise<ConsultNoteDto[]> => {
+    const res = await httpClient.get<any>(`/api/v1/telehealth/sessions/${encounterId}/notes`);
+    return unwrapApiEnvelope<ConsultNoteDto[]>(res) ?? [];
+  },
+
+  saveConsultNote: async (
+    encounterId: string,
+    payload: ConsultNoteInput & { patientId: string; share?: boolean },
+  ): Promise<ConsultNoteDto> => {
+    const res = await httpClient.put<any>(`/api/v1/telehealth/sessions/${encounterId}/notes`, payload);
+    return unwrapApiEnvelope<ConsultNoteDto>(res);
+  },
+
+  completeEncounter: async (
+    encounterId: string,
+    attendedPatientIds: string[],
+  ): Promise<{ id: string; encounterStatus: string; notes: ConsultNoteDto[] }> => {
+    const res = await httpClient.post<any>(`/api/v1/telehealth/sessions/${encounterId}/complete`, {
+      attendedPatientIds,
+    });
+    return unwrapApiEnvelope(res);
+  },
+
+  listFamilyConsultNotes: async (params?: {
+    patientId?: string;
+    encounterId?: string;
+  }): Promise<ConsultNoteDto[]> => {
+    const res = await httpClient.get<any>('/api/v1/telehealth/consult-notes', {
+      patientId: params?.patientId,
+      encounterId: params?.encounterId,
+    });
+    return unwrapApiEnvelope<ConsultNoteDto[]>(res) ?? [];
   },
 };
+
+export interface TelehealthMemberDto {
+  id: string;
+  fullName: string;
+  dateOfBirth: string | null;
+  gender: string | null;
+  relationshipToHead: string;
+  isParticipant: boolean;
+}
+
+/** Các mục bác sĩ ghi chú cho từng thành viên trong buổi Tư vấn Video. */
+export interface ConsultNoteInput {
+  conditionSummary?: string;
+  medicationAdvice?: string;
+  dietAdvice?: string;
+  exerciseAdvice?: string;
+  warningSigns?: string;
+  followUpAdvice?: string;
+}
+
+export interface ConsultNoteDto {
+  id: string;
+  encounterId: string;
+  patientId: string;
+  patientName: string;
+  relationshipToHead: string | null;
+  doctorName: string | null;
+  encounterDate: string | null;
+  conditionSummary: string;
+  medicationAdvice: string | null;
+  dietAdvice: string | null;
+  exerciseAdvice: string | null;
+  warningSigns: string | null;
+  followUpAdvice: string | null;
+  sharedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FamilyClinicalSnapshotMember {
+  patientId: string;
+  fullName: string;
+  dateOfBirth: string | null;
+  gender: string | null;
+  relationshipToHead: string;
+  bloodType: string | null;
+  heightCm: number | null;
+  weightKg: number | null;
+  isParticipant: boolean;
+  allergies: Array<{ allergenName: string; allergenType: string; severity: string }>;
+  chronicConditions: Array<{ conditionName: string; icd10Code: string | null; clinicalStatus: string }>;
+  latestVitals: {
+    systolicBp: number | null;
+    diastolicBp: number | null;
+    heartRate: number | null;
+    spo2: number | null;
+    temperature: number | null;
+    bloodGlucose: number | null;
+    recordedAt: string;
+  } | null;
+}
+
+export interface FamilyClinicalSnapshotDto {
+  encounterId: string;
+  members: FamilyClinicalSnapshotMember[];
+}
 
 export type NetworkQualityScore = 'EXCELLENT' | 'GOOD' | 'POOR' | 'LOST';
 
@@ -499,7 +608,5 @@ export interface TelehealthMessageDto {
   createdAt: string;
 }
 
-export const getFamilyClinicalSnapshot = async (encounterId: string): Promise<any> => {
-  const raw = await httpClient.get<any>(`/api/v1/telehealth/sessions/${encounterId}/snapshot`);
-  return unwrapApiEnvelope(raw);
-};
+export const getFamilyClinicalSnapshot = (encounterId: string): Promise<FamilyClinicalSnapshotDto> =>
+  telehealthApi.getClinicalSnapshot(encounterId);

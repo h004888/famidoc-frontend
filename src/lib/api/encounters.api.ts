@@ -385,8 +385,18 @@ export const encountersApi = {
     return unwrapApiEnvelope(raw) as EncounterItem;
   },
 
-  confirmEncounter: async (id: string, payload: { confirmed?: boolean } | boolean = true): Promise<any> => {
-    const body = typeof payload === 'boolean' ? { confirmed: payload } : { confirmed: payload.confirmed ?? true };
+  confirmEncounter: async (
+    id: string,
+    payload: { confirmed?: boolean; confirmedTime?: string } | boolean = true,
+    confirmedTime?: string,
+  ): Promise<any> => {
+    const body: { confirmed: boolean; confirmedTime?: string } =
+      typeof payload === 'boolean'
+        ? { confirmed: payload }
+        : { confirmed: payload.confirmed ?? true };
+    // Giờ gọi bác sĩ chốt (HH:mm) phải được gửi lên, nếu không backend giữ 08:00/13:30.
+    const time = typeof payload === 'boolean' ? confirmedTime : (payload.confirmedTime ?? confirmedTime);
+    if (body.confirmed && time) body.confirmedTime = time;
     const raw = await httpClient.patch(`/api/v1/encounters/${id}/confirm`, body);
     return unwrapApiEnvelope(raw);
   },

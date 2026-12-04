@@ -148,7 +148,7 @@ export function ForgotPasswordForm() {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-5" data-purpose="forgot-password-form">
+          <form method="post" onSubmit={handleSubmit} className="space-y-5" data-purpose="forgot-password-form">
             <div className="space-y-1.5">
               <Label
                 htmlFor="forgot-contact"
