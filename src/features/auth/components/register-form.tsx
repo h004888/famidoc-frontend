@@ -217,7 +217,7 @@ export function RegisterForm() {
             )}
 
             {/* Registration Form */}
-            <form onSubmit={handleSubmit} className="space-y-3.5" data-purpose="signup-form">
+            <form method="post" onSubmit={handleSubmit} className="space-y-3.5" data-purpose="signup-form">
               {/* Full Name Field */}
               <div className="space-y-1.5" data-purpose="field-fullname">
                 <label htmlFor="register-fullname" className="block text-xs sm:text-sm font-semibold text-slate-700">

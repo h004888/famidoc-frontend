@@ -23,6 +23,7 @@ import {
   mapPatientDtoToMemberProfile,
   mapRelationLabelToCode,
   validateBirthDateInput,
+  validateFullNameInput,
   type DraftAllergyItem,
   type MemberProfile,
 } from './family-members.utils';
@@ -172,14 +173,20 @@ export function FamilyMembersView() {
   const handleAddMemberSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmittingAdd) return;
-    if (!newName.trim()) {
-      setAddError('Vui lòng nhập họ và tên người thân.');
+    const nameValidationError = validateFullNameInput(newName);
+    if (nameValidationError) {
+      setAddError(nameValidationError);
       return;
     }
 
     const dobValidationError = validateBirthDateInput(newBirthDate, true);
     if (dobValidationError) {
       setAddError(dobValidationError);
+      return;
+    }
+
+    if (!mapGenderLabelToCode(newGender)) {
+      setAddError('Vui lòng chọn giới tính của thành viên.');
       return;
     }
 
@@ -302,15 +309,28 @@ export function FamilyMembersView() {
     e.preventDefault();
     if (!editingMember || isSubmittingEdit) return;
 
-    if (!editingMember.name.trim()) {
-      setEditError('Vui lòng nhập họ và tên thành viên.');
-      return;
-    }
+    const isVerifiedLocked = editingMember.verificationStatus === 'VERIFIED';
 
-    const dobValidationError = validateBirthDateInput(editingMember.rawDateOfBirth, false);
-    if (dobValidationError) {
-      setEditError(dobValidationError);
-      return;
+    if (!isVerifiedLocked) {
+      const nameValidationError = validateFullNameInput(editingMember.name);
+      if (nameValidationError) {
+        setEditError(nameValidationError);
+        return;
+      }
+
+      const dobValidationError = validateBirthDateInput(
+        editingMember.rawDateOfBirth,
+        true,
+      );
+      if (dobValidationError) {
+        setEditError(dobValidationError);
+        return;
+      }
+
+      if (!mapGenderLabelToCode(editingMember.gender)) {
+        setEditError('Vui lòng chọn giới tính của thành viên.');
+        return;
+      }
     }
 
     const incompleteAllergyRow = editAllergyRows.find(
@@ -332,10 +352,16 @@ export function FamilyMembersView() {
         .join(', ');
 
       const updated = await patientsApi.updateFamilyMember(editingMember.id, {
-        fullName: editingMember.name.trim(),
-        dateOfBirth: editingMember.rawDateOfBirth || undefined,
-        gender: mapGenderLabelToCode(editingMember.gender),
-        relationshipToRepresentative: mapRelationLabelToCode(editingMember.relationship),
+        ...(!isVerifiedLocked
+          ? {
+              fullName: editingMember.name.trim(),
+              dateOfBirth: editingMember.rawDateOfBirth || undefined,
+              gender: mapGenderLabelToCode(editingMember.gender),
+              relationshipToRepresentative: mapRelationLabelToCode(
+                editingMember.relationship,
+              ),
+            }
+          : {}),
         bloodType: editingMember.bloodType !== 'Chưa rõ' ? editingMember.bloodType : '',
         chronicDiseases: chronicValue,
       });

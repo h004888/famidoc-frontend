@@ -238,6 +238,10 @@ export interface DoctorFamilyItemDto {
 }
 
 export type DoctorFamilyMemberGender = 'MALE' | 'FEMALE' | 'OTHER';
+export type DoctorFamilyMemberVerificationStatus =
+  | 'UNVERIFIED'
+  | 'VERIFIED'
+  | 'NEEDS_CORRECTION';
 
 export interface DoctorFamilyMemberDto {
   id: string;
@@ -248,6 +252,14 @@ export interface DoctorFamilyMemberDto {
   bloodType: string | null;
   chronicDiseases: string | null;
   status: 'ACTIVE' | 'INACTIVE';
+  isCoveredByContract?: boolean;
+  verificationStatus?: DoctorFamilyMemberVerificationStatus;
+  verifiedAt?: string | null;
+  verificationNote?: string | null;
+  profileCompleteness?: {
+    isComplete: boolean;
+    missing: Array<'dateOfBirth' | 'gender'>;
+  };
 }
 
 export interface DoctorFamilyDetailDto
@@ -266,6 +278,21 @@ export const doctorsApi = {
     unwrapApiEnvelope<DoctorFamilyDetailDto>(
       await httpClient.get<unknown>(
         `/api/v1/doctors/me/families/${encodeURIComponent(familyId)}`,
+      ),
+    ),
+
+  verifyFamilyMember: async (
+    familyId: string,
+    patientId: string,
+    payload: {
+      verificationStatus: 'VERIFIED' | 'NEEDS_CORRECTION';
+      verificationNote?: string;
+    },
+  ): Promise<DoctorFamilyMemberDto> =>
+    unwrapApiEnvelope<DoctorFamilyMemberDto>(
+      await httpClient.patch<unknown>(
+        `/api/v1/doctors/me/families/${encodeURIComponent(familyId)}/members/${encodeURIComponent(patientId)}/verify`,
+        payload,
       ),
     ),
 

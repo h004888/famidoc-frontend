@@ -3,6 +3,42 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { ConnectionState } from 'livekit-client';
 import { TelehealthVideoStage, formatDurationClock } from '../components/telehealth-video-stage';
 import { TelehealthChatPanel } from '../components/telehealth-chat-panel';
+import { ConsultNoteCard } from '../components/consult-note-card';
+import type { LivekitTelehealthRoomState } from '../hooks/use-livekit-telehealth-room';
+
+function buildRoomState(overrides: Partial<LivekitTelehealthRoomState> = {}): LivekitTelehealthRoomState {
+  return {
+    connectionState: ConnectionState.Connected,
+    networkQuality: 'EXCELLENT',
+    isFallbackChat: false,
+    session: null,
+    elapsedSeconds: 125,
+    isMicEnabled: true,
+    isCamEnabled: true,
+    isScreenSharing: false,
+    remoteParticipant: null,
+    localCameraTrack: null,
+    remoteCameraTrack: null,
+    remoteScreenTrack: null,
+    remoteAudioTrack: null,
+    remoteMicMuted: false,
+    remoteCamMuted: false,
+    messages: [],
+    error: null,
+    mediaWarning: null,
+    audioBlocked: false,
+    sessionEnded: false,
+    startAudio: vi.fn().mockResolvedValue(undefined),
+    retry: vi.fn(),
+    toggleMic: vi.fn().mockResolvedValue(undefined),
+    toggleCam: vi.fn().mockResolvedValue(undefined),
+    toggleScreenShare: vi.fn().mockResolvedValue(undefined),
+    sendMessage: vi.fn(),
+    uploadAttachment: vi.fn(),
+    endCall: vi.fn(),
+    ...overrides,
+  };
+}
 
 describe('telehealth-shared components', () => {
   it('formatDurationClock formats seconds properly', () => {
@@ -11,48 +47,95 @@ describe('telehealth-shared components', () => {
   });
 
   it('TelehealthVideoStage renders real status without REC badge and triggers controls', () => {
-    const toggleMic = vi.fn().mockResolvedValue(undefined);
-    const toggleCam = vi.fn().mockResolvedValue(undefined);
-    const toggleScreenShare = vi.fn().mockResolvedValue(undefined);
-    const onEndCall = vi.fn();
-
+    const roomState = buildRoomState();
     render(
       <TelehealthVideoStage
-        roomState={{
-          connectionState: ConnectionState.Connected,
-          networkQuality: 'EXCELLENT',
-          isFallbackChat: false,
-          session: null,
-          elapsedSeconds: 125,
-          isMicEnabled: true,
-          isCamEnabled: true,
-          isScreenSharing: false,
-          remoteParticipant: null,
-          localCameraTrack: null,
-          remoteCameraTrack: null,
-          remoteScreenTrack: null,
-          remoteAudioTrack: null,
-          remoteMicMuted: false,
-          remoteCamMuted: false,
-          messages: [],
-          error: null,
-          toggleMic,
-          toggleCam,
-          toggleScreenShare,
-          sendMessage: vi.fn(),
-          uploadAttachment: vi.fn(),
-          endCall: vi.fn(),
-        }}
+        roomState={roomState}
         remoteLabel="BS. Minh"
         allowScreenShare
-        onEndCall={onEndCall}
+        onEndCall={vi.fn()}
       />,
     );
 
     expect(screen.queryByText('REC')).toBeNull();
     expect(screen.getByText('02:05')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Tắt micro/i }));
-    expect(toggleMic).toHaveBeenCalled();
+    expect(roomState.toggleMic).toHaveBeenCalled();
+  });
+
+  it('hiển thị lỗi kết nối và nút "Thử kết nối lại" thay vì im lặng', () => {
+    const roomState = buildRoomState({
+      connectionState: ConnectionState.Disconnected,
+      error: 'Phòng khám Video chưa mở. Phòng sẽ mở lúc 09:30 04/12/2026.',
+    });
+    render(<TelehealthVideoStage roomState={roomState} remoteLabel="BS. Minh" onEndCall={vi.fn()} />);
+
+    expect(screen.getByRole('alert').textContent).toContain('Phòng khám Video chưa mở');
+    expect(screen.queryByText(/Chế độ chat dự phòng/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Thử kết nối lại/ }));
+    expect(roomState.retry).toHaveBeenCalled();
+  });
+
+  it('không báo "chat dự phòng" khi đang kết nối', () => {
+    render(
+      <TelehealthVideoStage
+        roomState={buildRoomState({ connectionState: ConnectionState.Connecting })}
+        remoteLabel="BS. Minh"
+        onEndCall={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByText(/Đang kết nối phòng khám/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/dự phòng/)).toBeNull();
+  });
+
+  it('hiện nút "Bật âm thanh" khi trình duyệt chặn autoplay', () => {
+    const roomState = buildRoomState({ audioBlocked: true });
+    render(<TelehealthVideoStage roomState={roomState} remoteLabel="BS. Minh" onEndCall={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Bật âm thanh' }));
+    expect(roomState.startAudio).toHaveBeenCalled();
+  });
+
+  it('hiển thị màn hình kết thúc khi bác sĩ đóng phiên (SESSION_ENDED)', () => {
+    render(
+      <TelehealthVideoStage
+        roomState={buildRoomState({ sessionEnded: true })}
+        remoteLabel="BS. Minh"
+        onEndCall={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Buổi Tư vấn Video đã kết thúc')).toBeTruthy();
+    expect(screen.queryByText(/Đường truyền video không ổn định/)).toBeNull();
+  });
+
+  it('ConsultNoteCard hiển thị lời dặn theo mục và ẩn mục trống', () => {
+    render(
+      <ConsultNoteCard
+        note={{
+          id: 'n1',
+          encounterId: 'e1',
+          patientId: 'p1',
+          patientName: 'Nguyễn Văn Bố',
+          relationshipToHead: 'SELF',
+          doctorName: 'Trần Minh',
+          encounterDate: '2026-12-04',
+          conditionSummary: 'Viêm họng cấp',
+          medicationAdvice: 'Paracetamol 500mg khi sốt > 38.5°C',
+          dietAdvice: 'Uống nhiều nước ấm',
+          exerciseAdvice: null,
+          warningSigns: 'Khó thở',
+          followUpAdvice: null,
+          sharedAt: '2026-12-04T03:00:00.000Z',
+          createdAt: '2026-12-04T02:00:00.000Z',
+          updatedAt: '2026-12-04T03:00:00.000Z',
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Thuốc cần mua & cách dùng')).toBeTruthy();
+    expect(screen.getByText('Paracetamol 500mg khi sốt > 38.5°C')).toBeTruthy();
+    expect(screen.getByText('Đi khám / gọi cấp cứu ngay nếu')).toBeTruthy();
+    expect(screen.queryByText('Vận động & nghỉ ngơi')).toBeNull();
+    expect(screen.getByText(/BS\. Trần Minh/)).toBeTruthy();
   });
 
   it('TelehealthChatPanel renders messages and submits text', async () => {

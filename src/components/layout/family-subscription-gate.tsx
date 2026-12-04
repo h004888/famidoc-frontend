@@ -82,7 +82,7 @@ export function isRestrictedFamilyPath(
 ): boolean {
   if (!pathname) return false;
   const normalized = normalizePath(pathname);
-  if (normalized === '/family/medical-book') return false;
+  if (normalized === '/family/medical-book' || normalized === '/family/doctor-notes') return false;
   if (
     (normalized === '/family/billing' || normalized === '/family/feedback') &&
     hasSupportCaseQuery(pathname, search)

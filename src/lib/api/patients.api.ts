@@ -4,6 +4,7 @@ import { unwrapApiEnvelope } from './envelope';
 export type PatientGender = 'MALE' | 'FEMALE' | 'OTHER';
 export type PatientRelationship = 'SELF' | 'SPOUSE' | 'CHILD' | 'PARENT' | 'OTHER';
 export type PatientStatus = 'ACTIVE' | 'INACTIVE';
+export type PatientVerificationStatus = 'UNVERIFIED' | 'VERIFIED' | 'NEEDS_CORRECTION';
 export type AllergenType = 'DRUG' | 'FOOD' | 'ENVIRONMENTAL';
 export type AllergySeverity = 'MILD' | 'MODERATE' | 'LIFE_THREATENING_ANAPHYLAXIS';
 export type PatientDocumentType =
@@ -87,6 +88,9 @@ export interface PatientDto {
   chronicDiseases?: string | null;
   chronicConditions?: PatientChronicConditionDto[];
   status?: PatientStatus;
+  verificationStatus?: PatientVerificationStatus;
+  verifiedAt?: string | null;
+  verificationNote?: string | null;
   allergies?: PatientAllergyDto[];
   documents?: PatientDocumentDto[];
   profileCompleteness?: ProfileCompletenessDto;
@@ -172,6 +176,17 @@ export const patientsApi = {
 
   detachFamilyMember: async (id: string): Promise<PatientDto> => {
     const payload = await httpClient.delete<unknown>(`/api/v1/patients/${id}`);
+    return unwrapApiEnvelope<PatientDto>(payload);
+  },
+
+  verifyMember: async (
+    id: string,
+    dto: {
+      verificationStatus: 'VERIFIED' | 'NEEDS_CORRECTION';
+      verificationNote?: string;
+    },
+  ): Promise<PatientDto> => {
+    const payload = await httpClient.patch<unknown>(`/api/v1/patients/${id}/verify`, dto);
     return unwrapApiEnvelope<PatientDto>(payload);
   },
 

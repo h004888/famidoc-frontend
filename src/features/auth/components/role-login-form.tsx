@@ -159,7 +159,7 @@ export function RoleLoginForm({ targetRole }: RoleLoginFormProps) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5" data-purpose="role-login-form" noValidate>
+    <form method="post" onSubmit={handleSubmit} className="space-y-5" data-purpose="role-login-form" noValidate>
       {isProvisionedNotice && (
         <Alert className="border-emerald-200 bg-emerald-50 text-emerald-900 py-2.5">
           <AlertDescription className="text-xs font-medium">
