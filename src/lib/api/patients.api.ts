@@ -85,6 +85,8 @@ export interface PatientDto {
   heightCm?: number | null;
   weightKg?: number | null;
   chronicDiseases?: string | null;
+  currentMedications?: string | null;
+  surgicalAndHospitalHistory?: string | null;
   chronicConditions?: PatientChronicConditionDto[];
   status?: PatientStatus;
   allergies?: PatientAllergyDto[];
@@ -104,6 +106,8 @@ export interface CreatePatientDto {
   heightCm?: number | null;
   weightKg?: number | null;
   chronicDiseases?: string;
+  currentMedications?: string;
+  surgicalAndHospitalHistory?: string;
   chronicConditions?: CreateChronicConditionDto[];
   familyId?: string;
 }
@@ -264,6 +268,10 @@ export const patientsApi = {
   },
 
   fetchMemberDocumentBlob: async (patientId: string, documentId: string): Promise<Blob> => {
+    return httpClient.getBlob(`/api/v1/patients/${patientId}/documents/${documentId}/file`);
+  },
+
+  downloadDocumentFile: async (patientId: string, documentId: string): Promise<Blob> => {
     return httpClient.getBlob(`/api/v1/patients/${patientId}/documents/${documentId}/file`);
   },
 

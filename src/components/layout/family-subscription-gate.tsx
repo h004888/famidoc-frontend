@@ -461,7 +461,7 @@ export function FamilySubscriptionGateGuard({ children }: { children: React.Reac
               Cần kích hoạt gói chăm sóc gia đình
             </h2>
             <p className="text-sm text-slate-600">
-              Tài khoản chưa có hợp đồng ACTIVE. Hệ thống đang chuyển hướng bạn đến bước tiếp theo để hoàn tất ký 4 bên và thanh toán.
+              Tài khoản chưa có hợp đồng đang hiệu lực. Hệ thống đang chuyển hướng bạn đến bước tiếp theo để hoàn tất đăng ký và kích hoạt gói.
             </p>
           </div>
           <Link

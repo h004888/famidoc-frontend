@@ -14,6 +14,7 @@ import {
  */
 export type LandingFamilyGateState =
   | 'inactive'
+  | 'pending_doctor_review'
   | 'pending_signature'
   | 'pending_payment'
   | 'active'
@@ -50,6 +51,7 @@ const FALLBACK_ACTION: LandingFamilyGateAction = {
 
 export const STATUS_LABELS: Record<LandingFamilyGateState, string> = {
   inactive: 'Chưa kích hoạt gói',
+  pending_doctor_review: 'Chờ bác sĩ thẩm định sức khỏe',
   pending_signature: 'Đang chờ ký 4 bên',
   pending_payment: 'Chờ thanh toán VietQR',
   active: 'Gói đang hoạt động',
@@ -95,9 +97,13 @@ export function resolveLandingFamilyGateState(
 
   const pendingContract = gateStatus?.pendingContract;
   if (pendingContract?.id) {
-    return pendingContract.contractStatus === 'PENDING_PAYMENT'
-      ? 'pending_payment'
-      : 'pending_signature';
+    if (pendingContract.contractStatus === 'PENDING_PAYMENT') {
+      return 'pending_payment';
+    }
+    if (pendingContract.contractStatus === 'PENDING_DOCTOR_REVIEW') {
+      return 'pending_doctor_review';
+    }
+    return 'pending_signature';
   }
 
   if (gateStatus) return 'inactive';
@@ -141,6 +147,17 @@ export function buildLandingFamilyGateActions(
             label: 'Xem tiến độ hợp đồng',
             icon: 'timeline',
           },
+          { href: '/onboarding', label: 'Không gian chuẩn bị gia đình', icon: 'home_health' },
+        ],
+      };
+    case 'pending_doctor_review':
+      return {
+        primaryAction: {
+          href: `/booking/tracking${contractQuery}`,
+          label: 'Theo dõi thẩm định hồ sơ',
+          icon: 'stethoscope',
+        },
+        secondaryActions: [
           { href: '/onboarding', label: 'Không gian chuẩn bị gia đình', icon: 'home_health' },
         ],
       };

@@ -7,7 +7,11 @@ import {
   DocumensoSigningEmbed,
   openSignedPdf,
 } from '@/features/four-party-contract';
-import type { BackendSignerRole, MedicalContractDetailDto } from '@/lib/api';
+import {
+  contractsApi,
+  type BackendSignerRole,
+  type MedicalContractDetailDto,
+} from '@/lib/api';
 
 export interface BookingContractTrackingPanelProps {
   contract: MedicalContractDetailDto;
@@ -18,7 +22,11 @@ export interface BookingContractTrackingPanelProps {
 }
 
 /** Các trạng thái backend coi như hợp đồng đã dừng/không còn chờ ký. */
-const TERMINATED_STATUSES = new Set(['EXPIRED', 'TERMINATED']);
+const TERMINATED_STATUSES = new Set(['EXPIRED', 'TERMINATED', 'CANCELLED']);
+const REJECTED_OR_EXPIRED_REVIEW_STATUSES = new Set([
+  'APPROVAL_REJECTED',
+  'APPROVAL_EXPIRED',
+]);
 const TOTAL_REQUIRED_SIGNERS = 4;
 
 /**
@@ -51,13 +59,22 @@ function signingStateOf(contract: MedicalContractDetailDto) {
   const hasAllFourSignatures = signedCount >= TOTAL_REQUIRED_SIGNERS;
   const status = contract.contractStatus;
   const isActive = status === 'ACTIVE';
+  const isPendingDoctorReview = status === 'PENDING_DOCTOR_REVIEW';
+  const isReviewRejectedOrExpired = REJECTED_OR_EXPIRED_REVIEW_STATUSES.has(status);
   const isTerminated = TERMINATED_STATUSES.has(status);
   const isPaymentReady = status === 'PENDING_PAYMENT' && hasAllFourSignatures;
-  const isAwaitingSignatures = !isActive && !isTerminated && !isPaymentReady;
+  const isAwaitingSignatures =
+    !isActive &&
+    !isPendingDoctorReview &&
+    !isReviewRejectedOrExpired &&
+    !isTerminated &&
+    !isPaymentReady;
 
   return {
     signedRoles,
     isActive,
+    isPendingDoctorReview,
+    isReviewRejectedOrExpired,
     isTerminated,
     isPaymentReady,
     isAwaitingSignatures,
@@ -70,7 +87,8 @@ export function isAwaitingBookingSignatures(
   contract: MedicalContractDetailDto | null | undefined
 ): boolean {
   if (!contract) return false;
-  return signingStateOf(contract).isAwaitingSignatures;
+  const state = signingStateOf(contract);
+  return state.isAwaitingSignatures || state.isPendingDoctorReview;
 }
 
 interface PartyDescriptor {
@@ -125,6 +143,8 @@ function buildParties(contract: MedicalContractDetailDto): PartyDescriptor[] {
 
 function resolveStatusLabel(state: ReturnType<typeof signingStateOf>): string {
   if (state.isActive) return 'Đang hiệu lực';
+  if (state.isPendingDoctorReview) return 'Chờ bác sĩ thẩm định sức khỏe';
+  if (state.isReviewRejectedOrExpired) return 'Chưa thể tiếp nhận';
   if (state.isTerminated) return 'Đã kết thúc';
   if (state.isPaymentReady) return 'Sẵn sàng thanh toán';
   if (state.signedRoles.has('FAMILY_REP')) {
@@ -145,7 +165,7 @@ function statusToneOf(
   state: ReturnType<typeof signingStateOf>
 ): keyof typeof STATUS_TONE {
   if (state.isActive) return 'active';
-  if (state.isTerminated) return 'closed';
+  if (state.isTerminated || state.isReviewRejectedOrExpired) return 'closed';
   if (state.isPaymentReady) return 'payment';
   return 'waiting';
 }
@@ -424,6 +444,186 @@ function PostFamilySigningCard({
   );
 }
 
+function PendingDoctorReviewCard({
+  contract,
+  remaining,
+  isPastDeadline,
+  onRefresh,
+}: {
+  contract: MedicalContractDetailDto;
+  remaining: number | null;
+  isPastDeadline: boolean;
+  onRefresh: () => void;
+}) {
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const doctorName =
+    contract.doctor?.doctorName?.trim() ||
+    contract.doctor?.user?.fullName?.trim() ||
+    'Bác sĩ Gia đình phụ trách';
+  const reviewDeadline = formatVietnameseDateTime(contract.approvalDeadlineAt ?? contract.holdExpiresAt);
+  const snapshot = contract.initialHealthSnapshot as
+    | {
+        members?: Array<{
+          fullName?: string;
+          chronicDiseases?: string | null;
+          chronicConditions?: Array<{ conditionName?: string; icd10Code?: string | null }>;
+        }>;
+        householdScreening?: { careGoals?: string | null };
+      }
+    | null
+    | undefined;
+
+  const handleCancel = async () => {
+    setIsCancelling(true);
+    setCancelError(null);
+    try {
+      await contractsApi.cancelDraftContract(
+        contract.id,
+        'Gia đình hủy yêu cầu thẩm định để chỉnh sửa hồ sơ hoặc chọn bác sĩ khác'
+      );
+      onRefresh();
+    } catch (err) {
+      setCancelError(
+        err instanceof Error ? err.message : 'Không thể hủy yêu cầu thẩm định. Vui lòng thử lại.'
+      );
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
+  return (
+    <section
+      data-testid="booking-pending-doctor-review"
+      className="flex h-full flex-col gap-4 rounded-2xl border border-amber-200 bg-white p-5 sm:p-6 shadow-xs"
+    >
+      <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+        <span
+          aria-hidden="true"
+          className="material-symbols-outlined mt-0.5 shrink-0 text-[22px] text-amber-700"
+        >
+          stethoscope
+        </span>
+        <div className="space-y-1">
+          <h2 className="text-sm font-bold text-amber-950 sm:text-base">
+            Đang chờ {doctorName} thẩm định hồ sơ sức khỏe ban đầu
+          </h2>
+          <p className="text-xs leading-relaxed text-amber-900">
+            Hồ sơ tiền sử bệnh của <strong>{contract.memberCount ?? 1}</strong> thành viên đã được gửi tới bác sĩ. Ngay khi bác sĩ xác nhận tiếp nhận, hệ thống sẽ tự động mở bước ký hợp đồng 4 bên trên Documenso.
+          </p>
+          {reviewDeadline && (
+            <p className="text-xs font-semibold text-amber-950">
+              Thời hạn phản hồi (24 giờ): {reviewDeadline}
+            </p>
+          )}
+          {remaining !== null && (
+            <p
+              data-testid="booking-review-countdown"
+              className="text-xs font-semibold tabular-nums text-amber-900"
+            >
+              {isPastDeadline
+                ? 'Đã hết thời gian thẩm định 24 giờ. Hệ thống đang cập nhật kết quả...'
+                : `Thời gian còn lại: ${Math.floor(remaining / 3600)} giờ ${Math.floor((remaining % 3600) / 60)} phút ${remaining % 60} giây`}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {snapshot?.members && snapshot.members.length > 0 && (
+        <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
+            Tóm tắt hồ sơ sức khỏe đã gửi ({snapshot.members.length} thành viên)
+          </p>
+          <ul className="space-y-1 text-xs text-slate-700">
+            {snapshot.members.map((m, idx) => {
+              const structuredNames = (m.chronicConditions ?? [])
+                .map((c) =>
+                  c.conditionName
+                    ? c.icd10Code
+                      ? `${c.conditionName} (${c.icd10Code})`
+                      : c.conditionName
+                    : ''
+                )
+                .filter(Boolean);
+              const chronicSummary =
+                structuredNames.length > 0
+                  ? structuredNames.join(', ')
+                  : m.chronicDiseases?.trim() || '';
+              return (
+                <li key={idx}>
+                  • <strong>{m.fullName || `Thành viên ${idx + 1}`}</strong>
+                  {chronicSummary ? ` — Bệnh nền: ${chronicSummary}` : ' — Không ghi nhận bệnh nền'}
+                </li>
+              );
+            })}
+          </ul>
+          {snapshot.householdScreening?.careGoals && (
+            <p className="pt-1 text-xs text-slate-600">
+              <strong>Mục tiêu chăm sóc:</strong> {snapshot.householdScreening.careGoals}
+            </p>
+          )}
+        </div>
+      )}
+
+      {cancelError && (
+        <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
+          {cancelError}
+        </p>
+      )}
+
+      <div className="mt-auto space-y-3 pt-1">
+        {!confirmingCancel && (
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <button
+              type="button"
+              disabled={isCancelling}
+              onClick={() => {
+                setCancelError(null);
+                setConfirmingCancel(true);
+              }}
+              className="inline-flex min-h-9 items-center justify-center rounded-lg border border-rose-200 bg-white px-3.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50 cursor-pointer"
+            >
+              Hủy yêu cầu để chỉnh sửa / đổi bác sĩ
+            </button>
+          </div>
+        )}
+
+        {confirmingCancel && (
+          <div
+            role="alertdialog"
+            aria-label="Xác nhận hủy yêu cầu thẩm định"
+            data-testid="booking-cancel-review-confirm"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50/70 p-3.5"
+          >
+            <p className="text-xs leading-relaxed text-rose-900">
+              Bạn chắc chắn muốn hủy yêu cầu thẩm định hiện tại? Hồ sơ sức khỏe thành viên đã nhập vẫn được giữ nguyên.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={isCancelling}
+                onClick={() => void handleCancel()}
+                className="inline-flex min-h-9 items-center justify-center rounded-lg bg-rose-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+              >
+                {isCancelling ? 'Đang hủy yêu cầu...' : 'Xác nhận hủy yêu cầu'}
+              </button>
+              <button
+                type="button"
+                disabled={isCancelling}
+                onClick={() => setConfirmingCancel(false)}
+                className="inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
+              >
+                Giữ nguyên yêu cầu
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /**
  * Giao diện Bước 2 `/booking/tracking` tách khỏi Dashboard: dùng trọn container
  * `max-w-7xl` của shell, bố cục 2 cột, không breadcrumb/hotline Dashboard.
@@ -434,7 +634,6 @@ export function BookingContractTrackingPanel({
   onRefresh,
   onProceedPayment,
 }: BookingContractTrackingPanelProps) {
-  const [copied, setCopied] = useState(false);
   const [isOpeningPdf, setIsOpeningPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const state = signingStateOf(contract);
@@ -444,7 +643,11 @@ export function BookingContractTrackingPanel({
     return Number.isFinite(serverTime) ? serverTime - Date.now() : 0;
   });
   const refreshedDeadline = useRef<string | null>(null);
-  const deadline = state.isAwaitingSignatures ? contract.signingDeadlineAt : null;
+  const deadline = state.isAwaitingSignatures
+    ? contract.signingDeadlineAt
+    : state.isPendingDoctorReview
+      ? (contract.approvalDeadlineAt ?? contract.holdExpiresAt ?? null)
+      : null;
   const deadlineMs = deadline ? Date.parse(deadline) : NaN;
   const remaining = Number.isFinite(deadlineMs)
     ? Math.max(0, Math.ceil((deadlineMs - clock - serverOffset) / 1000))
@@ -477,7 +680,6 @@ export function BookingContractTrackingPanel({
   const statusLabel = resolveStatusLabel(state);
   const statusTone = statusToneOf(state);
   const createdAt = formatVietnameseDateTime(contract.createdAt);
-  const contractCode = contract.contractNumber || contract.id;
   const packageName =
     contract.billingSnapshot?.package?.name ||
     contract.servicePackage?.packageName ||
@@ -488,25 +690,37 @@ export function BookingContractTrackingPanel({
   /** Pha hậu ký Bên A: Bên A đã ký nhưng hợp đồng chưa đủ 4/4 chữ ký. */
   const isPostFamilySigning =
     state.isAwaitingSignatures && state.signedRoles.has('FAMILY_REP');
+  /** Cân bằng chiều cao 2 cột ở màn hình chờ / kết quả thẩm định (cả 2 cột đều gọn, không cần sticky). */
+  const shouldBalanceColumns =
+    state.isPendingDoctorReview || state.isReviewRejectedOrExpired;
   const signedAtByRole = buildSignedAtByRole(contract);
   const familySignedAt = signedAtByRole.get('FAMILY_REP') ?? null;
-  const pageTitle = isPostFamilySigning
-    ? 'Theo dõi tiến độ ký hợp đồng 4 bên'
-    : 'Ký hợp đồng điện tử 4 bên';
-  const pageDescription = isPostFamilySigning
-    ? 'Đại diện hộ gia đình đã ký xong. Trang tự kiểm tra tiến độ các bên còn lại và cập nhật ngay khi họ hoàn tất.'
-    : 'Đại diện hộ gia đình ký trước, sau đó cơ sở y tế, bác sĩ phụ trách và nền tảng FamiDoc ký song song. Trang tự cập nhật khi các bên hoàn tất.';
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
-
-  const handleCopyCode = useCallback(() => {
-    void navigator.clipboard?.writeText(contractCode);
-    setCopied(true);
-  }, [contractCode]);
+  const pageTitle = state.isPendingDoctorReview
+    ? 'Chờ bác sĩ thẩm định hồ sơ sức khỏe'
+    : state.isReviewRejectedOrExpired
+      ? 'Kết quả thẩm định hồ sơ sức khỏe'
+      : state.isTerminated
+        ? 'Trạng thái hợp đồng chăm sóc'
+        : state.isActive
+          ? 'Trạng thái gói chăm sóc gia đình'
+          : state.isPaymentReady
+            ? 'Hoàn tất ký 4 bên — Sẵn sàng thanh toán'
+            : isPostFamilySigning
+              ? 'Theo dõi tiến độ ký hợp đồng 4 bên'
+              : 'Ký hợp đồng điện tử 4 bên';
+  const pageDescription = state.isPendingDoctorReview
+    ? 'Hồ sơ sức khỏe ban đầu của hộ gia đình đã được gửi tới bác sĩ phụ trách để thẩm định trước khi mở ký hợp đồng 4 bên.'
+    : state.isReviewRejectedOrExpired
+      ? 'Bạn chưa phát sinh thanh toán nào. Toàn bộ hồ sơ sức khỏe thành viên đã khai báo vẫn được bảo toàn để chọn bác sĩ khác.'
+      : state.isTerminated
+        ? 'Hợp đồng không còn hiệu lực để tiếp tục ký hoặc thanh toán. Bạn có thể chọn bác sĩ và gói chăm sóc mới bất cứ lúc nào.'
+        : state.isActive
+          ? 'Hợp đồng 4 bên đã được kích hoạt thành công. Gia đình đã sẵn sàng sử dụng các quyền lợi chăm sóc sức khỏe.'
+          : state.isPaymentReady
+            ? 'Cả bốn bên đã hoàn tất ký số điện tử. Thanh toán VietQR để kích hoạt gói chăm sóc gia đình ngay.'
+            : isPostFamilySigning
+              ? 'Đại diện hộ gia đình đã ký xong. Trang tự kiểm tra tiến độ các bên còn lại và cập nhật ngay khi họ hoàn tất.'
+              : 'Đại diện hộ gia đình ký trước, sau đó cơ sở y tế, bác sĩ phụ trách và nền tảng FamiDoc ký song song. Trang tự cập nhật khi các bên hoàn tất.';
 
   const handleViewSignedPdf = useCallback(async () => {
     setIsOpeningPdf(true);
@@ -606,9 +820,19 @@ export function BookingContractTrackingPanel({
         </div>
       </header>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-        <div className="min-w-0 space-y-4">
-          {deadline && remaining !== null && (
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]',
+          shouldBalanceColumns ? 'lg:items-stretch' : 'lg:items-start'
+        )}
+      >
+        <div
+          className={cn(
+            'min-w-0',
+            shouldBalanceColumns ? 'flex flex-col gap-4' : 'space-y-4'
+          )}
+        >
+          {state.isAwaitingSignatures && deadline && remaining !== null && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
               <p className="font-semibold">Hạn ký: {formatVietnameseDateTime(deadline)} (giờ Việt Nam)</p>
               <p>
@@ -618,6 +842,53 @@ export function BookingContractTrackingPanel({
               </p>
             </div>
           )}
+          {state.isPendingDoctorReview && (
+            <PendingDoctorReviewCard
+              contract={contract}
+              remaining={remaining}
+              isPastDeadline={isPastDeadline}
+              onRefresh={onRefresh}
+            />
+          )}
+
+          {state.isReviewRejectedOrExpired && (
+            <section
+              data-testid="booking-clinical-review-rejected"
+              className="flex flex-1 flex-col justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50/70 p-5 sm:p-6"
+            >
+              <div className="space-y-1.5">
+                <h2 className="text-base font-bold text-rose-950">
+                  {contract.contractStatus === 'APPROVAL_EXPIRED'
+                    ? 'Yêu cầu thẩm định đã quá thời hạn 24 giờ'
+                    : 'Bác sĩ chưa thể tiếp nhận hồ sơ này'}
+                </h2>
+                <p className="text-sm leading-relaxed text-rose-900">
+                  {contract.contractStatus === 'APPROVAL_EXPIRED'
+                    ? 'Bác sĩ chưa phản hồi hồ sơ sức khỏe ban đầu trong thời hạn 24 giờ.'
+                    : contract.rejectionReason ||
+                      'Bác sĩ hoặc Cơ sở y tế chưa thể tiếp nhận hồ sơ sức khỏe này.'}
+                </p>
+                <p className="text-xs text-rose-800">
+                  Bạn chưa phát sinh thanh toán nào. Toàn bộ hồ sơ sức khỏe thành viên bạn đã khai báo vẫn được lưu giữ nguyên vẹn để chọn bác sĩ khác mà không cần nhập lại.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Link
+                  href="/doctors"
+                  className="inline-flex min-h-10 items-center justify-center rounded-xl bg-primary px-4 text-xs font-semibold text-white transition-colors hover:bg-primary/90"
+                >
+                  Chọn bác sĩ khác phù hợp hơn
+                </Link>
+                <Link
+                  href="/doctors/matching"
+                  className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                >
+                  Ghép nối bác sĩ tự động
+                </Link>
+              </div>
+            </section>
+          )}
+
           {state.isAwaitingSignatures && !isPostFamilySigning && !isPastDeadline && (
             <DocumensoSigningEmbed
               contractId={contract.id}
@@ -648,8 +919,7 @@ export function BookingContractTrackingPanel({
                   </h2>
                 </div>
                 <p className="text-sm leading-relaxed text-slate-600">
-                  Cả bốn bên đã ký kết. Thanh toán VietQR để kích hoạt gói và mở khóa
-                  quản lý thành viên gia đình.
+                  Cả bốn bên đã ký kết. Thanh toán VietQR để kích hoạt gói chăm sóc gia đình.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -682,8 +952,8 @@ export function BookingContractTrackingPanel({
                   </h2>
                 </div>
                 <p className="text-sm leading-relaxed text-emerald-800">
-                  Hợp đồng 4 bên đã được kích hoạt. Bạn có thể khai báo hồ sơ thành viên
-                  và bắt đầu sử dụng dịch vụ.
+                  Hợp đồng 4 bên đã được kích hoạt. Bạn có thể quản lý hồ sơ thành viên
+                  và bắt đầu sử dụng dịch vụ chăm sóc sức khỏe gia đình.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -732,58 +1002,117 @@ export function BookingContractTrackingPanel({
           )}
         </div>
 
-        <aside className="min-w-0 space-y-4 lg:sticky lg:top-6">
-          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="space-y-2">
-              <span className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Mã hợp đồng
-              </span>
-              <div className="flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                <span
-                  data-testid="booking-tracking-contract-code"
-                  className="min-w-0 break-all text-sm font-bold text-slate-900"
-                >
-                  {contractCode}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleCopyCode}
-                  data-testid="booking-tracking-copy-contract-code"
-                  aria-label="Sao chép mã hợp đồng"
-                  className="inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-                >
-                  {copied ? 'Đã chép ✓' : 'Sao chép'}
-                </button>
-              </div>
-              <p className="text-xs text-slate-500">
-                Khởi tạo:{' '}
-                <span data-testid="booking-tracking-created-at" className="font-semibold text-slate-700">
-                  {createdAt ?? 'Đang cập nhật'}
-                </span>
-              </p>
-            </div>
-
-            <dl className="grid grid-cols-1 gap-3 text-xs">
+        <aside
+          className={cn(
+            'min-w-0',
+            shouldBalanceColumns ? 'flex flex-col gap-4' : 'space-y-4 lg:sticky lg:top-6'
+          )}
+        >
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
               <div>
                 <dt className="text-slate-500">Gói chăm sóc</dt>
-                <dd className="text-sm font-semibold text-slate-900">{packageName}</dd>
+                <dd className="mt-0.5 text-sm font-semibold text-slate-900">{packageName}</dd>
               </div>
               <div>
                 <dt className="text-slate-500">Giá trị gói</dt>
-                <dd className="text-sm font-semibold tabular-nums text-primary">
+                <dd className="mt-0.5 text-sm font-semibold tabular-nums text-primary">
                   {packagePrice ?? 'Đang cập nhật'}
                 </dd>
               </div>
               <div>
                 <dt className="text-slate-500">Số thành viên</dt>
-                <dd className="text-sm font-semibold tabular-nums text-slate-900">
+                <dd className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">
                   {contract.memberCount ?? 'Đang cập nhật'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Khởi tạo</dt>
+                <dd
+                  data-testid="booking-tracking-created-at"
+                  className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900"
+                >
+                  {createdAt ?? 'Đang cập nhật'}
                 </dd>
               </div>
             </dl>
           </section>
 
-          {isPostFamilySigning ? (
+          {state.isPendingDoctorReview || state.isReviewRejectedOrExpired ? (
+            <section
+              data-testid="booking-clinical-review-sidebar"
+              className="flex-1 space-y-4 rounded-2xl border border-slate-200 bg-white p-5"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <h2 className="text-sm font-bold text-slate-900">Tiến trình thẩm định</h2>
+                <span className="text-xs font-semibold text-slate-500">Bước 2/5</span>
+              </div>
+              <ol className="space-y-2.5 text-xs">
+                <li className="flex items-start gap-2.5 text-emerald-800">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-5 w-4 shrink-0 items-center justify-center"
+                  >
+                    <span className="material-symbols-outlined text-[16px] text-emerald-600">
+                      check_circle
+                    </span>
+                  </span>
+                  <span className="font-semibold leading-5">
+                    Gia đình đã gửi hồ sơ sức khỏe ban đầu
+                  </span>
+                </li>
+                <li
+                  className={cn(
+                    'flex items-start gap-2.5 font-semibold',
+                    state.isReviewRejectedOrExpired ? 'text-rose-800' : 'text-amber-900'
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-5 w-4 shrink-0 items-center justify-center"
+                  >
+                    <span
+                      className={cn(
+                        'material-symbols-outlined text-[16px]',
+                        state.isReviewRejectedOrExpired ? 'text-rose-600' : 'text-amber-600'
+                      )}
+                    >
+                      {state.isReviewRejectedOrExpired ? 'cancel' : 'pending'}
+                    </span>
+                  </span>
+                  <span className="leading-5">
+                    {state.isReviewRejectedOrExpired
+                      ? contract.contractStatus === 'APPROVAL_EXPIRED'
+                        ? 'Quá thời hạn thẩm định 24 giờ'
+                        : 'Bác sĩ chưa thể tiếp nhận hồ sơ'
+                      : 'Bác sĩ thẩm định hồ sơ sức khỏe'}
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5 text-slate-500">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-5 w-4 shrink-0 items-center justify-center"
+                  >
+                    <span className="material-symbols-outlined text-[16px] text-slate-400">
+                      radio_button_unchecked
+                    </span>
+                  </span>
+                  <span className="leading-5">Ký hợp đồng điện tử 4 bên</span>
+                </li>
+                <li className="flex items-start gap-2.5 text-slate-500">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-5 w-4 shrink-0 items-center justify-center"
+                  >
+                    <span className="material-symbols-outlined text-[16px] text-slate-400">
+                      radio_button_unchecked
+                    </span>
+                  </span>
+                  <span className="leading-5">Thanh toán VietQR &amp; kích hoạt gói</span>
+                </li>
+              </ol>
+            </section>
+          ) : isPostFamilySigning ? (
             <section
               data-testid="booking-post-signing-next-step"
               className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5"
@@ -795,31 +1124,37 @@ export function BookingContractTrackingPanel({
                 <li className="flex items-start gap-2.5 text-emerald-800">
                   <span
                     aria-hidden="true"
-                    className="material-symbols-outlined mt-0.5 shrink-0 text-[16px] text-emerald-600"
+                    className="inline-flex h-5 w-4 shrink-0 items-center justify-center"
                   >
-                    check_circle
+                    <span className="material-symbols-outlined text-[16px] text-emerald-600">
+                      check_circle
+                    </span>
                   </span>
-                  <span className="font-semibold">Gia đình ký hợp đồng</span>
+                  <span className="font-semibold leading-5">Gia đình ký hợp đồng</span>
                 </li>
                 <li className="flex items-start gap-2.5 text-amber-900">
                   <span
                     aria-hidden="true"
-                    className="material-symbols-outlined mt-0.5 shrink-0 text-[16px] text-amber-600"
+                    className="inline-flex h-5 w-4 shrink-0 items-center justify-center"
                   >
-                    pending
+                    <span className="material-symbols-outlined text-[16px] text-amber-600">
+                      pending
+                    </span>
                   </span>
-                  <span className="font-semibold">
+                  <span className="font-semibold leading-5">
                     3 bên còn lại ký song song
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5 text-slate-500">
                   <span
                     aria-hidden="true"
-                    className="material-symbols-outlined mt-0.5 shrink-0 text-[16px] text-slate-400"
+                    className="inline-flex h-5 w-4 shrink-0 items-center justify-center"
                   >
-                    radio_button_unchecked
+                    <span className="material-symbols-outlined text-[16px] text-slate-400">
+                      radio_button_unchecked
+                    </span>
                   </span>
-                  <span>Thanh toán VietQR &amp; kích hoạt gói</span>
+                  <span className="leading-5">Thanh toán VietQR &amp; kích hoạt gói</span>
                 </li>
               </ol>
 
@@ -873,7 +1208,11 @@ export function BookingContractTrackingPanel({
                     key={party.role}
                     party={party}
                     signed={state.signedRoles.has(party.role)}
-                    canSign={state.signedRoles.has('FAMILY_REP')}
+                    canSign={
+                      party.role === 'FAMILY_REP'
+                        ? !state.signedRoles.has('FAMILY_REP')
+                        : state.signedRoles.has('FAMILY_REP')
+                    }
                     signedAt={signedAtByRole.get(party.role) ?? null}
                   />
                 ))}

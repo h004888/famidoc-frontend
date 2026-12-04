@@ -14,6 +14,10 @@ import {
 import { ApiError } from '@/lib/http/errors';
 import { calculatePackagePrice } from '@/features/doctors/components/doctor-package-selector';
 import { useBookingNavigationOptional } from '@/features/booking/components/booking-navigation-context';
+import {
+  PreContractHealthIntakeSection,
+  type PreContractHealthIntakeState,
+} from './pre-contract-health-intake-section';
 
 export interface DoctorContractInitiationPanelProps {
   packageId?: string;
@@ -123,6 +127,18 @@ export function DoctorContractInitiationPanel({
   const [confirmAction, setConfirmAction] = useState<
     null | 'replace' | 'cancel_reselect'
   >(null);
+  const [matchingPrefill, setMatchingPrefill] = useState<{
+    careGoals?: string | null;
+    ageGroups?: string[];
+    careCategories?: string[];
+  } | null>(null);
+  const [intakeState, setIntakeState] = useState<PreContractHealthIntakeState>({
+    isReady: false,
+    selectedPatientIds: [],
+    memberHealthDeclarations: [],
+    householdHealthScreening: { specialConditions: [] },
+    blockingMessage: 'Vui lòng hoàn tất hồ sơ sức khỏe ban đầu trước khi gửi thẩm định.',
+  });
 
   const resolvedDoctorId = doctorIdProp ?? doctor?.id ?? existingContract?.doctorId;
   const resolvedFacilityId =
@@ -159,6 +175,15 @@ export function DoctorContractInitiationPanel({
           resolvedPackageId = session.package.id;
           targetDoctorId = session.doctor.id;
           desiredMembersInput = session.memberCount;
+          if (active) {
+            setMatchingPrefill({
+              careGoals: session.sanitizedDescription ?? null,
+              ageGroups: Array.isArray(session.ageGroups) ? session.ageGroups : [],
+              careCategories: Array.isArray(session.careCategories)
+                ? session.careCategories
+                : [],
+            });
+          }
           fallbackFacilityFromSource = session.facility
             ? {
                 id: session.facility.id,
@@ -191,6 +216,15 @@ export function DoctorContractInitiationPanel({
           resolvedPackageId = queue.package?.id ?? queue.packageId;
           targetDoctorId = queue.doctor.id;
           desiredMembersInput = queue.memberCount;
+          if (active) {
+            setMatchingPrefill({
+              careGoals: queue.sanitizedDescription ?? null,
+              ageGroups: Array.isArray(queue.ageGroups) ? queue.ageGroups : [],
+              careCategories: Array.isArray(queue.careCategories)
+                ? queue.careCategories
+                : [],
+            });
+          }
           fallbackFacilityFromSource = queue.facility
             ? {
                 id: queue.facility.id,
@@ -446,6 +480,14 @@ export function DoctorContractInitiationPanel({
       return;
     }
 
+    if (!intakeState.isReady) {
+      setSubmitError(
+        intakeState.blockingMessage ||
+          `Vui lòng khai báo đủ hồ sơ sức khỏe ban đầu cho ${effectiveCount} thành viên trước khi gửi bác sĩ thẩm định.`
+      );
+      return;
+    }
+
     setAddressError(null);
     setSubmitError(null);
     setIsSlotConflict(false);
@@ -458,6 +500,9 @@ export function DoctorContractInitiationPanel({
         ...(resolvedFacilityId ? { facilityId: resolvedFacilityId } : {}),
         doctorId: resolvedDoctorId,
         memberCount: effectiveCount,
+        patientIds: intakeState.selectedPatientIds,
+        memberHealthDeclarations: intakeState.memberHealthDeclarations,
+        householdHealthScreening: intakeState.householdHealthScreening,
         homeVisitAddress: composedHomeVisitAddress,
         ...(matchSessionId ? { matchingSessionId: matchSessionId } : {}),
         ...(queueId ? { queueRequestId: queueId } : {}),
@@ -653,8 +698,10 @@ export function DoctorContractInitiationPanel({
               </p>
               <p className="text-xs leading-relaxed text-blue-900">
                 {isDirty
-                  ? 'Bạn đã thay đổi ghi chú. Bấm xác nhận để hủy bản nháp cũ và tạo hợp đồng mới.'
-                  : 'Hợp đồng này chưa thanh toán. Bạn có thể đi tiếp sang bước ký mà không tạo hợp đồng mới.'}
+                  ? 'Bạn đã thay đổi thông tin đăng ký. Bấm xác nhận để hủy yêu cầu cũ và tạo yêu cầu mới.'
+                  : existingContract.contractStatus === 'PENDING_DOCTOR_REVIEW'
+                    ? 'Hồ sơ sức khỏe ban đầu đang chờ bác sĩ thẩm định. Bạn có thể tiếp tục theo dõi tiến độ mà không cần tạo yêu cầu mới.'
+                    : 'Hợp đồng này chưa thanh toán. Bạn có thể đi tiếp sang bước ký mà không tạo hợp đồng mới.'}
               </p>
             </div>
             <button
@@ -662,7 +709,11 @@ export function DoctorContractInitiationPanel({
               onClick={handleContinueExisting}
               className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-white transition-colors hover:bg-primary/90 cursor-pointer"
             >
-              <span>Tiếp tục tới bước ký</span>
+              <span>
+                {existingContract.contractStatus === 'PENDING_DOCTOR_REVIEW'
+                  ? 'Tiếp tục theo dõi thẩm định'
+                  : 'Tiếp tục tới bước ký'}
+              </span>
               <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
             </button>
           </div>
@@ -705,7 +756,7 @@ export function DoctorContractInitiationPanel({
                 Địa chỉ Khám tại nhà <span className="text-rose-600">*</span>
               </p>
               <p className="text-xs text-slate-600">
-                Hệ thống dùng địa chỉ này để đưa vào hợp đồng và tự động xếp lịch Khám tại nhà ngay sau khi thanh toán thành công. Danh sách thành viên (tối đa {effectiveCount} người) sẽ được thêm sau khi hợp đồng kích hoạt.
+                Hệ thống dùng địa chỉ này để đưa vào hợp đồng và tự động xếp lịch Khám tại nhà sau khi kích hoạt. Vui lòng hoàn tất hồ sơ sức khỏe ban đầu cho đủ {effectiveCount} thành viên ở mục phía dưới để bác sĩ thẩm định trước khi ký.
               </p>
             </div>
 
@@ -809,6 +860,13 @@ export function DoctorContractInitiationPanel({
             />
           </div>
         </div>
+
+        {/* Khai báo hồ sơ sức khỏe ban đầu bắt buộc đủ memberCount thành viên */}
+        <PreContractHealthIntakeSection
+          requiredMemberCount={effectiveCount}
+          initialScreeningPrefill={matchingPrefill}
+          onChange={setIntakeState}
+        />
       </div>
 
       {/* Rail tóm tắt + hành động chính */}
@@ -827,13 +885,13 @@ export function DoctorContractInitiationPanel({
                     href={`/doctors?packageId=${encodeURIComponent(selectedPackage.id)}&members=${effectiveCount}`}
                     className="inline-flex items-center px-2.5 py-1 rounded-md bg-white border border-rose-300 text-xs font-semibold text-rose-800 hover:bg-rose-100"
                   >
-                    Chọn bác sĩ trẻ còn slot (Track A)
+                    Chọn bác sĩ khác còn lịch trống
                   </Link>
                   <Link
                     href={`/doctors/matching?packageId=${encodeURIComponent(selectedPackage.id)}&members=${effectiveCount}`}
                     className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#0037c1] text-xs font-semibold text-white hover:bg-[#002c9a]"
                   >
-                    Ghép bác sĩ tự động (Track B)
+                    Ghép nối bác sĩ tự động
                   </Link>
                 </div>
               )}
@@ -908,10 +966,10 @@ export function DoctorContractInitiationPanel({
                 className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
                 {isSubmitting
-                  ? 'Đang khởi tạo...'
+                  ? 'Đang gửi hồ sơ thẩm định...'
                   : isExistingUnpaid && !isDirty
-                    ? 'Tiếp tục hợp đồng'
-                    : 'Xác nhận & Ký'}
+                    ? 'Tiếp tục theo dõi hồ sơ'
+                    : 'Gửi hồ sơ thẩm định'}
               </button>
               <Link
                 href={reselectPackageHref}
@@ -982,10 +1040,10 @@ export function DoctorContractInitiationPanel({
                 className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
                 {isSubmitting
-                  ? 'Đang khởi tạo hợp đồng Documenso...'
+                  ? 'Đang gửi hồ sơ để Bác sĩ thẩm định...'
                   : isExistingUnpaid && !isDirty
-                    ? 'Tiếp tục hợp đồng hiện có'
-                    : 'Tiếp tục ký hợp đồng'}
+                    ? 'Tiếp tục theo dõi hợp đồng hiện có'
+                    : 'Gửi hồ sơ để Bác sĩ thẩm định'}
               </button>
               <Link
                 href={reselectPackageHref}
@@ -1004,7 +1062,7 @@ export function DoctorContractInitiationPanel({
                 </button>
               )}
               <p className="pt-1 text-center text-xs text-slate-500">
-                Bước tiếp theo: ký số trên Documenso
+                Bước tiếp theo: Bác sĩ thẩm định sức khỏe ban đầu (tối đa 24h)
               </p>
             </div>
           </div>

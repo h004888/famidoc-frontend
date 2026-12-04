@@ -91,7 +91,7 @@ export function BookingPaymentActivated({
           Chúc mừng! Gói chăm sóc gia đình đã được kích hoạt
         </h1>
         <p className="mx-auto max-w-lg text-xs sm:text-sm text-slate-600 leading-relaxed">
-          Hợp đồng 4 bên đã có hiệu lực. Bạn có thể khai báo hồ sơ thành viên và
+          Hợp đồng 4 bên đã có hiệu lực. Bạn có thể quản lý hồ sơ thành viên và
           bắt đầu sử dụng toàn bộ tính năng chăm sóc sức khỏe gia đình.
         </p>
       </div>

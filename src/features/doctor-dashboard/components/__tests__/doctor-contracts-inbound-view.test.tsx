@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { DoctorContractsInboundView } from '../doctor-contracts-inbound-view';
 import type { FourPartyContract } from '@/features/four-party-contract';
 
@@ -223,5 +223,47 @@ describe('Màn hình Bác sĩ: DoctorContractsInboundView (/doctor/contracts)', 
     render(<DoctorContractsInboundView initialContracts={[activeContract]} />);
 
     expect(screen.getByText('Đang phụ trách')).toBeInTheDocument();
+  });
+
+  it('tách riêng KPI, bộ lọc và nút "Thẩm định hồ sơ" cho PENDING_DOCTOR_REVIEW khỏi "Chờ bác sĩ ký"', () => {
+    const reviewContract: FourPartyContract = {
+      ...MOCK_DOCTOR_CONTRACTS[0],
+      id: 'ct-doc-review',
+      contractNumber: 'HĐ-4B-2026-0601',
+      status: 'DRAFT',
+      rawContractStatus: 'PENDING_DOCTOR_REVIEW',
+      familyRepresentativeName: 'Phạm Hoàng Long',
+      signatures: {},
+    };
+    const rejectedContract: FourPartyContract = {
+      ...MOCK_DOCTOR_CONTRACTS[0],
+      id: 'ct-doc-rejected',
+      contractNumber: 'HĐ-4B-2026-0602',
+      status: 'CANCELLED',
+      rawContractStatus: 'APPROVAL_REJECTED',
+      familyRepresentativeName: 'Đỗ Minh Khoa',
+      signatures: {},
+    };
+
+    render(
+      <DoctorContractsInboundView
+        initialContracts={[reviewContract, MOCK_DOCTOR_CONTRACTS[0], rejectedContract]}
+      />
+    );
+
+    const reviewKpi = screen.getByRole('button', { name: /Chờ thẩm định sức khỏe/i });
+    const signKpi = screen.getByRole('button', { name: /Chờ bác sĩ ký/i });
+    expect(reviewKpi).toHaveTextContent('1');
+    expect(signKpi).toHaveTextContent('1');
+    expect(screen.getByText('Đã từ chối tiếp nhận')).toBeInTheDocument();
+
+    const reviewActionLink = screen.getByRole('link', { name: /Thẩm định hồ sơ/i });
+    expect(reviewActionLink).toHaveAttribute('href', '/doctor/contracts/ct-doc-review');
+
+    // Lọc chỉ còn hợp đồng chờ thẩm định sức khỏe
+    fireEvent.click(reviewKpi);
+    expect(screen.getByText('Phạm Hoàng Long')).toBeInTheDocument();
+    expect(screen.queryByText('Trần Văn Mạnh')).not.toBeInTheDocument();
+    expect(screen.queryByText('Đỗ Minh Khoa')).not.toBeInTheDocument();
   });
 });

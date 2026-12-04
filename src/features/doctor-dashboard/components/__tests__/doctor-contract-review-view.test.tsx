@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DoctorContractReviewView } from '../doctor-contract-review-view';
 import type { FourPartyContract } from '@/features/four-party-contract';
-import { contractsApi } from '@/lib/api';
+import { contractsApi, patientsApi } from '@/lib/api';
 
 vi.mock('next/link', () => ({
   default: ({
@@ -43,12 +43,70 @@ vi.mock('@/lib/api', async (importOriginal) => {
     contractsApi: {
       ...actual.contractsApi,
       getMedicalContractById: vi.fn(),
+      getCareSummary: vi.fn(),
+      acceptClinicalReview: vi.fn(),
+      rejectContract: vi.fn(),
       getSigningSession: vi.fn(),
       syncDocumenso: vi.fn(),
       downloadSignedPdf: vi.fn(),
     },
+    patientsApi: {
+      ...actual.patientsApi,
+      downloadDocumentFile: vi.fn(),
+    },
   };
 });
+
+const mockCareSummary = {
+  contractId: 'ct-4p-doc-01',
+  contractNumber: 'HD-4P-2026-0001',
+  packageName: 'Gói Chăm Sóc Toàn Diện Gia Đình',
+  familyAddress: '123 Đường Nguyễn Trãi, Quận 1, TP.HCM',
+  totalMembers: 2,
+  clinicalAlerts: ['Thành viên Nguyễn Văn An có dị ứng mức độ sốc phản vệ'],
+  householdScreening: {
+    specialConditions: ['RECENT_SURGERY_RECOVERY'],
+    careGoals: 'Kiểm soát huyết áp và phục hồi sau mổ',
+    additionalNotes: 'Ưu tiên khám buổi sáng',
+    ageGroups: ['ELDERLY'],
+    careCategories: ['CHRONIC_CARE'],
+  },
+  members: [
+    {
+      patientId: 'pat-1',
+      fullName: 'Nguyễn Văn An',
+      dateOfBirth: '1958-04-10',
+      age: 68,
+      gender: 'MALE',
+      relationshipToHead: 'SELF',
+      bloodType: 'O+',
+      heightCm: 168,
+      weightKg: 65,
+      chronicDiseases: 'Tăng huyết áp',
+      currentMedications: 'Amlodipine 5mg buổi sáng',
+      surgicalAndHospitalHistory: 'Mổ ruột thừa năm 2018',
+      chronicConditions: [
+        { id: 'cc-1', conditionName: 'Tăng huyết áp', icd10Code: 'I10', notes: 'Ổn định' },
+      ],
+      allergies: [
+        {
+          id: 'al-1',
+          allergenName: 'Penicillin',
+          severity: 'LIFE_THREATENING_ANAPHYLAXIS',
+          clinicalManifestation: 'Khó thở, phù mạch',
+        },
+      ],
+      documents: [
+        {
+          id: 'doc-file-1',
+          documentName: 'Xét nghiệm máu T11.pdf',
+          documentType: 'LAB_RESULT',
+          downloadPath: '/api/v1/patients/pat-1/documents/doc-file-1/file',
+        },
+      ],
+    },
+  ],
+};
 
 const mockContract: FourPartyContract = {
   id: 'ct-4p-doc-01',
@@ -88,6 +146,20 @@ describe('DoctorContractReviewView (Documenso signing, tracking & 4/4 PDF previe
     vi.mocked(contractsApi.downloadSignedPdf).mockResolvedValue(
       new Blob(['%PDF-1.7'], { type: 'application/pdf' })
     );
+    vi.mocked(contractsApi.getCareSummary).mockResolvedValue(mockCareSummary as never);
+    vi.mocked(patientsApi.downloadDocumentFile).mockResolvedValue(
+      new Blob(['%PDF-1.4'], { type: 'application/pdf' })
+    );
+    vi.mocked(contractsApi.acceptClinicalReview).mockResolvedValue({
+      id: 'ct-4p-doc-01',
+      contractStatus: 'PENDING_APPROVAL',
+      documensoEnvelopeId: 'env-new-1',
+    } as never);
+    vi.mocked(contractsApi.rejectContract).mockResolvedValue({
+      id: 'ct-4p-doc-01',
+      contractStatus: 'APPROVAL_REJECTED',
+      rejectionReason: 'Vượt phạm vi chuyên khoa ngoại trú',
+    } as never);
     vi.mocked(contractsApi.getSigningSession).mockResolvedValue({
       contractId: 'ct-4p-doc-01',
       contractNumber: 'HD-4P-2026-0001',
@@ -227,5 +299,177 @@ describe('DoctorContractReviewView (Documenso signing, tracking & 4/4 PDF previe
         screen.getByText(/Chờ Đại diện gia đình \(Bên A\) ký hợp đồng trước/i)
       ).toBeInTheDocument();
     });
+  });
+
+  it('hiển thị hồ sơ sức khỏe ban đầu, cảnh báo đỏ, tải tài liệu qua JWT Blob và không mở Documenso khi PENDING_DOCTOR_REVIEW', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => ({} as Window));
+    const pendingReviewContract: FourPartyContract = {
+      ...mockContract,
+      status: 'DRAFT',
+      rawContractStatus: 'PENDING_DOCTOR_REVIEW',
+      approvalDeadlineAt: '2026-12-05T08:00:00Z',
+      signatures: {},
+    };
+
+    render(<DoctorContractReviewView contract={pendingReviewContract} />);
+
+    expect(
+      await screen.findByTestId('clinical-alerts-banner')
+    ).toHaveTextContent(/sốc phản vệ/i);
+    expect(
+      screen.getByTestId('household-age-groups-summary')
+    ).toHaveTextContent(/Người cao tuổi.*1/i);
+    expect(
+      screen.getByTestId('household-screening-overview')
+    ).toHaveTextContent('CHRONIC_CARE');
+    expect(screen.getByTestId('health-member-card-pat-1')).toHaveTextContent('Nguyễn Văn An');
+    expect(screen.getByTestId('health-member-card-pat-1')).toHaveTextContent('I10');
+    expect(screen.getByTestId('health-member-card-pat-1')).toHaveTextContent('Amlodipine 5mg');
+    expect(screen.getByTestId('health-member-card-pat-1')).toHaveTextContent('Mổ ruột thừa năm 2018');
+    expect(screen.getByTestId('health-member-card-pat-1')).toHaveTextContent('BMI 23.0');
+    expect(screen.queryByTestId('doctor-Documenso-signing-section')).toBeNull();
+
+    // Tải tài liệu đính kèm qua patientsApi.downloadDocumentFile (kèm JWT)
+    fireEvent.click(screen.getByRole('button', { name: /Xét nghiệm máu T11\.pdf/i }));
+    await waitFor(() => {
+      expect(patientsApi.downloadDocumentFile).toHaveBeenCalledWith('pat-1', 'doc-file-1');
+      expect(openSpy).toHaveBeenCalledWith('blob:doctor-signed-pdf', '_blank', 'noopener,noreferrer');
+    });
+  });
+
+  it('cho phép bác sĩ chấp nhận thẩm định kèm ghi chú và mở ngay khung ký Documenso', async () => {
+    const pendingReviewContract: FourPartyContract = {
+      ...mockContract,
+      status: 'DRAFT',
+      rawContractStatus: 'PENDING_DOCTOR_REVIEW',
+      signatures: {},
+    };
+
+    render(<DoctorContractReviewView contract={pendingReviewContract} />);
+
+    await screen.findByTestId('doctor-clinical-review-actions');
+    fireEvent.change(screen.getByLabelText(/Ghi chú chuyên môn khi tiếp nhận/i), {
+      target: { value: 'Đủ điều kiện theo dõi tại nhà' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Chấp nhận tiếp nhận & Mở ký hợp đồng/i })
+    );
+
+    await waitFor(() => {
+      expect(contractsApi.acceptClinicalReview).toHaveBeenCalledWith(
+        'ct-4p-doc-01',
+        'Đủ điều kiện theo dõi tại nhà'
+      );
+    });
+    expect(await screen.findByTestId('doctor-Documenso-signing-section')).toBeInTheDocument();
+  });
+
+  it('bắt buộc nhập lý do chuyên môn khi từ chối tiếp nhận và chuyển sang trạng thái đã từ chối', async () => {
+    const pendingReviewContract: FourPartyContract = {
+      ...mockContract,
+      status: 'DRAFT',
+      rawContractStatus: 'PENDING_DOCTOR_REVIEW',
+      signatures: {},
+    };
+
+    render(<DoctorContractReviewView contract={pendingReviewContract} />);
+
+    await screen.findByTestId('doctor-clinical-review-actions');
+    fireEvent.click(screen.getByRole('button', { name: /^Từ chối tiếp nhận$/i }));
+
+    expect(screen.getByTestId('doctor-reject-dialog')).toBeInTheDocument();
+
+    // Bấm xác nhận khi chưa nhập lý do -> chặn & báo lỗi
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận từ chối tiếp nhận/i }));
+    expect(
+      screen.getByText(/Vui lòng nhập lý do chuyên môn trước khi xác nhận từ chối tiếp nhận/i)
+    ).toBeInTheDocument();
+    expect(contractsApi.rejectContract).not.toHaveBeenCalled();
+
+    // Nhập lý do & xác nhận
+    fireEvent.change(screen.getByLabelText(/Lý do chuyên môn từ chối tiếp nhận/i), {
+      target: { value: 'Vượt phạm vi chuyên khoa ngoại trú' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận từ chối tiếp nhận/i }));
+
+    await waitFor(() => {
+      expect(contractsApi.rejectContract).toHaveBeenCalledWith(
+        'ct-4p-doc-01',
+        'Vượt phạm vi chuyên khoa ngoại trú'
+      );
+    });
+    expect(
+      await screen.findByTestId('doctor-contract-rejected-banner')
+    ).toHaveTextContent('Vượt phạm vi chuyên khoa ngoại trú');
+    expect(screen.queryByTestId('doctor-Documenso-signing-section')).toBeNull();
+  });
+
+  it('không lặp đôi cảnh báo đỏ sốc phản vệ (Penicillin), hiển thị địa chỉ thăm khám và Việt hóa RELATIVE', async () => {
+    vi.mocked(contractsApi.getCareSummary).mockResolvedValueOnce({
+      ...mockCareSummary,
+      familyAddress: 'Số 12 Nguyễn Trãi, Thanh Xuân, Hà Nội',
+      clinicalAlerts: [
+        'Dị ứng nặng / Nguy cơ sốc phản vệ: Nguyễn Văn An (Penicillin)',
+      ],
+      members: [
+        {
+          ...mockCareSummary.members[0],
+          relationshipToHead: 'RELATIVE',
+        },
+      ],
+    } as never);
+
+    const pendingReviewContract: FourPartyContract = {
+      ...mockContract,
+      status: 'DRAFT',
+      rawContractStatus: 'PENDING_DOCTOR_REVIEW',
+      signatures: {},
+    };
+
+    render(<DoctorContractReviewView contract={pendingReviewContract} />);
+
+    const banner = await screen.findByTestId('clinical-alerts-banner');
+    const items = banner.querySelectorAll('li');
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveTextContent('Dị ứng nặng / Nguy cơ sốc phản vệ: Nguyễn Văn An (Penicillin)');
+    expect(screen.getByTestId('initial-health-assessment-panel')).toHaveTextContent('1 cảnh báo lâm sàng');
+    expect(screen.getByTestId('household-family-address')).toHaveTextContent(
+      'Số 12 Nguyễn Trãi, Thanh Xuân, Hà Nội'
+    );
+    expect(screen.getByTestId('health-member-card-pat-1')).toHaveTextContent('Người thân');
+    expect(screen.getByTestId('health-member-card-pat-1')).not.toHaveTextContent('RELATIVE');
+  });
+
+  it('hiển thị banner đã hủy và không gọi Documenso khi hợp đồng TERMINATED hoặc CANCELLED', async () => {
+    const terminatedContract: FourPartyContract = {
+      ...mockContract,
+      status: 'CANCELLED',
+      rawContractStatus: 'TERMINATED',
+      signatures: {},
+    };
+
+    render(<DoctorContractReviewView contract={terminatedContract} />);
+
+    expect(
+      await screen.findByTestId('doctor-contract-cancelled-banner')
+    ).toHaveTextContent(/Hợp đồng đã kết thúc hoặc bị hủy/i);
+    expect(screen.queryByTestId('doctor-Documenso-signing-section')).toBeNull();
+    expect(contractsApi.getSigningSession).not.toHaveBeenCalled();
+  });
+
+  it('hiển thị lại ghi chú chuyên môn và thời điểm thẩm định của bác sĩ sau khi chấp nhận', async () => {
+    const reviewedContract: FourPartyContract = {
+      ...mockContract,
+      doctorReviewedAt: '2026-12-04T09:00:00Z',
+      doctorReviewNote: 'Đủ điều kiện theo dõi tại nhà, lưu ý dị ứng Penicillin',
+    };
+
+    render(<DoctorContractReviewView contract={reviewedContract} />);
+
+    const noteCard = await screen.findByTestId('doctor-clinical-review-note-summary');
+    expect(noteCard).toHaveTextContent(
+      'Đủ điều kiện theo dõi tại nhà, lưu ý dị ứng Penicillin'
+    );
+    expect(noteCard).toHaveTextContent(/Thẩm định lúc/i);
   });
 });

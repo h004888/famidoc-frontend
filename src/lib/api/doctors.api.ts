@@ -209,6 +209,7 @@ export interface ConfirmBulkImportDoctorsResponse {
 }
 
 export type DoctorFamilyContractStatus =
+  | 'PENDING_DOCTOR_REVIEW'
   | 'PENDING_APPROVAL'
   | 'PENDING_PAYMENT'
   | 'PAID_PENDING_APPROVAL'
@@ -239,6 +240,35 @@ export interface DoctorFamilyItemDto {
 
 export type DoctorFamilyMemberGender = 'MALE' | 'FEMALE' | 'OTHER';
 
+export interface DoctorFamilyMemberAllergyDto {
+  id: string;
+  allergenType: string;
+  allergenName: string;
+  severity: string;
+  clinicalManifestation?: string | null;
+}
+
+export interface DoctorFamilyMemberChronicConditionDto {
+  id: string;
+  conditionName: string;
+  icd10Code?: string | null;
+  clinicalStatus: string;
+  diagnosedAt?: string | null;
+  notes?: string | null;
+}
+
+export interface DoctorFamilyMemberDocumentDto {
+  id: string;
+  documentName: string;
+  documentType: string;
+  fileUrl: string;
+  mimeType?: string | null;
+  notes?: string | null;
+  downloadPath?: string;
+  fileSizeKb?: number;
+  recordedDate: string;
+}
+
 export interface DoctorFamilyMemberDto {
   id: string;
   fullName: string;
@@ -246,8 +276,15 @@ export interface DoctorFamilyMemberDto {
   gender: DoctorFamilyMemberGender | null;
   relationshipToHead: string;
   bloodType: string | null;
+  heightCm?: number | null;
+  weightKg?: number | null;
   chronicDiseases: string | null;
+  currentMedications?: string | null;
+  surgicalAndHospitalHistory?: string | null;
   status: 'ACTIVE' | 'INACTIVE';
+  allergies?: DoctorFamilyMemberAllergyDto[];
+  chronicConditions?: DoctorFamilyMemberChronicConditionDto[];
+  documents?: DoctorFamilyMemberDocumentDto[];
 }
 
 export interface DoctorFamilyDetailDto

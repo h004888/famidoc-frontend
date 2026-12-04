@@ -21,23 +21,28 @@ export interface ActivationStep {
 }
 
 /**
- * Lộ trình kích hoạt 3 bước theo trạng thái cổng hợp đồng gia đình.
+ * Lộ trình kích hoạt 4 bước theo trạng thái cổng hợp đồng gia đình.
  * `currentStepIndex` là bước đang thực hiện (0-based).
  */
 export function resolveActivationSteps(): { index: number; title: string; description: string }[] {
   return [
     {
       index: 0,
-      title: 'Chọn Bác sĩ & Gói',
-      description: 'Xem bảng giá, chọn gói phù hợp và bác sĩ gia đình phụ trách.',
+      title: 'Chọn Bác sĩ & Khai báo sức khỏe',
+      description: 'Chọn bác sĩ, gói chăm sóc và khai báo hồ sơ sức khỏe ban đầu cho các thành viên.',
     },
     {
       index: 1,
+      title: 'Bác sĩ thẩm định hồ sơ',
+      description: 'Bác sĩ gia đình xem xét tiền sử bệnh của hộ gia đình và phản hồi tiếp nhận trong 24 giờ.',
+    },
+    {
+      index: 2,
       title: 'Ký Hợp đồng 4 bên',
       description: 'Đại diện gia đình, cơ sở y tế, bác sĩ và nền tảng ký số trên Documenso.',
     },
     {
-      index: 2,
+      index: 3,
       title: 'Thanh toán VietQR',
       description: 'Quét mã VietQR để kích hoạt gói và mở khóa không gian chăm sóc gia đình.',
     },
@@ -48,15 +53,24 @@ export function resolveActivationSteps(): { index: number; title: string; descri
  * Xác định bước đang thực hiện theo trạng thái cổng hợp đồng.
  */
 export function resolveCurrentActivationStep(
-  state: 'inactive' | 'pending_signature' | 'pending_payment' | 'active' | 'loading' | 'error'
+  state:
+    | 'inactive'
+    | 'pending_doctor_review'
+    | 'pending_signature'
+    | 'pending_payment'
+    | 'active'
+    | 'loading'
+    | 'error'
 ): number {
   switch (state) {
-    case 'pending_signature':
+    case 'pending_doctor_review':
       return 1;
-    case 'pending_payment':
+    case 'pending_signature':
       return 2;
-    case 'active':
+    case 'pending_payment':
       return 3;
+    case 'active':
+      return 4;
     default:
       return 0;
   }
@@ -181,6 +195,14 @@ export function PreActivationFamilyHub({
         hint: 'Hợp đồng đã đủ 4 chữ ký và đang chờ thanh toán VietQR để kích hoạt.',
       };
     }
+    if (state === 'pending_doctor_review') {
+      return {
+        href: `/booking/tracking${contractQuery}`,
+        label: 'Theo dõi thẩm định hồ sơ',
+        icon: 'stethoscope',
+        hint: 'Hồ sơ sức khỏe ban đầu đã gửi tới bác sĩ phụ trách. Theo dõi tiến độ phản hồi.',
+      };
+    }
     if (state === 'pending_signature') {
       return {
         href: `/booking/tracking${contractQuery}`,
@@ -229,11 +251,12 @@ export function PreActivationFamilyHub({
               <span>Không gian chuẩn bị gia đình</span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-bold tracking-tight">
-              Chào bạn, hãy hoàn tất 3 bước để mở khóa chăm sóc sức khỏe gia đình
+              Chào bạn, hãy hoàn tất các bước để mở khóa chăm sóc sức khỏe gia đình
             </h1>
             <p className="text-sm sm:text-base text-blue-100 max-w-2xl leading-relaxed">
-              Đại diện hộ gia đình cần chọn bác sĩ, ký hợp đồng 4 bên và thanh toán VietQR. Sau khi
-              hợp đồng ACTIVE, toàn bộ không gian theo dõi sức khỏe sẽ được mở khóa.
+              Đại diện hộ gia đình chọn bác sĩ, khai báo hồ sơ sức khỏe để bác sĩ thẩm định, ký hợp
+              đồng 4 bên và thanh toán VietQR. Khi hợp đồng có hiệu lực, toàn bộ không gian chăm
+              sóc sức khỏe gia đình sẽ được mở khóa.
             </p>
             {isFamily && state !== 'loading' && (
               <div className="inline-flex items-center gap-2 rounded-lg bg-white/10 border border-white/20 px-3 py-1.5 text-xs font-semibold">
@@ -245,15 +268,15 @@ export function PreActivationFamilyHub({
         </section>
 
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 sm:-mt-10 relative z-20 space-y-6">
-          {/* Lộ trình 3 bước */}
+          {/* Lộ trình 4 bước */}
           <section
-            aria-label="Lộ trình kích hoạt 3 bước"
+            aria-label="Lộ trình kích hoạt gói chăm sóc"
             className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-7"
           >
             <h2 className="text-sm font-bold uppercase tracking-wide text-slate-800">
               Lộ trình kích hoạt gói chăm sóc
             </h2>
-            <ol className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <ol className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {steps.map((step) => {
                 const visual = stepVisualState(step.index, currentStepIndex);
                 return (
@@ -337,7 +360,9 @@ export function PreActivationFamilyHub({
                   Hợp đồng <strong>{pendingContract.contractNumber}</strong> ·{' '}
                   {pendingContract.contractStatus === 'PENDING_PAYMENT'
                     ? 'chờ thanh toán'
-                    : 'đang chờ ký 4 bên'}
+                    : pendingContract.contractStatus === 'PENDING_DOCTOR_REVIEW'
+                      ? 'đang chờ bác sĩ thẩm định sức khỏe ban đầu'
+                      : 'đang chờ ký 4 bên'}
                   {typeof pendingContract.memberCount === 'number'
                     ? ` · ${pendingContract.memberCount} thành viên`
                     : ''}
@@ -428,7 +453,7 @@ export function PreActivationFamilyHub({
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-[#0046c0] text-[22px]">lock_open</span>
               <h2 className="text-sm font-bold uppercase tracking-wide text-slate-800">
-                Sẽ được mở khóa sau khi hợp đồng ACTIVE
+                Sẽ được mở khóa sau khi hợp đồng có hiệu lực
               </h2>
             </div>
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">

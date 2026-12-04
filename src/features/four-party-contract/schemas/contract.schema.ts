@@ -89,6 +89,10 @@ export const contractSchema = z.object({
   documensoEnvelopeId: z.string().nullable().optional(),
   upgradedFromId: z.string().nullable().optional(),
   holdExpiresAt: z.string().nullable().optional(),
+  approvalDeadlineAt: z.string().nullable().optional(),
+  doctorReviewedAt: z.string().nullable().optional(),
+  doctorReviewNote: z.string().nullable().optional(),
+  rejectionReason: z.string().nullable().optional(),
   rawContractStatus: z.string().optional(),
   signatures: z
     .object({

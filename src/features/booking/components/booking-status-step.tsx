@@ -126,7 +126,7 @@ export function BookingStatusStep({
               href="/family/members"
               className="rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-800"
             >
-              Kê khai hồ sơ thành viên ngay (1/{contract.memberCount ?? 1} suất)
+              Quản lý hồ sơ thành viên ({contract.memberCount ?? 1} thành viên)
             </Link>
             <Link
               href="/family"
@@ -142,6 +142,48 @@ export function BookingStatusStep({
 
   // 4C: Ngoại lệ Từ chối / Quá hạn 24h
   if (isException) {
+    const hasPaidInvoice = Boolean(
+      contract.invoices?.some((inv) => !inv.addendumId && inv.paymentStatus === 'PAID')
+    );
+
+    if (!hasPaidInvoice) {
+      return (
+        <section className="space-y-4">
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-6 space-y-2.5">
+            <h1 className="text-base font-bold text-amber-950">
+              {status === 'APPROVAL_EXPIRED'
+                ? 'Yêu cầu thẩm định sức khỏe đã quá hạn 24 giờ'
+                : 'Bác sĩ chưa thể tiếp nhận hồ sơ sức khỏe này'}
+            </h1>
+            <p className="text-xs text-amber-900">
+              Mã hồ sơ: #{contract.contractNumber} •{' '}
+              {status === 'APPROVAL_EXPIRED'
+                ? 'Hồ sơ đã quá thời hạn phản hồi 24 giờ từ Bác sĩ.'
+                : contract.rejectionReason ||
+                  'Bác sĩ hoặc Cơ sở y tế chưa thể tiếp nhận hồ sơ lúc này.'}
+            </p>
+            <p className="text-xs text-amber-900">
+              Bạn chưa thực hiện thanh toán nào. Hồ sơ sức khỏe của các thành viên đã khai báo vẫn được bảo toàn để bạn chọn bác sĩ khác ngay lập tức.
+            </p>
+            <div className="flex flex-wrap gap-2 pt-2">
+              <Link
+                href="/doctors"
+                className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90"
+              >
+                Chọn bác sĩ khác phù hợp hơn
+              </Link>
+              <Link
+                href="/doctors/matching"
+                className="rounded-xl border border-amber-300 bg-white px-4 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+              >
+                Ghép nối bác sĩ tự động
+              </Link>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
     const handleRefundSubmit = async (e: React.FormEvent) => {
       e.preventDefault();
       setIsSubmittingAction(true);
@@ -332,7 +374,7 @@ export function BookingStatusStep({
       <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2">
         <p className="text-xs font-bold text-slate-900">Bạn có thể rời khỏi trang này</p>
         <p className="text-xs text-slate-600">
-          Hệ thống sẽ gửi thông báo qua Email &amp; SMS ngay khi gói được kích hoạt. Hỗ trợ: hotro@famidoc.vn
+          Hệ thống sẽ gửi thông báo qua Email &amp; SMS ngay khi gói được kích hoạt. Hỗ trợ: hotro@famidoc.online
         </p>
         <Link
           href="/family"

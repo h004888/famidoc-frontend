@@ -88,6 +88,7 @@ vi.mock('@/lib/api/contracts.api', () => ({
     getPaymentStatus: vi.fn(),
     getFamilyGateStatus: vi.fn(),
     getMedicalContractDetail: vi.fn(),
+    cancelDraftContract: vi.fn(),
     downloadSignedPdf: vi.fn(),
     recheckPaymentActivation: vi.fn(),
   },
@@ -201,8 +202,17 @@ const contractDetailFixture = {
 };
 
 describe('BookingTrackingStep', () => {
+  beforeEach(() => {
+    pushMock.mockReset();
+    vi.clearAllMocks();
+    vi.mocked(contractsApi.getMedicalContractDetail).mockReset();
+    vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValue(
+      contractDetailFixture as never
+    );
+  });
+
   it('refreshes an expired signing deadline and shows the confirmed cancellation', async () => {
-    const signingDeadlineAt = new Date(Date.now() - 1000).toISOString();
+    const signingDeadlineAt = new Date(Date.now() - 5_000).toISOString();
     vi.mocked(contractsApi.getMedicalContractDetail)
       .mockResolvedValueOnce({ ...contractDetailFixture, signingDeadlineAt } as never)
       .mockResolvedValueOnce({
@@ -214,16 +224,67 @@ describe('BookingTrackingStep', () => {
 
     render(<BookingTrackingStep contractId="ctr-1" pollingIntervalMs={0} />);
 
-    expect(await screen.findByText('Hết hạn ký hợp đồng sau 24 giờ')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Hết hạn ký hợp đồng sau 24 giờ', undefined, { timeout: 3000 })
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Chọn bác sĩ.*gói chăm sóc/i })).toHaveAttribute('href', '/doctors');
     expect(screen.queryByText(/Hệ thống đang xác nhận kết quả/)).not.toBeInTheDocument();
   });
-  beforeEach(() => {
-    pushMock.mockReset();
-    vi.clearAllMocks();
-    vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValue(
-      contractDetailFixture as never
+
+  it('hiển thị đúng tiêu đề, cột tiến trình thẩm định, bệnh nền có cấu trúc và yêu cầu xác nhận trước khi hủy khi PENDING_DOCTOR_REVIEW', async () => {
+    vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValueOnce({
+      ...contractDetailFixture,
+      contractStatus: 'PENDING_DOCTOR_REVIEW',
+      approvalDeadlineAt: new Date(Date.now() + 10 * 3_600_000).toISOString(),
+      initialHealthSnapshot: {
+        members: [
+          {
+            fullName: 'Nguyễn Văn A',
+            chronicDiseases: null,
+            chronicConditions: [{ conditionName: 'Tăng huyết áp', icd10Code: 'I10' }],
+          },
+        ],
+        householdScreening: { careGoals: 'Theo dõi tim mạch định kỳ' },
+      },
+    } as never);
+    vi.mocked(contractsApi.cancelDraftContract).mockResolvedValueOnce({
+      id: 'ctr-1',
+      contractStatus: 'TERMINATED',
+    } as never);
+
+    render(<BookingTrackingStep contractId="ctr-1" pollingIntervalMs={0} />);
+
+    expect(
+      await screen.findByRole('heading', { name: /Chờ bác sĩ thẩm định hồ sơ sức khỏe/i })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Ký hợp đồng điện tử 4 bên/i })).toBeNull();
+    expect(screen.getByTestId('booking-clinical-review-sidebar')).toBeInTheDocument();
+    expect(screen.queryByTestId('booking-tracking-signed-count')).toBeNull();
+    expect(screen.getByTestId('booking-pending-doctor-review')).toHaveTextContent(
+      'Tăng huyết áp (I10)'
     );
+
+    // Bấm hủy lần 1 chỉ mở hộp xác nhận, chưa gọi API ngay
+    fireEvent.click(screen.getByRole('button', { name: /Hủy yêu cầu để chỉnh sửa/i }));
+    expect(contractsApi.cancelDraftContract).not.toHaveBeenCalled();
+    expect(screen.getByTestId('booking-cancel-review-confirm')).toBeInTheDocument();
+
+    // Bấm xác nhận mới gọi API hủy
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận hủy yêu cầu/i }));
+    await waitFor(() => {
+      expect(contractsApi.cancelDraftContract).toHaveBeenCalledWith(
+        'ctr-1',
+        expect.any(String)
+      );
+    });
+  });
+
+  it('hiển thị nhãn Chờ ký trên thẻ Bên A khi chưa ai ký và không hiển thị AI Matching khi bị từ chối', async () => {
+    render(<BookingTrackingStep contractId="ctr-1" pollingIntervalMs={0} />);
+
+    const partyA = await screen.findByTestId('booking-party-FAMILY_REP');
+    expect(partyA).toHaveTextContent('Chờ ký');
+    expect(partyA).not.toHaveTextContent('Chờ Bên A');
   });
 
   it('nạp hợp đồng một lần và hiển thị khung ký kèm bố cục 2 cột của Bước 2', async () => {
@@ -243,22 +304,16 @@ describe('BookingTrackingStep', () => {
     expect(screen.queryByText(/Hotline/i)).toBeNull();
   });
 
-  it('hiển thị mã hợp đồng kèm nút sao chép và thời điểm khởi tạo dạng ngày giờ Việt Nam', async () => {
+  it('không hiển thị khối mã hợp đồng ở thanh bên nhưng vẫn hiển thị thời điểm khởi tạo dạng ngày giờ Việt Nam', async () => {
     render(<BookingTrackingStep contractId="ctr-1" pollingIntervalMs={0} />);
 
-    expect(await screen.findByTestId('booking-tracking-contract-code')).toHaveTextContent(
-      contractDetailFixture.contractNumber
-    );
-
-    const createdAt = screen.getByTestId('booking-tracking-created-at');
+    const createdAt = await screen.findByTestId('booking-tracking-created-at');
     expect(createdAt.textContent).not.toBe(contractDetailFixture.createdAt);
     expect(createdAt.textContent).toMatch(/\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4}/);
     expect(createdAt.textContent).toMatch(/\d{1,2}:\d{2}/);
 
-    fireEvent.click(screen.getByTestId('booking-tracking-copy-contract-code'));
-    expect(screen.getByTestId('booking-tracking-copy-contract-code')).toHaveTextContent(
-      'Đã chép ✓'
-    );
+    expect(screen.queryByTestId('booking-tracking-contract-code')).toBeNull();
+    expect(screen.queryByTestId('booking-tracking-copy-contract-code')).toBeNull();
   });
 
   it('gắn tên cơ sở y tế và bác sĩ thật vào tiến trình 4 bên, không lộ thuật ngữ nội bộ', async () => {
@@ -696,6 +751,91 @@ describe('BookingTrackingStep', () => {
       '0/3 hoàn tất'
     );
     expect(screen.getByTestId('booking-view-signed-pdf-locked')).toBeDisabled();
+  });
+
+  it('hiển thị trạng thái chờ bác sĩ thẩm định sức khỏe (PENDING_DOCTOR_REVIEW), đếm ngược 24h và cho phép hủy yêu cầu', async () => {
+    vi.mocked(contractsApi.cancelDraftContract).mockResolvedValue({
+      id: 'ctr-1',
+      contractStatus: 'TERMINATED',
+    } as never);
+    vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValue({
+      ...contractDetailFixture,
+      contractStatus: 'PENDING_DOCTOR_REVIEW',
+      approvalDeadlineAt: new Date(Date.now() + 12 * 3600_000).toISOString(),
+      initialHealthSnapshot: {
+        members: [
+          { fullName: 'Nguyễn Văn A', chronicDiseases: 'Tăng huyết áp' },
+        ],
+        householdScreening: {
+          careGoals: 'Theo dõi huyết áp định kỳ',
+        },
+      },
+    } as never);
+
+    render(<BookingTrackingStep contractId="ctr-1" pollingIntervalMs={0} />);
+
+    const card = await screen.findByTestId('booking-pending-doctor-review');
+    expect(card).toHaveTextContent(/Đang chờ Bác sĩ Trần Văn Minh thẩm định hồ sơ sức khỏe ban đầu/i);
+    expect(card).toHaveTextContent(/Nguyễn Văn A/);
+    expect(card).toHaveTextContent(/Tăng huyết áp/);
+    expect(card).toHaveTextContent(/Theo dõi huyết áp định kỳ/);
+    expect(screen.getByTestId('booking-review-countdown')).toHaveTextContent(/Thời gian còn lại:/i);
+    expect(screen.queryByTestId('documenso-embed-stub')).toBeNull();
+    expect(screen.getByTestId('booking-tracking-status')).toHaveTextContent(
+      'Chờ bác sĩ thẩm định sức khỏe'
+    );
+
+    // Bấm nút hủy yêu cầu -> xác nhận hủy -> gọi API cancelDraftContract và làm mới trạng thái
+    fireEvent.click(
+      screen.getByRole('button', { name: /Hủy yêu cầu để chỉnh sửa \/ đổi bác sĩ/i })
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /Xác nhận hủy yêu cầu/i })
+    );
+    await waitFor(() => {
+      expect(contractsApi.cancelDraftContract).toHaveBeenCalledWith(
+        'ctr-1',
+        expect.stringContaining('Gia đình hủy yêu cầu thẩm định')
+      );
+    });
+  });
+
+  it('hiển thị lý do từ chối tiếp nhận và nút Chọn bác sĩ khác khi hợp đồng APPROVAL_REJECTED', async () => {
+    vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValue({
+      ...contractDetailFixture,
+      contractStatus: 'APPROVAL_REJECTED',
+      rejectionReason: 'Ca bệnh tim mạch phức tạp vượt phạm vi chăm sóc ngoại trú.',
+    } as never);
+
+    render(<BookingTrackingStep contractId="ctr-1" pollingIntervalMs={0} />);
+
+    expect(
+      await screen.findByText(/Bác sĩ chưa thể tiếp nhận hồ sơ này/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Ca bệnh tim mạch phức tạp vượt phạm vi chăm sóc ngoại trú/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Chọn bác sĩ khác phù hợp hơn/i })
+    ).toHaveAttribute('href', '/doctors');
+    expect(screen.queryByTestId('documenso-embed-stub')).toBeNull();
+  });
+
+  it('hiển thị thông báo quá hạn thẩm định 24h và nút Chọn bác sĩ khác khi hợp đồng APPROVAL_EXPIRED', async () => {
+    vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValue({
+      ...contractDetailFixture,
+      contractStatus: 'APPROVAL_EXPIRED',
+    } as never);
+
+    render(<BookingTrackingStep contractId="ctr-1" pollingIntervalMs={0} />);
+
+    expect(
+      await screen.findByText(/Yêu cầu thẩm định đã quá thời hạn 24 giờ/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Chọn bác sĩ khác phù hợp hơn/i })
+    ).toHaveAttribute('href', '/doctors');
+    expect(screen.queryByTestId('documenso-embed-stub')).toBeNull();
   });
 });
 

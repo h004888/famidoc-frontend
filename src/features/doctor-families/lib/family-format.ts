@@ -8,6 +8,7 @@ export const CONTRACT_STATUS_META: Record<
   DoctorFamilyContractStatus,
   { label: string; dot: string }
 > = {
+  PENDING_DOCTOR_REVIEW: { label: 'Chờ thẩm định sức khỏe', dot: 'bg-violet-500' },
   PENDING_APPROVAL: { label: 'Chờ duyệt', dot: 'bg-amber-500' },
   PENDING_PAYMENT: { label: 'Chờ thanh toán', dot: 'bg-amber-500' },
   PAID_PENDING_APPROVAL: { label: 'Đã thanh toán, chờ duyệt', dot: 'bg-amber-500' },
@@ -25,6 +26,22 @@ export const GENDER_LABEL: Record<DoctorFamilyMemberGender, string> = {
   FEMALE: 'Nữ',
   OTHER: 'Khác',
 };
+
+export const RELATIONSHIP_TO_HEAD_LABEL: Record<string, string> = {
+  SELF: 'Chủ hộ',
+  SPOUSE: 'Vợ / Chồng',
+  CHILD: 'Con',
+  PARENT: 'Bố / Mẹ',
+  RELATIVE: 'Người thân',
+  MEMBER: 'Thành viên',
+  OTHER: 'Thành viên khác',
+};
+
+export function formatRelationshipToHead(value?: string | null): string {
+  if (!value) return '—';
+  const normalized = value.trim().toUpperCase();
+  return RELATIONSHIP_TO_HEAD_LABEL[normalized] ?? value;
+}
 
 export function formatDate(value?: string | null): string {
   if (!value) return '—';

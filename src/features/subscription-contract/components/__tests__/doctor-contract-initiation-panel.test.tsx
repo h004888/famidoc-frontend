@@ -54,11 +54,79 @@ const mockDoctor = {
   reviews: { ratingAvg: 4.99, totalReviews: 128, items: [] },
 };
 
+const readyMembersFixture = [
+  {
+    id: 'pat-1',
+    familyId: 'fam-1',
+    fullName: 'Nguyễn Văn A',
+    dateOfBirth: '1980-05-12',
+    gender: 'MALE' as const,
+    relationshipToHead: 'SELF',
+    bloodType: 'O+',
+    chronicDiseases: 'Tăng huyết áp',
+    chronicConditions: [{ id: 'cc-1', conditionName: 'Tăng huyết áp', icd10Code: 'I10' }],
+    allergies: [
+      { id: 'al-1', allergenName: 'Penicillin', allergenType: 'DRUG' as const, severity: 'MODERATE' as const },
+    ],
+    documents: [],
+    status: 'ACTIVE' as const,
+  },
+  {
+    id: 'pat-2',
+    familyId: 'fam-1',
+    fullName: 'Trần Thị B',
+    dateOfBirth: '1982-09-20',
+    gender: 'FEMALE' as const,
+    relationshipToHead: 'SPOUSE',
+    bloodType: 'A+',
+    chronicDiseases: 'Đái tháo đường type 2',
+    chronicConditions: [{ id: 'cc-2', conditionName: 'Đái tháo đường type 2', icd10Code: 'E11' }],
+    allergies: [
+      { id: 'al-2', allergenName: 'Hải sản', allergenType: 'FOOD' as const, severity: 'MILD' as const },
+    ],
+    documents: [],
+    status: 'ACTIVE' as const,
+  },
+  {
+    id: 'pat-3',
+    familyId: 'fam-1',
+    fullName: 'Nguyễn Minh C',
+    dateOfBirth: '2012-03-10',
+    gender: 'MALE' as const,
+    relationshipToHead: 'CHILD',
+    bloodType: 'O+',
+    chronicDiseases: 'Hen phế quản nhẹ',
+    chronicConditions: [{ id: 'cc-3', conditionName: 'Hen phế quản nhẹ', icd10Code: 'J45' }],
+    allergies: [
+      { id: 'al-3', allergenName: 'Phấn hoa', allergenType: 'ENVIRONMENT' as const, severity: 'MILD' as const },
+    ],
+    documents: [],
+    status: 'ACTIVE' as const,
+  },
+  {
+    id: 'pat-4',
+    familyId: 'fam-1',
+    fullName: 'Nguyễn Thị D',
+    dateOfBirth: '1952-01-15',
+    gender: 'FEMALE' as const,
+    relationshipToHead: 'PARENT',
+    bloodType: 'B+',
+    chronicDiseases: 'Suy tim nhẹ',
+    chronicConditions: [{ id: 'cc-4', conditionName: 'Suy tim nhẹ', icd10Code: 'I50' }],
+    allergies: [
+      { id: 'al-4', allergenName: 'Aspirin', allergenType: 'DRUG' as const, severity: 'SEVERE' as const },
+    ],
+    documents: [],
+    status: 'ACTIVE' as const,
+  },
+];
+
 describe('DoctorContractInitiationPanel', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     pushMock.mockReset();
-    vi.spyOn(patientsApi, 'getFamilyMembers').mockResolvedValue([]);
+    window.sessionStorage.clear();
+    vi.spyOn(patientsApi, 'getFamilyMembers').mockResolvedValue(readyMembersFixture as never);
     vi.spyOn(matchingApi, 'getMatchingOptions').mockResolvedValue({
       areas: [
         {
@@ -107,15 +175,13 @@ describe('DoctorContractInitiationPanel', () => {
     }
   });
 
-  it('không chọn patientIds trước thanh toán, suy ra facility, ghép địa chỉ 2 phần và khởi tạo hợp đồng 4 bên', async () => {
+  it('gửi đủ patientIds + khai báo sức khỏe, suy ra facility, ghép địa chỉ 2 phần và khởi tạo hợp đồng 4 bên', async () => {
     vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
     const initiateSpy = vi
       .spyOn(contractsApi, 'initiateFourPartyContract')
       .mockResolvedValueOnce({
         id: 'ctr-real-99',
-        documensoEnvelopeId: 'env-101',
-        signingToken: 'tok-ben-a',
-        signingUrl: 'https://sign.famidoc.online/sign/tok-ben-a',
+        contractStatus: 'PENDING_DOCTOR_REVIEW',
       } as never);
 
     render(
@@ -129,11 +195,9 @@ describe('DoctorContractInitiationPanel', () => {
     await waitFor(() => {
       expect(screen.getAllByText(/ThS\. BS Trương Hán Siêu/i).length).toBeGreaterThanOrEqual(1);
     });
+    expect(await screen.findByText(/Nguyễn Văn A/i)).toBeInTheDocument();
 
     expect(screen.getByTestId('contract-legal-preview')).toBeInTheDocument();
-    expect(
-      screen.getByText(/Danh sách thành viên \(tối đa 3 người\) sẽ được thêm sau khi hợp đồng kích hoạt/i)
-    ).toBeInTheDocument();
 
     fireEvent.change(
       screen.getByLabelText(/Điều khoản \/ Ghi chú thỏa thuận bổ sung/i),
@@ -141,22 +205,54 @@ describe('DoctorContractInitiationPanel', () => {
     );
 
     fireEvent.click(
-      screen.getByRole('button', { name: /Tiếp tục ký hợp đồng/i })
+      screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i })
     );
 
     await waitFor(() => {
-      expect(initiateSpy).toHaveBeenCalledWith({
-        packageId: 'pkg-3m',
-        facilityId: 'fac-1',
-        doctorId: 'doc-1',
-        memberCount: 3,
-        homeVisitAddress: 'Số 10 Nguyễn Trãi, Phường Thượng Đình, Thành phố Hà Nội',
-        additionalTerms: 'Ưu tiên thăm khám buổi sáng',
-      });
+      expect(initiateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          packageId: 'pkg-3m',
+          facilityId: 'fac-1',
+          doctorId: 'doc-1',
+          memberCount: 3,
+          patientIds: ['pat-1', 'pat-2', 'pat-3'],
+          homeVisitAddress: 'Số 10 Nguyễn Trãi, Phường Thượng Đình, Thành phố Hà Nội',
+          additionalTerms: 'Ưu tiên thăm khám buổi sáng',
+        })
+      );
       expect(pushMock).toHaveBeenCalledWith(
         '/booking/tracking?contractId=ctr-real-99'
       );
     });
+  });
+
+  it('chặn gửi hồ sơ thẩm định khi chưa khai báo đủ số lượng thành viên theo gói', async () => {
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
+    vi.spyOn(patientsApi, 'getFamilyMembers').mockResolvedValueOnce([readyMembersFixture[0]] as never);
+    const initiateSpy = vi.spyOn(contractsApi, 'initiateFourPartyContract');
+
+    render(
+      <DoctorContractInitiationPanel
+        packageId="pkg-3m"
+        doctorId="doc-1"
+        requestedMembers={3}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/ThS\. BS Trương Hán Siêu/i).length).toBeGreaterThanOrEqual(1);
+      expect(
+        (screen.getByLabelText(/1\. Tỉnh \/ Thành phố/i) as HTMLSelectElement).value
+      ).toBe('Thành phố Hà Nội');
+      expect(screen.getByTestId('intake-blocking-notice')).toHaveTextContent(/1\/3/);
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i })
+    );
+
+    expect(await screen.findByTestId('submit-error-alert')).toHaveTextContent(/thành viên/i);
+    expect(initiateSpy).not.toHaveBeenCalled();
   });
 
   it('hiển thị lỗi từ máy chủ nếu khởi tạo hợp đồng thất bại và không điều hướng', async () => {
@@ -176,10 +272,17 @@ describe('DoctorContractInitiationPanel', () => {
 
     await waitFor(() => {
       expect(screen.getAllByText(/ThS\. BS Trương Hán Siêu/i).length).toBeGreaterThanOrEqual(1);
+      expect(
+        (screen.getByLabelText(/1\. Tỉnh \/ Thành phố/i) as HTMLSelectElement).value
+      ).toBe('Thành phố Hà Nội');
+      expect(
+        (screen.getByLabelText(/Phường \/ Xã/i) as HTMLSelectElement).value
+      ).toBe('Phường Thượng Đình');
+      expect(screen.queryByTestId('intake-blocking-notice')).toBeNull();
     });
 
     fireEvent.click(
-      screen.getByRole('button', { name: /Tiếp tục ký hợp đồng/i })
+      screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i })
     );
 
     await waitFor(() => {
@@ -203,10 +306,10 @@ describe('DoctorContractInitiationPanel', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/6\s*thành viên/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/6\s*thành viên/i).length).toBeGreaterThanOrEqual(1);
     });
 
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText(/vượt quá trần tối đa|thấp hơn mức tối thiểu/i)).toBeNull();
   });
 
   it('kẹp requestedMembers=0 về tối thiểu includedMembers (3 người) và không hiển thị banner cảnh báo', async () => {
@@ -222,10 +325,10 @@ describe('DoctorContractInitiationPanel', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/3\s*thành viên/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/3\s*thành viên/i).length).toBeGreaterThanOrEqual(1);
     });
 
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText(/vượt quá trần tối đa|thấp hơn mức tối thiểu/i)).toBeNull();
   });
 
   it('hiển thị tên gói và nút Chọn lại gói trỏ về hồ sơ bác sĩ trên mobile', async () => {
@@ -274,7 +377,7 @@ describe('DoctorContractInitiationPanel', () => {
     );
 
     // Không thay đổi gì -> đi tiếp hợp đồng cũ, không gọi API tạo mới
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục tới bước ký/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục theo dõi hợp đồng hiện có/i }));
     expect(initiateSpy).not.toHaveBeenCalled();
     expect(pushMock).toHaveBeenCalledWith('/booking/tracking?contractId=ctr-draft-1');
 
@@ -284,19 +387,22 @@ describe('DoctorContractInitiationPanel', () => {
       { target: { value: 'Cập nhật ghi chú mới' } }
     );
     fireEvent.click(
-      screen.getByRole('button', { name: /Tiếp tục ký hợp đồng/i })
+      screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i })
     );
 
     await waitFor(() => {
-      expect(initiateSpy).toHaveBeenCalledWith({
-        packageId: 'pkg-3m',
-        facilityId: 'fac-1',
-        doctorId: 'doc-1',
-        memberCount: 3,
-        homeVisitAddress: 'Số 10 Nguyễn Trãi, Phường Thượng Đình, Thành phố Hà Nội',
-        additionalTerms: 'Cập nhật ghi chú mới',
-        replaceContractId: 'ctr-draft-1',
-      });
+      expect(initiateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          packageId: 'pkg-3m',
+          facilityId: 'fac-1',
+          doctorId: 'doc-1',
+          memberCount: 3,
+          patientIds: ['pat-1', 'pat-2', 'pat-3'],
+          homeVisitAddress: 'Số 10 Nguyễn Trãi, Phường Thượng Đình, Thành phố Hà Nội',
+          additionalTerms: 'Cập nhật ghi chú mới',
+          replaceContractId: 'ctr-draft-1',
+        })
+      );
       expect(pushMock).toHaveBeenCalledWith('/booking/tracking?contractId=ctr-new-2');
     });
   });
@@ -329,7 +435,7 @@ describe('DoctorContractInitiationPanel', () => {
       { target: { value: 'Thay đổi điều khoản' } }
     );
     fireEvent.click(
-      screen.getByRole('button', { name: /Tiếp tục ký hợp đồng/i })
+      screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i })
     );
     expect(screen.getByTestId('booking-replace-confirm')).toBeInTheDocument();
     expect(initiateSpy).not.toHaveBeenCalled();
@@ -341,7 +447,6 @@ describe('DoctorContractInitiationPanel', () => {
 
   it('hiển thị cảnh báo 409 Conflict kèm link Track A / Track B khi slot bác sĩ vừa hết', async () => {
     vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
-    vi.spyOn(patientsApi, 'getFamilyMembers').mockResolvedValueOnce([]);
     vi.spyOn(contractsApi, 'initiateFourPartyContract').mockRejectedValueOnce(
       new ApiError('Bác sĩ đã đạt giới hạn tối đa số hộ gia đình phụ trách (30/30).', 409)
     );
@@ -356,20 +461,27 @@ describe('DoctorContractInitiationPanel', () => {
 
     await waitFor(() => {
       expect(screen.getAllByText(/ThS\. BS Trương Hán Siêu/i).length).toBeGreaterThanOrEqual(1);
+      expect(
+        (screen.getByLabelText(/1\. Tỉnh \/ Thành phố/i) as HTMLSelectElement).value
+      ).toBe('Thành phố Hà Nội');
+      expect(
+        (screen.getByLabelText(/Phường \/ Xã/i) as HTMLSelectElement).value
+      ).toBe('Phường Thượng Đình');
+      expect(screen.queryByTestId('intake-blocking-notice')).toBeNull();
     });
 
     fireEvent.click(
-      screen.getByRole('button', { name: /Tiếp tục ký hợp đồng/i })
+      screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i })
     );
 
     await waitFor(() => {
       const alert = screen.getByTestId('slot-conflict-alert');
       expect(alert).toHaveTextContent(/30\/30/);
       expect(
-        screen.getByRole('link', { name: /Chọn bác sĩ trẻ còn slot/i })
+        screen.getByRole('link', { name: /Chọn bác sĩ khác còn lịch trống/i })
       ).toHaveAttribute('href', '/doctors?packageId=pkg-3m&members=3');
       expect(
-        screen.getByRole('link', { name: /Ghép bác sĩ tự động/i })
+        screen.getByRole('link', { name: /Ghép nối bác sĩ tự động/i })
       ).toHaveAttribute('href', '/doctors/matching?packageId=pkg-3m&members=3');
     });
   });
@@ -379,6 +491,9 @@ describe('DoctorContractInitiationPanel', () => {
       id: 'sess-track-b-1',
       status: 'MATCHED',
       memberCount: 4,
+      ageGroups: ['Người cao tuổi'],
+      careCategories: ['Tim mạch'],
+      sanitizedDescription: 'Theo dõi tim mạch định kỳ cho ông bà',
       rationale: 'Chuyên sâu tim mạch người cao tuổi',
       jevModelVersion: 'jev-1.14.0',
       jevFitScore: 0.88,
@@ -419,7 +534,6 @@ describe('DoctorContractInitiationPanel', () => {
       },
     });
     vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
-    vi.spyOn(patientsApi, 'getFamilyMembers').mockResolvedValueOnce([]);
     const initiateSpy = vi
       .spyOn(contractsApi, 'initiateFourPartyContract')
       .mockResolvedValueOnce({ id: 'ctr-track-b-1' } as never);
@@ -434,9 +548,10 @@ describe('DoctorContractInitiationPanel', () => {
     await waitFor(() => {
       expect(screen.getAllByText(/ThS\. BS Trương Hán Siêu/i).length).toBeGreaterThanOrEqual(1);
     });
+    expect(await screen.findByText(/Nguyễn Thị D/i)).toBeInTheDocument();
 
     fireEvent.click(
-      screen.getByRole('button', { name: /Tiếp tục ký hợp đồng/i })
+      screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i })
     );
 
     await waitFor(() => {
@@ -447,6 +562,11 @@ describe('DoctorContractInitiationPanel', () => {
           facilityId: 'fac-1',
           memberCount: 4,
           matchingSessionId: 'sess-track-b-1',
+          householdHealthScreening: expect.objectContaining({
+            careGoals: 'Theo dõi tim mạch định kỳ cho ông bà',
+            ageGroups: ['Người cao tuổi'],
+            careCategories: ['Tim mạch'],
+          }),
         })
       );
       expect(pushMock).toHaveBeenCalledWith('/booking/tracking?contractId=ctr-track-b-1');
@@ -519,7 +639,7 @@ describe('DoctorContractInitiationPanel', () => {
       );
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục ký hợp đồng/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i }));
 
     await waitFor(() => {
       expect(initiateSpy).toHaveBeenCalledWith(
@@ -556,7 +676,7 @@ describe('DoctorContractInitiationPanel', () => {
 
     const citySelect = await screen.findByLabelText(/1\. Tỉnh \/ Thành phố/i);
     // Chưa chọn Tỉnh/Thành phố
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục ký hợp đồng/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i }));
     expect(await screen.findByTestId('submit-error-alert')).toHaveTextContent(
       /Vui lòng chọn Tỉnh\/Thành phố/i
     );
@@ -567,7 +687,7 @@ describe('DoctorContractInitiationPanel', () => {
     fireEvent.change(screen.getByLabelText(/Phường \/ Xã/i), {
       target: { value: 'Phường Láng Thượng' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục ký hợp đồng/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i }));
 
     expect(await screen.findByTestId('submit-error-alert')).toHaveTextContent(
       /Vui lòng nhập đầy đủ địa chỉ chi tiết/i
@@ -620,11 +740,12 @@ describe('DoctorContractInitiationPanel', () => {
     await waitFor(() => {
       expect(screen.getAllByText(/ThS\. BS Trương Hán Siêu/i).length).toBeGreaterThanOrEqual(1);
     });
+    expect(await screen.findByText(/Nguyễn Văn A/i)).toBeInTheDocument();
 
     expect(screen.queryByText(/thấp hơn mức tối thiểu/i)).toBeNull();
     expect(screen.queryByText(/vượt quá trần tối đa/i)).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục ký hợp đồng/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i }));
 
     await waitFor(() => {
       expect(initiateSpy).toHaveBeenCalledWith(
@@ -632,6 +753,245 @@ describe('DoctorContractInitiationPanel', () => {
           memberCount: 3,
         })
       );
+    });
+  });
+
+  it('hiển thị đầy đủ prefill Track B (nhóm tuổi, nhu cầu chăm sóc, mục tiêu) và cho phép xóa trắng mục tiêu chăm sóc', async () => {
+    vi.spyOn(matchingApi, 'getMatchingSession').mockResolvedValueOnce({
+      id: 'sess-track-b',
+      memberCount: 3,
+      sanitizedDescription: 'Theo dõi tăng huyết áp cho người cao tuổi',
+      ageGroups: ['Người cao tuổi (≥60 tuổi)'],
+      careCategories: ['Tim mạch · Huyết áp'],
+      doctor: { id: 'doc-1', doctorName: 'Trương Hán Siêu' },
+      facility: mockDoctor.facility,
+      package: mockDoctor.carePackages[0],
+    } as never);
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
+
+    render(<DoctorContractInitiationPanel matchSessionId="sess-track-b" requestedMembers={3} />);
+
+    const prefillBox = await screen.findByTestId('intake-matching-prefill-tags');
+    expect(prefillBox).toHaveTextContent('Người cao tuổi (≥60 tuổi)');
+    expect(prefillBox).toHaveTextContent('Tim mạch · Huyết áp');
+
+    const careGoalsInput = screen.getByLabelText(/Mục tiêu chăm sóc chính/i) as HTMLTextAreaElement;
+    expect(careGoalsInput.value).toBe('Theo dõi tăng huyết áp cho người cao tuổi');
+
+    // Xóa trắng ô mục tiêu chăm sóc không bị useEffect ghi đè lại giá trị cũ
+    fireEvent.change(careGoalsInput, { target: { value: '' } });
+    expect(careGoalsInput.value).toBe('');
+  });
+
+  it('Việt hóa RELATIVE, định dạng ngày sinh DD/MM/YYYY, sửa dị ứng đã lưu, xóa trắng thuốc/phẫu thuật, gỡ tài liệu và giữ xác nhận nhanh qua phiên', async () => {
+    const memberWithHistory = [
+      {
+        id: 'pat-edit',
+        familyId: 'fam-1',
+        fullName: 'Ông Nguyễn Văn E',
+        dateOfBirth: '1958-04-09T00:00:00.000Z',
+        gender: 'MALE' as const,
+        relationshipToHead: 'RELATIVE',
+        bloodType: 'O+',
+        chronicDiseases: 'Tăng huyết áp',
+        chronicConditions: [{ id: 'cc-e', conditionName: 'Tăng huyết áp' }],
+        currentMedications: 'Amlodipine 5mg',
+        surgicalAndHospitalHistory: 'Mổ ruột thừa 2020',
+        allergies: [
+          {
+            id: 'al-persisted-1',
+            allergenName: 'Penicillin',
+            allergenType: 'DRUG' as const,
+            severity: 'MODERATE' as const,
+            clinicalManifestation: 'Nổi mề đay',
+          },
+        ],
+        documents: [
+          {
+            id: 'doc-mistake-1',
+            documentName: 'Xet-nghiem-nham',
+            documentType: 'LAB_RESULT' as const,
+            fileUrl: 'patient-documents/pat-edit/wrong.pdf',
+          },
+        ],
+        status: 'ACTIVE' as const,
+      },
+      {
+        id: 'pat-quick-2',
+        familyId: 'fam-1',
+        fullName: 'Chị Nguyễn Thị F',
+        dateOfBirth: '1992-11-05T00:00:00.000Z',
+        gender: 'FEMALE' as const,
+        relationshipToHead: 'SPOUSE',
+        chronicDiseases: '',
+        chronicConditions: [],
+        allergies: [],
+        documents: [],
+        status: 'ACTIVE' as const,
+      },
+      {
+        id: 'pat-quick-3',
+        familyId: 'fam-1',
+        fullName: 'Bé Nguyễn G',
+        dateOfBirth: '2018-06-20T00:00:00.000Z',
+        gender: 'MALE' as const,
+        relationshipToHead: 'CHILD',
+        chronicDiseases: '',
+        chronicConditions: [],
+        allergies: [],
+        documents: [],
+        status: 'ACTIVE' as const,
+      },
+    ];
+    vi.spyOn(patientsApi, 'getFamilyMembers').mockResolvedValue(memberWithHistory as never);
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValue(mockDoctor);
+    const updateSpy = vi
+      .spyOn(patientsApi, 'updateFamilyMember')
+      .mockResolvedValue(memberWithHistory[0] as never);
+    const deleteAllergySpy = vi
+      .spyOn(patientsApi, 'deleteMemberAllergy')
+      .mockResolvedValue({} as never);
+    const addAllergySpy = vi
+      .spyOn(patientsApi, 'addMemberAllergy')
+      .mockResolvedValue({} as never);
+    const deleteDocSpy = vi
+      .spyOn(patientsApi, 'deleteMemberDocument')
+      .mockResolvedValue({} as never);
+
+    const { unmount } = render(
+      <DoctorContractInitiationPanel packageId="pkg-3m" doctorId="doc-1" requestedMembers={3} />
+    );
+
+    const card = await screen.findByTestId('intake-member-card-pat-edit');
+    expect(card).toHaveTextContent('Người thân');
+    expect(card).not.toHaveTextContent('RELATIVE');
+    expect(card).toHaveTextContent('09/04/1958');
+
+    // Gỡ tài liệu đính kèm nhầm
+    fireEvent.click(screen.getByRole('button', { name: /Xóa tài liệu Xet-nghiem-nham/i }));
+    await waitFor(() => {
+      expect(deleteDocSpy).toHaveBeenCalledWith('pat-edit', 'doc-mistake-1');
+    });
+
+    // Mở form cập nhật: xóa trắng thuốc + tiền sử phẫu thuật và đổi mức độ dị ứng đã lưu
+    const editButtons = screen.getAllByRole('button', { name: 'Cập nhật hồ sơ' });
+    fireEvent.click(editButtons[0]);
+
+    const editor = await screen.findByTestId('intake-member-editor');
+    expect(editor).not.toHaveTextContent('Tiền sử dị ứng (tùy chọn)');
+
+    fireEvent.change(screen.getByPlaceholderText(/Amlodipine 5mg/i), { target: { value: '' } });
+    fireEvent.change(screen.getByPlaceholderText(/Phẫu thuật ruột thừa/i), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Mức độ dị ứng 1'), {
+      target: { value: 'LIFE_THREATENING_ANAPHYLAXIS' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu hồ sơ thành viên/i }));
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(
+        'pat-edit',
+        expect.objectContaining({
+          currentMedications: '',
+          surgicalAndHospitalHistory: '',
+        })
+      );
+      expect(deleteAllergySpy).toHaveBeenCalledWith('pat-edit', 'al-persisted-1');
+      expect(addAllergySpy).toHaveBeenCalledWith(
+        'pat-edit',
+        expect.objectContaining({
+          allergenName: 'Penicillin',
+          severity: 'LIFE_THREATENING_ANAPHYLAXIS',
+        })
+      );
+    });
+
+    // Tích xác nhận nhanh cho thành viên 2 rồi remount giả lập đổi bác sĩ
+    const card2 = await screen.findByTestId('intake-member-card-pat-quick-2');
+    const checkboxes = card2.querySelectorAll('input[type="checkbox"]');
+    fireEvent.click(checkboxes[1]); // không bệnh nền
+    fireEvent.click(checkboxes[2]); // chưa ghi nhận dị ứng
+    await waitFor(() => {
+      expect(card2).toHaveTextContent('Đủ thông tin ✓');
+    });
+
+    unmount();
+
+    render(
+      <DoctorContractInitiationPanel packageId="pkg-3m" doctorId="doc-1" requestedMembers={3} />
+    );
+    const card2Remounted = await screen.findByTestId('intake-member-card-pat-quick-2');
+    expect(card2Remounted).toHaveTextContent('Đủ thông tin ✓');
+  });
+
+  it('hiển thị đúng ngữ cảnh thẩm định ở banner hợp đồng nháp PENDING_DOCTOR_REVIEW và không lộ thuật ngữ nội bộ khi 409', async () => {
+    vi.spyOn(contractsApi, 'getMedicalContractDetail').mockResolvedValueOnce({
+      id: 'ctr-review-1',
+      contractNumber: 'MC-REVIEW-01',
+      contractStatus: 'PENDING_DOCTOR_REVIEW',
+      memberCount: 3,
+      additionalTerms: '',
+      homeVisitAddress: 'Số 10 Nguyễn Trãi, Phường Thượng Đình, Thành phố Hà Nội',
+      servicePackage: { id: 'pkg-3m' },
+      doctor: { id: 'doc-1' },
+      facility: { id: 'fac-1' },
+      signatures: [],
+    } as never);
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
+
+    const { unmount } = render(
+      <DoctorContractInitiationPanel contractId="ctr-review-1" requestedMembers={3} />
+    );
+
+    const banner = await screen.findByTestId('booking-existing-contract-banner');
+    expect(banner).toHaveTextContent(/đang chờ bác sĩ thẩm định/i);
+    expect(banner).toHaveTextContent(/Tiếp tục theo dõi thẩm định/i);
+    expect(banner).not.toHaveTextContent(/Tiếp tục tới bước ký/i);
+
+    unmount();
+
+    // Kiểm tra thông báo 409 không chứa "bác sĩ trẻ" hoặc "Track A/B"
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
+    vi.spyOn(contractsApi, 'initiateFourPartyContract').mockRejectedValueOnce(
+      new ApiError('Bác sĩ vừa hết khung lịch trống', 409)
+    );
+
+    render(<DoctorContractInitiationPanel packageId="pkg-3m" doctorId="doc-1" requestedMembers={3} />);
+    await screen.findByText(/Nguyễn Văn A/i);
+    fireEvent.click(screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i }));
+
+    const alert = await screen.findByTestId('slot-conflict-alert');
+    expect(alert).toHaveTextContent('Chọn bác sĩ khác còn lịch trống');
+    expect(alert).toHaveTextContent('Ghép nối bác sĩ tự động');
+    expect(alert).not.toHaveTextContent(/bác sĩ trẻ|Track A|Track B/i);
+  });
+
+  it('cho phép xóa hồ sơ thành viên (không phải Chủ hộ) bằng nút dấu × ở góc phải trên của thẻ', async () => {
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
+    const detachSpy = vi
+      .spyOn(patientsApi, 'detachFamilyMember')
+      .mockResolvedValueOnce({ ...readyMembersFixture[1], status: 'INACTIVE' } as never);
+
+    render(
+      <DoctorContractInitiationPanel
+        packageId="pkg-3m"
+        doctorId="doc-1"
+        requestedMembers={3}
+      />
+    );
+
+    expect(await screen.findByTestId('intake-member-card-pat-1')).toBeInTheDocument();
+    expect(screen.getByTestId('intake-member-card-pat-2')).toBeInTheDocument();
+
+    // Chủ hộ (SELF) không hiển thị nút xóa
+    expect(screen.queryByTestId('remove-intake-member-pat-1')).toBeNull();
+
+    // Thành viên khác hiển thị nút × và khi bấm sẽ gọi API xóa rồi biến mất khỏi danh sách
+    const removeBtn = screen.getByTestId('remove-intake-member-pat-2');
+    fireEvent.click(removeBtn);
+
+    await waitFor(() => {
+      expect(detachSpy).toHaveBeenCalledWith('pat-2');
+      expect(screen.queryByTestId('intake-member-card-pat-2')).toBeNull();
     });
   });
 });

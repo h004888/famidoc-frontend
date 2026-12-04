@@ -2,11 +2,17 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, FileHeart } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, FileHeart } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { doctorsApi, type DoctorFamilyDetailDto } from '@/lib/api/doctors.api';
 import { cn } from '@/lib/utils';
-import { ageFrom, formatDate, GENDER_LABEL } from '../lib/family-format';
+import {
+  ageFrom,
+  formatDate,
+  formatRelationshipToHead,
+  GENDER_LABEL,
+} from '../lib/family-format';
 import { ContractStatus } from './contract-status';
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
@@ -145,6 +151,7 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                         <th className="px-4 py-3 text-right font-medium">Tuổi</th>
                         <th className="hidden px-4 py-3 font-medium md:table-cell">Nhóm máu</th>
                         <th className="hidden px-4 py-3 font-medium lg:table-cell">Bệnh mạn tính</th>
+                        <th className="hidden px-4 py-3 font-medium lg:table-cell">Dị ứng</th>
                         <th className="px-4 py-3 font-medium">Trạng thái</th>
                         <th className="px-4 py-3">
                           <span className="sr-only">Hồ sơ sức khỏe</span>
@@ -166,7 +173,7 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                               {member.fullName}
                             </td>
                             <td className="px-4 py-3 text-slate-700">
-                              {member.relationshipToHead}
+                              {formatRelationshipToHead(member.relationshipToHead)}
                             </td>
                             <td className="px-4 py-3 text-slate-700">
                               {member.gender ? (GENDER_LABEL[member.gender] ?? '—') : 'Chưa cập nhật'}
@@ -181,12 +188,58 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                               {member.bloodType || '—'}
                             </td>
                             <td className="hidden px-4 py-3 lg:table-cell">
-                              <span
-                                title={member.chronicDiseases ?? undefined}
-                                className="block max-w-64 truncate text-slate-600"
-                              >
-                                {member.chronicDiseases || '—'}
-                              </span>
+                              {member.chronicConditions && member.chronicConditions.length > 0 ? (
+                                <div className="flex max-w-64 flex-wrap gap-1">
+                                  {member.chronicConditions.map((cond) => (
+                                    <Badge
+                                      key={cond.id}
+                                      variant="outline"
+                                      className="rounded-full border-slate-200 bg-slate-50 px-2 py-0 text-[11px] font-medium text-slate-700"
+                                    >
+                                      {cond.conditionName}
+                                      {cond.icd10Code ? ` (${cond.icd10Code})` : ''}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span
+                                  title={member.chronicDiseases ?? undefined}
+                                  className="block max-w-64 truncate text-slate-600"
+                                >
+                                  {member.chronicDiseases || '—'}
+                                </span>
+                              )}
+                            </td>
+                            <td className="hidden px-4 py-3 lg:table-cell">
+                              {member.allergies && member.allergies.length > 0 ? (
+                                <div className="flex max-w-56 flex-wrap gap-1">
+                                  {member.allergies.map((allergy) => {
+                                    const isAnaphylaxis =
+                                      allergy.severity === 'LIFE_THREATENING_ANAPHYLAXIS';
+                                    return (
+                                      <Badge
+                                        key={allergy.id}
+                                        variant="outline"
+                                        className={cn(
+                                          'rounded-full px-2 py-0 text-[11px] font-semibold',
+                                          isAnaphylaxis
+                                            ? 'border-rose-300 bg-rose-100 text-rose-900'
+                                            : allergy.severity === 'MODERATE'
+                                              ? 'border-amber-200 bg-amber-50 text-amber-800'
+                                              : 'border-slate-200 bg-slate-50 text-slate-700',
+                                        )}
+                                      >
+                                        {isAnaphylaxis && (
+                                          <AlertTriangle className="mr-1 size-3 shrink-0" />
+                                        )}
+                                        {allergy.allergenName}
+                                      </Badge>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
                             </td>
                             <td className="whitespace-nowrap px-4 py-3">
                               <span className="inline-flex items-center gap-2 text-slate-700">

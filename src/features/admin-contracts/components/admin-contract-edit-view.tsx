@@ -60,6 +60,7 @@ interface DoctorOption {
 }
 
 const BACKEND_STATUS_LABELS: Record<BackendContractStatus, string> = {
+  PENDING_DOCTOR_REVIEW: 'Chờ bác sĩ thẩm định sức khỏe',
   PENDING_APPROVAL: 'Chờ thẩm định & ký duyệt',
   PENDING_PAYMENT: 'Chờ thanh toán VietQR',
   PAID_PENDING_APPROVAL: 'Đã tạm giữ — Chờ CSYT & BS duyệt',
