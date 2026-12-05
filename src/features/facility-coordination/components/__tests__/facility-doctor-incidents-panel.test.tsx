@@ -1,0 +1,211 @@
+import React from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { FacilityDoctorIncidentsPanel } from '../facility-doctor-incidents-panel';
+
+const mockListIncidents = vi.fn();
+const mockListCandidates = vi.fn();
+const mockProposeReplacement = vi.fn();
+const mockEscalateNoReplacement = vi.fn();
+const mockUpdateDoctorAvailability = vi.fn();
+const mockGetFacilityDoctors = vi.fn();
+
+vi.mock('@/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api')>();
+  return {
+    ...actual,
+    doctorContinuityApi: {
+      ...actual.doctorContinuityApi,
+      listIncidents: (...args: unknown[]) => mockListIncidents(...args),
+      listCandidates: (...args: unknown[]) => mockListCandidates(...args),
+      proposeReplacement: (...args: unknown[]) =>
+        mockProposeReplacement(...args),
+      escalateNoReplacement: (...args: unknown[]) =>
+        mockEscalateNoReplacement(...args),
+      updateDoctorAvailability: (...args: unknown[]) =>
+        mockUpdateDoctorAvailability(...args),
+    },
+    doctorsApi: {
+      ...actual.doctorsApi,
+      getFacilityDoctors: (...args: unknown[]) =>
+        mockGetFacilityDoctors(...args),
+    },
+  };
+});
+
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
+}));
+
+describe('FacilityDoctorIncidentsPanel (Task 4.3)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetFacilityDoctors.mockResolvedValue([
+      { id: 'doc-old', doctorName: 'BS Cũ', specialty: 'Y học gia đình' },
+    ]);
+    mockListIncidents.mockResolvedValue({
+      items: [
+        {
+          id: 'inc-fac-1',
+          incidentCode: 'INC-FAC-001',
+          contractId: 'contract-1',
+          facilityId: 'fac-1',
+          originalDoctorId: 'doc-old',
+          reasonCategory: 'ILLNESS',
+          reasonDetail: 'Bác sĩ ốm dài ngày',
+          status: 'OPEN',
+          slaDeadlineAt: new Date(Date.now() + 24 * 3600_000).toISOString(),
+          isOverdue: false,
+          proposalHistory: [],
+          contract: {
+            id: 'contract-1',
+            contractNumber: 'HD-FAC-001',
+            contractStatus: 'ACTIVE',
+            familyUnit: { representativeUser: { fullName: 'Chị Lan' } },
+          },
+          originalDoctor: {
+            id: 'doc-old',
+            doctorName: 'BS Cũ',
+            acceptingNewContracts: false,
+          },
+        },
+      ],
+      total: 1,
+      page: 1,
+      limit: 50,
+      totalPages: 1,
+    });
+  });
+
+  it('tải ứng viên cùng CSYT kèm cảnh báo trùng lịch và gửi đề xuất thay thế', async () => {
+    mockListCandidates.mockResolvedValue({
+      incidentId: 'inc-fac-1',
+      contractId: 'contract-1',
+      originalDoctorTier: 'STANDARD',
+      totalFutureEncounters: 2,
+      candidates: [
+        {
+          id: 'doc-new',
+          doctorName: 'BS Mới',
+          academicTitle: 'ThS.BS',
+          specialty: 'Y học gia đình',
+          experienceYears: 10,
+          clinicalTier: 'SENIOR',
+          ratingAvg: 4.9,
+          totalReviews: 12,
+          activePanelCount: 2,
+          maxPanelCapacity: 10,
+          remainingSlots: 8,
+          isTierEquivalentOrHigher: true,
+          conflictCount: 1,
+          conflictDates: ['2026-12-20'],
+          totalFutureEncounters: 2,
+        },
+      ],
+    });
+    mockProposeReplacement.mockResolvedValue({
+      id: 'inc-fac-1',
+      status: 'PENDING_DOCTOR_ACCEPT',
+    });
+
+    render(<FacilityDoctorIncidentsPanel />);
+
+    expect(await screen.findByText(/Hộ gia đình Chị Lan/i)).toBeInTheDocument();
+    expect(screen.queryByText(/#HD-FAC-001/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/INC-FAC-001/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('btn-open-propose-inc-fac-1'));
+
+    expect(
+      await screen.findByText(/dự kiến trùng 1 lịch hẹn \(2026-12-20\)/i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('btn-submit-propose-doctor'));
+
+    await waitFor(() => {
+      expect(mockProposeReplacement).toHaveBeenCalledWith(
+        'inc-fac-1',
+        expect.objectContaining({ doctorId: 'doc-new' }),
+      );
+    });
+  });
+
+  it('cho phép CSYT khôi phục trạng thái nhận hợp đồng mới của bác sĩ', async () => {
+    mockUpdateDoctorAvailability.mockResolvedValue({
+      id: 'doc-old',
+      acceptingNewContracts: true,
+    });
+
+    render(<FacilityDoctorIncidentsPanel />);
+    const restoreBtn = await screen.findByTestId('btn-restore-doctor-doc-old');
+    fireEvent.click(restoreBtn);
+
+    await waitFor(() => {
+      expect(mockUpdateDoctorAvailability).toHaveBeenCalledWith(
+        'doc-old',
+        expect.objectContaining({ acceptingNewContracts: true }),
+      );
+    });
+  });
+
+  it('tự chọn và khóa đúng bác sĩ phụ trách khi truyền assignedDoctorId trong trang chi tiết hợp đồng', async () => {
+    render(
+      <FacilityDoctorIncidentsPanel
+        contractId="contract-1"
+        assignedDoctorId="doc-old"
+      />,
+    );
+    await screen.findByText(/Hộ gia đình Chị Lan/i);
+
+    fireEvent.click(screen.getByTestId('btn-facility-report-incident'));
+    const doctorSelect = (await screen.findByLabelText(
+      /Chọn bác sĩ gặp sự cố/i,
+    )) as HTMLSelectElement;
+    expect(doctorSelect.value).toBe('doc-old');
+    expect(doctorSelect).toBeDisabled();
+  });
+
+  it('không hiển thị mã phụ lục khi sự cố đã bàn giao cho bác sĩ thay thế', async () => {
+    mockListIncidents.mockResolvedValueOnce({
+      items: [
+        {
+          id: 'inc-fac-2',
+          incidentCode: 'INC-FAC-002',
+          contractId: 'contract-2',
+          facilityId: 'fac-1',
+          originalDoctorId: 'doc-old',
+          replacementDoctorId: 'doc-new',
+          reasonCategory: 'ILLNESS',
+          reasonDetail: 'Phải nằm viện',
+          status: 'RESOLVED_REPLACED',
+          slaDeadlineAt: new Date(Date.now() + 24 * 3600_000).toISOString(),
+          isOverdue: false,
+          proposalHistory: [],
+          contract: {
+            id: 'contract-2',
+            contractNumber: 'MC3712C3A3EA6846568893F81EB8C5C20F',
+            contractStatus: 'ACTIVE',
+            familyUnit: {
+              representativeUser: { fullName: 'Nguyễn Minh Hiếu' },
+            },
+          },
+          originalDoctor: { id: 'doc-old', doctorName: 'Vũ Thị Trang' },
+          replacementDoctor: { id: 'doc-new', doctorName: 'Phan Văn Cường' },
+          addendum: { addendumNumber: 'PL-BS-41769840' },
+        },
+      ],
+      total: 1,
+      page: 1,
+      limit: 50,
+      totalPages: 1,
+    });
+
+    render(<FacilityDoctorIncidentsPanel />);
+
+    expect(
+      await screen.findByText(/Hộ gia đình Nguyễn Minh Hiếu/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Phan Văn Cường/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Phụ lục/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/PL-BS-41769840/i)).not.toBeInTheDocument();
+  });
+});

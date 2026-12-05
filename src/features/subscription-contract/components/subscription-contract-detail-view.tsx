@@ -17,6 +17,7 @@ import {
   openSignedPdf,
 } from '@/features/four-party-contract/lib/open-signed-pdf';
 import { ContractRenewalDialog } from './contract-renewal-dialog';
+import { FamilyDoctorReplacementCard } from './family-doctor-replacement-card';
 import {
   formatDoctorDisplayName,
   TelehealthQuotaCallout,
@@ -288,6 +289,16 @@ export function SubscriptionContractDetailView({
             </Button>
           </div>
         </header>
+
+        <FamilyDoctorReplacementCard
+          contractId={contractId}
+          onReplaced={() => {
+            contractsApi
+              .getMedicalContractDetail(contractId)
+              .then((res) => setDetail(res))
+              .catch(() => undefined);
+          }}
+        />
 
         {/* Hạn mức quyền lợi */}
         <section className="space-y-3">

@@ -584,7 +584,15 @@ export function FacilityDoctorAssignView({
                             size="sm"
                             variant={isSelected ? 'default' : isCapped ? 'secondary' : 'outline'}
                             data-testid={`select-doctor-${doctor.id}`}
-                            disabled={isCapped}
+                            disabled={
+                              isCapped ||
+                              Boolean(
+                                (currentContract.status === 'ACTIVE' ||
+                                  currentContract.rawContractStatus === 'ACTIVE') &&
+                                  (currentContract.doctorId ||
+                                    currentContract.assignedDoctorId)
+                              )
+                            }
                             onClick={() => handleSelectDoctor(doctor)}
                             className="w-full sm:w-auto px-4 text-xs font-medium rounded-md cursor-pointer"
                           >
@@ -601,6 +609,38 @@ export function FacilityDoctorAssignView({
                 })}
               </div>
 
+              {(currentContract.status === 'ACTIVE' ||
+                currentContract.rawContractStatus === 'ACTIVE') &&
+                (currentContract.doctorId || currentContract.assignedDoctorId) && (
+                  <div
+                    role="alert"
+                    data-testid="facility-assign-active-lock-alert"
+                    className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 space-y-1.5"
+                  >
+                    <p className="font-bold">
+                      Hợp đồng đang hiệu lực (ACTIVE) không thể đổi trực tiếp bác sĩ tại đây (Điều 5.2.a)
+                    </p>
+                    <p className="text-amber-900">
+                      Để thay thế bác sĩ phụ trách khi có sự cố bất khả kháng, vui lòng sử dụng quy trình báo sự cố &amp; đề xuất bác sĩ thay thế có xác nhận của bác sĩ mới và đồng thuận của Gia đình.
+                    </p>
+                    <div className="pt-1 flex flex-wrap gap-2">
+                      <Link
+                        href={`/facility/coordination/${currentContract.id}`}
+                        className="font-semibold text-amber-950 underline underline-offset-2"
+                      >
+                        Mở chi tiết hợp đồng &amp; điều phối sự cố
+                      </Link>
+                      <span>·</span>
+                      <Link
+                        href="/facility/contracts"
+                        className="font-semibold text-amber-950 underline underline-offset-2"
+                      >
+                        Về danh sách hợp đồng CSYT
+                      </Link>
+                    </div>
+                  </div>
+                )}
+
               {selectedDoctor && (
                 <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="text-xs text-slate-600">
@@ -609,7 +649,15 @@ export function FacilityDoctorAssignView({
                   <Button
                     type="button"
                     size="sm"
-                    disabled={isAssigning}
+                    disabled={
+                      isAssigning ||
+                      Boolean(
+                        (currentContract.status === 'ACTIVE' ||
+                          currentContract.rawContractStatus === 'ACTIVE') &&
+                          (currentContract.doctorId ||
+                            currentContract.assignedDoctorId)
+                      )
+                    }
                     onClick={() => void handleSubmitAssignment()}
                     className="px-4 rounded-md text-xs font-semibold cursor-pointer"
                   >

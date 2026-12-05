@@ -28,10 +28,15 @@ export interface Appointment {
   rawStatus: string;
   chiefComplaint: string;
   address?: string;
+  needsReschedule?: boolean;
+  rescheduleNotice?: string | null;
   pendingReschedule?: EncounterRescheduleRequestItem | null;
 }
 
 export function getCalendarPillStyle(apt: Appointment): string {
+  if (apt.needsReschedule) {
+    return 'bg-amber-100 text-amber-950 border-amber-300 hover:bg-amber-200/80';
+  }
   if (apt.status === 'completed') {
     return 'bg-slate-100 text-slate-600 border-slate-200/80 hover:bg-slate-200/70';
   }
@@ -138,6 +143,8 @@ export function mapEncounterToAppointment(item: EncounterItem): Appointment {
         ? 'Khám định kỳ gia đình theo gói chăm sóc'
         : 'Khám theo nhu cầu gia đình'),
     address: resolvedAddress,
+    needsReschedule: Boolean(item.needsReschedule),
+    rescheduleNotice: item.rescheduleNotice ?? null,
     pendingReschedule,
   };
 }

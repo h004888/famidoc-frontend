@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { contractsApi, type FourPartyContract } from '@/lib/api';
 import { DoctorContractInitiationPanel } from './doctor-contract-initiation-panel';
+import { FamilyDoctorReplacementCard } from './family-doctor-replacement-card';
 
 const STATUS_BADGE_MAP: Record<string, { label: string; className: string }> = {
   ACTIVE: {
@@ -115,9 +116,26 @@ export function SubscriptionContractView() {
     );
   }
 
+  const activeContracts = contracts.filter((item) => {
+    const raw = item as FourPartyContract & { contractStatus?: string };
+    return (
+      String(raw.contractStatus || raw.status || '').toUpperCase() === 'ACTIVE'
+    );
+  });
+
   return (
     <div className="min-h-screen bg-[#f5f6f8] text-slate-900 font-sans antialiased">
       <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        {!loading &&
+          activeContracts.map((activeContract) => (
+            <FamilyDoctorReplacementCard
+              key={activeContract.id}
+              contractId={activeContract.id}
+              showResolvedCard={false}
+              onReplaced={loadContracts}
+            />
+          ))}
+
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
             <div className="space-y-0.5">
@@ -181,7 +199,6 @@ export function SubscriptionContractView() {
                 <thead className="bg-slate-50/90 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   <tr className="border-b border-slate-200">
                     <th className="px-4 py-3">Gói dịch vụ</th>
-                    <th className="px-4 py-3">Mã hợp đồng</th>
                     <th className="px-4 py-3">Bác sĩ / CSYT</th>
                     <th className="px-4 py-3">Hiệu lực</th>
                     <th className="px-4 py-3">Trạng thái</th>
@@ -235,9 +252,6 @@ export function SubscriptionContractView() {
                           <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
                             {price.toLocaleString('vi-VN')} đ · {members} thành viên
                           </div>
-                        </td>
-                        <td className="px-4 py-3.5 align-top font-semibold text-slate-700 tabular-nums">
-                          #{item.contractNumber}
                         </td>
                         <td className="px-4 py-3.5 align-top">
                           <div className="font-medium text-slate-900">

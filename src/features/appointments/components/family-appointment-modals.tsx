@@ -50,6 +50,18 @@ export function AppointmentDetailDialog({
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3 text-xs">
+              {appointment.needsReschedule && (
+                <div
+                  data-testid="appointment-detail-needs-reschedule"
+                  className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950 space-y-1"
+                >
+                  <p className="font-bold">Cần dời lịch (trùng lịch BS thay thế)</p>
+                  <p className="text-amber-900">
+                    {appointment.rescheduleNotice ||
+                      'Lịch hẹn bị trùng khung giờ với bác sĩ thay thế, vui lòng chọn lại khung giờ phù hợp.'}
+                  </p>
+                </div>
+              )}
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1.5">
                 <div>
                   <span className="text-slate-500">Đối tượng: </span>
@@ -134,7 +146,9 @@ export function AppointmentDetailDialog({
                     Hủy yêu cầu
                   </Button>
                 )}
-                {appointment.status === 'confirmed' &&
+                {(appointment.status === 'confirmed' ||
+                  (appointment.status === 'requested' &&
+                    appointment.needsReschedule)) &&
                   !appointment.pendingReschedule && (
                     <Button asChild variant="outline" size="sm">
                       <Link

@@ -22,6 +22,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { CreateB2BContractDialog } from './create-b2b-contract-dialog';
+import { AdminDoctorIncidentsPanel } from './admin-doctor-incidents-panel';
 import { formatCurrencyVnd, formatShortDate } from '@/features/four-party-contract/lib/contract-display';
 
 type ContractKind = 'FOUR_PARTY' | 'B2B';
@@ -726,6 +727,8 @@ export function AdminContractsView() {
           </div>
         )}
       </Card>
+
+      <AdminDoctorIncidentsPanel />
 
       <CreateB2BContractDialog
         open={showCreateB2BModal}

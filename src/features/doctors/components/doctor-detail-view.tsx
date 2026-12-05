@@ -118,9 +118,11 @@ function DoctorDetailViewInner({
                           }`}
                         />
                         <span>
-                          {doctor.isQuotaFull || !doctor.isAvailable
+                          {doctor.isQuotaFull
                             ? 'Đã kín lịch (0 slot trống)'
-                            : 'Còn nhận gia đình'}
+                            : !doctor.isAvailable
+                              ? 'Tạm ngừng nhận hợp đồng mới'
+                              : 'Còn nhận gia đình'}
                         </span>
                       </span>
                     </div>

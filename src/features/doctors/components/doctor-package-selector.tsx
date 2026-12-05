@@ -149,6 +149,7 @@ export function DoctorPackageSelector({
     );
   };
 
+  const isPausedUnavailable = !isQuotaFull && !isAvailable;
   const quotaLocked = isQuotaFull || !isAvailable;
   const canBook = !quotaLocked && Boolean(facilityId);
   const bookingHref = facilityId
@@ -321,9 +322,11 @@ export function DoctorPackageSelector({
             Đăng ký dịch vụ với bác sĩ
           </Button>
           <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-2 leading-relaxed">
-            {quotaLocked
+            {isQuotaFull
               ? 'Bác sĩ hiện đã kín lịch nhận hộ gia đình mới. Vui lòng chọn bác sĩ trẻ còn slot bên dưới hoặc chuyển sang hệ thống gợi ý tự động.'
-              : 'Bác sĩ chưa gắn cơ sở y tế phụ trách để đăng ký gói.'}
+              : isPausedUnavailable
+                ? 'Bác sĩ hiện đang tạm ngừng tiếp nhận hợp đồng mới. Vui lòng chọn bác sĩ khác hoặc chuyển sang hệ thống gợi ý tự động.'
+                : 'Bác sĩ chưa gắn cơ sở y tế phụ trách để đăng ký gói.'}
           </p>
 
           {quotaLocked && (
@@ -335,11 +338,15 @@ export function DoctorPackageSelector({
                 <p className="text-xs font-bold text-slate-900">
                   Gợi ý bác sĩ trẻ còn slot
                 </p>
-                {typeof remainingSlots === 'number' && (
+                {isPausedUnavailable ? (
+                  <span className="text-[10px] font-semibold text-amber-700">
+                    Tạm ngừng nhận HĐ mới
+                  </span>
+                ) : typeof remainingSlots === 'number' ? (
                   <span className="text-[10px] font-semibold text-amber-700 tabular-nums">
                     Còn {remainingSlots} slot
                   </span>
-                )}
+                ) : null}
               </div>
 
               {juniorAlternatives.length > 0 ? (

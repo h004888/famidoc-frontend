@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { TOTAL_PARTIES } from '@/features/four-party-contract/lib/contract-display';
+import { FacilityDoctorIncidentsPanel } from './facility-doctor-incidents-panel';
 
 export interface FacilityFourPartyDetailViewProps {
   contractId: string;
@@ -499,6 +500,17 @@ export function FacilityFourPartyDetailView({
               </div>
             </Card>
           </div>
+        )}
+
+        {/* Điều phối sự cố bất khả kháng & thay thế bác sĩ ngay trong chi tiết hợp đồng ACTIVE */}
+        {detail.contractStatus === 'ACTIVE' && (
+          <FacilityDoctorIncidentsPanel
+            contractId={contractId}
+            assignedDoctorId={detail.doctor?.id ?? null}
+            onUpdated={() => {
+              void loadData({ showSpinner: true });
+            }}
+          />
         )}
 
         {/* Trạng thái 2B: Đủ 4/4 chữ ký -> Preview trực tiếp PDF đầy đủ chữ ký */}

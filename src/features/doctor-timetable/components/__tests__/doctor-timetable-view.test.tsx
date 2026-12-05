@@ -102,4 +102,36 @@ describe('DoctorTimetableView (D2)', () => {
     await user.click(screen.getByRole('button', { name: /Chi tiết/i }));
     expect(screen.queryByRole('button', { name: /Check-in đã đến nhà/i })).not.toBeInTheDocument();
   });
+
+  it('hiển thị banner cảnh báo Cần dời lịch (trùng lịch BS thay thế) và nút Xin đổi lịch khi encounter có needsReschedule=true', async () => {
+    vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-doc-conflict-1',
+          contractId: 'c-1',
+          doctorId: 'doc-new',
+          scheduledDate: '2099-06-20',
+          scheduledTime: '14:00',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'CONFIRMED',
+          needsReschedule: true,
+          rescheduleNotice: 'Trùng ca khám hợp đồng khác của bác sĩ thay thế',
+          clinicalEmrs: [],
+          patient: { id: 'p-1', fullName: 'Hộ Nguyễn Văn A' },
+        },
+      ] as any,
+      pagination: { page: 1, pageSize: 100, totalItems: 1, totalPages: 1 },
+    });
+
+    render(<DoctorTimetableView />);
+
+    const banner = await screen.findByTestId('doctor-needs-reschedule-banner');
+    expect(banner).toHaveTextContent(/Cần dời lịch \(trùng lịch BS thay thế\)/i);
+    expect(banner).toHaveTextContent(/Trùng ca khám hợp đồng khác/i);
+    expect(screen.getByRole('link', { name: /Xin đổi lịch/i })).toHaveAttribute(
+      'href',
+      '/doctor/timetable/enc-doc-conflict-1/reschedule',
+    );
+  });
 });

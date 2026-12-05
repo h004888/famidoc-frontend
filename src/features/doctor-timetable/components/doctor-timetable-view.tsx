@@ -469,6 +469,62 @@ export function DoctorTimetableView() {
           })()}
         </section>
 
+        {/* 2B. CẢNH BÁO CA KHÁM CẦN DỜI LỊCH DO TRÙNG LỊCH KHI BÀN GIAO */}
+        {(() => {
+          const conflictedEncounters = encounters.filter(
+            (enc) =>
+              Boolean(enc.needsReschedule) &&
+              !['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(
+                String(enc.encounterStatus || '').toUpperCase()
+              )
+          );
+          if (conflictedEncounters.length === 0) return null;
+          return (
+            <section
+              aria-label="Lịch khám cần dời do trùng lịch khi nhận bàn giao"
+              data-testid="doctor-needs-reschedule-banner"
+              className="rounded-2xl border border-amber-300 bg-amber-50/90 p-4 sm:p-5 space-y-3"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-xs font-bold">
+                  Cần dời lịch (trùng lịch BS thay thế)
+                </Badge>
+                <h2 className="text-sm font-bold text-amber-950">
+                  Có {conflictedEncounters.length} lịch hẹn bàn giao bị trùng ca cần chốt lại khung giờ
+                </h2>
+              </div>
+              <div className="space-y-2">
+                {conflictedEncounters.map((enc) => (
+                  <div
+                    key={`conflict-${enc.id}`}
+                    className="rounded-xl border border-amber-200 bg-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="font-bold text-slate-900 tabular-nums">
+                        {formatVnDate(getEncounterDate(enc))} · {getEncounterTime(enc)} ·{' '}
+                        {getPatientLabel(enc)}
+                      </div>
+                      <p className="text-amber-900">
+                        {enc.rescheduleNotice ||
+                          'Lịch hẹn bị trùng khung giờ với bác sĩ thay thế, vui lòng chọn lại khung giờ phù hợp.'}
+                      </p>
+                    </div>
+                    <Button
+                      asChild
+                      size="sm"
+                      className="h-8 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0"
+                    >
+                      <Link href={`/doctor/timetable/${enc.id}/reschedule`}>
+                        Xin đổi lịch
+                      </Link>
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+        })()}
+
         {/* 3. PRIORITY INBOX (TELEHEALTH REQUESTS + RESCHEDULE REQUESTS) */}
         {counts.pendingCount > 0 && (
           <section
@@ -867,12 +923,15 @@ export function DoctorTimetableView() {
                                     type="button"
                                     onClick={() => setSelectedWeeklyEnc(enc)}
                                     className={`w-full text-left rounded-md border px-2 py-1 text-[11px] font-medium truncate transition-colors cursor-pointer ${
-                                      isHome
-                                        ? 'bg-sky-50 text-sky-900 border-sky-200/80 hover:bg-sky-100/80'
-                                        : 'bg-violet-50 text-violet-900 border-violet-200/80 hover:bg-violet-100/80'
+                                      enc.needsReschedule
+                                        ? 'bg-amber-100 text-amber-950 border-amber-300 hover:bg-amber-200/80'
+                                        : isHome
+                                          ? 'bg-sky-50 text-sky-900 border-sky-200/80 hover:bg-sky-100/80'
+                                          : 'bg-violet-50 text-violet-900 border-violet-200/80 hover:bg-violet-100/80'
                                     }`}
                                   >
                                     <span className="font-semibold">
+                                      {enc.needsReschedule ? '⚠ Cần dời lịch · ' : ''}
                                       {isHome ? bucketLabel : timeStr}
                                     </span>
                                     <span> · </span>
@@ -944,9 +1003,11 @@ export function DoctorTimetableView() {
                                     type="button"
                                     onClick={() => setSelectedWeeklyEnc(enc)}
                                     className={`w-full text-left rounded-lg border p-2 transition-colors cursor-pointer ${
-                                      isHome
-                                        ? 'border-primary/25 bg-primary/5 hover:bg-primary/10'
-                                        : 'border-sky-200 bg-sky-50 hover:bg-sky-100/80'
+                                      enc.needsReschedule
+                                        ? 'border-amber-300 bg-amber-100/90 hover:bg-amber-200/70'
+                                        : isHome
+                                          ? 'border-primary/25 bg-primary/5 hover:bg-primary/10'
+                                          : 'border-sky-200 bg-sky-50 hover:bg-sky-100/80'
                                     }`}
                                   >
                                     <div className="font-bold text-slate-900 tabular-nums">
@@ -955,6 +1016,11 @@ export function DoctorTimetableView() {
                                     <div className="text-slate-700 truncate">
                                       {getPatientLabel(enc)}
                                     </div>
+                                    {enc.needsReschedule && (
+                                      <div className="mt-1 text-[10px] font-bold text-amber-900">
+                                        Cần dời lịch (trùng lịch BS thay thế)
+                                      </div>
+                                    )}
                                   </button>
                                 );
                               })}
@@ -992,6 +1058,18 @@ export function DoctorTimetableView() {
               </DialogHeader>
 
               <div className="space-y-3 text-xs">
+                {selectedWeeklyEnc.needsReschedule && (
+                  <div
+                    data-testid="doctor-encounter-detail-needs-reschedule"
+                    className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950 space-y-1"
+                  >
+                    <p className="font-bold">Cần dời lịch (trùng lịch BS thay thế)</p>
+                    <p className="text-amber-900">
+                      {selectedWeeklyEnc.rescheduleNotice ||
+                        'Lịch hẹn bị trùng khung giờ với bác sĩ thay thế, vui lòng chọn lại khung giờ phù hợp.'}
+                    </p>
+                  </div>
+                )}
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1.5">
                   <div>
                     <span className="text-slate-500">Bệnh nhân / Gia đình: </span>
@@ -1028,7 +1106,9 @@ export function DoctorTimetableView() {
                       </Link>
                     </Button>
                   )}
-                  {selectedWeeklyEnc.encounterStatus === 'CONFIRMED' &&
+                  {(selectedWeeklyEnc.encounterStatus === 'CONFIRMED' ||
+                    (selectedWeeklyEnc.encounterStatus === 'REQUESTED' &&
+                      selectedWeeklyEnc.needsReschedule)) &&
                     canRequestRescheduleByDeadline(getEncounterDate(selectedWeeklyEnc)) && (
                       <Button asChild size="sm" variant="outline">
                         <Link

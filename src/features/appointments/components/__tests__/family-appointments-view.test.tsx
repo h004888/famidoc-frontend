@@ -374,4 +374,38 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
       ).toHaveAttribute('href', '/family/members/pat-1');
     });
   });
+
+  it('hiển thị banner & badge Cần dời lịch (trùng lịch BS thay thế) và link đổi lịch cho ca needsReschedule=true', async () => {
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-conflict-1',
+          contractId: 'c-1',
+          doctorId: 'd-2',
+          scheduledDate: '2099-06-15',
+          scheduledTime: '14:00',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'REQUESTED',
+          needsReschedule: true,
+          rescheduleNotice:
+            'Lịch hẹn bị trùng khung giờ với bác sĩ thay thế, vui lòng chọn lại khung giờ phù hợp.',
+          clinicalEmrs: [],
+          doctor: { id: 'd-2', doctorName: 'BS. Trần Mới' },
+        },
+      ],
+      pagination: { page: 1, pageSize: 50, totalItems: 1, totalPages: 1 },
+    });
+
+    render(<FamilyAppointmentsView />);
+
+    const banner = await screen.findByTestId('family-needs-reschedule-banner');
+    expect(banner).toHaveTextContent(/Cần dời lịch \(trùng lịch BS thay thế\)/i);
+    expect(banner).toHaveTextContent(/trùng khung giờ với bác sĩ thay thế/i);
+    const rescheduleLinks = screen.getAllByRole('link', { name: /Đề xuất đổi lịch/i });
+    expect(rescheduleLinks[0]).toHaveAttribute(
+      'href',
+      '/family/appointments/enc-conflict-1/reschedule',
+    );
+  });
 });

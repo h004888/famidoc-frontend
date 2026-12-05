@@ -355,7 +355,62 @@ export function FamilyAppointmentsView() {
           />
         )}
 
-        {/* 3. PRIORITY ACTION BANNERS (1-Tap Arrival Confirmation + Tripartite Reschedule Decisions) */}
+        {/* 3. PRIORITY ACTION BANNERS (Needs Reschedule + 1-Tap Arrival Confirmation + Tripartite Reschedule Decisions) */}
+        {(() => {
+          const needsRescheduleEncounters = rawEncounters.filter(
+            (e) =>
+              Boolean(e.needsReschedule) &&
+              !['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(
+                String(e.encounterStatus || '').toUpperCase()
+              )
+          );
+          if (needsRescheduleEncounters.length === 0) return null;
+          return (
+            <section
+              aria-label="Lịch hẹn cần dời do trùng lịch bác sĩ thay thế"
+              data-testid="family-needs-reschedule-banner"
+              className="space-y-2.5"
+            >
+              {needsRescheduleEncounters.map((enc) => {
+                const dateLabel = formatVnDate(
+                  String(enc.scheduledDate || '').slice(0, 10)
+                );
+                const timeLabel = formatEncounterTime(enc.scheduledTime);
+                return (
+                  <div
+                    key={`needs-reschedule-${enc.id}`}
+                    className="rounded-2xl border border-amber-300 bg-amber-50/90 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-950"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[11px] font-bold">
+                          Cần dời lịch (trùng lịch BS thay thế)
+                        </Badge>
+                        <span className="font-bold tabular-nums">
+                          {dateLabel} · {timeLabel}
+                        </span>
+                      </div>
+                      <p className="text-amber-900">
+                        {enc.rescheduleNotice ||
+                          'Lịch hẹn bị trùng khung giờ với bác sĩ thay thế, vui lòng chọn lại khung giờ phù hợp.'}
+                      </p>
+                    </div>
+                    <Button
+                      asChild
+                      size="sm"
+                      className="h-8 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0"
+                    >
+                      <Link href={`/family/appointments/${enc.id}/reschedule`}>
+                        Đề xuất đổi lịch
+                      </Link>
+                    </Button>
+                  </div>
+                );
+              })}
+            </section>
+          );
+        })()}
+
         {(arrivedEncounters.length > 0 ||
           onTheWayEncounters.length > 0 ||
           pendingReschedules.length > 0 ||
@@ -499,8 +554,32 @@ export function FamilyAppointmentsView() {
                   <div className="text-sm font-bold text-slate-900">
                     {dateLabel} • {timeLabel} • {isHome ? 'Khám tại nhà' : 'Khám trực tuyến'}
                   </div>
-                  <Badge variant="outline">{lane.familyStatusLabel}</Badge>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {enc.needsReschedule && (
+                      <Badge
+                        data-testid={`family-needs-reschedule-badge-${enc.id}`}
+                        className="bg-amber-100 text-amber-900 border-amber-300 text-[11px]"
+                      >
+                        Cần dời lịch (trùng lịch BS thay thế)
+                      </Badge>
+                    )}
+                    <Badge variant="outline">{lane.familyStatusLabel}</Badge>
+                  </div>
                 </div>
+                {enc.needsReschedule && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      {enc.rescheduleNotice ||
+                        'Lịch hẹn bị trùng khung giờ với bác sĩ thay thế, vui lòng chọn lại khung giờ phù hợp.'}
+                    </span>
+                    <Link
+                      href={`/family/appointments/${enc.id}/reschedule`}
+                      className="font-semibold text-amber-950 underline underline-offset-2 shrink-0"
+                    >
+                      Đề xuất đổi lịch
+                    </Link>
+                  </div>
+                )}
                 <p className="text-sm text-slate-700">Bác sĩ: {doctorName}</p>
                 <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700 space-y-1">
                   <div>

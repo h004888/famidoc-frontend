@@ -676,7 +676,14 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                     <Stethoscope className="size-3.5 text-primary" aria-hidden="true" />
                     <span>Bác sĩ Gia đình phụ trách (Bên B)</span>
                   </Label>
-                  <Select value={medDoctorId} onValueChange={setMedDoctorId}>
+                  <Select
+                    value={medDoctorId}
+                    onValueChange={setMedDoctorId}
+                    disabled={
+                      medicalDetail?.contractStatus === 'ACTIVE' &&
+                      initialMedDoctorId !== 'UNASSIGNED'
+                    }
+                  >
                     <SelectTrigger className="w-full">
                       <SelectValue placeholder="Chọn bác sĩ phụ trách..." />
                     </SelectTrigger>
@@ -690,9 +697,16 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-[11px] text-muted-foreground">
-                    Thay đổi bác sĩ tại đây sẽ đồng bộ phân công trên hợp đồng 4 bên.
-                  </p>
+                  {medicalDetail?.contractStatus === 'ACTIVE' &&
+                  initialMedDoctorId !== 'UNASSIGNED' ? (
+                    <p className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                      Hợp đồng đang hiệu lực (ACTIVE) không được đổi trực tiếp bác sĩ tại đây. Vui lòng sử dụng quy trình báo sự cố bất khả kháng &amp; thay thế bác sĩ có đồng thuận của Gia đình (Điều 5.2.a).
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      Thay đổi bác sĩ tại đây sẽ đồng bộ phân công trên hợp đồng 4 bên.
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">

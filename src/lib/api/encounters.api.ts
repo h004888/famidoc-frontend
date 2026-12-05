@@ -142,6 +142,8 @@ export interface EncounterItem {
   rescheduleCount?: number;
   conflictAlert?: boolean;
   conflictDetails?: string | null;
+  needsReschedule?: boolean;
+  rescheduleNotice?: string | null;
   encounterType: EncounterType | string;
   category: EncounterCategory | string;
   encounterStatus: EncounterStatus | string;

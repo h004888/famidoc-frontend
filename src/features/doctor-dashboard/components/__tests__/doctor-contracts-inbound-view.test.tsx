@@ -266,4 +266,12 @@ describe('Màn hình Bác sĩ: DoctorContractsInboundView (/doctor/contracts)', 
     expect(screen.queryByText('Trần Văn Mạnh')).not.toBeInTheDocument();
     expect(screen.queryByText('Đỗ Minh Khoa')).not.toBeInTheDocument();
   });
+
+  it('hiển thị DoctorContinuityPanel với nút Báo sự cố bất khả kháng ngay trên /doctor/contracts', () => {
+    render(<DoctorContractsInboundView initialContracts={MOCK_DOCTOR_CONTRACTS} />);
+    expect(screen.getByTestId('doctor-continuity-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('btn-open-report-incident')).toHaveTextContent(
+      /Báo sự cố bất khả kháng/i,
+    );
+  });
 });

@@ -20,6 +20,7 @@ import {
 } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { formatCurrencyVnd, formatShortDate } from '@/features/four-party-contract/lib/contract-display';
+import { FacilityDoctorIncidentsPanel } from '@/features/facility-coordination/components/facility-doctor-incidents-panel';
 
 type ContractKind = 'FOUR_PARTY' | 'B2B';
 type TypeFilter = 'ALL' | ContractKind;
@@ -616,6 +617,10 @@ export function FacilityUnifiedContractsView({
             </div>
           )}
         </Card>
+
+        <div className="mt-6">
+          <FacilityDoctorIncidentsPanel />
+        </div>
       </main>
     </div>
   );

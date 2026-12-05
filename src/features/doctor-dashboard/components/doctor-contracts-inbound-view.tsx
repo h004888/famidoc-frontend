@@ -14,7 +14,13 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import type { FourPartyContract } from '@/features/four-party-contract';
-import { contractsApi, publicApi, type PublicPackageItemDto } from '@/lib/api';
+import { DoctorContinuityPanel } from '@/features/doctor-contracts/components/doctor-continuity-panel';
+import {
+  contractsApi,
+  doctorsApi,
+  publicApi,
+  type PublicPackageItemDto,
+} from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { formatCurrencyVnd, formatShortDate, countSignedParties } from '@/features/four-party-contract/lib/contract-display';
 
@@ -167,6 +173,27 @@ export function DoctorContractsInboundView({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [reloadTick, setReloadTick] = useState(0);
+  const [currentDoctorId, setCurrentDoctorId] = useState<string | null>(
+    initialContracts?.[0]?.assignedDoctorId ?? null
+  );
+
+  useEffect(() => {
+    if (isControlledByProps) return;
+    let active = true;
+    doctorsApi
+      .getDoctorMe()
+      .then((profile) => {
+        if (active && profile?.id) {
+          setCurrentDoctorId(profile.id);
+        }
+      })
+      .catch(() => {
+        // Fallback đối chiếu qua userId trong DoctorContinuityPanel
+      });
+    return () => {
+      active = false;
+    };
+  }, [isControlledByProps]);
 
   const triggerReload = () => {
     if (isControlledByProps) return;
@@ -351,6 +378,23 @@ export function DoctorContractsInboundView({
     setCurrentPage(1);
   };
 
+  const activeContractsForContinuity = useMemo(
+    () =>
+      contracts
+        .filter((c) =>
+          c.rawContractStatus
+            ? c.rawContractStatus === 'ACTIVE'
+            : c.status === 'ACTIVE'
+        )
+        .map((c) => ({
+          id: c.id,
+          contractNumber: c.contractNumber,
+          familyRepresentativeName: c.familyRepresentativeName,
+          packageName: c.packageName,
+        })),
+    [contracts]
+  );
+
   return (
     <div className="min-h-screen bg-[#f8fafc] font-sans text-slate-900 antialiased">
       <main className="mx-auto w-full max-w-7xl space-y-4 px-4 py-5 sm:px-6 lg:px-8">
@@ -359,6 +403,12 @@ export function DoctorContractsInboundView({
             Quản lý Hợp đồng Phụ trách
           </h1>
         </header>
+
+        <DoctorContinuityPanel
+          currentDoctorId={currentDoctorId}
+          activeContracts={activeContractsForContinuity}
+          onUpdated={triggerReload}
+        />
 
         {/* Compact KPI Filter Strip (4 cards) */}
         <section

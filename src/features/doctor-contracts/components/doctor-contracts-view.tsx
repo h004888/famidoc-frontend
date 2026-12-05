@@ -21,6 +21,7 @@ import {
   type DoctorProfileDto,
 } from '@/lib/api';
 import type { FourPartyContract } from '@/features/four-party-contract';
+import { DoctorContinuityPanel } from './doctor-continuity-panel';
 
 export function DoctorContractsView() {
   const [contracts, setContracts] = useState<FourPartyContract[]>([]);
@@ -173,6 +174,23 @@ export function DoctorContractsView() {
           </Button>
         </div>
       </div>
+
+      <DoctorContinuityPanel
+        currentDoctorId={doctorProfile?.id}
+        activeContracts={contracts
+          .filter((c) =>
+            c.rawContractStatus
+              ? c.rawContractStatus === 'ACTIVE'
+              : c.status === 'ACTIVE',
+          )
+          .map((c) => ({
+            id: c.id,
+            contractNumber: c.contractNumber,
+            familyRepresentativeName: c.familyRepresentativeName,
+            packageName: c.packageName,
+          }))}
+        onUpdated={loadContracts}
+      />
 
       {isLoading && contracts.length === 0 ? (
         <div className="py-16 text-center bg-white rounded-3xl border border-slate-200 p-8 space-y-3">
