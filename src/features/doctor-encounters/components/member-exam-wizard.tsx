@@ -893,6 +893,11 @@ export function MemberExamWizard({
 
       <FollowUpContextPanel
         context={initialVisitDetail?.previousVisitContext}
+        familyId={
+          initialVisitDetail?.patient.familyId ??
+          encounter.contract?.familyUnit?.id
+        }
+        patientId={member.id}
         onReviewReferral={async (referralId) => {
           await medicalBooksApi.reviewReferralOrder(referralId);
           toast.success('Đã đánh dấu đối chiếu kết quả chỉ định.');
@@ -1146,6 +1151,7 @@ export function MemberExamWizard({
                 onChange={(e) => {
                   setIncludePrescription(e.target.checked);
                 }}
+                className="h-4 w-4 rounded border-slate-300 text-primary shrink-0"
               />
               <span>Kê đơn thuốc</span>
             </label>
@@ -1367,68 +1373,90 @@ export function MemberExamWizard({
               </div>
             )}
           </div>
-        </section>
 
-        <section className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
-          <label className="flex items-center gap-2 text-sm font-semibold text-slate-900 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={includeReferral}
-              onChange={(e) => setIncludeReferral(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-primary"
-            />
-            <span>Chỉ định bệnh nhân đi khám chuyên khoa / xét nghiệm thêm (Nếu cần)</span>
-          </label>
-          {includeReferral && (
-            <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label htmlFor="referral-target-facility">
-                  Cơ sở y tế / Chuyên khoa gợi ý *
-                </Label>
-                <Input
-                  id="referral-target-facility"
-                  value={referralTargetFacility}
-                  onChange={(e) => setReferralTargetFacility(e.target.value)}
-                  placeholder="VD: Khoa Tim mạch - BV Bạch Mai"
-                />
+          <section className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-3">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeReferral}
+                onChange={(e) => setIncludeReferral(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-primary shrink-0"
+              />
+              <span>
+                Chỉ định khám chuyên khoa / xét nghiệm thêm{' '}
+                <span className="font-normal text-slate-500">(nếu cần)</span>
+              </span>
+            </label>
+            {includeReferral && (
+              <div className="rounded-xl border border-slate-200 bg-white p-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <RequiredLabel
+                      htmlFor="referral-target-facility"
+                      className="text-xs"
+                    >
+                      Cơ sở y tế / Chuyên khoa gợi ý
+                    </RequiredLabel>
+                    <Input
+                      id="referral-target-facility"
+                      value={referralTargetFacility}
+                      onChange={(e) => setReferralTargetFacility(e.target.value)}
+                      placeholder="VD: Khoa Tim mạch - BV Bạch Mai"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="referral-transportation"
+                      className="text-xs"
+                    >
+                      <span>Lưu ý di chuyển</span>
+                      <span className="text-[11px] font-normal text-slate-500">
+                        (tùy chọn)
+                      </span>
+                    </Label>
+                    <Input
+                      id="referral-transportation"
+                      value={referralTransportation}
+                      onChange={(e) => setReferralTransportation(e.target.value)}
+                      placeholder="VD: Tự di chuyển / Cần người nhà đi cùng"
+                    />
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <RequiredLabel htmlFor="referral-reason" className="text-xs">
+                      Lý do &amp; nội dung cần kiểm tra
+                    </RequiredLabel>
+                    <Textarea
+                      id="referral-reason"
+                      rows={2}
+                      value={referralReason}
+                      onChange={(e) => setReferralReason(e.target.value)}
+                      placeholder="VD: Siêu âm tim, điện tâm đồ để xác định nguyên nhân đau ngực"
+                    />
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label
+                      htmlFor="referral-clinical-summary"
+                      className="text-xs flex-wrap"
+                    >
+                      <span>Tóm tắt lâm sàng gửi tuyến trên</span>
+                      <span className="text-[11px] font-normal text-slate-500">
+                        (tự điền từ bệnh án nếu để trống)
+                      </span>
+                    </Label>
+                    <Textarea
+                      id="referral-clinical-summary"
+                      rows={2}
+                      value={referralClinicalSummary}
+                      onChange={(e) =>
+                        setReferralClinicalSummary(e.target.value)
+                      }
+                      placeholder="VD: Bệnh nhân đau ngực trái khi gắng sức, HA 150/90 mmHg..."
+                    />
+                  </div>
+                </div>
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="referral-transportation">
-                  Lưu ý di chuyển (tùy chọn)
-                </Label>
-                <Input
-                  id="referral-transportation"
-                  value={referralTransportation}
-                  onChange={(e) => setReferralTransportation(e.target.value)}
-                  placeholder="VD: Tự di chuyển / Cần người nhà đi cùng"
-                />
-              </div>
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="referral-reason">
-                  Lý do &amp; nội dung cần kiểm tra *
-                </Label>
-                <Textarea
-                  id="referral-reason"
-                  rows={2}
-                  value={referralReason}
-                  onChange={(e) => setReferralReason(e.target.value)}
-                  placeholder="VD: Siêu âm tim, điện tâm đồ để xác định nguyên nhân đau ngực"
-                />
-              </div>
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="referral-clinical-summary">
-                  Tóm tắt lâm sàng gửi tuyến trên (tự điền từ bệnh án nếu để trống)
-                </Label>
-                <Textarea
-                  id="referral-clinical-summary"
-                  rows={2}
-                  value={referralClinicalSummary}
-                  onChange={(e) => setReferralClinicalSummary(e.target.value)}
-                  placeholder="VD: Bệnh nhân đau ngực trái khi gắng sức, HA 150/90 mmHg..."
-                />
-              </div>
-            </div>
-          )}
+            )}
+          </section>
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">

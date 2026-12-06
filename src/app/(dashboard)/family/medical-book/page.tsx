@@ -4,16 +4,24 @@ import { MedicalBookView } from '@/features/prescriptions/components/medical-boo
 
 export const metadata: Metadata = { title: 'Sổ khám gia đình | FamiDoc' };
 
-type PageProps = { searchParams: Promise<{ patientId?: string | string[] }> };
+type PageProps = {
+  searchParams: Promise<{
+    patientId?: string | string[];
+    encounterId?: string | string[];
+  }>;
+};
 
 async function MedicalBookContent({ searchParams }: PageProps) {
-  const { patientId } = await searchParams;
+  const { patientId, encounterId } = await searchParams;
   const initialPatientId =
     typeof patientId === 'string' ? patientId : undefined;
+  const initialVisitId =
+    typeof encounterId === 'string' ? encounterId : undefined;
   return (
     <MedicalBookView
-      key={initialPatientId}
+      key={`${initialPatientId ?? ''}:${initialVisitId ?? ''}`}
       initialPatientId={initialPatientId}
+      initialVisitId={initialVisitId}
     />
   );
 }

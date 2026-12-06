@@ -17,10 +17,25 @@ export interface BookMember {
   relationshipToHead: string;
 }
 
+export interface BookFamilyContract {
+  id: string;
+  contractNumber: string;
+  packageName: string;
+  contractStatus: string;
+  startDate: string;
+  endDate: string;
+  remainingHomeVisits: number;
+  remainingTelehealth: number;
+  totalHomeVisits: number;
+  totalTelehealth: number;
+}
+
 export interface BookFamily {
   id: string;
   representativeName: string;
+  homeAddress?: string | null;
   members: BookMember[];
+  contract?: BookFamilyContract | null;
 }
 
 export interface BookVisit {

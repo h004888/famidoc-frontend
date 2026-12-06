@@ -315,7 +315,7 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
     } as any);
 
     render(<DoctorVisitWorkspace encounterId="enc-ws-1" />);
-    expect(await screen.findByText(/Ca khám đang bị khóa — chỉ xem\./i)).toBeInTheDocument();
+    expect(await screen.findByText(/^Chỉ xem$/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Hoàn tất ca khám/i })).not.toBeInTheDocument();
   });
 
