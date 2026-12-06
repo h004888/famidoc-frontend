@@ -129,13 +129,14 @@ export function DoctorTelemedicineView() {
     'Đại diện gia đình';
 
   return (
-    <div className="grid grid-cols-1 gap-6 p-4 lg:grid-cols-12 lg:p-6">
-      <div className="space-y-4 lg:col-span-7 xl:col-span-8">
+    <div className="grid min-w-0 grid-cols-1 gap-4 p-3 sm:p-4 lg:gap-6 lg:p-6 xl:grid-cols-12">
+      <div className="min-w-0 space-y-4 xl:col-span-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight">Phòng Khám Bác Sĩ (Telehealth)</h1>
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold tracking-tight sm:text-xl">Phòng Khám Bác Sĩ (Telehealth)</h1>
             <p className="text-xs text-muted-foreground">
-              Bệnh nhân: {patientName} • Mã ca: {encounter.id}
+              Bệnh nhân: {patientName}
+              <span className="hidden break-all sm:inline"> • Mã ca: {encounter.id}</span>
             </p>
           </div>
           {hasJoined && !roomState.sessionEnded && (
@@ -154,23 +155,23 @@ export function DoctorTelemedicineView() {
         </div>
 
         {!isJoinable ? (
-          <Card className="space-y-2 p-6">
+          <Card className="space-y-2 p-4 sm:p-6">
             <h2 className="text-base font-bold">Ca khám không ở trạng thái vào phòng</h2>
             <p className="text-xs text-muted-foreground">
               Trạng thái hiện tại: {encounter.encounterStatus}. Bạn vẫn có thể hoàn thiện ghi chú
-              tư vấn ở khung bên cạnh.
+              tư vấn ở thẻ “Ghi chú khám”.
             </p>
           </Card>
         ) : !hasJoined ? (
-          <Card className="space-y-4 p-6">
+          <Card className="space-y-4 p-4 sm:p-6">
             <div className="space-y-1">
               <h2 className="text-base font-bold">Phòng chờ Bác sĩ (Pre-Join)</h2>
               <p className="text-xs text-muted-foreground">
                 Bệnh nhân: {patientName} · Trình duyệt sẽ hỏi quyền Micro &amp; Camera khi vào
-                phòng. Bạn có thể ghi chú cho bệnh nhân ngay trong lúc gọi ở khung bên phải.
+                phòng. Bạn có thể ghi chú cho bệnh nhân ngay trong lúc gọi ở thẻ “Ghi chú khám”.
               </p>
             </div>
-            <Button type="button" onClick={() => setHasJoined(true)}>
+            <Button type="button" className="w-full sm:w-auto" onClick={() => setHasJoined(true)}>
               Tham gia phòng ngay
             </Button>
           </Card>
@@ -182,6 +183,14 @@ export function DoctorTelemedicineView() {
             endCallLabel="Kết Thúc Ca Khám"
             onEndCall={() => setEndConfirmOpen(true)}
             sessionEndedMessage="Phiên Video đã đóng. Ghi chú tư vấn đã được gửi cho gia đình — hãy hoàn tất hồ sơ để chốt ca."
+            sessionEndedAction={
+              <Button asChild size="sm">
+                <Link href={`/doctor/encounters/${encounter.id}/wrap-up`}>
+                  <ClipboardEdit className="mr-1.5 h-4 w-4" />
+                  Hoàn tất hồ sơ
+                </Link>
+              </Button>
+            }
           />
         )}
 
@@ -198,7 +207,7 @@ export function DoctorTelemedicineView() {
                 {endError}
               </p>
             )}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               <Button
                 type="button"
                 variant="outline"
@@ -224,12 +233,12 @@ export function DoctorTelemedicineView() {
         )}
       </div>
 
-      <div className="lg:col-span-5 xl:col-span-4">
-        <Tabs defaultValue={canTakeNotes ? 'notes' : 'chat'} className="flex h-[680px] flex-col">
+      <div className="min-w-0 xl:col-span-4">
+        <Tabs defaultValue={canTakeNotes ? 'notes' : 'chat'} className="flex h-[75dvh] min-h-[460px] flex-col xl:h-[680px]">
           <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="notes">Ghi chú khám</TabsTrigger>
-            <TabsTrigger value="chat">Chat y tế</TabsTrigger>
-            <TabsTrigger value="snapshot">Hồ sơ</TabsTrigger>
+            <TabsTrigger value="notes" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Ghi chú khám</TabsTrigger>
+            <TabsTrigger value="chat" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Chat y tế</TabsTrigger>
+            <TabsTrigger value="snapshot" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Hồ sơ</TabsTrigger>
           </TabsList>
 
           <TabsContent value="notes" className="mt-3 flex-1 overflow-hidden">

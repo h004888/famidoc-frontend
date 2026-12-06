@@ -20,6 +20,7 @@ import {
   resolveVietQrBankId,
 } from '@/lib/vietqr';
 import { DashboardPageShell, VietQrPreviewCard } from '@/components/shared';
+import { FacilityTierAdminCard } from '@/features/pricing-tiers';
 
 interface AdminFacilityDetailViewProps {
   facilityId: string;
@@ -543,6 +544,7 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
       {/* Tab 2: Hồ sơ pháp lý & GPHĐ */}
       {activeTab === 'LEGAL' && (
         <div className="space-y-6">
+          <FacilityTierAdminCard facilityId={facility.id} />
           <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-6">
             <div>
               <label className="text-xs text-slate-500 block">Số Giấy phép hoạt động (GPHĐ)</label>

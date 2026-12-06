@@ -173,13 +173,13 @@ export function FamilyTelemedicineView() {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 p-4 lg:grid-cols-12 lg:p-6">
-      <div className="space-y-4 lg:col-span-8">
+    <div className="grid min-w-0 grid-cols-1 gap-4 p-3 sm:p-4 lg:gap-6 lg:p-6 xl:grid-cols-12">
+      <div className="min-w-0 space-y-4 xl:col-span-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight">Phòng Khám Telehealth</h1>
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold tracking-tight sm:text-xl">Phòng Khám Telehealth</h1>
             <p className="text-xs text-muted-foreground">
-              Mã buổi khám: {encounter.id} •{' '}
+              <span className="hidden break-all sm:inline">Mã buổi khám: {encounter.id} • </span>
               {encounter.scheduledDate
                 ? new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
                     new Date(encounter.scheduledDate),
@@ -199,7 +199,7 @@ export function FamilyTelemedicineView() {
         </div>
 
         {!isJoinable ? (
-          <Card className="space-y-3 p-6">
+          <Card className="space-y-3 p-4 sm:p-6">
             <h2 className="text-base font-bold">
               {['WRAP_UP', 'COMPLETED'].includes(encounter.encounterStatus)
                 ? 'Buổi Tư vấn Video đã kết thúc'
@@ -215,7 +215,7 @@ export function FamilyTelemedicineView() {
             </Button>
           </Card>
         ) : !hasJoined ? (
-          <Card className="p-6 space-y-4">
+          <Card className="space-y-4 p-4 sm:p-6">
             <div className="space-y-1">
               <h2 className="text-base font-bold">Phòng chờ Tư vấn Video (Pre-Join)</h2>
               <p className="text-xs text-muted-foreground">
@@ -223,7 +223,7 @@ export function FamilyTelemedicineView() {
                 Nếu bạn rời phòng giữa chừng, phòng vẫn mở để quay lại.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               <Button type="button" onClick={() => setHasJoined(true)}>
                 Tham gia phòng ngay
               </Button>
@@ -243,15 +243,15 @@ export function FamilyTelemedicineView() {
         )}
       </div>
 
-      <div className="lg:col-span-4">
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex h-[620px] flex-col">
+      <div className="min-w-0 xl:col-span-4">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex h-[75dvh] min-h-[460px] flex-col xl:h-[620px]">
           <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="chat">Chat</TabsTrigger>
-            <TabsTrigger value="notes">
+            <TabsTrigger value="chat" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Chat</TabsTrigger>
+            <TabsTrigger value="notes" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">
               Lời dặn{notes.length > 0 ? ` (${notes.length})` : ''}
             </TabsTrigger>
-            <TabsTrigger value="vitals">Sinh hiệu</TabsTrigger>
-            <TabsTrigger value="doctor">Bác sĩ</TabsTrigger>
+            <TabsTrigger value="vitals" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Sinh hiệu</TabsTrigger>
+            <TabsTrigger value="doctor" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Bác sĩ</TabsTrigger>
           </TabsList>
 
           <TabsContent value="notes" className="mt-3 flex-1 space-y-3 overflow-y-auto">

@@ -6,6 +6,7 @@ import { Bell } from 'lucide-react';
 import { DashboardPageShell } from '@/components/shared';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { NotificationItemActions } from './notification-item-actions';
 import {
   getFacilityNotificationAction,
   getFacilityNotificationTime,
@@ -130,9 +131,9 @@ export function FacilityNotificationsView({ userId }: { userId: string }) {
             return (
               <li
                 key={item.id}
-                className={`flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 ${item.isRead ? '' : 'bg-blue-50/40'}`}
+                className={`flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 ${item.isRead ? '' : 'bg-blue-50/40'}`}
               >
-                <div className="min-w-0 space-y-1">
+                <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
                     <span className="rounded-full bg-blue-100 px-2 py-0.5 font-medium text-primary">
                       {action.type}
@@ -153,28 +154,12 @@ export function FacilityNotificationsView({ userId }: { userId: string }) {
                     {item.content}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {!item.isRead && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => markRead([item.id])}
-                    >
-                      Đánh dấu đã đọc
-                    </Button>
-                  )}
-                  <Button asChild size="sm" variant="outline">
-                    <Link
-                      href={action.href}
-                      onClick={() => {
-                        if (!item.isRead) markRead([item.id]);
-                      }}
-                    >
-                      {action.label}
-                    </Link>
-                  </Button>
-                </div>
+                <NotificationItemActions
+                  role="facility"
+                  item={item}
+                  action={action}
+                  onMarkRead={markRead}
+                />
               </li>
             );
           })}

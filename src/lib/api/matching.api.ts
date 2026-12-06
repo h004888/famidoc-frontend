@@ -1,12 +1,17 @@
 import { httpClient } from './http-client';
 import { unwrapApiEnvelope } from './envelope';
 import type { DoctorClinicalTier } from './public.api';
+import type { DoctorPriceGroup, FacilityTier } from './pricing-policy.api';
 
 export interface MatchDoctorsIntakePayload {
   packageId: string;
   memberCount: number;
   requestedTier?: DoctorClinicalTier;
   requestedAcademicTitle?: string;
+  /** Hạng CSYT gia đình chọn (tính vào giá; chỉ ghép bác sĩ thuộc đúng hạng). */
+  requestedFacilityTier?: FacilityTier;
+  /** Trình độ bác sĩ tối thiểu gia đình chọn (tính vào giá). */
+  requestedDoctorGroup?: DoctorPriceGroup;
   ageGroups?: string[];
   careCategories?: string[];
   districtArea?: string;

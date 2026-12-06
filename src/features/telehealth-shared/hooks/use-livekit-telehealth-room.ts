@@ -38,8 +38,20 @@ export interface LivekitTelehealthRoomState {
   remoteCameraTrack: Track | null;
   remoteScreenTrack: Track | null;
   remoteAudioTrack: Track | null;
+  /** Tiếng của MỌI người tham gia từ xa — phát hết, tránh "nghe nhầm" kết nối thừa (tab cũ/tải lại trang). */
+  remoteAudioTracks: Track[];
   remoteMicMuted: boolean;
+  /** Micro của mình đang thu được tiếng nói (LiveKit active speaker). */
+  isLocalSpeaking: boolean;
+  /** Đầu bên kia đang nói. */
+  isRemoteSpeaking: boolean;
+  /** Danh sách micro trên máy — để chọn đúng thiết bị khi mặc định là micro câm. */
+  audioInputs: MediaDeviceInfo[];
+  activeMicId: string | null;
+  switchMic: (deviceId: string) => Promise<void>;
   remoteCamMuted: boolean;
+  /** Đầu bên kia đã từng vào phòng rồi rời đi / rớt mạng (khác với "chưa vào"). */
+  remoteLeft: boolean;
   messages: TelehealthMessageDto[];
   /** Lỗi chặn kết nối (lấy token / kết nối LiveKit) — cần hiện cho người dùng. */
   error: string | null;
@@ -89,6 +101,38 @@ function describeMediaError(kind: 'micro' | 'camera' | 'chia sẻ màn hình', e
   return `Không bật được ${kind}${err instanceof Error && err.message ? `: ${err.message}` : '.'}`;
 }
 
+/**
+ * Xin micro + camera trong MỘT lần getUserMedia (khuyến nghị của LiveKit): trên iOS/Android,
+ * xin camera ở lần gọi thứ hai có thể làm track micro vừa xin bị OS "mute" → đầu bên kia không
+ * nghe thấy. Nếu xin chung thất bại (vd. webcam đang bận), bật riêng từng thiết bị để vẫn còn tiếng.
+ */
+export async function enableLocalMedia(room: Room): Promise<string[]> {
+  try {
+    await room.localParticipant.enableCameraAndMicrophone();
+    return [];
+  } catch {
+    // Rơi xuống bật riêng từng thiết bị để biết chính xác thiết bị nào lỗi.
+  }
+  const warnings: string[] = [];
+  if (!room.localParticipant.isMicrophoneEnabled) {
+    try {
+      await room.localParticipant.setMicrophoneEnabled(true);
+    } catch (err) {
+      const w = describeMediaError('micro', err);
+      if (w) warnings.push(w);
+    }
+  }
+  if (!room.localParticipant.isCameraEnabled) {
+    try {
+      await room.localParticipant.setCameraEnabled(true);
+    } catch (err) {
+      const w = describeMediaError('camera', err);
+      if (w) warnings.push(w);
+    }
+  }
+  return warnings;
+}
+
 export function describeConnectError(err: unknown): string {
   const message = err instanceof Error ? err.message : '';
   if (!message) return 'Không thể kết nối phòng khám. Vui lòng thử lại.';
@@ -125,14 +169,26 @@ export function useLivekitTelehealthRoom({
   const [remoteCameraTrack, setRemoteCameraTrack] = useState<Track | null>(null);
   const [remoteScreenTrack, setRemoteScreenTrack] = useState<Track | null>(null);
   const [remoteAudioTrack, setRemoteAudioTrack] = useState<Track | null>(null);
+  const [remoteAudioTracks, setRemoteAudioTracks] = useState<Track[]>([]);
   const [remoteMicMuted, setRemoteMicMuted] = useState(false);
+  const [isLocalSpeaking, setIsLocalSpeaking] = useState(false);
+  const [isRemoteSpeaking, setIsRemoteSpeaking] = useState(false);
+  const [audioInputs, setAudioInputs] = useState<MediaDeviceInfo[]>([]);
+  const [activeMicId, setActiveMicId] = useState<string | null>(null);
   const [remoteCamMuted, setRemoteCamMuted] = useState(false);
   const [messages, setMessages] = useState<TelehealthMessageDto[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [mediaWarning, setMediaWarning] = useState<string | null>(null);
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [sessionEnded, setSessionEnded] = useState(false);
+  const [remoteLeft, setRemoteLeft] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const connectionStateRef = useRef(connectionState);
+  const sessionEndedRef = useRef(sessionEnded);
+  useEffect(() => {
+    connectionStateRef.current = connectionState;
+    sessionEndedRef.current = sessionEnded;
+  }, [connectionState, sessionEnded]);
 
   useEffect(() => {
     messagesRef.current = messages;
@@ -146,8 +202,20 @@ export function useLivekitTelehealthRoom({
     setIsScreenSharing(room.localParticipant.isScreenShareEnabled);
 
     const remotes = Array.from(room.remoteParticipants.values());
-    const remote = remotes[0] ?? null;
+    // Ưu tiên người đang thực sự phát mic/cam — kết nối thừa (tab cũ chưa timeout) không có track.
+    const remote = remotes.find((p) => p.trackPublications.size > 0) ?? remotes[0] ?? null;
     setRemoteParticipant(remote);
+
+    const allRemoteAudio: Track[] = [];
+    for (const p of remotes) {
+      const pub = p.getTrackPublication(Track.Source.Microphone);
+      if (pub?.track) allRemoteAudio.push(pub.track);
+    }
+    setRemoteAudioTracks((prev) =>
+      prev.length === allRemoteAudio.length && prev.every((t, i) => t === allRemoteAudio[i])
+        ? prev
+        : allRemoteAudio,
+    );
 
     if (!remote) {
       setRemoteCameraTrack(null);
@@ -167,6 +235,16 @@ export function useLivekitTelehealthRoom({
     setRemoteAudioTrack(rMic?.track && !rMic.isMuted ? rMic.track : null);
     setRemoteCamMuted(rCam ? rCam.isMuted : true);
     setRemoteMicMuted(rMic ? rMic.isMuted : true);
+  }, []);
+
+  const refreshDevices = useCallback(async (room: Room) => {
+    try {
+      const devices = await Room.getLocalDevices('audioinput', false);
+      setAudioInputs(devices.filter((d) => d.deviceId));
+    } catch {
+      setAudioInputs([]);
+    }
+    setActiveMicId(room.getActiveDevice('audioinput') ?? null);
   }, []);
 
   // Elapsed timer from real session.startedAt
@@ -197,6 +275,7 @@ export function useLivekitTelehealthRoom({
     setError(null);
     setMediaWarning(null);
     setSessionEnded(false);
+    setRemoteLeft(false);
     setConnectionState(ConnectionState.Connecting);
 
     const handleStateChange = (state: ConnectionState) => {
@@ -219,8 +298,14 @@ export function useLivekitTelehealthRoom({
       setConnectionState(ConnectionState.Disconnected);
       syncTracks(room);
     });
-    room.on(RoomEvent.ParticipantConnected, () => syncTracks(room));
-    room.on(RoomEvent.ParticipantDisconnected, () => syncTracks(room));
+    room.on(RoomEvent.ParticipantConnected, () => {
+      if (!cancelled) setRemoteLeft(false);
+      syncTracks(room);
+    });
+    room.on(RoomEvent.ParticipantDisconnected, () => {
+      if (!cancelled && room.remoteParticipants.size === 0) setRemoteLeft(true);
+      syncTracks(room);
+    });
     room.on(RoomEvent.TrackSubscribed, () => syncTracks(room));
     room.on(RoomEvent.TrackUnsubscribed, () => syncTracks(room));
     room.on(RoomEvent.TrackMuted, () => syncTracks(room));
@@ -229,6 +314,22 @@ export function useLivekitTelehealthRoom({
     room.on(RoomEvent.LocalTrackUnpublished, () => syncTracks(room));
     room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
       if (!cancelled) setAudioBlocked(!room.canPlaybackAudio);
+    });
+    room.on(RoomEvent.ActiveSpeakersChanged, (speakers: Participant[]) => {
+      if (cancelled) return;
+      setIsLocalSpeaking(speakers.some((p) => p.isLocal));
+      setIsRemoteSpeaking(speakers.some((p) => !p.isLocal));
+    });
+    // Lỗi thiết bị phát sinh SAU khi đã vào phòng (rút tai nghe, OS thu hồi micro...).
+    room.on(RoomEvent.MediaDevicesError, (err: Error, kind?: MediaDeviceKind) => {
+      if (cancelled) return;
+      setMediaWarning(describeMediaError(kind === 'videoinput' ? 'camera' : 'micro', err));
+    });
+    room.on(RoomEvent.MediaDevicesChanged, () => {
+      if (!cancelled) void refreshDevices(room);
+    });
+    room.on(RoomEvent.ActiveDeviceChanged, () => {
+      if (!cancelled) void refreshDevices(room);
     });
     room.on(
       RoomEvent.ConnectionQualityChanged,
@@ -291,24 +392,12 @@ export function useLivekitTelehealthRoom({
           return;
         }
 
-        // Bật mic và camera ĐỘC LẬP: demo 2 tab trên 1 máy (webcam bận) vẫn còn tiếng.
-        const warnings: string[] = [];
-        try {
-          await room.localParticipant.setMicrophoneEnabled(true);
-        } catch (err) {
-          const w = describeMediaError('micro', err);
-          if (w) warnings.push(w);
-        }
-        try {
-          await room.localParticipant.setCameraEnabled(true);
-        } catch (err) {
-          const w = describeMediaError('camera', err);
-          if (w) warnings.push(w);
-        }
+        const warnings = await enableLocalMedia(room);
         if (!cancelled) {
           setMediaWarning(warnings.length > 0 ? warnings.join(' ') : null);
           setAudioBlocked(!room.canPlaybackAudio);
           syncTracks(room);
+          void refreshDevices(room);
         }
       } catch (err) {
         if (!cancelled) {
@@ -324,7 +413,7 @@ export function useLivekitTelehealthRoom({
       room.disconnect().catch(() => {});
       roomRef.current = null;
     };
-  }, [encounterId, enabled, syncTracks, attempt]);
+  }, [encounterId, enabled, syncTracks, refreshDevices, attempt]);
 
   // HTTP polling fallback khi media/DataChannel không ổn định (không reset mỗi tin nhắn).
   useEffect(() => {
@@ -353,6 +442,26 @@ export function useLivekitTelehealthRoom({
     setAttempt((n) => n + 1);
   }, []);
 
+  // Điện thoại: chuyển app / khóa màn hình làm rớt kết nối. Khi người dùng quay lại trang
+  // (hoặc có mạng lại) mà phòng đã ngắt hẳn → tự vào lại, không bắt tải lại trang.
+  useEffect(() => {
+    if (!encounterId || !enabled) return;
+    const reconnectIfDropped = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (sessionEndedRef.current) return;
+      if (connectionStateRef.current !== ConnectionState.Disconnected) return;
+      retry();
+    };
+    document.addEventListener('visibilitychange', reconnectIfDropped);
+    window.addEventListener('online', reconnectIfDropped);
+    window.addEventListener('pageshow', reconnectIfDropped);
+    return () => {
+      document.removeEventListener('visibilitychange', reconnectIfDropped);
+      window.removeEventListener('online', reconnectIfDropped);
+      window.removeEventListener('pageshow', reconnectIfDropped);
+    };
+  }, [encounterId, enabled, retry]);
+
   const startAudio = useCallback(async () => {
     const room = roomRef.current;
     if (!room) return;
@@ -374,6 +483,25 @@ export function useLivekitTelehealthRoom({
     }
     syncTracks(room);
   }, [syncTracks]);
+
+  const switchMic = useCallback(
+    async (deviceId: string) => {
+      const room = roomRef.current;
+      if (!room) return;
+      try {
+        await room.switchActiveDevice('audioinput', deviceId);
+        if (!room.localParticipant.isMicrophoneEnabled) {
+          await room.localParticipant.setMicrophoneEnabled(true);
+        }
+        setMediaWarning(null);
+      } catch (err) {
+        setMediaWarning(describeMediaError('micro', err));
+      }
+      syncTracks(room);
+      void refreshDevices(room);
+    },
+    [syncTracks, refreshDevices],
+  );
 
   const toggleCam = useCallback(async () => {
     const room = roomRef.current;
@@ -441,8 +569,15 @@ export function useLivekitTelehealthRoom({
     remoteCameraTrack,
     remoteScreenTrack,
     remoteAudioTrack,
+    remoteAudioTracks,
     remoteMicMuted,
+    isLocalSpeaking,
+    isRemoteSpeaking,
+    audioInputs,
+    activeMicId,
+    switchMic,
     remoteCamMuted,
+    remoteLeft,
     messages,
     error,
     mediaWarning,

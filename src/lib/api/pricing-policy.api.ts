@@ -1,0 +1,195 @@
+import { httpClient } from './http-client';
+import { unwrapApiEnvelope } from './envelope';
+
+export type FacilityTier =
+  | 'STANDARD_CLINIC'
+  | 'PREMIUM_PRIVATE'
+  | 'PROVINCIAL'
+  | 'CENTRAL';
+
+export type DoctorPriceGroup = 'BASIC' | 'GROUP_1' | 'GROUP_2' | 'GROUP_3';
+
+export type DoctorDegree =
+  | 'BS'
+  | 'BSNT'
+  | 'THS'
+  | 'CKI'
+  | 'CKII'
+  | 'TS'
+  | 'PGS'
+  | 'GS';
+
+export const FACILITY_TIER_OPTIONS: Array<{ value: FacilityTier; label: string; hint: string }> = [
+  { value: 'STANDARD_CLINIC', label: 'Phòng khám thông thường', hint: 'Mức cơ bản' },
+  { value: 'PREMIUM_PRIVATE', label: 'Phòng khám/BV tư nhân cao cấp', hint: '' },
+  { value: 'PROVINCIAL', label: 'CSYT tuyến tỉnh/huyện', hint: '' },
+  { value: 'CENTRAL', label: 'CSYT tuyến trung ương', hint: '' },
+];
+
+export const DOCTOR_GROUP_OPTIONS: Array<{ value: DoctorPriceGroup; label: string; hint: string }> = [
+  { value: 'BASIC', label: 'Bác sĩ đa khoa', hint: 'BS — mức cơ bản' },
+  { value: 'GROUP_1', label: 'BSNT / ThS / CKI', hint: 'Nội trú, Thạc sĩ, Chuyên khoa I' },
+  { value: 'GROUP_2', label: 'CKII / Tiến sĩ', hint: 'Chuyên khoa II, Tiến sĩ' },
+  { value: 'GROUP_3', label: 'PGS / GS', hint: 'Phó Giáo sư, Giáo sư' },
+];
+
+export const DOCTOR_DEGREE_OPTIONS: Array<{ value: DoctorDegree; label: string; title: string }> = [
+  { value: 'BS', label: 'Bác sĩ (BS)', title: 'BS' },
+  { value: 'BSNT', label: 'Bác sĩ nội trú (BSNT)', title: 'BSNT' },
+  { value: 'THS', label: 'Thạc sĩ (ThS.BS)', title: 'ThS.BS' },
+  { value: 'CKI', label: 'Chuyên khoa I (BS.CKI)', title: 'BS.CKI' },
+  { value: 'CKII', label: 'Chuyên khoa II (BS.CKII)', title: 'BS.CKII' },
+  { value: 'TS', label: 'Tiến sĩ (TS.BS)', title: 'TS.BS' },
+  { value: 'PGS', label: 'Phó Giáo sư (PGS.TS.BS)', title: 'PGS.TS.BS' },
+  { value: 'GS', label: 'Giáo sư (GS.TS.BS)', title: 'GS.TS.BS' },
+];
+
+export const facilityTierLabel = (tier?: FacilityTier | null) =>
+  FACILITY_TIER_OPTIONS.find((o) => o.value === tier)?.label ?? 'Phòng khám thông thường';
+
+export const doctorGroupLabel = (group?: DoctorPriceGroup | null) =>
+  DOCTOR_GROUP_OPTIONS.find((o) => o.value === group)?.label ?? 'Bác sĩ đa khoa';
+
+export interface SurchargeRate {
+  homeVisitVnd: number;
+  videoVnd: number;
+}
+
+export interface PricingPolicySnapshot {
+  version: number;
+  facilityTierSurcharges: Record<FacilityTier, SurchargeRate>;
+  doctorGroupSurcharges: Record<DoctorPriceGroup, SurchargeRate>;
+  note: string | null;
+  createdAt: string | null;
+}
+
+export interface PublicPricingPolicy {
+  version: number;
+  facilityTiers: Array<{ tier: FacilityTier; label: string } & SurchargeRate>;
+  doctorGroups: Array<{ group: DoctorPriceGroup; label: string } & SurchargeRate>;
+}
+
+export interface PublishPricingPolicyPayload {
+  facilityTierSurcharges: Record<FacilityTier, SurchargeRate>;
+  doctorGroupSurcharges: Record<DoctorPriceGroup, SurchargeRate>;
+  note?: string;
+}
+
+export interface FacilityTierView {
+  facilityId: string;
+  facilityName: string;
+  declaredTier: FacilityTier;
+  declaredTierLabel: string;
+  verifiedAt: string | null;
+  verifiedBy: string | null;
+  effectiveTier: FacilityTier;
+  effectiveTierLabel: string;
+  pendingVerification: boolean;
+}
+
+/** Phụ thu mỗi lượt = hạng CSYT + nhóm trình độ (khớp backend resolveTierSurcharge). */
+export function combineSurcharge(
+  policy: PublicPricingPolicy | null | undefined,
+  facilityTier: FacilityTier,
+  doctorGroup: DoctorPriceGroup,
+): SurchargeRate {
+  const f = policy?.facilityTiers.find((t) => t.tier === facilityTier);
+  const d = policy?.doctorGroups.find((g) => g.group === doctorGroup);
+  return {
+    homeVisitVnd: (f?.homeVisitVnd ?? 0) + (d?.homeVisitVnd ?? 0),
+    videoVnd: (f?.videoVnd ?? 0) + (d?.videoVnd ?? 0),
+  };
+}
+
+export const pricingPolicyApi = {
+  getPublic: async (): Promise<PublicPricingPolicy> => {
+    const res = await httpClient.get<unknown>('/api/v1/pricing-policy');
+    return unwrapApiEnvelope<PublicPricingPolicy>(res);
+  },
+
+  getAdmin: async (): Promise<{
+    active: PricingPolicySnapshot;
+    history: PricingPolicySnapshot[];
+  }> => {
+    const res = await httpClient.get<unknown>('/api/v1/admin/pricing-policy');
+    return unwrapApiEnvelope(res);
+  },
+
+  publish: async (payload: PublishPricingPolicyPayload): Promise<PricingPolicySnapshot> => {
+    const res = await httpClient.post<unknown>('/api/v1/admin/pricing-policy', payload);
+    return unwrapApiEnvelope<PricingPolicySnapshot>(res);
+  },
+
+  getMyFacilityTier: async (): Promise<FacilityTierView> => {
+    const res = await httpClient.get<unknown>('/api/v1/facilities/me/pricing-tier');
+    return unwrapApiEnvelope<FacilityTierView>(res);
+  },
+
+  declareMyFacilityTier: async (facilityTier: FacilityTier): Promise<FacilityTierView> => {
+    const res = await httpClient.put<unknown>('/api/v1/facilities/me/pricing-tier', {
+      facilityTier,
+    });
+    return unwrapApiEnvelope<FacilityTierView>(res);
+  },
+
+  listPendingFacilityTiers: async (): Promise<FacilityTierView[]> => {
+    const res = await httpClient.get<unknown>('/api/v1/admin/facility-tiers/pending');
+    return unwrapApiEnvelope<FacilityTierView[]>(res);
+  },
+
+  getFacilityTier: async (facilityId: string): Promise<FacilityTierView> => {
+    const res = await httpClient.get<unknown>(
+      `/api/v1/admin/facility-tiers/${encodeURIComponent(facilityId)}`,
+    );
+    return unwrapApiEnvelope<FacilityTierView>(res);
+  },
+
+  setFacilityTier: async (
+    facilityId: string,
+    payload: { facilityTier: FacilityTier; verified: boolean },
+  ): Promise<FacilityTierView> => {
+    const res = await httpClient.patch<unknown>(
+      `/api/v1/admin/facility-tiers/${encodeURIComponent(facilityId)}`,
+      payload,
+    );
+    return unwrapApiEnvelope<FacilityTierView>(res);
+  },
+};
+
+export interface CarePackageQuoteDto {
+  members: { requestedCount: number; includedCount: number; additionalCount: number; maxCount: number };
+  pricing: {
+    facilityTier?: FacilityTier;
+    doctorGroup?: DoctorPriceGroup;
+    pricingPolicyVersion?: number;
+    doctorSurchargePerVisitVnd?: number;
+    tierSurchargePerVideoVnd?: number;
+    doctorSurchargeTotalVnd?: number;
+    basePriceVnd: number;
+    additionalMembersTotalVnd: number;
+    totalPriceVnd: number;
+  };
+  benefits: { quotas: { homeVisits: number; videoConsultations: number | null } };
+}
+
+export interface CarePackageQuotePayload {
+  memberCount: number;
+  doctorId?: string;
+  facilityId?: string;
+  matchingSessionId?: string;
+  queueRequestId?: string;
+  facilityTier?: FacilityTier;
+  doctorGroup?: DoctorPriceGroup;
+}
+
+/** Báo giá từ backend (nguồn giá duy nhất, cùng quy tắc với lúc tạo hợp đồng). */
+export async function quoteCarePackage(
+  packageId: string,
+  payload: CarePackageQuotePayload,
+): Promise<CarePackageQuoteDto> {
+  const res = await httpClient.post<unknown>(
+    `/api/v1/care-packages/${encodeURIComponent(packageId)}/quote`,
+    payload,
+  );
+  return unwrapApiEnvelope<CarePackageQuoteDto>(res);
+}

@@ -12,6 +12,7 @@ import {
   PlayCircle,
   RefreshCw,
 } from 'lucide-react';
+import Link from 'next/link';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -211,6 +212,20 @@ export function ComplaintDialog({
                   </div>
                 </div>
               </div>
+
+              {/* CSYT xác minh y khoa: mở thẳng ca khám liên quan (hồ sơ chuyên môn mở không cần lý do khi khiếu nại đang mở). */}
+              {facility && data.encounterId && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-100 bg-blue-50/60 p-3 text-xs sm:text-sm">
+                  <p className="text-slate-700">
+                    Khiếu nại gắn với một ca khám cụ thể. Xem bệnh án và đơn thuốc của ca để xác minh y khoa.
+                  </p>
+                  <Button asChild size="sm" variant="outline" className="bg-white">
+                    <Link href={`/facility/encounters?encounterId=${encodeURIComponent(data.encounterId)}`}>
+                      Xem ca khám liên quan
+                    </Link>
+                  </Button>
+                </div>
+              )}
 
               {/* KHỐI 1: NỘI DUNG KHIẾU NẠI TỪ NGƯỜI GỬI */}
               <section className="space-y-2">

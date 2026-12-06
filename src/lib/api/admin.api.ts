@@ -42,6 +42,8 @@ export interface AdminComplaint {
   status: ComplaintStatus;
   createdAt: string;
   contractId: string;
+  /** Ca khám liên quan (nếu khiếu nại gắn với một ca cụ thể). */
+  encounterId?: string | null;
   facilityReviewedAt?: string | null;
   complainantUser?: { fullName: string };
   contract?: { contractNumber: string; facility?: { facilityName: string } };

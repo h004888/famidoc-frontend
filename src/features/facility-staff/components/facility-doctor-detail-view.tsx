@@ -5,8 +5,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { doctorsApi, type DoctorProfileDto } from '@/lib/api/doctors.api';
+import { doctorGroupLabel } from '@/lib/api/pricing-policy.api';
 import { extractErrorMessage } from '@/lib/api';
 import { DoctorCredentialsList } from '@/components/shared';
+import { DoctorActivityPanel } from '@/features/facility-oversight';
 
 interface FacilityDoctorDetailViewProps {
   doctorId: string;
@@ -236,6 +238,19 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
                 <p className="text-sm font-semibold text-slate-900 mt-0.5">{doctor.academicTitle || 'Chưa cập nhật'}</p>
               </div>
               <div>
+                <label className="text-xs text-slate-500 block">Nhóm tính giá gói</label>
+                <p className="text-sm font-medium text-slate-900 mt-0.5">
+                  {doctorGroupLabel(doctor.doctorPriceGroup)}
+                  {doctor.doctorDegree &&
+                    doctor.doctorDegree !== 'BS' &&
+                    (doctor.doctorPriceGroup ?? 'BASIC') === 'BASIC' && (
+                      <span className="block text-xs font-normal text-amber-700">
+                        Văn bằng chưa được nền tảng duyệt nên đang tính mức bác sĩ đa khoa.
+                      </span>
+                    )}
+                </p>
+              </div>
+              <div>
                 <label className="text-xs text-slate-500 block">Khoa phòng &amp; Chuyên khoa</label>
                 <p className="text-sm font-medium text-slate-900 mt-0.5">{doctor.specialty}</p>
               </div>
@@ -282,6 +297,9 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
           </div>
         </div>
       </div>
+
+      {/* Giám sát hoạt động chuyên môn: số liệu vận hành, không có nội dung lâm sàng */}
+      <DoctorActivityPanel doctorId={doctor.id} />
 
       {/* Modal Yêu cầu bổ sung */}
       {showRejectModal && (

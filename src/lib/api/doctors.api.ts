@@ -1,3 +1,4 @@
+import type { DoctorDegree, DoctorPriceGroup, FacilityTier } from './pricing-policy.api';
 import { httpClient } from './http-client';
 import { fetchPaginatedList } from './paginated-list';
 import { unwrapApiEnvelope } from './envelope';
@@ -49,6 +50,11 @@ export interface DoctorProfileDto {
   phone?: string;
   specialty: string;
   academicTitle?: string | null;
+  doctorDegree?: DoctorDegree | null;
+  /** Nhóm trình độ có hiệu lực tính giá (văn bằng đã được nền tảng duyệt). */
+  doctorPriceGroup?: DoctorPriceGroup;
+  /** Hạng CSYT có hiệu lực tính giá (đã được Admin xác nhận). */
+  facilityTier?: FacilityTier;
   experienceYears: number;
   clinicalTier?: DoctorClinicalTier;
   bio?: string | null;

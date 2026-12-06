@@ -189,7 +189,7 @@ describe('Chia sẻ đơn thuốc với gia đình', () => {
     vi.mocked(httpClient.patch).mockResolvedValue({});
 
     render(<FamilyNotificationsView userId="family-1" />);
-    const action = await screen.findByRole('link', { name: 'Xem đơn thuốc' });
+    const action = await screen.findByRole('link', { name: /^Xem chi tiết/ });
     expect(action).toHaveAttribute('href', '/family/prescriptions/rx-1');
     fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu đã đọc' }));
     await waitFor(() =>

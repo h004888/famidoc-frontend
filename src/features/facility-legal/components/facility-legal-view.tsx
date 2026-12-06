@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import { FacilityTierDeclareCard } from '@/features/pricing-tiers';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { facilitiesApi, type AdminFacilityItem } from '@/lib/api/facilities.api';
@@ -406,6 +407,8 @@ export function FacilityLegalView() {
             </p>
           </div>
         </div>
+
+        <FacilityTierDeclareCard />
 
         {/* Warning / Status Banners */}
         {isWaitingReview && (
