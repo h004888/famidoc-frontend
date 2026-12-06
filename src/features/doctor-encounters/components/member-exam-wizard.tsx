@@ -668,7 +668,7 @@ export function MemberExamWizard({
       includeReferral &&
       (!referralTargetFacility.trim() || !referralReason.trim())
     ) {
-      setStepError(
+      toast.error(
         'Vui lòng nhập cơ sở/chuyên khoa gợi ý và nội dung cần kiểm tra cho phiếu chỉ định.',
       );
       return;
