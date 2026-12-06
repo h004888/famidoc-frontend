@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, ChevronLeft, Eye } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -302,31 +302,6 @@ export function DoctorVisitWorkspace({
             CA KHÁM • {formatScheduledDateVn(encounter.scheduledDate)} (
             {formatEncounterTime(encounter.scheduledTime)})
           </h1>
-          {(encounter.encounterStatus === 'COMPLETED' ||
-            Boolean(encounter.doctorCompletedAt) ||
-            isLocked) && (
-            <div className="flex flex-wrap items-center gap-2">
-              {(encounter.encounterStatus === 'COMPLETED' ||
-                Boolean(encounter.doctorCompletedAt)) && (
-                <span
-                  role="status"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Đã hoàn tất ca khám tại nhà
-                </span>
-              )}
-              {isLocked && (
-                <span
-                  role="status"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800"
-                >
-                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                  Chỉ xem
-                </span>
-              )}
-            </div>
-          )}
         </div>
       </Card>
 
@@ -452,6 +427,8 @@ export function DoctorVisitWorkspace({
                   {activeVisitDetail.isFinalized || isLocked ? (
                     <MemberVisitRecordView
                       detail={activeVisitDetail}
+                      familyId={familyId}
+                      member={activeMember}
                       onBackToOverview={() =>
                         setViewMode(
                           encounter.doctorCompletedAt ||

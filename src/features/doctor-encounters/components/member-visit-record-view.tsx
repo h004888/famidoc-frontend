@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -8,11 +8,14 @@ import {
   Download,
   ExternalLink,
   FileText,
+  History,
   Hospital,
+  User,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import type { EncounterPatient } from '@/lib/api/encounters.api';
 import {
   medicalBooksApi,
   type BookDocument,
@@ -23,6 +26,8 @@ import {
 } from '@/lib/api/medical-books.api';
 import { downloadBookDocument } from '@/features/prescriptions/components/download-book-document';
 import { BachMaiPrescriptionSheet } from './bach-mai-prescription-sheet';
+import { MemberPersonalProfileTab } from './member-personal-profile-tab';
+import { MemberVisitHistoryTab } from './member-visit-history-tab';
 
 const PROGRESSION_LABEL: Record<string, string> = {
   STABLE: 'Ổn định',
@@ -101,12 +106,12 @@ function formatDateTimeVn(iso?: string | null) {
   }).format(date);
 }
 
-export function MemberVisitRecordView({
+function VisitRecordSections({
   detail,
-  onBackToOverview,
+  familyId,
 }: {
   detail: BookVisitDetail;
-  onBackToOverview?: () => void;
+  familyId: string;
 }) {
   const [referralStatusOverride, setReferralStatusOverride] =
     useState<ReferralOrderStatus | null>(null);
@@ -114,7 +119,10 @@ export function MemberVisitRecordView({
   const [reviewError, setReviewError] = useState('');
   const [downloadingDocId, setDownloadingDocId] = useState('');
 
-  const finalizedText = formatDateTimeVn(detail.finalizedAt);
+  useEffect(() => {
+    setReferralStatusOverride(null);
+    setReviewError('');
+  }, [detail.id, detail.patient.id]);
 
   const secondaryDiagnoses = (detail.diagnoses ?? []).filter((d) => !d.isPrimary);
   const progressionCode = detail.progression ?? detail.exam?.progression ?? '';
@@ -149,7 +157,7 @@ export function MemberVisitRecordView({
     setDownloadingDocId(doc.id);
     try {
       await downloadBookDocument(
-        detail.patient.familyId,
+        familyId,
         detail.patient.id,
         doc.id,
         doc.documentName,
@@ -160,32 +168,8 @@ export function MemberVisitRecordView({
   };
 
   return (
-    <div className="space-y-4">
-      {onBackToOverview && (
-        <Button type="button" variant="ghost" size="sm" onClick={onBackToOverview}>
-          <ArrowLeft className="w-4 h-4 mr-1" />
-          Quay lại
-        </Button>
-      )}
-      <Card className="p-4 sm:p-6 border border-slate-200 bg-white space-y-5 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">
-              Hồ sơ khám: {detail.patient.fullName}
-            </h2>
-            {finalizedText && (
-              <p className="text-slate-500">Đã chốt lúc {finalizedText}</p>
-            )}
-          </div>
-          {detail.isFinalized && (
-            <Badge className="bg-emerald-600 text-white">
-              <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-              Đã chốt hồ sơ (Chỉ xem)
-            </Badge>
-          )}
-        </div>
-
-        {/* I. Hỏi bệnh */}
+    <div className="space-y-5">
+      {/* I. Hỏi bệnh */}
         <section className="space-y-1.5">
           <h3 className="text-sm font-bold text-teal-900 border-b border-slate-100 pb-1">
             I. Hỏi bệnh
@@ -539,6 +523,133 @@ export function MemberVisitRecordView({
               </p>
             )}
           </section>
+        )}
+    </div>
+  );
+}
+
+type MemberRecordTab = 'record' | 'profile' | 'history';
+
+export function MemberVisitRecordView({
+  detail,
+  familyId,
+  member,
+  onBackToOverview,
+}: {
+  detail: BookVisitDetail;
+  familyId?: string;
+  member?: EncounterPatient | null;
+  onBackToOverview?: () => void;
+}) {
+  const resolvedFamilyId = familyId || detail.patient.familyId || '';
+  const [activeTab, setActiveTab] = useState<MemberRecordTab>('record');
+
+  useEffect(() => {
+    setActiveTab('record');
+  }, [detail.id, detail.patient.id]);
+
+  const finalizedText = formatDateTimeVn(detail.finalizedAt);
+
+  return (
+    <div className="space-y-4">
+      {onBackToOverview && (
+        <Button type="button" variant="ghost" size="sm" onClick={onBackToOverview}>
+          <ArrowLeft className="w-4 h-4 mr-1" />
+          Quay lại
+        </Button>
+      )}
+      <Card className="p-4 sm:p-6 border border-slate-200 bg-white space-y-5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              Hồ sơ khám: {detail.patient.fullName}
+            </h2>
+            {finalizedText && (
+              <p className="text-slate-500">Đã chốt lúc {finalizedText}</p>
+            )}
+          </div>
+          {detail.isFinalized && (
+            <Badge className="bg-emerald-600 text-white">
+              <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+              Đã chốt hồ sơ (Chỉ xem)
+            </Badge>
+          )}
+        </div>
+
+        {/* Tabs: Hồ sơ khám lần này / Hồ sơ cá nhân / Lịch sử khám */}
+        <div
+          role="tablist"
+          aria-label="Thông tin bệnh nhân"
+          className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'record'}
+            onClick={() => setActiveTab('record')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              activeTab === 'record'
+                ? 'bg-white text-teal-900 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+            Hồ sơ khám lần này
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'profile'}
+            onClick={() => setActiveTab('profile')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              activeTab === 'profile'
+                ? 'bg-white text-teal-900 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <User className="h-3.5 w-3.5" aria-hidden="true" />
+            Hồ sơ cá nhân
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'history'}
+            onClick={() => setActiveTab('history')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              activeTab === 'history'
+                ? 'bg-white text-teal-900 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <History className="h-3.5 w-3.5" aria-hidden="true" />
+            Lịch sử khám
+          </button>
+        </div>
+
+        {activeTab === 'profile' && (
+          <MemberPersonalProfileTab
+            detail={detail}
+            familyId={resolvedFamilyId}
+            member={member}
+          />
+        )}
+
+        {activeTab === 'history' && (
+          <MemberVisitHistoryTab
+            familyId={resolvedFamilyId}
+            patientId={detail.patient.id}
+            currentEncounterId={detail.id}
+            renderVisitDetail={(visitDetail) => (
+              <VisitRecordSections
+                detail={visitDetail}
+                familyId={resolvedFamilyId}
+              />
+            )}
+          />
+        )}
+
+        {activeTab === 'record' && (
+          <VisitRecordSections detail={detail} familyId={resolvedFamilyId} />
         )}
       </Card>
     </div>
