@@ -12,6 +12,7 @@ import {
   type BackendSignerRole,
   type MedicalContractDetailDto,
 } from '@/lib/api';
+import { FAMILY_GATE_REFRESH_EVENT } from '@/components/layout/family-subscription-gate';
 
 export interface BookingContractTrackingPanelProps {
   contract: MedicalContractDetailDto;
@@ -483,6 +484,9 @@ function PendingDoctorReviewCard({
         contract.id,
         'Gia đình hủy yêu cầu thẩm định để chỉnh sửa hồ sơ hoặc chọn bác sĩ khác'
       );
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event(FAMILY_GATE_REFRESH_EVENT));
+      }
       onRefresh();
     } catch (err) {
       setCancelError(

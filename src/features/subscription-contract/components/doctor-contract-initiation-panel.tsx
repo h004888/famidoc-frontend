@@ -18,6 +18,7 @@ import {
   PreContractHealthIntakeSection,
   type PreContractHealthIntakeState,
 } from './pre-contract-health-intake-section';
+import { FAMILY_GATE_REFRESH_EVENT } from '@/components/layout/family-subscription-gate';
 
 export interface DoctorContractInitiationPanelProps {
   packageId?: string;
@@ -43,6 +44,44 @@ interface ExistingContractContext {
   additionalTerms: string;
   homeVisitAddress: string;
   familyRepSigned: boolean;
+  initialPatientIds: string[];
+  initialCareGoals: string;
+  initialAdditionalNotes: string;
+}
+
+const UNPAID_REPLACEABLE_STATUSES = new Set([
+  'PENDING_DOCTOR_REVIEW',
+  'PENDING_APPROVAL',
+  'PENDING_PAYMENT',
+]);
+
+function isSlotConflictError(err: unknown): boolean {
+  const status =
+    err instanceof ApiError
+      ? err.status
+      : typeof err === 'object' && err !== null && 'status' in err
+        ? (err as { status?: number }).status
+        : undefined;
+  if (status !== 409) return false;
+
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code ?? '')
+      : '';
+  const message = err instanceof Error ? err.message : '';
+  const combined = `${code} ${message}`.toLocaleLowerCase('vi');
+
+  if (
+    /active_contract|pending_contract|already_has_active|đã có hợp đồng|đang có hợp đồng/.test(
+      combined
+    )
+  ) {
+    return false;
+  }
+
+  return /slot|capacity|panel|lịch trống|giới hạn|số hộ|hết chỗ|tạm ngừng nhận/.test(
+    combined
+  );
 }
 
 interface AdminAreaOption {
@@ -280,6 +319,36 @@ export function DoctorContractInitiationPanel({
 
         const packageCap = Math.max(1, matchedPackage?.maxMembers ?? 1);
 
+        const snapshotScreening = (
+          contract?.initialHealthSnapshot as
+            | {
+                householdScreening?: {
+                  careGoals?: string | null;
+                  additionalNotes?: string | null;
+                };
+                members?: Array<{ patientId?: string }>;
+              }
+            | null
+            | undefined
+        )?.householdScreening;
+        const snapshotMembers = (
+          contract?.initialHealthSnapshot as
+            | {
+                members?: Array<{ patientId?: string }>;
+              }
+            | null
+            | undefined
+        )?.members;
+        const contractMemberIds = Array.isArray(contract?.members) && contract.members.length > 0
+          ? contract.members
+              .map((m) => m.patientId)
+              .filter((id): id is string => Boolean(id))
+          : Array.isArray(snapshotMembers)
+            ? snapshotMembers
+                .map((m) => m.patientId)
+                .filter((id): id is string => Boolean(id))
+            : [];
+
         const contractContext: ExistingContractContext | null = contract
           ? {
               id: contract.id,
@@ -300,6 +369,9 @@ export function DoctorContractInitiationPanel({
               familyRepSigned: Boolean(
                 contract.signatures?.some((s) => s.signerRole === 'FAMILY_REP')
               ),
+              initialPatientIds: [...contractMemberIds].sort(),
+              initialCareGoals: (snapshotScreening?.careGoals ?? '').trim(),
+              initialAdditionalNotes: (snapshotScreening?.additionalNotes ?? '').trim(),
             }
           : null;
 
@@ -396,7 +468,8 @@ export function DoctorContractInitiationPanel({
 
   const isContractActive = existingContract?.contractStatus === 'ACTIVE';
   const isExistingUnpaid =
-    existingContract !== null && !isContractActive;
+    existingContract !== null &&
+    UNPAID_REPLACEABLE_STATUSES.has(existingContract.contractStatus);
 
   const availableWards = useMemo(() => {
     if (!selectedCity) return [];
@@ -414,16 +487,39 @@ export function DoctorContractInitiationPanel({
 
   /** Có thay đổi so với hợp đồng cũ hay không. */
   const isDirty = useMemo(() => {
-    if (!existingContract) return false;
+    if (!existingContract || !isExistingUnpaid) return false;
+    const currentCareGoals = (intakeState.householdHealthScreening.careGoals ?? '').trim();
+    const currentAdditionalNotes = (
+      intakeState.householdHealthScreening.additionalNotes ?? ''
+    ).trim();
+    const currentPatientIds = [...intakeState.selectedPatientIds].sort();
+    const patientIdsChanged =
+      existingContract.initialPatientIds.length > 0 &&
+      (currentPatientIds.length !== existingContract.initialPatientIds.length ||
+        currentPatientIds.some((id, idx) => id !== existingContract.initialPatientIds[idx]));
+
     return (
       existingContract.memberCount !== effectiveCount ||
       existingContract.additionalTerms !== additionalTerms.trim() ||
-      existingContract.homeVisitAddress !== composedHomeVisitAddress
+      existingContract.homeVisitAddress !== composedHomeVisitAddress ||
+      existingContract.initialCareGoals !== currentCareGoals ||
+      existingContract.initialAdditionalNotes !== currentAdditionalNotes ||
+      patientIdsChanged
     );
-  }, [additionalTerms, composedHomeVisitAddress, effectiveCount, existingContract]);
+  }, [
+    additionalTerms,
+    composedHomeVisitAddress,
+    effectiveCount,
+    existingContract,
+    intakeState.householdHealthScreening.additionalNotes,
+    intakeState.householdHealthScreening.careGoals,
+    intakeState.selectedPatientIds,
+    isExistingUnpaid,
+  ]);
 
   const requiresReplacementConfirmation = Boolean(
-    existingContract &&
+    isExistingUnpaid &&
+      existingContract &&
       (existingContract.familyRepSigned ||
         existingContract.contractStatus === 'PENDING_PAYMENT')
   );
@@ -446,12 +542,13 @@ export function DoctorContractInitiationPanel({
     }
 
     // Không đổi gì so với hợp đồng chưa thanh toán thì đi tiếp, không tạo bản nháp mới.
-    if (existingContract && !isDirty) {
+    if (isExistingUnpaid && existingContract && !isDirty) {
       handleContinueExisting();
       return;
     }
 
     if (
+      isExistingUnpaid &&
       existingContract &&
       requiresReplacementConfirmation &&
       !confirmedReplacement
@@ -479,6 +576,18 @@ export function DoctorContractInitiationPanel({
       setSubmitError(msg);
       return;
     }
+    if (composedHomeVisitAddress.length > 500) {
+      const msg = 'Địa chỉ Khám tại nhà không được vượt quá 500 ký tự.';
+      setAddressError(msg);
+      setSubmitError(msg);
+      return;
+    }
+
+    const trimmedTerms = additionalTerms.trim();
+    if (trimmedTerms.length > 2000) {
+      setSubmitError('Điều khoản / Ghi chú thỏa thuận bổ sung không được vượt quá 2000 ký tự.');
+      return;
+    }
 
     if (!intakeState.isReady) {
       setSubmitError(
@@ -494,7 +603,6 @@ export function DoctorContractInitiationPanel({
     setConfirmAction(null);
     setIsSubmitting(true);
     try {
-      const trimmedTerms = additionalTerms.trim();
       const created = await contractsApi.initiateFourPartyContract({
         packageId: selectedPackage.id,
         ...(resolvedFacilityId ? { facilityId: resolvedFacilityId } : {}),
@@ -506,7 +614,9 @@ export function DoctorContractInitiationPanel({
         homeVisitAddress: composedHomeVisitAddress,
         ...(matchSessionId ? { matchingSessionId: matchSessionId } : {}),
         ...(queueId ? { queueRequestId: queueId } : {}),
-        ...(existingContract ? { replaceContractId: existingContract.id } : {}),
+        ...(isExistingUnpaid && existingContract
+          ? { replaceContractId: existingContract.id }
+          : {}),
         ...(trimmedTerms ? { additionalTerms: trimmedTerms } : {}),
       });
 
@@ -514,15 +624,13 @@ export function DoctorContractInitiationPanel({
         throw new Error('Máy chủ không trả về mã hợp đồng vừa khởi tạo.');
       }
 
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event(FAMILY_GATE_REFRESH_EVENT));
+      }
+
       goToTracking(created.id);
     } catch (err) {
-      const conflict =
-        (err instanceof ApiError && err.status === 409) ||
-        (typeof err === 'object' &&
-          err !== null &&
-          'status' in err &&
-          (err as { status?: number }).status === 409);
-      setIsSlotConflict(Boolean(conflict));
+      setIsSlotConflict(isSlotConflictError(err));
       setSubmitError(
         err instanceof Error
           ? err.message
@@ -548,6 +656,9 @@ export function DoctorContractInitiationPanel({
         existingContract.id,
         'Hủy bản nháp để chọn lại gói chăm sóc'
       );
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event(FAMILY_GATE_REFRESH_EVENT));
+      }
       router.push(`/doctors/${encodeURIComponent(resolvedDoctorId)}`);
     } catch (err) {
       setSubmitError(
@@ -675,7 +786,8 @@ export function DoctorContractInitiationPanel({
       ? `/doctors/${encodeURIComponent(resolvedDoctorId)}`
       : '/doctors';
   const blocksPackageReselect = Boolean(
-    existingContract &&
+    isExistingUnpaid &&
+      existingContract &&
       (existingContract.familyRepSigned ||
         existingContract.contractStatus === 'PENDING_PAYMENT')
   );
@@ -826,6 +938,7 @@ export function DoctorContractInitiationPanel({
               <input
                 id="home-visit-detail-input"
                 type="text"
+                maxLength={350}
                 value={addressDetail}
                 onChange={(e) => {
                   setAddressDetail(e.target.value);
@@ -853,6 +966,7 @@ export function DoctorContractInitiationPanel({
             <textarea
               id="additional-terms-input"
               rows={2}
+              maxLength={2000}
               value={additionalTerms}
               onChange={(e) => setAdditionalTerms(e.target.value)}
               placeholder="Ví dụ: Yêu cầu khung giờ thăm khám ưu tiên, lưu ý tiền sử chăm sóc của gia đình..."
@@ -872,6 +986,24 @@ export function DoctorContractInitiationPanel({
       {/* Rail tóm tắt + hành động chính */}
       <aside className="sticky bottom-0 z-20 -mx-4 border-t border-slate-200 bg-white/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur lg:sticky lg:top-6 lg:bottom-auto lg:z-auto lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:pb-0 lg:backdrop-blur-none">
         <div className="space-y-3 rounded-2xl bg-white lg:space-y-4 lg:border lg:border-slate-200 lg:p-5 lg:shadow-xs">
+          {!doctor.isAvailable && (
+            <div
+              role="alert"
+              data-testid="doctor-unavailable-banner"
+              className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 space-y-2"
+            >
+              <p className="font-semibold">
+                Bác sĩ hiện đang tạm ngừng tiếp nhận hợp đồng mới hoặc đã đạt tối đa hạn mức hộ gia đình.
+              </p>
+              <Link
+                href={`/doctors?packageId=${encodeURIComponent(selectedPackage.id)}&members=${effectiveCount}`}
+                className="inline-flex items-center rounded-md border border-amber-400 bg-white px-2.5 py-1 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+              >
+                Chọn bác sĩ khác đang mở nhận hồ sơ
+              </Link>
+            </div>
+          )}
+
           {submitError && (
             <div
               role="alert"

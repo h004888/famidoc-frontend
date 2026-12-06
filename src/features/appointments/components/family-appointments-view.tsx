@@ -9,7 +9,6 @@ import {
   type EncounterItem,
   type EncounterRescheduleRequestItem,
 } from '@/lib/api/encounters.api';
-import { patientsApi, type PatientDto } from '@/lib/api/patients.api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -29,10 +28,23 @@ import {
   type Appointment,
 } from './family-appointments.utils';
 import { FamilyAppointmentsCalendar } from './family-appointments-calendar';
-import {
-  AppointmentDetailDialog,
-  TelehealthBookingDialog,
-} from './family-appointment-modals';
+import { AppointmentDetailDialog } from './family-appointment-modals';
+
+function getVnTodayIso(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+const CLOSED_ENCOUNTER_STATUSES = new Set([
+  'COMPLETED',
+  'CANCELLED',
+  'NO_SHOW',
+  'WRAP_UP',
+]);
 
 export function FamilyAppointmentsView() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -70,23 +82,15 @@ export function FamilyAppointmentsView() {
     doctorName: '',
   });
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [familyMembers, setFamilyMembers] = useState<PatientDto[]>([]);
   const [decidingRescheduleId, setDecidingRescheduleId] = useState<string | null>(null);
 
   const [viewMode, setViewMode] = useState<'week' | 'month'>('month');
   const [selectedTimetableApt, setSelectedTimetableApt] = useState<Appointment | null>(null);
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getVnTodayIso();
   const [calendarAnchorIso, setCalendarAnchorIso] = useState(todayIso);
   const [mobileSelectedDate, setMobileSelectedDate] = useState(todayIso);
   const [activeContractId, setActiveContractId] = useState('');
-  const [telehealthModalOpen, setTelehealthModalOpen] = useState(false);
-  const [telehealthPatientId, setTelehealthPatientId] = useState('');
-  const [telehealthDate, setTelehealthDate] = useState(todayIso);
-  const [telehealthTime, setTelehealthTime] = useState('09:00');
-  const [telehealthReason, setTelehealthReason] = useState('');
-  const [telehealthError, setTelehealthError] = useState('');
-  const [submittingTelehealth, setSubmittingTelehealth] = useState(false);
 
   const loadTimetable = useCallback(async () => {
     setLoadError(null);
@@ -95,19 +99,23 @@ export function FamilyAppointmentsView() {
         encountersApi.getFamilyTimetable({ pageSize: 50 }),
         encountersApi.getPendingRescheduleRequests().catch(() => []),
       ]);
+      const pendingOnly = (pendingList ?? []).filter((r) => r.status === 'PENDING');
+      const pendingByEncounter = new Map(pendingOnly.map((r) => [r.encounterId, r]));
       if (Array.isArray(res.data)) {
         setRawEncounters(res.data);
-        setAppointments(res.data.map(mapEncounterToAppointment));
+        setAppointments(
+          res.data.map((enc) => {
+            const mapped = mapEncounterToAppointment(enc);
+            const matchedPending = mapped.pendingReschedule ?? pendingByEncounter.get(enc.id) ?? null;
+            return matchedPending ? { ...mapped, pendingReschedule: matchedPending } : mapped;
+          })
+        );
       }
       setPendingReschedules(
-        (pendingList ?? []).filter(
-          (r) => r.status === 'PENDING' && r.familyDecision === 'PENDING'
-        )
+        pendingOnly.filter((r) => r.familyDecision === 'PENDING')
       );
       setOutgoingReschedules(
-        (pendingList ?? []).filter(
-          (r) => r.status === 'PENDING' && r.familyDecision === 'APPROVED'
-        )
+        pendingOnly.filter((r) => r.familyDecision === 'APPROVED')
       );
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Không thể tải danh sách lịch hẹn khám.');
@@ -139,20 +147,6 @@ export function FamilyAppointmentsView() {
             });
           } catch {
             // Keep default quotas if detail fetch fails
-          }
-        }
-      })
-      .catch(() => {});
-
-    patientsApi
-      .getFamilyMembers()
-      .then((res) => {
-        const list = Array.isArray(res) ? res : ((res as { data?: PatientDto[] })?.data ?? []);
-        if (Array.isArray(list)) {
-          const activeMembers = list.filter((p: PatientDto) => !p.status || p.status === 'ACTIVE');
-          setFamilyMembers(activeMembers);
-          if (activeMembers[0]?.id) {
-            setTelehealthPatientId((prev) => prev || activeMembers[0].id);
           }
         }
       })
@@ -193,40 +187,6 @@ export function FamilyAppointmentsView() {
     }
   };
 
-  const handleSubmitTelehealth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeContractId) {
-      setTelehealthError('Không tìm thấy hợp đồng đang hoạt động để đặt lịch.');
-      return;
-    }
-    if (!telehealthReason.trim()) {
-      setTelehealthError('Vui lòng mô tả lý do hoặc triệu chứng cần bác sĩ tư vấn.');
-      return;
-    }
-    setTelehealthError('');
-    setSubmittingTelehealth(true);
-    try {
-      await encountersApi.createAdHocEncounter({
-        contractId: activeContractId,
-        patientId: telehealthPatientId || undefined,
-        encounterType: 'TELEHEALTH',
-        desiredDate: telehealthDate,
-        desiredTime: telehealthTime,
-        reason: telehealthReason.trim(),
-      });
-      await loadTimetable();
-      toast.success('Đã gửi yêu cầu Tư vấn Video tới Bác sĩ phụ trách.');
-      setTelehealthReason('');
-      setTelehealthModalOpen(false);
-    } catch (err) {
-      setTelehealthError(
-        err instanceof Error ? err.message : 'Không thể gửi yêu cầu Tư vấn Video.'
-      );
-    } finally {
-      setSubmittingTelehealth(false);
-    }
-  };
-
   const canBookTelehealth =
     Boolean(activeContractId) &&
     (quotas.videoPolicy === 'UNLIMITED' ||
@@ -244,6 +204,18 @@ export function FamilyAppointmentsView() {
   const filteredAppointments = [...appointments].sort((a, b) =>
     `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`),
   );
+
+  const pendingRescheduleEncounterIds = new Set([
+    ...pendingReschedules.map((r) => r.encounterId),
+    ...outgoingReschedules.map((r) => r.encounterId),
+  ]);
+  const hasPendingReschedule = (enc: EncounterItem) =>
+    pendingRescheduleEncounterIds.has(enc.id) ||
+    Boolean(enc.rescheduleRequests?.some((r) => r.status === 'PENDING'));
+  const isActionableNeedsReschedule = (enc: EncounterItem) =>
+    Boolean(enc.needsReschedule) &&
+    !CLOSED_ENCOUNTER_STATUSES.has(String(enc.encounterStatus || '').toUpperCase()) &&
+    !hasPendingReschedule(enc);
 
   const arrivedEncounters = appointments.filter((a) => a.status === 'arrived');
   const onTheWayEncounters = appointments.filter((a) => a.status === 'on_the_way');
@@ -357,13 +329,7 @@ export function FamilyAppointmentsView() {
 
         {/* 3. PRIORITY ACTION BANNERS (Needs Reschedule + 1-Tap Arrival Confirmation + Tripartite Reschedule Decisions) */}
         {(() => {
-          const needsRescheduleEncounters = rawEncounters.filter(
-            (e) =>
-              Boolean(e.needsReschedule) &&
-              !['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(
-                String(e.encounterStatus || '').toUpperCase()
-              )
-          );
+          const needsRescheduleEncounters = rawEncounters.filter(isActionableNeedsReschedule);
           if (needsRescheduleEncounters.length === 0) return null;
           return (
             <section
@@ -548,6 +514,7 @@ export function FamilyAppointmentsView() {
             const timeLabel = formatEncounterTime(enc.scheduledTime);
             const isHome =
               String(enc.encounterType || '').toUpperCase() === 'HOME_VISIT';
+            const showNeedsReschedule = isActionableNeedsReschedule(enc);
             return (
               <Card key={enc.id} className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -555,7 +522,7 @@ export function FamilyAppointmentsView() {
                     {dateLabel} • {timeLabel} • {isHome ? 'Khám tại nhà' : 'Khám trực tuyến'}
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {enc.needsReschedule && (
+                    {showNeedsReschedule && (
                       <Badge
                         data-testid={`family-needs-reschedule-badge-${enc.id}`}
                         className="bg-amber-100 text-amber-900 border-amber-300 text-[11px]"
@@ -566,7 +533,7 @@ export function FamilyAppointmentsView() {
                     <Badge variant="outline">{lane.familyStatusLabel}</Badge>
                   </div>
                 </div>
-                {enc.needsReschedule && (
+                {showNeedsReschedule && (
                   <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
                     <span>
                       {enc.rescheduleNotice ||
@@ -727,24 +694,6 @@ export function FamilyAppointmentsView() {
         onClose={() => setSelectedTimetableApt(null)}
         onConfirmArrival={(encounter) => setConfirmModal({ encounter, mode: 'ARRIVED' })}
         onReload={loadTimetable}
-      />
-
-      <TelehealthBookingDialog
-        open={telehealthModalOpen}
-        todayIso={todayIso}
-        familyMembers={familyMembers}
-        patientId={telehealthPatientId}
-        date={telehealthDate}
-        time={telehealthTime}
-        reason={telehealthReason}
-        error={telehealthError}
-        submitting={submittingTelehealth}
-        onOpenChange={setTelehealthModalOpen}
-        onPatientChange={setTelehealthPatientId}
-        onDateChange={setTelehealthDate}
-        onTimeChange={setTelehealthTime}
-        onReasonChange={setTelehealthReason}
-        onSubmit={(e) => void handleSubmitTelehealth(e)}
       />
     </div>
   );

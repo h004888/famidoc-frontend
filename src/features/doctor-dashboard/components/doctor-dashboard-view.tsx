@@ -39,6 +39,7 @@ const PENDING_ENCOUNTER_STATUSES = new Set([
 ]);
 
 const PENDING_CONTRACT_STATUSES = new Set([
+  'PENDING_DOCTOR_REVIEW',
   'PENDING_APPROVAL',
   'PENDING_DOCTOR_SIGN',
   'DRAFT',
@@ -56,7 +57,7 @@ function normalizeContract(raw: FourPartyContract | MedicalContractListItem): {
   return {
     id: item.id,
     contractNumber: item.contractNumber || item.id,
-    status: String(item.contractStatus ?? item.status ?? 'DRAFT'),
+    status: String(item.rawContractStatus ?? item.contractStatus ?? item.status ?? 'DRAFT'),
     familyName:
       item.familyHeadName ??
       item.familyRepresentativeName ??

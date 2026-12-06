@@ -34,11 +34,11 @@ export interface Appointment {
 }
 
 export function getCalendarPillStyle(apt: Appointment): string {
-  if (apt.needsReschedule) {
-    return 'bg-amber-100 text-amber-950 border-amber-300 hover:bg-amber-200/80';
-  }
-  if (apt.status === 'completed') {
+  if (apt.status === 'completed' || apt.status === 'cancelled') {
     return 'bg-slate-100 text-slate-600 border-slate-200/80 hover:bg-slate-200/70';
+  }
+  if (apt.needsReschedule && !apt.pendingReschedule) {
+    return 'bg-amber-100 text-amber-950 border-amber-300 hover:bg-amber-200/80';
   }
   if (apt.status === 'requested') {
     return 'bg-amber-50 text-amber-900 border-amber-200/80 hover:bg-amber-100/80';
@@ -99,7 +99,7 @@ export function mapEncounterToAppointment(item: EncounterItem): Appointment {
   const timeStr = item.scheduledTime?.includes('T')
     ? item.scheduledTime.slice(11, 16)
     : item.scheduledTime?.slice(0, 5) || '';
-  const rawStatus = String(item.encounterStatus || 'CONFIRMED');
+  const rawStatus = String(item.encounterStatus || 'CONFIRMED').toUpperCase();
   const statusMap: Record<string, Appointment['status']> = {
     CONFIRMED: 'confirmed',
     REQUESTED: 'requested',
@@ -113,6 +113,7 @@ export function mapEncounterToAppointment(item: EncounterItem): Appointment {
     WRAP_UP: 'completed',
     NO_SHOW: 'cancelled',
   };
+  const isClosedStatus = ['COMPLETED', 'CANCELLED', 'NO_SHOW', 'WRAP_UP'].includes(rawStatus);
   const isHome =
     item.encounterType !== 'TELEHEALTH' && item.encounterType !== 'TELEMEDICINE';
   const resolvedAddress = isHome
@@ -143,7 +144,7 @@ export function mapEncounterToAppointment(item: EncounterItem): Appointment {
         ? 'Khám định kỳ gia đình theo gói chăm sóc'
         : 'Khám theo nhu cầu gia đình'),
     address: resolvedAddress,
-    needsReschedule: Boolean(item.needsReschedule),
+    needsReschedule: Boolean(item.needsReschedule) && !isClosedStatus,
     rescheduleNotice: item.rescheduleNotice ?? null,
     pendingReschedule,
   };

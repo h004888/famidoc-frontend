@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   AlertTriangle,
@@ -49,9 +49,12 @@ const REASON_OPTIONS: DoctorIncidentReason[] = [
   'OTHER_FORCE_MAJEURE',
 ];
 
-function formatSlaCountdown(iso: string, isOverdue: boolean): string {
+function formatSlaCountdown(iso: string | null | undefined, isOverdue: boolean): string {
   if (isOverdue) return 'Đã quá hạn SLA';
-  const diffMs = new Date(iso).getTime() - Date.now();
+  if (!iso) return '—';
+  const deadlineMs = Date.parse(iso);
+  if (!Number.isFinite(deadlineMs)) return '—';
+  const diffMs = deadlineMs - Date.now();
   if (diffMs <= 0) return 'Đã quá hạn SLA';
   const hours = Math.floor(diffMs / 3_600_000);
   const mins = Math.floor((diffMs % 3_600_000) / 60_000);
@@ -66,6 +69,7 @@ export function FacilityDoctorIncidentsPanel({
   const [incidents, setIncidents] = useState<DoctorContinuityIncidentDto[]>([]);
   const [facilityDoctors, setFacilityDoctors] = useState<DoctorProfileDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Modal báo sự cố thay bác sĩ
   const [reportOpen, setReportOpen] = useState(false);
@@ -74,6 +78,7 @@ export function FacilityDoctorIncidentsPanel({
     useState<DoctorIncidentReason>('ILLNESS');
   const [reportDetail, setReportDetail] = useState('');
   const [reportEvidence, setReportEvidence] = useState('');
+  const [reportFormError, setReportFormError] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
 
   // Modal đề xuất bác sĩ thay thế
@@ -85,20 +90,48 @@ export function FacilityDoctorIncidentsPanel({
   const [candidatesLoading, setCandidatesLoading] = useState(false);
   const [selectedCandidateId, setSelectedCandidateId] = useState('');
   const [proposeNote, setProposeNote] = useState('');
+  const [proposeFormError, setProposeFormError] = useState<string | null>(null);
   const [proposing, setProposing] = useState(false);
+  const proposeSeqRef = useRef(0);
 
   // Modal xác nhận không có bác sĩ thay thế
   const [escalateTarget, setEscalateTarget] =
     useState<DoctorContinuityIncidentDto | null>(null);
   const [escalateReason, setEscalateReason] = useState('');
+  const [escalateFormError, setEscalateFormError] = useState<string | null>(null);
   const [escalating, setEscalating] = useState(false);
 
   const [restoringDoctorId, setRestoringDoctorId] = useState<string | null>(
     null,
   );
 
+  const resetReportModal = () => {
+    setReportDoctorId(assignedDoctorId ?? '');
+    setReportCategory('ILLNESS');
+    setReportDetail('');
+    setReportEvidence('');
+    setReportFormError(null);
+  };
+
+  const resetProposeModal = () => {
+    proposeSeqRef.current += 1;
+    setProposeTarget(null);
+    setCandidates([]);
+    setSelectedCandidateId('');
+    setProposeNote('');
+    setProposeFormError(null);
+    setCandidatesLoading(false);
+  };
+
+  const resetEscalateModal = () => {
+    setEscalateTarget(null);
+    setEscalateReason('');
+    setEscalateFormError(null);
+  };
+
   const loadData = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [incRes, docs] = await Promise.all([
         doctorContinuityApi.listIncidents({ contractId, limit: 50 }),
@@ -106,8 +139,10 @@ export function FacilityDoctorIncidentsPanel({
       ]);
       setIncidents(incRes.items ?? []);
       setFacilityDoctors(Array.isArray(docs) ? docs : []);
-    } catch {
-      // Không chặn màn hình chính
+    } catch (err) {
+      setLoadError(
+        extractErrorMessage(err, 'Không thể tải danh sách hồ sơ sự cố bác sĩ.'),
+      );
     } finally {
       setLoading(false);
     }
@@ -126,80 +161,118 @@ export function FacilityDoctorIncidentsPanel({
   const handleOpenProposeModal = async (
     incident: DoctorContinuityIncidentDto,
   ) => {
+    const seq = ++proposeSeqRef.current;
     setProposeTarget(incident);
     setCandidates([]);
     setSelectedCandidateId('');
     setProposeNote('');
+    setProposeFormError(null);
     setCandidatesLoading(true);
     try {
       const res = await doctorContinuityApi.listCandidates(incident.id);
+      if (seq !== proposeSeqRef.current) return;
       setCandidates(res.candidates ?? []);
       if (res.candidates?.length) {
         setSelectedCandidateId(res.candidates[0].id);
       }
     } catch (err) {
-      toast.error(
-        extractErrorMessage(err, 'Không thể tải danh sách bác sĩ thay thế.'),
-      );
+      if (seq !== proposeSeqRef.current) return;
+      const msg = extractErrorMessage(err, 'Không thể tải danh sách bác sĩ thay thế.');
+      setProposeFormError(msg);
+      toast.error(msg);
     } finally {
-      setCandidatesLoading(false);
+      if (seq === proposeSeqRef.current) {
+        setCandidatesLoading(false);
+      }
     }
   };
 
   const handleSubmitPropose = async () => {
+    const trimmedNote = proposeNote.trim();
     if (!proposeTarget || !selectedCandidateId) {
-      toast.error('Vui lòng chọn bác sĩ thay thế.');
+      const msg = 'Vui lòng chọn bác sĩ thay thế.';
+      setProposeFormError(msg);
+      toast.error(msg);
       return;
     }
+    if (trimmedNote.length > 1000) {
+      const msg = 'Ghi chú đề xuất không được vượt quá 1000 ký tự.';
+      setProposeFormError(msg);
+      toast.error(msg);
+      return;
+    }
+    setProposeFormError(null);
     setProposing(true);
     try {
       await doctorContinuityApi.proposeReplacement(proposeTarget.id, {
         doctorId: selectedCandidateId,
-        note: proposeNote.trim() || undefined,
+        note: trimmedNote || undefined,
       });
       toast.success(
         'Đã gửi đề xuất thay thế tới bác sĩ ứng viên để xác nhận tiếp nhận.',
       );
-      setProposeTarget(null);
+      resetProposeModal();
       await loadData();
       onUpdated?.();
     } catch (err) {
-      toast.error(
-        extractErrorMessage(err, 'Không thể gửi đề xuất bác sĩ thay thế.'),
-      );
+      const msg = extractErrorMessage(err, 'Không thể gửi đề xuất bác sĩ thay thế.');
+      setProposeFormError(msg);
+      toast.error(msg);
     } finally {
       setProposing(false);
     }
   };
 
   const handleSubmitReport = async () => {
+    const trimmedDetail = reportDetail.trim();
+    const trimmedEvidence = reportEvidence.trim();
+
     if (!reportDoctorId) {
-      toast.error('Vui lòng chọn bác sĩ gặp sự cố.');
+      const msg = 'Vui lòng chọn bác sĩ gặp sự cố.';
+      setReportFormError(msg);
+      toast.error(msg);
       return;
     }
-    if (reportDetail.trim().length < 10) {
-      toast.error('Vui lòng mô tả lý do tối thiểu 10 ký tự.');
+    if (trimmedDetail.length < 10) {
+      const msg = 'Vui lòng mô tả lý do tối thiểu 10 ký tự.';
+      setReportFormError(msg);
+      toast.error(msg);
       return;
     }
+    if (trimmedDetail.length > 2000) {
+      const msg = 'Mô tả chi tiết không được vượt quá 2000 ký tự.';
+      setReportFormError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (trimmedEvidence.length > 2000) {
+      const msg = 'Ghi chú chứng từ không được vượt quá 2000 ký tự.';
+      setReportFormError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setReportFormError(null);
     setReporting(true);
     try {
       const res = await doctorContinuityApi.reportIncident({
         doctorId: reportDoctorId,
         ...(contractId ? { contractIds: [contractId] } : {}),
         reasonCategory: reportCategory,
-        reasonDetail: reportDetail.trim(),
-        evidenceNote: reportEvidence.trim() || undefined,
+        reasonDetail: trimmedDetail,
+        evidenceNote: trimmedEvidence || undefined,
       });
       toast.success(
         `Đã ghi nhận sự cố thay bác sĩ cho ${res.createdCount} hợp đồng ACTIVE.`,
       );
       setReportOpen(false);
-      setReportDetail('');
-      setReportEvidence('');
+      resetReportModal();
       await loadData();
       onUpdated?.();
     } catch (err) {
-      toast.error(extractErrorMessage(err, 'Không thể ghi nhận sự cố.'));
+      const msg = extractErrorMessage(err, 'Không thể ghi nhận sự cố.');
+      setReportFormError(msg);
+      toast.error(msg);
     } finally {
       setReporting(false);
     }
@@ -207,24 +280,35 @@ export function FacilityDoctorIncidentsPanel({
 
   const handleSubmitEscalate = async () => {
     if (!escalateTarget) return;
-    if (escalateReason.trim().length < 10) {
-      toast.error('Vui lòng nhập lý do tối thiểu 10 ký tự.');
+    const trimmedReason = escalateReason.trim();
+    if (trimmedReason.length < 10) {
+      const msg = 'Vui lòng nhập lý do tối thiểu 10 ký tự.';
+      setEscalateFormError(msg);
+      toast.error(msg);
       return;
     }
+    if (trimmedReason.length > 2000) {
+      const msg = 'Lý do chuyển xử lý không được vượt quá 2000 ký tự.';
+      setEscalateFormError(msg);
+      toast.error(msg);
+      return;
+    }
+    setEscalateFormError(null);
     setEscalating(true);
     try {
       await doctorContinuityApi.escalateNoReplacement(escalateTarget.id, {
-        reason: escalateReason.trim(),
+        reason: trimmedReason,
       });
       toast.success(
         'Đã chuyển hồ sơ sang trạng thái chưa có bác sĩ thay thế và báo Admin.',
       );
-      setEscalateTarget(null);
-      setEscalateReason('');
+      resetEscalateModal();
       await loadData();
       onUpdated?.();
     } catch (err) {
-      toast.error(extractErrorMessage(err, 'Không thể chuyển trạng thái hồ sơ.'));
+      const msg = extractErrorMessage(err, 'Không thể chuyển trạng thái hồ sơ.');
+      setEscalateFormError(msg);
+      toast.error(msg);
     } finally {
       setEscalating(false);
     }
@@ -297,6 +381,22 @@ export function FacilityDoctorIncidentsPanel({
         <p className="text-xs text-slate-500 py-4 text-center">
           Đang tải hồ sơ sự cố gián đoạn bác sĩ...
         </p>
+      ) : loadError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+        >
+          <span>{loadError}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={loadData}
+            className="h-7 rounded-lg border-rose-300 bg-white text-xs text-rose-800 hover:bg-rose-100"
+          >
+            Thử lại
+          </Button>
+        </div>
       ) : incidents.length === 0 ? (
         <p className="text-xs text-slate-500 py-4 text-center bg-slate-50 rounded-xl">
           Hiện chưa có hồ sơ sự cố bất khả kháng nào cần điều phối thay thế bác sĩ.
@@ -345,7 +445,8 @@ export function FacilityDoctorIncidentsPanel({
                       >
                         {DOCTOR_INCIDENT_STATUS_LABELS[incident.status]}
                       </Badge>
-                      {incident.status !== 'RESOLVED_REPLACED' && (
+                      {incident.status !== 'RESOLVED_REPLACED' &&
+                        incident.status !== 'CANCELLED' && (
                         <span
                           className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
                             incident.isOverdue ? 'text-rose-700' : 'text-slate-600'
@@ -435,7 +536,13 @@ export function FacilityDoctorIncidentsPanel({
       )}
 
       {/* Dialog báo sự cố thay bác sĩ */}
-      <Dialog open={reportOpen} onOpenChange={setReportOpen}>
+      <Dialog
+        open={reportOpen}
+        onOpenChange={(open) => {
+          setReportOpen(open);
+          if (!open) resetReportModal();
+        }}
+      >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Báo sự cố bất khả kháng thay cho bác sĩ</DialogTitle>
@@ -444,6 +551,14 @@ export function FacilityDoctorIncidentsPanel({
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
+            {reportFormError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+              >
+                {reportFormError}
+              </p>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="facility-report-doctor" className="text-xs font-semibold">
                 Chọn bác sĩ gặp sự cố
@@ -452,7 +567,10 @@ export function FacilityDoctorIncidentsPanel({
                 id="facility-report-doctor"
                 value={reportDoctorId}
                 disabled={Boolean(assignedDoctorId)}
-                onChange={(e) => setReportDoctorId(e.target.value)}
+                onChange={(e) => {
+                  setReportDoctorId(e.target.value);
+                  setReportFormError(null);
+                }}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-600"
               >
                 <option value="">-- Chọn bác sĩ thuộc cơ sở --</option>
@@ -489,30 +607,44 @@ export function FacilityDoctorIncidentsPanel({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="facility-report-detail" className="text-xs font-semibold">
-                Mô tả chi tiết (tối thiểu 10 ký tự)
+                Mô tả chi tiết (10–2000 ký tự)
               </Label>
               <Textarea
                 id="facility-report-detail"
                 rows={3}
+                maxLength={2000}
                 value={reportDetail}
-                onChange={(e) => setReportDetail(e.target.value)}
+                onChange={(e) => {
+                  setReportDetail(e.target.value);
+                  setReportFormError(null);
+                }}
                 placeholder="Ghi rõ tình trạng sức khỏe / lý do bất khả kháng..."
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="facility-report-evidence" className="text-xs font-semibold">
-                Ghi chú chứng từ (không bắt buộc)
+                Ghi chú chứng từ (không bắt buộc, tối đa 2000 ký tự)
               </Label>
               <Textarea
                 id="facility-report-evidence"
                 rows={2}
+                maxLength={2000}
                 value={reportEvidence}
-                onChange={(e) => setReportEvidence(e.target.value)}
+                onChange={(e) => {
+                  setReportEvidence(e.target.value);
+                  setReportFormError(null);
+                }}
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setReportOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setReportOpen(false);
+                resetReportModal();
+              }}
+            >
               Hủy
             </Button>
             <Button
@@ -529,7 +661,7 @@ export function FacilityDoctorIncidentsPanel({
       {/* Dialog đề xuất bác sĩ thay thế */}
       <Dialog
         open={Boolean(proposeTarget)}
-        onOpenChange={(open) => !open && setProposeTarget(null)}
+        onOpenChange={(open) => !open && resetProposeModal()}
       >
         <DialogContent className="sm:max-w-xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
@@ -539,6 +671,14 @@ export function FacilityDoctorIncidentsPanel({
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
+            {proposeFormError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+              >
+                {proposeFormError}
+              </p>
+            )}
             {candidatesLoading ? (
               <p className="text-xs text-slate-500 py-6 text-center">
                 Đang tải danh sách bác sĩ ứng viên và kiểm tra lịch hẹn...
@@ -564,7 +704,10 @@ export function FacilityDoctorIncidentsPanel({
                         name="replacement-candidate"
                         value={cand.id}
                         checked={selectedCandidateId === cand.id}
-                        onChange={() => setSelectedCandidateId(cand.id)}
+                        onChange={() => {
+                          setSelectedCandidateId(cand.id);
+                          setProposeFormError(null);
+                        }}
                         className="mt-1"
                       />
                       <div className="flex-1 space-y-1 text-xs">
@@ -608,19 +751,23 @@ export function FacilityDoctorIncidentsPanel({
 
             <div className="space-y-1.5">
               <Label htmlFor="propose-note" className="text-xs font-semibold">
-                Ghi chú đề xuất (không bắt buộc)
+                Ghi chú đề xuất (không bắt buộc, tối đa 1000 ký tự)
               </Label>
               <Textarea
                 id="propose-note"
                 rows={2}
+                maxLength={1000}
                 value={proposeNote}
-                onChange={(e) => setProposeNote(e.target.value)}
+                onChange={(e) => {
+                  setProposeNote(e.target.value);
+                  setProposeFormError(null);
+                }}
                 placeholder="Ghi chú chuyên môn hoặc lý do chọn bác sĩ này..."
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setProposeTarget(null)}>
+            <Button variant="outline" onClick={resetProposeModal}>
               Hủy
             </Button>
             <Button
@@ -637,29 +784,41 @@ export function FacilityDoctorIncidentsPanel({
       {/* Dialog xác nhận không có bác sĩ thay thế */}
       <Dialog
         open={Boolean(escalateTarget)}
-        onOpenChange={(open) => !open && setEscalateTarget(null)}
+        onOpenChange={(open) => !open && resetEscalateModal()}
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Xác nhận chưa có bác sĩ thay thế</DialogTitle>
             <DialogDescription>
-              Hồ sơ sẽ chuyển trạng thái ESCALATED_NO_REPLACEMENT và gửi thông báo khẩn tới Admin cùng Gia đình để xử lý phương án tiếp theo.
+              Hồ sơ sẽ chuyển trạng thái chưa có bác sĩ thay thế và gửi thông báo khẩn tới Admin cùng Gia đình để xử lý phương án tiếp theo.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
+            {escalateFormError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+              >
+                {escalateFormError}
+              </p>
+            )}
             <Label htmlFor="escalate-reason" className="text-xs font-semibold">
-              Lý do không bố trí được bác sĩ thay thế (tối thiểu 10 ký tự)
+              Lý do không bố trí được bác sĩ thay thế (10–2000 ký tự)
             </Label>
             <Textarea
               id="escalate-reason"
               rows={3}
+              maxLength={2000}
               value={escalateReason}
-              onChange={(e) => setEscalateReason(e.target.value)}
+              onChange={(e) => {
+                setEscalateReason(e.target.value);
+                setEscalateFormError(null);
+              }}
               placeholder="Ví dụ: Tất cả bác sĩ chuyên khoa Y học gia đình tại cơ sở đều đã kín hạn mức..."
             />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEscalateTarget(null)}>
+            <Button variant="outline" onClick={resetEscalateModal}>
               Hủy
             </Button>
             <Button

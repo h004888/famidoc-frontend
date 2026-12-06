@@ -278,6 +278,7 @@ describe('DoctorContractInitiationPanel', () => {
       expect(
         (screen.getByLabelText(/Phường \/ Xã/i) as HTMLSelectElement).value
       ).toBe('Phường Thượng Đình');
+      expect(screen.getByText(/3\/3 thành viên sẵn sàng/i)).toBeInTheDocument();
       expect(screen.queryByTestId('intake-blocking-notice')).toBeNull();
     });
 
@@ -467,6 +468,7 @@ describe('DoctorContractInitiationPanel', () => {
       expect(
         (screen.getByLabelText(/Phường \/ Xã/i) as HTMLSelectElement).value
       ).toBe('Phường Thượng Đình');
+      expect(screen.getByText(/3\/3 thành viên sẵn sàng/i)).toBeInTheDocument();
       expect(screen.queryByTestId('intake-blocking-notice')).toBeNull();
     });
 
@@ -956,7 +958,12 @@ describe('DoctorContractInitiationPanel', () => {
     );
 
     render(<DoctorContractInitiationPanel packageId="pkg-3m" doctorId="doc-1" requestedMembers={3} />);
-    await screen.findByText(/Nguyễn Văn A/i);
+    await waitFor(() => {
+      expect(screen.getByText(/Nguyễn Văn A/i)).toBeInTheDocument();
+      expect(
+        (screen.getByLabelText(/Phường \/ Xã/i) as HTMLSelectElement).value
+      ).toBe('Phường Thượng Đình');
+    });
     fireEvent.click(screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i }));
 
     const alert = await screen.findByTestId('slot-conflict-alert');
@@ -993,5 +1000,41 @@ describe('DoctorContractInitiationPanel', () => {
       expect(detachSpy).toHaveBeenCalledWith('pat-2');
       expect(screen.queryByTestId('intake-member-card-pat-2')).toBeNull();
     });
+  });
+
+  it('hiển thị banner cảnh báo khi bác sĩ tạm dừng nhận hộ mới và phân biệt 409 hợp đồng đang chờ với 409 hết slot', async () => {
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce({
+      ...mockDoctor,
+      isAvailable: false,
+    });
+
+    const { unmount } = render(
+      <DoctorContractInitiationPanel packageId="pkg-3m" doctorId="doc-1" requestedMembers={3} />
+    );
+
+    expect(await screen.findByTestId('doctor-unavailable-banner')).toHaveTextContent(
+      /tạm ngừng tiếp nhận hợp đồng mới/i
+    );
+    unmount();
+
+    // 409 không phải lỗi hết slot (ví dụ gia đình đã có hợp đồng hoạt động) -> hiển thị submit-error-alert thay vì slot-conflict-alert
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
+    vi.spyOn(contractsApi, 'initiateFourPartyContract').mockRejectedValueOnce(
+      new ApiError('Hộ gia đình hiện đã có hợp đồng đang chờ xử lý.', 409)
+    );
+
+    render(<DoctorContractInitiationPanel packageId="pkg-3m" doctorId="doc-1" requestedMembers={3} />);
+    await waitFor(() => {
+      expect(screen.getByText(/Nguyễn Văn A/i)).toBeInTheDocument();
+      expect(
+        (screen.getByLabelText(/Phường \/ Xã/i) as HTMLSelectElement).value
+      ).toBe('Phường Thượng Đình');
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i }));
+
+    expect(await screen.findByTestId('submit-error-alert')).toHaveTextContent(
+      /đã có hợp đồng đang chờ xử lý/i
+    );
+    expect(screen.queryByTestId('slot-conflict-alert')).toBeNull();
   });
 });

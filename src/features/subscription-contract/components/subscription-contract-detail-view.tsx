@@ -44,8 +44,24 @@ function formatContractDate(value?: string | null): string {
 
 const STATUS_LABEL_MAP: Record<string, { label: string; className: string }> = {
   ACTIVE: {
-    label: 'Đang hiệu lực (ACTIVE)',
+    label: 'Đang hiệu lực',
     className: 'bg-emerald-50 text-emerald-800 border-emerald-200/80',
+  },
+  PENDING_DOCTOR_REVIEW: {
+    label: 'Chờ BS thẩm định',
+    className: 'bg-violet-50 text-violet-800 border-violet-200',
+  },
+  APPROVAL_REJECTED: {
+    label: 'BS từ chối tiếp nhận',
+    className: 'bg-rose-50 text-rose-800 border-rose-200',
+  },
+  APPROVAL_EXPIRED: {
+    label: 'Quá hạn thẩm định',
+    className: 'bg-rose-50 text-rose-800 border-rose-200',
+  },
+  PAID_PENDING_APPROVAL: {
+    label: 'Đã thanh toán – chờ duyệt',
+    className: 'bg-sky-50 text-sky-800 border-sky-200',
   },
   EXPIRED: {
     label: 'Đã hết hạn',
@@ -70,6 +86,10 @@ const STATUS_LABEL_MAP: Record<string, { label: string; className: string }> = {
   PENDING_APPROVAL: {
     label: 'Chờ ký 4 bên',
     className: 'bg-amber-50 text-amber-800 border-amber-200',
+  },
+  DRAFT: {
+    label: 'Bản nháp',
+    className: 'bg-slate-100 text-slate-700 border-slate-200',
   },
 };
 
@@ -195,7 +215,7 @@ export function SubscriptionContractDetailView({
     detail.totalAmount ?? detail.billingSnapshot?.pricing?.totalPriceVnd ?? 0,
   );
   const statusInfo = STATUS_LABEL_MAP[detail.contractStatus] ?? {
-    label: detail.contractStatus,
+    label: 'Đang xử lý',
     className: 'bg-slate-100 text-slate-700 border-slate-200',
   };
 

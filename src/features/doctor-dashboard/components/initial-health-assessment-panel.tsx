@@ -29,6 +29,8 @@ export interface InitialHealthAssessmentPanelProps {
   /** Mặc định mở rộng toàn bộ khi đang ở bước thẩm định lâm sàng tiền-ký. */
   defaultExpanded?: boolean;
   isPendingClinicalReview?: boolean;
+  /** Trạng thái hợp đồng thô (ví dụ APPROVAL_REJECTED / APPROVAL_EXPIRED) để ẩn/chặn tải tệp khi hợp đồng đã đóng. */
+  contractStatus?: string;
 }
 
 const RELATIONSHIP_LABELS: Record<string, string> = {
@@ -116,10 +118,15 @@ function formatViDate(value?: string | null): string | null {
   }).format(new Date(ts));
 }
 
+function isExternalHttpUrl(url?: string | null): boolean {
+  return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
+}
+
 export function InitialHealthAssessmentPanel({
   contractId,
   defaultExpanded = true,
   isPendingClinicalReview = false,
+  contractStatus,
 }: InitialHealthAssessmentPanelProps) {
   const [summary, setSummary] = useState<CareNeedsSummaryDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -193,13 +200,24 @@ export function InitialHealthAssessmentPanel({
     return alerts;
   }, [summary]);
 
+  const effectiveContractStatus = contractStatus ?? summary?.contractStatus;
+  const isDocumentDownloadDisabled =
+    effectiveContractStatus === 'APPROVAL_REJECTED' ||
+    effectiveContractStatus === 'APPROVAL_EXPIRED';
+
   const handleOpenDocument = async (
     patientId: string,
     docId: string,
-    fileName: string
+    fileName: string,
+    fileUrl?: string | null
   ) => {
-    setBusyDocId(docId);
+    if (isDocumentDownloadDisabled) return;
     setDocError(null);
+    if (isExternalHttpUrl(fileUrl)) {
+      window.open(fileUrl!.trim(), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    setBusyDocId(docId);
     try {
       const blob = await patientsApi.downloadDocumentFile(patientId, docId);
       const blobUrl = URL.createObjectURL(blob);
@@ -697,41 +715,49 @@ export function InitialHealthAssessmentPanel({
                               <p className="text-xs font-semibold text-slate-700">
                                 Tài liệu y tế đính kèm ({member.documents.length})
                               </p>
-                              <div className="flex flex-wrap gap-2">
-                                {member.documents.map((doc, idx) => {
-                                  const docId = doc.id || `doc-${idx}`;
-                                  const docName =
-                                    doc.documentName || doc.title || 'Tài liệu y tế';
-                                  const docTypeLabel =
-                                    DOCUMENT_TYPE_LABELS[doc.documentType] ||
-                                    doc.documentType;
-                                  return (
-                                    <Button
-                                      key={docId}
-                                      type="button"
-                                      variant="outline"
-                                      size="sm"
-                                      disabled={!doc.id || busyDocId === doc.id}
-                                      onClick={() => {
-                                        if (doc.id) {
-                                          void handleOpenDocument(
-                                            member.patientId,
-                                            doc.id,
-                                            docName
-                                          );
-                                        }
-                                      }}
-                                      className="h-8 rounded-lg bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-primary/40 hover:text-primary"
-                                    >
-                                      <Download className="mr-1.5 size-3.5" />
-                                      <span>{docName}</span>
-                                      <span className="ml-1 text-[10px] text-slate-400">
-                                        ({docTypeLabel})
-                                      </span>
-                                    </Button>
-                                  );
-                                })}
-                              </div>
+                              {isDocumentDownloadDisabled ? (
+                                <p className="text-xs text-slate-500">
+                                  Tài liệu đính kèm không còn khả dụng do hợp đồng đã bị từ chối hoặc quá hạn thẩm định.
+                                </p>
+                              ) : (
+                                <div className="flex flex-wrap gap-2">
+                                  {member.documents.map((doc, idx) => {
+                                    const docId = doc.id || `doc-${idx}`;
+                                    const docName =
+                                      doc.documentName || doc.title || 'Tài liệu y tế';
+                                    const docTypeLabel =
+                                      DOCUMENT_TYPE_LABELS[doc.documentType] ||
+                                      doc.documentType;
+                                    const canOpen = Boolean(doc.id || isExternalHttpUrl(doc.fileUrl));
+                                    return (
+                                      <Button
+                                        key={docId}
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={!canOpen || busyDocId === doc.id}
+                                        onClick={() => {
+                                          if (canOpen) {
+                                            void handleOpenDocument(
+                                              member.patientId,
+                                              doc.id || '',
+                                              docName,
+                                              doc.fileUrl
+                                            );
+                                          }
+                                        }}
+                                        className="h-8 rounded-lg bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-primary/40 hover:text-primary"
+                                      >
+                                        <Download className="mr-1.5 size-3.5" />
+                                        <span>{docName}</span>
+                                        <span className="ml-1 text-[10px] text-slate-400">
+                                          ({docTypeLabel})
+                                        </span>
+                                      </Button>
+                                    );
+                                  })}
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>

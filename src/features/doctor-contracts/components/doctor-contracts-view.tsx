@@ -23,6 +23,54 @@ import {
 import type { FourPartyContract } from '@/features/four-party-contract';
 import { DoctorContinuityPanel } from './doctor-continuity-panel';
 
+function createDoctorTermsHash(): string {
+  return `DOC-HASH-${Date.now()}`;
+}
+
+function getDoctorContractStatusBadge(c: FourPartyContract, hasDocSigned: boolean) {
+  const raw = String(c.rawContractStatus || c.status || '').toUpperCase();
+  if (raw === 'PENDING_DOCTOR_REVIEW') {
+    return {
+      label: 'Chờ thẩm định',
+      className: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    };
+  }
+  if (raw === 'APPROVAL_REJECTED') {
+    return {
+      label: 'Đã từ chối',
+      className: 'bg-rose-50 text-rose-700 border-rose-200',
+    };
+  }
+  if (raw === 'APPROVAL_EXPIRED') {
+    return {
+      label: 'Quá hạn duyệt',
+      className: 'bg-amber-50 text-amber-800 border-amber-200',
+    };
+  }
+  if (raw === 'ACTIVE') {
+    return {
+      label: 'Hiệu lực',
+      className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    };
+  }
+  if (raw === 'TERMINATED' || raw === 'CANCELLED' || raw === 'EXPIRED') {
+    return {
+      label: raw === 'EXPIRED' ? 'Hết hạn' : 'Đã kết thúc',
+      className: 'bg-slate-100 text-slate-600 border-slate-200',
+    };
+  }
+  if (!hasDocSigned) {
+    return {
+      label: 'Chờ bạn ký',
+      className: 'bg-amber-50 text-amber-800 border-amber-300',
+    };
+  }
+  return {
+    label: 'Đang xử lý',
+    className: 'bg-blue-50 text-blue-700 border-blue-200',
+  };
+}
+
 export function DoctorContractsView() {
   const [contracts, setContracts] = useState<FourPartyContract[]>([]);
   const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
@@ -106,7 +154,7 @@ export function DoctorContractsView() {
     setSigning(true);
     try {
       await contractsApi.signContract(selectedContract.id, {
-        termsHash: `DOC-HASH-${Date.now()}`,
+        termsHash: createDoctorTermsHash(),
       });
 
       toast.success(
@@ -263,6 +311,7 @@ export function DoctorContractsView() {
               {filteredContracts.map((c) => {
                 const isSelected = c.id === selectedContractId;
                 const hasDocSigned = Boolean(c.signatures?.doctor?.signedAt);
+                const statusBadge = getDoctorContractStatusBadge(c, hasDocSigned);
 
                 return (
                   <div
@@ -284,15 +333,9 @@ export function DoctorContractsView() {
                         </span>
                       </div>
                       <span
-                        className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase shrink-0 border ${
-                          c.status === 'ACTIVE'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : !hasDocSigned
-                            ? 'bg-amber-50 text-amber-800 border-amber-300'
-                            : 'bg-blue-50 text-blue-700 border-blue-200'
-                        }`}
+                        className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase shrink-0 border ${statusBadge.className}`}
                       >
-                        {c.status === 'ACTIVE' ? 'ACTIVE' : !hasDocSigned ? 'Chờ bạn ký' : c.status}
+                        {statusBadge.label}
                       </span>
                     </div>
 

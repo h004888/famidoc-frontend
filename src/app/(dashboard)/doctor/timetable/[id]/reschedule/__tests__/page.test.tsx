@@ -97,4 +97,69 @@ describe('DoctorReschedulePage', () => {
     });
     expect(mockRequestReschedule).not.toHaveBeenCalled();
   });
+
+  it('blocks reasons shorter than 5 chars or longer than 500 chars and submits valid reason', async () => {
+    mockRequestReschedule.mockResolvedValue({ id: 'rr-1' });
+    render(<DoctorReschedulePage />);
+
+    const textarea = screen.getByPlaceholderText(/Bác sĩ có ca hội chẩn đột xuất/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn ngày 01/12/2026' }));
+
+    // Dưới 5 ký tự
+    fireEvent.change(textarea, { target: { value: 'Bận' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi đề xuất tới Gia đình' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/tối thiểu 5 ký tự/i);
+    expect(mockRequestReschedule).not.toHaveBeenCalled();
+
+    // Trên 500 ký tự
+    fireEvent.change(textarea, { target: { value: 'y'.repeat(501) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi đề xuất tới Gia đình' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/tối đa 500 ký tự/i);
+    expect(mockRequestReschedule).not.toHaveBeenCalled();
+
+    // Hợp lệ
+    fireEvent.change(textarea, { target: { value: 'Bác sĩ có lịch hội chẩn gấp' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi đề xuất tới Gia đình' }));
+    await waitFor(() => {
+      expect(mockRequestReschedule).toHaveBeenCalledWith('enc-1', {
+        proposedDate: '2026-12-01',
+        proposedTime: '08:00',
+        rescheduleReason: 'Bác sĩ có lịch hội chẩn gấp',
+      });
+    });
+  });
+
+  it('shows ineligible warning and disables submit when encounter is COMPLETED or has PENDING reschedule', async () => {
+    mockGetEncounterDetail.mockResolvedValueOnce({
+      id: 'enc-1',
+      doctorId: 'doc-1',
+      contractId: 'ct-1',
+      scheduledDate: '2026-12-01',
+      scheduledTime: '08:00',
+      encounterStatus: 'COMPLETED',
+    });
+
+    const { unmount } = render(<DoctorReschedulePage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Chỉ có thể đề xuất đổi lịch cho ca khám đã xác nhận/i,
+    );
+    expect(screen.getByRole('button', { name: 'Gửi đề xuất tới Gia đình' })).toBeDisabled();
+    unmount();
+
+    mockGetEncounterDetail.mockResolvedValueOnce({
+      id: 'enc-1',
+      doctorId: 'doc-1',
+      contractId: 'ct-1',
+      scheduledDate: '2026-12-01',
+      scheduledTime: '08:00',
+      encounterStatus: 'CONFIRMED',
+      rescheduleRequests: [{ id: 'rr-1', status: 'PENDING' }],
+    });
+
+    render(<DoctorReschedulePage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /đang có yêu cầu đổi lịch chờ phản hồi/i,
+    );
+    expect(screen.getByRole('button', { name: 'Gửi đề xuất tới Gia đình' })).toBeDisabled();
+  });
 });

@@ -50,11 +50,18 @@ const REASON_OPTIONS: DoctorIncidentReason[] = [
   'OTHER_FORCE_MAJEURE',
 ];
 
-export function AdminDoctorIncidentsPanel() {
+export interface AdminDoctorIncidentsPanelProps {
+  onUpdated?: () => void;
+}
+
+export function AdminDoctorIncidentsPanel({
+  onUpdated,
+}: AdminDoctorIncidentsPanelProps = {}) {
   const [incidents, setIncidents] = useState<DoctorContinuityIncidentDto[]>([]);
   const [doctors, setDoctors] = useState<DoctorProfileDto[]>([]);
   const [filter, setFilter] = useState<AdminIncidentFilter>('ALL');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [reportOpen, setReportOpen] = useState(false);
   const [reportDoctorId, setReportDoctorId] = useState('');
@@ -62,13 +69,30 @@ export function AdminDoctorIncidentsPanel() {
     useState<DoctorIncidentReason>('SUSPENSION');
   const [reportDetail, setReportDetail] = useState('');
   const [reportEvidence, setReportEvidence] = useState('');
+  const [reportFormError, setReportFormError] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
   const [restoringDoctorId, setRestoringDoctorId] = useState<string | null>(
     null,
   );
 
+  const resetReportModal = () => {
+    setReportDoctorId('');
+    setReportCategory('SUSPENSION');
+    setReportDetail('');
+    setReportEvidence('');
+    setReportFormError(null);
+  };
+
+  const handleReportOpenChange = (open: boolean) => {
+    setReportOpen(open);
+    if (!open) {
+      resetReportModal();
+    }
+  };
+
   const loadIncidents = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const params: {
         status?: DoctorContinuityIncidentStatus;
@@ -82,8 +106,11 @@ export function AdminDoctorIncidentsPanel() {
       }
       const res = await doctorContinuityApi.listIncidents(params);
       setIncidents(res.items ?? []);
-    } catch {
+    } catch (err) {
       setIncidents([]);
+      setLoadError(
+        extractErrorMessage(err, 'Không thể tải danh sách sự cố gián đoạn bác sĩ.'),
+      );
     } finally {
       setLoading(false);
     }
@@ -95,39 +122,60 @@ export function AdminDoctorIncidentsPanel() {
 
   useEffect(() => {
     doctorsApi
-      .getAdminDoctors({ limit: 100 })
+      .getAdminDoctors()
       .then((list) => setDoctors(Array.isArray(list) ? list : []))
       .catch(() => setDoctors([]));
   }, []);
 
   const handleEmergencyReport = async () => {
+    const trimmedDetail = reportDetail.trim();
+    const trimmedEvidence = reportEvidence.trim();
+
     if (!reportDoctorId) {
-      toast.error('Vui lòng chọn bác sĩ gặp sự cố.');
+      const msg = 'Vui lòng chọn bác sĩ gặp sự cố.';
+      setReportFormError(msg);
+      toast.error(msg);
       return;
     }
-    if (reportDetail.trim().length < 10) {
-      toast.error('Vui lòng nhập mô tả sự cố tối thiểu 10 ký tự.');
+    if (trimmedDetail.length < 10) {
+      const msg = 'Vui lòng nhập mô tả sự cố tối thiểu 10 ký tự.';
+      setReportFormError(msg);
+      toast.error(msg);
       return;
     }
+    if (trimmedDetail.length > 2000) {
+      const msg = 'Mô tả sự cố không được vượt quá 2000 ký tự.';
+      setReportFormError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (trimmedEvidence.length > 2000) {
+      const msg = 'Ghi chú chứng từ không được vượt quá 2000 ký tự.';
+      setReportFormError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setReportFormError(null);
     setReporting(true);
     try {
       const res = await doctorContinuityApi.reportIncident({
         doctorId: reportDoctorId,
         reasonCategory: reportCategory,
-        reasonDetail: reportDetail.trim(),
-        evidenceNote: reportEvidence.trim() || undefined,
+        reasonDetail: trimmedDetail,
+        evidenceNote: trimmedEvidence || undefined,
       });
       toast.success(
         `Đã kích hoạt sự cố khẩn cấp cho ${res.createdCount} hợp đồng ACTIVE của bác sĩ ${res.doctorName}.`,
       );
       setReportOpen(false);
-      setReportDetail('');
-      setReportEvidence('');
+      resetReportModal();
       await loadIncidents();
+      onUpdated?.();
     } catch (err) {
-      toast.error(
-        extractErrorMessage(err, 'Không thể kích hoạt sự cố khẩn cấp.'),
-      );
+      const msg = extractErrorMessage(err, 'Không thể kích hoạt sự cố khẩn cấp.');
+      setReportFormError(msg);
+      toast.error(msg);
     } finally {
       setReporting(false);
     }
@@ -142,6 +190,7 @@ export function AdminDoctorIncidentsPanel() {
       });
       toast.success('Đã khôi phục quyền nhận hợp đồng mới cho bác sĩ.');
       await loadIncidents();
+      onUpdated?.();
     } catch (err) {
       toast.error(
         extractErrorMessage(err, 'Không thể khôi phục trạng thái bác sĩ.'),
@@ -228,6 +277,22 @@ export function AdminDoctorIncidentsPanel() {
         <p className="py-6 text-center text-xs text-slate-500">
           Đang tải danh sách sự cố gián đoạn bác sĩ...
         </p>
+      ) : loadError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+        >
+          <span>{loadError}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={loadIncidents}
+            className="h-7 rounded-lg border-rose-300 bg-white text-xs text-rose-800 hover:bg-rose-100"
+          >
+            Thử lại
+          </Button>
+        </div>
       ) : incidents.length === 0 ? (
         <p className="py-6 text-center text-xs text-slate-500 bg-slate-50 rounded-xl">
           Không có hồ sơ sự cố nào khớp bộ lọc hiện tại.
@@ -318,7 +383,7 @@ export function AdminDoctorIncidentsPanel() {
       )}
 
       {/* Dialog báo sự cố khẩn cấp thay bác sĩ */}
-      <Dialog open={reportOpen} onOpenChange={setReportOpen}>
+      <Dialog open={reportOpen} onOpenChange={handleReportOpenChange}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Báo sự cố khẩn cấp thay bác sĩ (Admin)</DialogTitle>
@@ -327,6 +392,14 @@ export function AdminDoctorIncidentsPanel() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
+            {reportFormError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+              >
+                {reportFormError}
+              </p>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="admin-report-doctor" className="text-xs font-semibold">
                 Chọn bác sĩ
@@ -334,7 +407,10 @@ export function AdminDoctorIncidentsPanel() {
               <select
                 id="admin-report-doctor"
                 value={reportDoctorId}
-                onChange={(e) => setReportDoctorId(e.target.value)}
+                onChange={(e) => {
+                  setReportDoctorId(e.target.value);
+                  setReportFormError(null);
+                }}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
               >
                 <option value="">-- Chọn bác sĩ --</option>
@@ -367,29 +443,37 @@ export function AdminDoctorIncidentsPanel() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="admin-report-detail" className="text-xs font-semibold">
-                Mô tả chi tiết (tối thiểu 10 ký tự)
+                Mô tả chi tiết (10–2000 ký tự)
               </Label>
               <Textarea
                 id="admin-report-detail"
                 rows={3}
+                maxLength={2000}
                 value={reportDetail}
-                onChange={(e) => setReportDetail(e.target.value)}
+                onChange={(e) => {
+                  setReportDetail(e.target.value);
+                  setReportFormError(null);
+                }}
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="admin-report-evidence" className="text-xs font-semibold">
-                Ghi chú chứng từ / quyết định (không bắt buộc)
+                Ghi chú chứng từ / quyết định (không bắt buộc, tối đa 2000 ký tự)
               </Label>
               <Textarea
                 id="admin-report-evidence"
                 rows={2}
+                maxLength={2000}
                 value={reportEvidence}
-                onChange={(e) => setReportEvidence(e.target.value)}
+                onChange={(e) => {
+                  setReportEvidence(e.target.value);
+                  setReportFormError(null);
+                }}
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setReportOpen(false)}>
+            <Button variant="outline" onClick={() => handleReportOpenChange(false)}>
               Hủy
             </Button>
             <Button

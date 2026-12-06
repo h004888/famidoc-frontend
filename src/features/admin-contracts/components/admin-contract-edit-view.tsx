@@ -133,7 +133,7 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
       const loadMedical = async () => {
         const [detail, docs] = await Promise.all([
           contractsApi.getMedicalContractDetail(contractId),
-          doctorsApi.getAdminDoctors({ limit: 50 }).catch(() => []),
+          doctorsApi.getAdminDoctors().catch(() => []),
         ]);
         return { detail, docs };
       };
@@ -227,13 +227,33 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
       return;
     }
 
-    if (medMemberCount < 1) {
-      setSaveError('Số thành viên tham gia phải tối thiểu là 1.');
+    if (
+      !Number.isFinite(medMemberCount) ||
+      !Number.isInteger(medMemberCount) ||
+      medMemberCount < 1 ||
+      medMemberCount > 20
+    ) {
+      setSaveError('Số thành viên tham gia phải là số nguyên từ 1 đến 20.');
       return;
     }
 
-    if (medTotalAmount < 0) {
-      setSaveError('Tổng giá trị hợp đồng không hợp lệ.');
+    if (
+      !Number.isFinite(medTotalAmount) ||
+      !Number.isInteger(medTotalAmount) ||
+      medTotalAmount < 0 ||
+      medTotalAmount > 10_000_000_000
+    ) {
+      setSaveError('Tổng giá trị hợp đồng phải là số nguyên hợp lệ từ 0 đến 10.000.000.000 VNĐ.');
+      return;
+    }
+
+    if (medAdditionalTerms.trim().length > 2000) {
+      setSaveError('Điều khoản bổ sung tối đa 2000 ký tự.');
+      return;
+    }
+
+    if (medAdminNote.trim().length > 1000) {
+      setSaveError('Ghi chú kiểm toán của Admin tối đa 1000 ký tự.');
       return;
     }
 
@@ -294,8 +314,18 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
       return;
     }
 
-    if (stFacilityShare < 50 || stFacilityShare > 95) {
-      setSaveError('Tỷ lệ doanh thu Cơ sở Y tế phải nằm trong khoảng 50% đến 95%.');
+    if (
+      !Number.isFinite(stFacilityShare) ||
+      !Number.isInteger(stFacilityShare) ||
+      stFacilityShare < 50 ||
+      stFacilityShare > 95
+    ) {
+      setSaveError('Tỷ lệ doanh thu Cơ sở Y tế phải là số nguyên trong khoảng 50% đến 95%.');
+      return;
+    }
+
+    if (stTerms.trim().length > 5000) {
+      setSaveError('Điều khoản bổ sung tối đa 5000 ký tự.');
       return;
     }
 
@@ -515,6 +545,7 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                   <Textarea
                     id="st-terms"
                     rows={5}
+                    maxLength={5000}
                     disabled={!isStaffingEditable}
                     value={stTerms}
                     onChange={(e) => setStTerms(e.target.value)}
@@ -660,6 +691,7 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                       id="med-amount"
                       type="number"
                       min={0}
+                      max={10000000000}
                       step={50000}
                       value={medTotalAmount}
                       onChange={(e) => setMedTotalAmount(Number(e.target.value))}
@@ -716,6 +748,7 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                   <Textarea
                     id="med-terms"
                     rows={4}
+                    maxLength={2000}
                     value={medAdditionalTerms}
                     onChange={(e) => setMedAdditionalTerms(e.target.value)}
                     placeholder="Nhập các điều khoản bổ sung hoặc ghi chú y tế đặc biệt của hộ gia đình..."
@@ -729,6 +762,7 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                   <Textarea
                     id="med-note"
                     rows={2}
+                    maxLength={1000}
                     value={medAdminNote}
                     onChange={(e) => setMedAdminNote(e.target.value)}
                     placeholder="Lý do điều chỉnh hợp đồng (VD: Gia hạn thời gian hiệu lực, điều chuyển bác sĩ theo yêu cầu CSYT)..."

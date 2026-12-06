@@ -238,14 +238,20 @@ function computeMemberBmi(
   return Number.isFinite(bmi) ? bmi.toFixed(1) : null;
 }
 
+function isExternalHttpUrl(url?: string | null): boolean {
+  return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
+}
+
 function InitialHealthBaselineCard({
   member,
   busyId,
+  contractStatus,
   onOpenInitialDoc,
 }: {
   member: DoctorFamilyMemberDto;
   busyId: string;
-  onOpenInitialDoc: (docId: string, docName: string) => void;
+  contractStatus?: string | null;
+  onOpenInitialDoc: (docId: string, docName: string, fileUrl?: string | null) => void;
 }) {
   const age = ageFrom(member.dateOfBirth);
   const bmi = computeMemberBmi(member.heightCm, member.weightKg);
@@ -255,6 +261,9 @@ function InitialHealthBaselineCard({
   const hasStructuredChronic = (member.chronicConditions?.length ?? 0) > 0;
   const hasAllergies = (member.allergies?.length ?? 0) > 0;
   const hasDocuments = (member.documents?.length ?? 0) > 0;
+  const isDocumentDownloadDisabled =
+    contractStatus === 'APPROVAL_REJECTED' ||
+    contractStatus === 'APPROVAL_EXPIRED';
 
   return (
     <section
@@ -434,25 +443,31 @@ function InitialHealthBaselineCard({
           <p className="text-xs font-semibold text-slate-700">
             Tài liệu y tế ban đầu gia đình đính kèm ({member.documents!.length})
           </p>
-          <div className="flex flex-wrap gap-2">
-            {member.documents!.map((doc) => (
-              <Button
-                key={doc.id}
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busyId === `init-doc-${doc.id}`}
-                onClick={() => onOpenInitialDoc(doc.id, doc.documentName)}
-                className="h-8 rounded-lg bg-white px-3 text-xs font-medium text-slate-700 hover:border-[#2E37A4]/40 hover:text-[#2E37A4]"
-              >
-                <Download className="mr-1.5 size-3.5" aria-hidden />
-                <span>{doc.documentName}</span>
-                <span className="ml-1 text-[10px] text-slate-400">
-                  ({BASELINE_DOC_TYPE_LABEL[doc.documentType] || doc.documentType})
-                </span>
-              </Button>
-            ))}
-          </div>
+          {isDocumentDownloadDisabled ? (
+            <p className="text-xs text-slate-500">
+              Tài liệu đính kèm không còn khả dụng do hợp đồng đã bị từ chối hoặc quá hạn thẩm định.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {member.documents!.map((doc) => (
+                <Button
+                  key={doc.id}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busyId === `init-doc-${doc.id}`}
+                  onClick={() => onOpenInitialDoc(doc.id, doc.documentName, doc.fileUrl)}
+                  className="h-8 rounded-lg bg-white px-3 text-xs font-medium text-slate-700 hover:border-[#2E37A4]/40 hover:text-[#2E37A4]"
+                >
+                  <Download className="mr-1.5 size-3.5" aria-hidden />
+                  <span>{doc.documentName}</span>
+                  <span className="ml-1 text-[10px] text-slate-400">
+                    ({BASELINE_DOC_TYPE_LABEL[doc.documentType] || doc.documentType})
+                  </span>
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </section>
@@ -595,7 +610,16 @@ export function MemberEhrView({
     });
   }
 
-  function openInitialDoc(docId: string, docName: string) {
+  const isInitialDocDownloadDisabled =
+    family?.contract?.status === 'APPROVAL_REJECTED' ||
+    family?.contract?.status === 'APPROVAL_EXPIRED';
+
+  function openInitialDoc(docId: string, docName: string, fileUrl?: string | null) {
+    if (isInitialDocDownloadDisabled) return;
+    if (isExternalHttpUrl(fileUrl)) {
+      window.open(fileUrl!.trim(), '_blank', 'noopener,noreferrer');
+      return;
+    }
     void runAction(`init-doc-${docId}`, async () => {
       const blob = await patientsApi.downloadDocumentFile(patientId, docId);
       const url = URL.createObjectURL(blob);
@@ -636,6 +660,7 @@ export function MemberEhrView({
           <InitialHealthBaselineCard
             member={member}
             busyId={busyId}
+            contractStatus={family?.contract?.status}
             onOpenInitialDoc={openInitialDoc}
           />
         ) : familyError ? (

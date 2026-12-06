@@ -43,6 +43,13 @@ function getTodayVnIsoDate(): string {
   return `${y}-${m}-${d}`;
 }
 
+const CLOSED_ENCOUNTER_STATUSES = new Set([
+  'COMPLETED',
+  'CANCELLED',
+  'NO_SHOW',
+  'WRAP_UP',
+]);
+
 function getEncounterTime(enc: EncounterItem): string {
   if (!enc.scheduledTime) return '';
   if (enc.scheduledTime.includes('T')) return enc.scheduledTime.slice(11, 16);
@@ -310,6 +317,30 @@ export function DoctorTimetableView() {
 
   const weekDays = useMemo(() => getSundayWeekDays(calendarAnchorIso), [calendarAnchorIso]);
 
+  const pendingRescheduleEncounterIds = useMemo(
+    () =>
+      new Set([
+        ...pendingReschedules.map((r) => r.encounterId),
+        ...outgoingReschedules.map((r) => r.encounterId),
+      ]),
+    [pendingReschedules, outgoingReschedules],
+  );
+
+  const hasPendingReschedule = useCallback(
+    (enc: EncounterItem) =>
+      pendingRescheduleEncounterIds.has(enc.id) ||
+      Boolean(enc.rescheduleRequests?.some((r) => r.status === 'PENDING')),
+    [pendingRescheduleEncounterIds],
+  );
+
+  const isActionableNeedsReschedule = useCallback(
+    (enc: EncounterItem) =>
+      Boolean(enc.needsReschedule) &&
+      !CLOSED_ENCOUNTER_STATUSES.has(String(enc.encounterStatus || '').toUpperCase()) &&
+      !hasPendingReschedule(enc),
+    [hasPendingReschedule],
+  );
+
   return (
     <div className="min-h-screen bg-[#f5f6f8] text-slate-900 font-sans antialiased">
       <main className="w-full max-w-7xl mx-auto py-5 sm:py-7 px-4 sm:px-6 lg:px-8 space-y-5">
@@ -471,13 +502,7 @@ export function DoctorTimetableView() {
 
         {/* 2B. CẢNH BÁO CA KHÁM CẦN DỜI LỊCH DO TRÙNG LỊCH KHI BÀN GIAO */}
         {(() => {
-          const conflictedEncounters = encounters.filter(
-            (enc) =>
-              Boolean(enc.needsReschedule) &&
-              !['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(
-                String(enc.encounterStatus || '').toUpperCase()
-              )
-          );
+          const conflictedEncounters = encounters.filter(isActionableNeedsReschedule);
           if (conflictedEncounters.length === 0) return null;
           return (
             <section
@@ -917,13 +942,14 @@ export function DoctorTimetableView() {
                                 const timeStr = getEncounterTime(enc);
                                 const bucketLabel =
                                   getSessionBucket(timeStr) === 'morning' ? 'Sáng' : 'Chiều';
+                                const showNeedsReschedule = isActionableNeedsReschedule(enc);
                                 return (
                                   <button
                                     key={enc.id}
                                     type="button"
                                     onClick={() => setSelectedWeeklyEnc(enc)}
                                     className={`w-full text-left rounded-md border px-2 py-1 text-[11px] font-medium truncate transition-colors cursor-pointer ${
-                                      enc.needsReschedule
+                                      showNeedsReschedule
                                         ? 'bg-amber-100 text-amber-950 border-amber-300 hover:bg-amber-200/80'
                                         : isHome
                                           ? 'bg-sky-50 text-sky-900 border-sky-200/80 hover:bg-sky-100/80'
@@ -931,7 +957,7 @@ export function DoctorTimetableView() {
                                     }`}
                                   >
                                     <span className="font-semibold">
-                                      {enc.needsReschedule ? '⚠ Cần dời lịch · ' : ''}
+                                      {showNeedsReschedule ? '⚠ Cần dời lịch · ' : ''}
                                       {isHome ? bucketLabel : timeStr}
                                     </span>
                                     <span> · </span>
@@ -997,13 +1023,14 @@ export function DoctorTimetableView() {
                             <div className="space-y-1.5">
                               {cellItems.map((enc) => {
                                 const isHome = enc.encounterType === 'HOME_VISIT';
+                                const showNeedsReschedule = isActionableNeedsReschedule(enc);
                                 return (
                                   <button
                                     key={enc.id}
                                     type="button"
                                     onClick={() => setSelectedWeeklyEnc(enc)}
                                     className={`w-full text-left rounded-lg border p-2 transition-colors cursor-pointer ${
-                                      enc.needsReschedule
+                                      showNeedsReschedule
                                         ? 'border-amber-300 bg-amber-100/90 hover:bg-amber-200/70'
                                         : isHome
                                           ? 'border-primary/25 bg-primary/5 hover:bg-primary/10'
@@ -1016,7 +1043,7 @@ export function DoctorTimetableView() {
                                     <div className="text-slate-700 truncate">
                                       {getPatientLabel(enc)}
                                     </div>
-                                    {enc.needsReschedule && (
+                                    {showNeedsReschedule && (
                                       <div className="mt-1 text-[10px] font-bold text-amber-900">
                                         Cần dời lịch (trùng lịch BS thay thế)
                                       </div>
@@ -1058,7 +1085,7 @@ export function DoctorTimetableView() {
               </DialogHeader>
 
               <div className="space-y-3 text-xs">
-                {selectedWeeklyEnc.needsReschedule && (
+                {isActionableNeedsReschedule(selectedWeeklyEnc) && (
                   <div
                     data-testid="doctor-encounter-detail-needs-reschedule"
                     className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950 space-y-1"
@@ -1084,6 +1111,7 @@ export function DoctorTimetableView() {
                 </div>
 
                 {selectedWeeklyEnc.encounterStatus === 'CONFIRMED' &&
+                  !selectedWeeklyEnc.needsReschedule &&
                   !canRequestRescheduleByDeadline(getEncounterDate(selectedWeeklyEnc)) && (
                     <p className="text-[11px] text-slate-500">
                       Đã quá hạn đổi lịch (yêu cầu đổi lịch phải gửi trước 20:00 tối hôm trước ngày
@@ -1109,7 +1137,9 @@ export function DoctorTimetableView() {
                   {(selectedWeeklyEnc.encounterStatus === 'CONFIRMED' ||
                     (selectedWeeklyEnc.encounterStatus === 'REQUESTED' &&
                       selectedWeeklyEnc.needsReschedule)) &&
-                    canRequestRescheduleByDeadline(getEncounterDate(selectedWeeklyEnc)) && (
+                    !hasPendingReschedule(selectedWeeklyEnc) &&
+                    (Boolean(selectedWeeklyEnc.needsReschedule) ||
+                      canRequestRescheduleByDeadline(getEncounterDate(selectedWeeklyEnc))) && (
                       <Button asChild size="sm" variant="outline">
                         <Link
                           href={`/doctor/timetable/${selectedWeeklyEnc.id}/reschedule`}

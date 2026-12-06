@@ -106,9 +106,16 @@ function BookingOnboardingFrame({ children }: { children: React.ReactNode }) {
   const isContractActive = contractStatus === 'ACTIVE';
   const isReviewStopped =
     contractStatus === 'APPROVAL_REJECTED' || contractStatus === 'APPROVAL_EXPIRED';
+  const isTerminalClosed =
+    isReviewStopped ||
+    contractStatus === 'TERMINATED' ||
+    contractStatus === 'CANCELLED' ||
+    contractStatus === 'EXPIRED';
 
   const stepTwoHref = withContractId('/booking/tracking', contractId);
-  const stepOneHref = withContractId('/booking', contractId);
+  const stepOneHref = isTerminalClosed
+    ? '/booking'
+    : withContractId('/booking', contractId);
 
   /** Đích quay lại của nút `Quay lại` theo bước hiện tại (null = bị khóa). */
   const backTarget: { href: string; label: string } | null = (() => {
@@ -119,22 +126,35 @@ function BookingOnboardingFrame({ children }: { children: React.ReactNode }) {
       };
     }
     if (currentStepIndex === 1 || currentStepIndex === 2) {
-      return isContractActive
-        ? null
-        : { href: stepOneHref, label: 'Quay lại bước xác nhận gói' };
+      if (isContractActive) return null;
+      if (isTerminalClosed) {
+        return { href: '/doctors', label: 'Chọn bác sĩ khác' };
+      }
+      return { href: stepOneHref, label: 'Quay lại bước xác nhận gói' };
     }
     if (currentStepIndex === 4) {
-      return isContractActive
-        ? null
-        : { href: stepTwoHref, label: 'Quay lại theo dõi ký hợp đồng' };
+      if (isContractActive) return null;
+      if (isTerminalClosed) {
+        return { href: '/doctors', label: 'Chọn bác sĩ khác' };
+      }
+      return { href: stepTwoHref, label: 'Quay lại theo dõi ký hợp đồng' };
+    }
+    if (isTerminalClosed) {
+      return { href: '/doctors', label: 'Chọn bác sĩ khác' };
     }
     return { href: stepTwoHref, label: 'Quay lại theo dõi ký hợp đồng' };
   })();
 
   const resolveStepHref = (index: number): string | null => {
     if (index >= currentStepIndex) return null;
-    if (index === 0) return isContractActive ? null : stepOneHref;
-    if (index === 2) return stepTwoHref;
+    if (index === 0) {
+      if (isContractActive || isTerminalClosed) return null;
+      return stepOneHref;
+    }
+    if (index === 2) {
+      if (isTerminalClosed) return null;
+      return stepTwoHref;
+    }
     return null;
   };
 

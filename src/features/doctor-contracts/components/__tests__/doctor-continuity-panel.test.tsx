@@ -220,4 +220,29 @@ describe('DoctorContinuityPanel (Task 4.2)', () => {
     expect(await screen.findByText(/Tăng huyết áp \(I10\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Penicillin/i)).toBeInTheDocument();
   });
+
+  it('chặn gửi báo cáo sự cố dưới 10 ký tự và chặn từ chối bàn giao dưới 5 ký tự bằng lỗi inline', async () => {
+    render(<DoctorContinuityPanel currentDoctorId="doc-me" />);
+
+    await screen.findByText(/Yêu cầu nhận bàn giao hợp đồng \(1\)/i);
+
+    // Kiểm tra modal báo sự cố: nhập < 10 ký tự -> chặn inline
+    fireEvent.click(screen.getByTestId('btn-open-report-incident'));
+    const reportTextarea = await screen.findByLabelText(/Mô tả chi tiết tình trạng/i);
+    fireEvent.change(reportTextarea, { target: { value: 'Quá ngắn' } });
+    fireEvent.click(screen.getByTestId('btn-submit-report-incident'));
+    expect(screen.getByRole('alert')).toHaveTextContent(/tối thiểu 10 ký tự/i);
+    expect(mockReportIncident).not.toHaveBeenCalled();
+
+    // Đóng modal báo sự cố
+    fireEvent.click(screen.getByRole('button', { name: /^Đóng$|^Hủy$/i }));
+
+    // Kiểm tra modal từ chối bàn giao: nhập < 5 ký tự -> chặn inline
+    fireEvent.click(screen.getByTestId('btn-reject-handover-inc-1'));
+    const rejectTextarea = await screen.findByLabelText(/Lý do từ chối/i);
+    fireEvent.change(rejectTextarea, { target: { value: 'Bận' } });
+    fireEvent.click(screen.getByTestId('btn-confirm-reject-handover'));
+    expect(screen.getByRole('alert')).toHaveTextContent(/tối thiểu 5 ký tự/i);
+    expect(mockDecideDoctorHandover).not.toHaveBeenCalled();
+  });
 });

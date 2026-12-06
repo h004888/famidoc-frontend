@@ -18,15 +18,42 @@ export function getNotificationTime(item: FamilyNotification) {
   return formatNotificationTime(item);
 }
 export function getNotificationAction(item: FamilyNotification) {
+  const type = (item.type || '').toUpperCase();
   const supportQuery = item.referenceId
     ? '?supportCaseId=' + encodeURIComponent(item.referenceId)
     : '';
-  if (item.type === PRESCRIPTION_NOTIFICATION && item.referenceId) {
+  if (type === PRESCRIPTION_NOTIFICATION && item.referenceId) {
     return {
       href: `/family/prescriptions/${encodeURIComponent(item.referenceId)}`,
       label: 'Xem đơn thuốc',
       icon: 'medication',
       type: 'Đơn thuốc',
+    };
+  }
+  if (
+    type === 'CONTRACT_CLINICAL_REVIEW_ACCEPTED' ||
+    type === 'CONTRACT_APPROVAL_REJECTED' ||
+    type === 'CONTRACT_CLINICAL_REVIEW_EXPIRED' ||
+    type === 'CONTRACT_PENDING_DOCTOR_REVIEW'
+  ) {
+    return {
+      href: item.referenceId
+        ? `/booking/tracking?contractId=${encodeURIComponent(item.referenceId)}`
+        : '/booking/tracking',
+      label: 'Theo dõi hợp đồng',
+      icon: 'contract_edit',
+      type: 'Thẩm định hồ sơ',
+    };
+  }
+  if (
+    type.startsWith('DOCTOR_INCIDENT_') ||
+    type.startsWith('DOCTOR_REPLACEMENT_')
+  ) {
+    return {
+      href: '/family/subscription',
+      label: 'Xem bác sĩ thay thế',
+      icon: 'swap_horiz',
+      type: 'Thay thế bác sĩ',
     };
   }
   // Xếp lịch tự động sau thanh toán chưa xong: referenceId là mã hợp đồng.

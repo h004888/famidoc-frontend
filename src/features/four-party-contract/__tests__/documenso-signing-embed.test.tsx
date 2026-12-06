@@ -368,4 +368,27 @@ describe('DocumensoSigningEmbed Component', () => {
       expect(downloadSpy).toHaveBeenCalledWith('ctr-1');
     });
   });
+
+  it.each(['PENDING_DOCTOR_REVIEW', 'APPROVAL_REJECTED', 'APPROVAL_EXPIRED'] as const)(
+    'chặn nhúng EmbedSignDocument và hiển thị documenso-unavailable khi hợp đồng ở trạng thái %s',
+    async (contractStatus) => {
+      vi.spyOn(contractsApi, 'getSigningSession').mockResolvedValueOnce({
+        ...signingSessionFixture,
+        contractStatus: contractStatus as never,
+        alreadySigned: false,
+        canSign: false,
+        signingToken: null,
+        signingUrl: null,
+        signedRoles: [],
+        signedPdfUrl: null,
+      });
+
+      render(<DocumensoSigningEmbed contractId="ctr-guard-1" />);
+
+      const unavailableBox = await screen.findByTestId('documenso-unavailable');
+      expect(unavailableBox).toHaveTextContent(contractStatus);
+      expect(screen.queryByTestId('mock-documenso-embed')).toBeNull();
+      expect(mockEmbedSpy).not.toHaveBeenCalled();
+    }
+  );
 });

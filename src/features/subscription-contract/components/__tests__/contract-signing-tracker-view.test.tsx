@@ -363,4 +363,37 @@ describe('ContractSigningTrackerView (Luồng Documenso 2 pha & Thanh toán)', (
     expect(screen.getByText(/Chưa có hợp đồng để theo dõi/i)).toBeInTheDocument();
     expect(contractsApi.getMedicalContractDetail).not.toHaveBeenCalled();
   });
+
+  it('ẩn khối Pha 1/2/3 và không gọi Documenso khi hợp đồng đang PENDING_DOCTOR_REVIEW', async () => {
+    vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValueOnce(
+      detailDto({ contractStatus: 'PENDING_DOCTOR_REVIEW', signatures: [] }) as never
+    );
+
+    render(<ContractSigningTrackerView contractId="FMD-2026-REVIEW" />);
+
+    expect(
+      await screen.findByTestId('tracker-pending-doctor-review-banner')
+    ).toHaveTextContent(/Đang chờ Bác sĩ thẩm định hồ sơ sức khỏe ban đầu/i);
+    expect(screen.queryByTestId('phase-1-family')).toBeNull();
+    expect(screen.queryByTestId('family-documenso-signing-section')).toBeNull();
+    expect(contractsApi.getSigningSession).not.toHaveBeenCalled();
+  });
+
+  it.each(['APPROVAL_REJECTED', 'APPROVAL_EXPIRED'] as const)(
+    'ẩn khối Pha 1/2/3, không gọi Documenso và hiển thị banner đóng hồ sơ khi trạng thái là %s',
+    async (status) => {
+      vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValueOnce(
+        detailDto({ contractStatus: status, signatures: [] }) as never
+      );
+
+      render(<ContractSigningTrackerView contractId={`FMD-2026-${status}`} />);
+
+      expect(
+        await screen.findByTestId('tracker-review-closed-banner')
+      ).toBeInTheDocument();
+      expect(screen.queryByTestId('phase-1-family')).toBeNull();
+      expect(screen.queryByTestId('family-documenso-signing-section')).toBeNull();
+      expect(contractsApi.getSigningSession).not.toHaveBeenCalled();
+    }
+  );
 });

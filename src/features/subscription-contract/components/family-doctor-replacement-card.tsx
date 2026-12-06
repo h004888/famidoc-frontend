@@ -38,6 +38,28 @@ interface FamilyDoctorReplacementCardProps {
   onReplaced?: () => void;
 }
 
+function formatVnDateDdMmYyyy(raw?: string | null): string {
+  if (!raw) return '—';
+  const iso = raw.slice(0, 10);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (match) {
+    return `${match[3]}/${match[2]}/${match[1]}`;
+  }
+  const ts = Date.parse(raw);
+  if (!Number.isFinite(ts)) return raw;
+  return new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(new Date(ts));
+}
+
+function isTelehealthEncounterType(encounterType?: string | null): boolean {
+  const normalized = String(encounterType || '').toUpperCase();
+  return normalized === 'TELEHEALTH' || normalized === 'TELEMEDICINE';
+}
+
 export function FamilyDoctorReplacementCard({
   contractId,
   showResolvedCard = true,
@@ -47,14 +69,24 @@ export function FamilyDoctorReplacementCard({
     null,
   );
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [requestAnotherDoctor, setRequestAnotherDoctor] = useState(true);
+  const [rejectFormError, setRejectFormError] = useState<string | null>(null);
+
+  const resetRejectModal = () => {
+    setRejectOpen(false);
+    setRejectReason('');
+    setRequestAnotherDoctor(true);
+    setRejectFormError(null);
+  };
 
   const loadIncident = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const list = await doctorContinuityApi.listIncidents({
         contractId,
@@ -67,8 +99,14 @@ export function FamilyDoctorReplacementCard({
       }
       const detail = await doctorContinuityApi.getIncidentDetail(latest.id);
       setIncident(detail);
-    } catch {
+    } catch (err) {
       setIncident(null);
+      setLoadError(
+        extractErrorMessage(
+          err,
+          'Không thể tải thông tin sự cố thay thế bác sĩ.',
+        ),
+      );
     } finally {
       setLoading(false);
     }
@@ -78,7 +116,31 @@ export function FamilyDoctorReplacementCard({
     loadIncident();
   }, [loadIncident]);
 
-  if (loading || !incident) {
+  if (loading) {
+    return null;
+  }
+
+  if (loadError) {
+    return (
+      <div
+        role="alert"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+      >
+        <span>{loadError}</span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={loadIncident}
+          className="h-7 rounded-lg border-rose-300 bg-white text-xs text-rose-800 hover:bg-rose-100"
+        >
+          Thử lại
+        </Button>
+      </div>
+    );
+  }
+
+  if (!incident) {
     return null;
   }
 
@@ -127,15 +189,25 @@ export function FamilyDoctorReplacementCard({
   };
 
   const handleReject = async () => {
-    if (rejectReason.trim().length < 5) {
-      toast.error('Vui lòng nhập lý do từ chối tối thiểu 5 ký tự.');
+    const trimmedReason = rejectReason.trim();
+    if (trimmedReason.length < 5) {
+      const msg = 'Vui lòng nhập lý do từ chối tối thiểu 5 ký tự.';
+      setRejectFormError(msg);
+      toast.error(msg);
       return;
     }
+    if (trimmedReason.length > 1000) {
+      const msg = 'Lý do từ chối không được vượt quá 1000 ký tự.';
+      setRejectFormError(msg);
+      toast.error(msg);
+      return;
+    }
+    setRejectFormError(null);
     setSubmitting(true);
     try {
       await doctorContinuityApi.decideFamilyReplacement(incident.id, {
         decision: 'REJECT',
-        reason: rejectReason.trim(),
+        reason: trimmedReason,
         requestAnotherDoctor,
       });
       toast.success(
@@ -143,16 +215,21 @@ export function FamilyDoctorReplacementCard({
           ? 'Đã gửi yêu cầu Cơ sở y tế đề xuất bác sĩ thay thế khác.'
           : 'Đã ghi nhận từ chối và chuyển hồ sơ tới Ban Quản trị hỗ trợ tiếp theo.',
       );
-      setRejectOpen(false);
-      setRejectReason('');
+      resetRejectModal();
       await loadIncident();
       onReplaced?.();
     } catch (err) {
-      toast.error(extractErrorMessage(err, 'Không thể gửi phản hồi từ chối.'));
+      const msg = extractErrorMessage(err, 'Không thể gửi phản hồi từ chối.');
+      setRejectFormError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
   };
+
+  const unresolvedConflictCount = Array.isArray(incident.upcomingEncounters)
+    ? incident.upcomingEncounters.filter((e) => Boolean(e.needsReschedule)).length
+    : (incident.scheduleSyncSummary?.conflictCount ?? 0);
 
   return (
     <section
@@ -227,11 +304,12 @@ export function FamilyDoctorReplacementCard({
                 <Badge variant="outline" className="text-[10px]">
                   {incident.proposedDoctor.clinicalTier}
                 </Badge>
-                {incident.proposedDoctor.ratingAvg !== undefined && (
-                  <Badge className="bg-amber-50 text-amber-800 border-amber-200 text-[10px]">
-                    Đánh giá: {incident.proposedDoctor.ratingAvg.toFixed(1)}/5
-                  </Badge>
-                )}
+                {typeof incident.proposedDoctor.ratingAvg === 'number' &&
+                  Number.isFinite(incident.proposedDoctor.ratingAvg) && (
+                    <Badge className="bg-amber-50 text-amber-800 border-amber-200 text-[10px]">
+                      Đánh giá: {incident.proposedDoctor.ratingAvg.toFixed(1)}/5
+                    </Badge>
+                  )}
               </div>
               <p className="text-slate-700">
                 Chuyên khoa: <strong>{incident.proposedDoctor.specialty}</strong> · Kinh nghiệm:{' '}
@@ -261,9 +339,9 @@ export function FamilyDoctorReplacementCard({
                       className="px-3.5 py-2.5 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between text-xs"
                     >
                       <span className="font-medium text-slate-800">
-                        {enc.scheduledDate} ·{' '}
+                        {formatVnDateDdMmYyyy(enc.scheduledDate)} ·{' '}
                         {enc.slotWindow === 'MORNING' ? 'Buổi sáng' : 'Buổi chiều'}{' '}
-                        ({enc.encounterType === 'TELEHEALTH' ? 'Khám từ xa' : 'Khám tại nhà'})
+                        ({isTelehealthEncounterType(enc.encounterType) ? 'Khám từ xa' : 'Khám tại nhà'})
                       </span>
                       {enc.willConflictWithProposedDoctor ? (
                         <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[10px] w-fit">
@@ -328,19 +406,27 @@ export function FamilyDoctorReplacementCard({
                 <strong>{incident.originalDoctor?.doctorName}</strong> sang{' '}
                 <strong>{incident.replacementDoctor?.doctorName}</strong> theo sự đồng thuận của Gia đình.
               </p>
-              {incident.scheduleSyncSummary &&
-                incident.scheduleSyncSummary.conflictCount > 0 && (
-                  <p className="text-amber-900 font-semibold">
-                    Lưu ý: có {incident.scheduleSyncSummary.conflictCount} lịch hẹn sắp tới bị trùng lịch bác sĩ mới và đã được đánh dấu cần chọn lại khung giờ.
-                  </p>
-                )}
+              {unresolvedConflictCount > 0 && (
+                <p className="text-amber-900 font-semibold">
+                  Lưu ý: có {unresolvedConflictCount} lịch hẹn sắp tới bị trùng lịch bác sĩ mới và đã được đánh dấu cần chọn lại khung giờ.
+                </p>
+              )}
             </div>
           </div>
         </Card>
       )}
 
       {/* Dialog từ chối bác sĩ thay thế */}
-      <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
+      <Dialog
+        open={rejectOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            resetRejectModal();
+          } else {
+            setRejectOpen(true);
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Từ chối bác sĩ thay thế được đề xuất</DialogTitle>
@@ -349,15 +435,27 @@ export function FamilyDoctorReplacementCard({
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
+            {rejectFormError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+              >
+                {rejectFormError}
+              </p>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="family-reject-reason" className="text-xs font-semibold">
-                Lý do từ chối (tối thiểu 5 ký tự)
+                Lý do từ chối (5–1000 ký tự)
               </Label>
               <Textarea
                 id="family-reject-reason"
                 rows={3}
+                maxLength={1000}
                 value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
+                onChange={(e) => {
+                  setRejectReason(e.target.value);
+                  setRejectFormError(null);
+                }}
                 placeholder="Ví dụ: Gia đình mong muốn bác sĩ có chuyên sâu hơn về nội tim mạch..."
               />
             </div>
@@ -371,7 +469,7 @@ export function FamilyDoctorReplacementCard({
             </label>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setRejectOpen(false)}>
+            <Button variant="outline" onClick={resetRejectModal}>
               Hủy
             </Button>
             <Button

@@ -29,6 +29,8 @@ export interface TrackedContract {
   memberCount?: number;
   createdAt?: string;
   status: ContractStatus;
+  rawContractStatus?: BackendContractStatus | string;
+  rejectionReason?: string | null;
   signedRoles?: BackendSignerRole[];
   signedPdfUrl?: string | null;
   documensoItemId?: string | null;
@@ -65,6 +67,8 @@ const mapContractStatus = (
     case 'PENDING_ACTIVATION':
     case 'ACTIVE':
       return 'ACTIVE';
+    case 'APPROVAL_REJECTED':
+    case 'APPROVAL_EXPIRED':
     case 'EXPIRED':
     case 'TERMINATED':
     case 'CANCELLED':
@@ -101,6 +105,8 @@ const mapContractDetail = (dto: MedicalContractDetailDto): TrackedContract => {
     memberCount: dto.memberCount,
     createdAt: dto.createdAt,
     status: mapContractStatus(dto.contractStatus, signedRoles),
+    rawContractStatus: dto.contractStatus,
+    rejectionReason: dto.rejectionReason ?? null,
     signedRoles,
     signedPdfUrl: dto.signedPdfUrl ?? null,
     documensoItemId: dto.documensoItemId ?? null,
@@ -366,21 +372,42 @@ export function ContractSigningTrackerView({
   }
 
   const currentStatus = currentContract.status;
+  const rawStatus = currentContract.rawContractStatus;
+  const isPendingDoctorReview = rawStatus === 'PENDING_DOCTOR_REVIEW';
+  const isReviewRejected = rawStatus === 'APPROVAL_REJECTED';
+  const isReviewExpired = rawStatus === 'APPROVAL_EXPIRED';
+  const isPendingActivation = rawStatus === 'PENDING_ACTIVATION';
+  const isClosedContract =
+    currentStatus === 'CANCELLED' ||
+    isReviewRejected ||
+    isReviewExpired ||
+    rawStatus === 'TERMINATED' ||
+    rawStatus === 'EXPIRED' ||
+    rawStatus === 'CANCELLED';
   const signedRoles = deriveSignedRoles(currentContract);
-  const isFamilySigned = signedRoles.includes('FAMILY_REP');
+  const isFamilySigned = !isPendingDoctorReview && !isClosedContract && signedRoles.includes('FAMILY_REP');
   const parallelSignedCount = PARALLEL_PARTIES.filter((p) =>
     signedRoles.includes(p.role)
   ).length;
   const isAllSigned =
-    currentStatus === 'DOCTOR_ACCEPTED' ||
-    currentStatus === 'PENDING_PAYMENT' ||
-    currentStatus === 'ACTIVE' ||
-    (isFamilySigned && parallelSignedCount === PARALLEL_PARTIES.length);
+    !isPendingDoctorReview &&
+    !isClosedContract &&
+    (currentStatus === 'DOCTOR_ACCEPTED' ||
+      currentStatus === 'PENDING_PAYMENT' ||
+      currentStatus === 'ACTIVE' ||
+      (isFamilySigned && parallelSignedCount === PARALLEL_PARTIES.length));
   const isPaymentReady =
-    currentStatus === 'DOCTOR_ACCEPTED' || currentStatus === 'PENDING_PAYMENT';
-  const isActive = currentStatus === 'ACTIVE';
+    !isPendingDoctorReview &&
+    !isClosedContract &&
+    (currentStatus === 'DOCTOR_ACCEPTED' || currentStatus === 'PENDING_PAYMENT');
+  const isActive =
+    !isPendingDoctorReview && !isClosedContract && !isPendingActivation && currentStatus === 'ACTIVE';
   const isAwaitingSignatures =
-    !isPaymentReady && !isActive && currentStatus !== 'CANCELLED';
+    !isPendingDoctorReview &&
+    !isClosedContract &&
+    !isPendingActivation &&
+    !isPaymentReady &&
+    !isActive;
   /** Chỉ hiển thị nút tải PDF khi hợp đồng đã gắn bản Documenso (đủ 4/4 chữ ký). */
   const canViewSignedPdf = Boolean(
     currentContract.hasDocumensoPdf ||
@@ -492,6 +519,12 @@ export function ContractSigningTrackerView({
               className={`px-3 py-1 rounded-full text-xs font-bold ${
                 isActive
                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  : isPendingDoctorReview
+                  ? 'bg-violet-50 text-violet-800 border border-violet-200'
+                  : isClosedContract
+                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                  : isPendingActivation
+                  ? 'bg-sky-50 text-sky-700 border border-sky-200'
                   : isPaymentReady
                   ? 'bg-blue-50 text-blue-700 border border-blue-200'
                   : 'bg-amber-50 text-amber-700 border border-amber-200'
@@ -499,6 +532,16 @@ export function ContractSigningTrackerView({
             >
               {isActive
                 ? 'Đang hiệu lực'
+                : isPendingDoctorReview
+                ? 'Chờ BS thẩm định'
+                : isReviewRejected
+                ? 'BS từ chối tiếp nhận'
+                : isReviewExpired
+                ? 'Quá hạn thẩm định'
+                : isClosedContract
+                ? 'Đã hủy / Kết thúc'
+                : isPendingActivation
+                ? 'Đã thanh toán – chờ hiệu lực'
                 : isPaymentReady
                 ? 'Sẵn sàng thanh toán VietQR'
                 : isFamilySigned
@@ -619,7 +662,48 @@ export function ContractSigningTrackerView({
         </div>
       )}
 
+      {isPendingDoctorReview && (
+        <div
+          data-testid="tracker-pending-doctor-review-banner"
+          className="p-5 rounded-2xl bg-violet-50/80 border border-violet-200 space-y-2"
+        >
+          <h2 className="text-sm sm:text-base font-bold text-violet-950">
+            Đang chờ Bác sĩ thẩm định hồ sơ sức khỏe ban đầu
+          </h2>
+          <p className="text-xs text-violet-900 leading-relaxed">
+            Bác sĩ phụ trách đang xem xét hồ sơ sức khỏe các thành viên gia đình bạn trước khi mở phiên ký hợp đồng 4 bên trên Documenso. Quy trình ký 2 pha sẽ tự động mở ngay khi bác sĩ chấp nhận tiếp nhận.
+          </p>
+        </div>
+      )}
+
+      {(isReviewRejected || isReviewExpired) && (
+        <div
+          data-testid="tracker-review-closed-banner"
+          className="p-5 rounded-2xl bg-rose-50/80 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="space-y-1">
+            <h2 className="text-sm sm:text-base font-bold text-rose-950">
+              {isReviewExpired
+                ? 'Hồ sơ đã quá thời hạn thẩm định 24 giờ'
+                : 'Bác sĩ chưa thể tiếp nhận hồ sơ sức khỏe này'}
+            </h2>
+            <p className="text-xs text-rose-900 leading-relaxed">
+              {isReviewExpired
+                ? 'Hợp đồng chưa mở phiên ký do bác sĩ chưa phản hồi trong vòng 24 giờ. Bạn có thể chọn bác sĩ khác mà không cần khai báo lại hồ sơ sức khỏe.'
+                : 'Hợp đồng đã đóng ở bước thẩm định chuyên môn trước khi ký. Bạn có thể chọn bác sĩ phù hợp hơn ngay bây giờ.'}
+            </p>
+          </div>
+          <Link
+            href="/doctors"
+            className="px-4 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs sm:text-sm font-bold shadow-xs transition-all inline-flex items-center justify-center whitespace-nowrap shrink-0"
+          >
+            Chọn bác sĩ khác
+          </Link>
+        </div>
+      )}
+
       {/* Quy trình ký Documenso 2 Pha & Thanh toán */}
+      {!isPendingDoctorReview && !isReviewRejected && !isReviewExpired && (
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5">
         <div className="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
@@ -840,6 +924,7 @@ export function ContractSigningTrackerView({
           </div>
         </div>
       </div>
+      )}
 
       {/* Support & Legal Notes */}
       <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">

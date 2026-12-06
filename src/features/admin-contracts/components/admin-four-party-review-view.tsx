@@ -100,18 +100,34 @@ export function AdminFourPartyReviewView({
     };
   }, [contract, contractId]);
 
+  const rawStatus = currentContract?.rawContractStatus;
+  const isPendingClinicalReview = rawStatus === 'PENDING_DOCTOR_REVIEW';
+  const isReviewRejected = rawStatus === 'APPROVAL_REJECTED';
+  const isReviewExpired = rawStatus === 'APPROVAL_EXPIRED';
+  const isCancelledOrTerminated = Boolean(
+    isReviewRejected ||
+      isReviewExpired ||
+      rawStatus === 'TERMINATED' ||
+      rawStatus === 'CANCELLED' ||
+      rawStatus === 'EXPIRED' ||
+      currentContract?.status === 'CANCELLED'
+  );
+  const canShowSigningStage = !isPendingClinicalReview && !isCancelledOrTerminated;
+
   const signedCount = currentContract ? countSignedParties(currentContract) : 0;
   const isPlatformSigned = Boolean(
-    currentContract?.signatures?.platform?.sha256Hash ||
-      currentContract?.status === 'PLATFORM_SIGNED' ||
-      currentContract?.status === 'ACTIVE'
+    canShowSigningStage &&
+      (currentContract?.signatures?.platform?.sha256Hash ||
+        currentContract?.status === 'PLATFORM_SIGNED' ||
+        currentContract?.status === 'ACTIVE')
   );
   const isAllFourSigned = Boolean(
-    currentContract &&
+    canShowSigningStage &&
+      currentContract &&
       (signedCount >= TOTAL_PARTIES || currentContract.status === 'ACTIVE')
   );
   const isWaitingOthersAfterAdminSigned =
-    Boolean(currentContract) && isPlatformSigned && !isAllFourSigned;
+    canShowSigningStage && Boolean(currentContract) && isPlatformSigned && !isAllFourSigned;
 
   useEffect(() => {
     if (
@@ -311,8 +327,44 @@ export function AdminFourPartyReviewView({
           )}
         </div>
 
+        {/* Trạng thái 0: Chờ BS thẩm định hoặc đã đóng -> KHÔNG mount Documenso */}
+        {isPendingClinicalReview && (
+          <Card
+            data-testid="admin-pending-clinical-review-banner"
+            className="gap-0 space-y-2 rounded-2xl border-violet-200 bg-violet-50/70 p-5 shadow-xs"
+          >
+            <h2 className="text-sm font-bold text-violet-950">
+              Chờ BS thẩm định hồ sơ sức khỏe ban đầu
+            </h2>
+            <p className="text-xs leading-relaxed text-violet-900">
+              Hợp đồng #{currentContract.contractNumber} đang ở bước Bác sĩ thẩm định tình trạng sức khỏe ban đầu của hộ gia đình. Phiên ký Documenso 4 bên chỉ được mở sau khi Bác sĩ chấp nhận tiếp nhận.
+            </p>
+          </Card>
+        )}
+
+        {isCancelledOrTerminated && (
+          <Card
+            data-testid="admin-contract-closed-banner"
+            className="gap-0 space-y-2 rounded-2xl border-rose-200 bg-rose-50/70 p-5 shadow-xs"
+          >
+            <h2 className="text-sm font-bold text-rose-950">
+              {isReviewRejected
+                ? 'BS từ chối tiếp nhận hồ sơ này'
+                : isReviewExpired
+                  ? 'Hợp đồng đã quá hạn thẩm định 24 giờ'
+                  : 'Hợp đồng đã bị hủy hoặc chấm dứt'}
+            </h2>
+            <p className="text-xs leading-relaxed text-rose-900">
+              {currentContract.rejectionReason ||
+                (isReviewExpired
+                  ? 'Hệ thống đã tự động hủy yêu cầu và giải phóng slot giữ chỗ do quá 24 giờ chưa phản hồi.'
+                  : 'Hợp đồng không còn hiệu lực để ký kết trên Documenso.')}
+            </p>
+          </Card>
+        )}
+
         {/* Trạng thái 1: Admin chưa ký -> Khung Documenso toàn trang */}
-        {!isPlatformSigned && (
+        {canShowSigningStage && !isPlatformSigned && (
           <div data-testid="admin-documenso-signing-section">
             <DocumensoSigningEmbed
               contractId={currentContract.id}

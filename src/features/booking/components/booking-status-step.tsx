@@ -4,6 +4,16 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { contractsApi, type MedicalContractDetailDto } from '@/lib/api/contracts.api';
+import { useBookingNavigationOptional } from './booking-navigation-context';
+
+const TERMINAL_STATUSES = new Set([
+  'ACTIVE',
+  'APPROVAL_REJECTED',
+  'APPROVAL_EXPIRED',
+  'TERMINATED',
+  'CANCELLED',
+  'EXPIRED',
+]);
 
 export interface BookingStatusStepProps {
   contractId?: string;
@@ -15,6 +25,7 @@ export function BookingStatusStep({
   pollingIntervalMs = 10_000,
 }: BookingStatusStepProps) {
   const router = useRouter();
+  const bookingNavigation = useBookingNavigationOptional();
   const [contract, setContract] = useState<MedicalContractDetailDto | null>(null);
   const [isLoading, setIsLoading] = useState(Boolean(contractId));
   const [error, setError] = useState<string | null>(null);
@@ -57,12 +68,29 @@ export function BookingStatusStep({
     }
   }, [contractId]);
 
+  const isTerminalStatus = Boolean(
+    contract?.contractStatus && TERMINAL_STATUSES.has(contract.contractStatus)
+  );
+
   useEffect(() => {
     void loadContract();
-    if (!contractId) return;
+  }, [loadContract]);
+
+  useEffect(() => {
+    if (!contractId || isTerminalStatus || pollingIntervalMs <= 0) return;
     const timer = setInterval(() => void loadContract(), pollingIntervalMs);
     return () => clearInterval(timer);
-  }, [contractId, loadContract, pollingIntervalMs]);
+  }, [contractId, isTerminalStatus, loadContract, pollingIntervalMs]);
+
+  const syncNavigation = bookingNavigation?.update;
+  useEffect(() => {
+    if (!syncNavigation) return;
+    syncNavigation({
+      doctorId: contract?.doctor?.id,
+      contractId: contract?.id ?? contractId,
+      contractStatus: contract?.contractStatus,
+    });
+  }, [contract?.contractStatus, contract?.doctor?.id, contract?.id, contractId, syncNavigation]);
 
   if (!contractId) {
     return (
@@ -186,16 +214,39 @@ export function BookingStatusStep({
 
     const handleRefundSubmit = async (e: React.FormEvent) => {
       e.preventDefault();
+      const trimmedBank = bankName.trim();
+      const trimmedAccountNumber = accountNumber.trim();
+      const trimmedAccountHolder = accountHolder.trim();
+
+      if (trimmedBank.length < 2 || trimmedBank.length > 120) {
+        setActionError('Tên ngân hàng thụ hưởng phải từ 2 đến 120 ký tự.');
+        return;
+      }
+      if (!/^[0-9A-Za-z-]{6,50}$/.test(trimmedAccountNumber)) {
+        setActionError(
+          'Số tài khoản ngân hàng phải gồm 6 đến 50 ký tự chữ, số hoặc dấu gạch nối (không chứa khoảng trắng).'
+        );
+        return;
+      }
+      if (trimmedAccountHolder.length < 2 || trimmedAccountHolder.length > 150) {
+        setActionError('Tên chủ tài khoản phải từ 2 đến 150 ký tự.');
+        return;
+      }
+
       setIsSubmittingAction(true);
       setActionError(null);
       try {
         const res = await contractsApi.createRefundRequest(contract.id, {
-          bankName,
-          accountNumber,
-          accountHolder,
+          bankName: trimmedBank,
+          accountNumber: trimmedAccountNumber,
+          accountHolder: trimmedAccountHolder,
         });
         setRefundStatus(res);
         setShowRefundForm(false);
+        setBankName('');
+        setAccountNumber('');
+        setAccountHolder('');
+        setActionError(null);
       } catch (err) {
         setActionError(
           err instanceof Error ? err.message : 'Không thể gửi yêu cầu hoàn tiền.'
@@ -238,40 +289,66 @@ export function BookingStatusStep({
           </div>
         ) : showRefundForm ? (
           <form
+            noValidate
             onSubmit={handleRefundSubmit}
             className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3"
           >
             <h2 className="text-sm font-bold text-slate-900">
               Yêu cầu hoàn tiền 100% — Hợp đồng #{contract.contractNumber}
             </h2>
-            {actionError && <p className="text-xs text-rose-700">{actionError}</p>}
+            {actionError && (
+              <p role="alert" className="text-xs text-rose-700">
+                {actionError}
+              </p>
+            )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <input
                 required
+                minLength={2}
+                maxLength={120}
                 placeholder="Ngân hàng thụ hưởng (VD: Vietcombank)"
                 value={bankName}
-                onChange={(e) => setBankName(e.target.value)}
+                onChange={(e) => {
+                  setBankName(e.target.value);
+                  setActionError(null);
+                }}
                 className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
               />
               <input
                 required
+                minLength={6}
+                maxLength={50}
                 placeholder="Số tài khoản"
                 value={accountNumber}
-                onChange={(e) => setAccountNumber(e.target.value)}
+                onChange={(e) => {
+                  setAccountNumber(e.target.value);
+                  setActionError(null);
+                }}
                 className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
               />
               <input
                 required
+                minLength={2}
+                maxLength={150}
                 placeholder="Tên chủ tài khoản (Không dấu)"
                 value={accountHolder}
-                onChange={(e) => setAccountHolder(e.target.value)}
+                onChange={(e) => {
+                  setAccountHolder(e.target.value);
+                  setActionError(null);
+                }}
                 className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
               />
             </div>
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => setShowRefundForm(false)}
+                onClick={() => {
+                  setShowRefundForm(false);
+                  setBankName('');
+                  setAccountNumber('');
+                  setAccountHolder('');
+                  setActionError(null);
+                }}
                 className="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700"
               >
                 Quay lại
@@ -328,6 +405,74 @@ export function BookingStatusStep({
             </div>
           </div>
         )}
+      </section>
+    );
+  }
+
+  // 4D: Hợp đồng đã đóng / hủy / hết hạn
+  if (status === 'TERMINATED' || status === 'CANCELLED' || status === 'EXPIRED') {
+    return (
+      <section className="space-y-4">
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 space-y-2.5">
+          <h1 className="text-base font-bold text-slate-900">
+            Hợp đồng #{contract.contractNumber} không còn hiệu lực
+          </h1>
+          <p className="text-xs text-slate-600">
+            Hợp đồng này đã kết thúc, bị hủy hoặc hết hạn nên không thể tiếp tục quy trình kích hoạt.
+          </p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Link
+              href="/doctors"
+              className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90"
+            >
+              Chọn bác sĩ &amp; gói chăm sóc mới
+            </Link>
+            <Link
+              href="/family"
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              Về Bảng điều khiển Gia đình
+            </Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // 4E: Chưa thanh toán (PENDING_DOCTOR_REVIEW / PENDING_APPROVAL / PENDING_PAYMENT)
+  const isEscrowApproval =
+    status === 'PAID_PENDING_APPROVAL' || status === 'PENDING_ACTIVATION';
+  if (!isEscrowApproval) {
+    const nextHref =
+      status === 'PENDING_PAYMENT'
+        ? `/booking/payment?contractId=${encodeURIComponent(contract.id)}`
+        : `/booking/tracking?contractId=${encodeURIComponent(contract.id)}`;
+    const nextLabel =
+      status === 'PENDING_PAYMENT'
+        ? 'Tiếp tục tới bước thanh toán VietQR'
+        : 'Quay lại theo dõi thẩm định & ký hợp đồng';
+    return (
+      <section className="space-y-4">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6 space-y-2.5">
+          <h1 className="text-base font-bold text-amber-950">
+            {status === 'PENDING_DOCTOR_REVIEW'
+              ? 'Hợp đồng đang chờ bác sĩ thẩm định hồ sơ sức khỏe'
+              : status === 'PENDING_PAYMENT'
+                ? 'Hợp đồng đang chờ thanh toán VietQR'
+                : 'Hợp đồng đang trong quá trình ký số 4 bên'}
+          </h1>
+          <p className="text-xs text-amber-900">
+            Mã HĐ: #{contract.contractNumber} • Hợp đồng chưa được thanh toán kích hoạt. Vui lòng hoàn tất bước hiện tại trước khi chuyển sang bước kích hoạt.
+          </p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Link
+              href={nextHref}
+              className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90"
+            >
+              {nextLabel}
+            </Link>
+          </div>
+        </div>
       </section>
     );
   }

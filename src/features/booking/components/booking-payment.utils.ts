@@ -187,6 +187,31 @@ async function resolvePaymentOrContractState(
       if (!addendumId && detail?.contractStatus === 'ACTIVE') {
         return { kind: 'active', payment: null };
       }
+      if (detail?.contractStatus === 'PENDING_DOCTOR_REVIEW') {
+        return {
+          kind: 'needs_signing',
+          message:
+            'Hồ sơ sức khỏe ban đầu đang chờ bác sĩ thẩm định trước khi mở ký hợp đồng 4 bên và thanh toán VietQR.',
+          blockingReasons,
+        };
+      }
+      if (detail?.contractStatus === 'APPROVAL_REJECTED') {
+        return {
+          kind: 'error',
+          message: detail.rejectionReason
+            ? `Hợp đồng đã bị từ chối ở bước thẩm định: ${detail.rejectionReason}`
+            : 'Hợp đồng đã bị từ chối ở bước thẩm định sức khỏe ban đầu nên không thể thanh toán.',
+          blockingReasons,
+        };
+      }
+      if (detail?.contractStatus === 'APPROVAL_EXPIRED') {
+        return {
+          kind: 'error',
+          message:
+            'Hợp đồng đã quá thời hạn thẩm định 24 giờ và tự động hủy nên không thể thanh toán.',
+          blockingReasons,
+        };
+      }
       if (detail?.contractStatus === 'PENDING_APPROVAL') {
         return {
           kind: 'needs_signing',

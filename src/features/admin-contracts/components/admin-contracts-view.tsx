@@ -60,12 +60,29 @@ function mapMedicalRow(contract: FourPartyContract): UnifiedAdminContractRow {
   const familySigned = Boolean(contract.signatures?.family);
   const adminSigned = Boolean(contract.signatures?.platform);
   const isRenewal = Boolean(contract.upgradedFromId);
-  const isPendingActivation = contract.rawContractStatus === 'PENDING_ACTIVATION';
-  const isCancelled = contract.status === 'CANCELLED';
-  const isActive = contract.status === 'ACTIVE' && !isPendingActivation;
-  const isPendingPayment = contract.status === 'PENDING_PAYMENT';
+  const rawStatus = contract.rawContractStatus;
+  const isPendingDoctorReview = rawStatus === 'PENDING_DOCTOR_REVIEW';
+  const isApprovalRejected = rawStatus === 'APPROVAL_REJECTED';
+  const isApprovalExpired = rawStatus === 'APPROVAL_EXPIRED';
+  const isPaidPendingApproval = rawStatus === 'PAID_PENDING_APPROVAL';
+  const isPendingActivation = rawStatus === 'PENDING_ACTIVATION';
+  const isCancelled =
+    contract.status === 'CANCELLED' ||
+    isApprovalRejected ||
+    isApprovalExpired ||
+    rawStatus === 'TERMINATED' ||
+    rawStatus === 'CANCELLED' ||
+    rawStatus === 'EXPIRED';
+  const isActive =
+    contract.status === 'ACTIVE' &&
+    !isPendingActivation &&
+    !isPendingDoctorReview &&
+    !isCancelled;
+  const isPendingPayment =
+    contract.status === 'PENDING_PAYMENT' && !isPendingDoctorReview && !isCancelled;
   const isReadyForAdmin =
     !isRenewal &&
+    !isPendingDoctorReview &&
     !isPendingActivation &&
     !isCancelled &&
     !isActive &&
@@ -78,13 +95,29 @@ function mapMedicalRow(contract: FourPartyContract): UnifiedAdminContractRow {
   let statusLabel = 'Chờ gia đình ký';
   let statusClassName = 'border-slate-200 bg-slate-100 text-slate-700';
 
-  if (isCancelled) {
+  if (isPendingDoctorReview) {
+    statusKey = 'WAITING_OTHERS';
+    statusLabel = 'Chờ BS thẩm định';
+    statusClassName = 'border-violet-200 bg-violet-50 text-violet-800';
+  } else if (isApprovalRejected) {
+    statusKey = 'CANCELLED';
+    statusLabel = 'BS từ chối tiếp nhận';
+    statusClassName = 'border-rose-200 bg-rose-50 text-rose-700';
+  } else if (isApprovalExpired) {
+    statusKey = 'CANCELLED';
+    statusLabel = 'Quá hạn thẩm định';
+    statusClassName = 'border-rose-200 bg-rose-50 text-rose-700';
+  } else if (isCancelled) {
     statusKey = 'CANCELLED';
     statusLabel = 'Đã hủy / Hết hạn';
     statusClassName = 'border-rose-200 bg-rose-50 text-rose-700';
   } else if (isPendingActivation) {
-    statusKey = 'ACTIVE';
+    statusKey = 'WAITING_OTHERS';
     statusLabel = 'Đã thanh toán – chờ hiệu lực';
+    statusClassName = 'border-sky-200 bg-sky-50 text-sky-700';
+  } else if (isPaidPendingApproval) {
+    statusKey = 'WAITING_OTHERS';
+    statusLabel = 'Đã thanh toán – chờ duyệt';
     statusClassName = 'border-sky-200 bg-sky-50 text-sky-700';
   } else if (isActive) {
     statusKey = 'ACTIVE';
@@ -728,7 +761,7 @@ export function AdminContractsView() {
         )}
       </Card>
 
-      <AdminDoctorIncidentsPanel />
+      <AdminDoctorIncidentsPanel onUpdated={triggerReload} />
 
       <CreateB2BContractDialog
         open={showCreateB2BModal}

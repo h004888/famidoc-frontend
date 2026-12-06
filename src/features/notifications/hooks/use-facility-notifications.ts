@@ -46,6 +46,32 @@ export function getFacilityNotificationAction(item: FacilityNotification) {
     };
   }
   if (
+    type.startsWith('DOCTOR_INCIDENT_') ||
+    type.startsWith('DOCTOR_REPLACEMENT_')
+  ) {
+    return {
+      href: '/facility/contracts',
+      label: 'Xử lý thay thế bác sĩ',
+      icon: 'swap_horiz',
+      type: 'Sự cố bác sĩ',
+    };
+  }
+  if (
+    type === 'CONTRACT_PENDING_DOCTOR_REVIEW' ||
+    type === 'CONTRACT_APPROVAL_REJECTED' ||
+    type === 'CONTRACT_CLINICAL_REVIEW_ACCEPTED' ||
+    type === 'CONTRACT_CLINICAL_REVIEW_EXPIRED'
+  ) {
+    return {
+      href: item.referenceId
+        ? `/facility/coordination/${encodeURIComponent(item.referenceId)}`
+        : '/facility/contracts',
+      label: 'Xem chi tiết hợp đồng',
+      icon: 'contract_edit',
+      type: 'Thẩm định hợp đồng',
+    };
+  }
+  if (
     type.startsWith('STAFFING_CONTRACT_') ||
     type.startsWith('CONTRACT_') ||
     type.startsWith('ADDENDUM_') ||

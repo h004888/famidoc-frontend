@@ -136,17 +136,32 @@ export function FacilityFourPartyDetailView({
     return map;
   }, [detail?.signatures]);
 
+  const contractStatus = detail?.contractStatus;
+  const isPendingClinicalReview = contractStatus === 'PENDING_DOCTOR_REVIEW';
+  const isReviewRejected = contractStatus === 'APPROVAL_REJECTED';
+  const isReviewExpired = contractStatus === 'APPROVAL_EXPIRED';
+  const isCancelledOrTerminated = Boolean(
+    isReviewRejected ||
+      isReviewExpired ||
+      contractStatus === 'TERMINATED' ||
+      contractStatus === 'CANCELLED' ||
+      contractStatus === 'EXPIRED'
+  );
+  const canShowSigningStage = !isPendingClinicalReview && !isCancelledOrTerminated;
+
   const signedCount = signaturesByRole.size;
   const hasFacilitySigned = Boolean(
-    signaturesByRole.has('HEALTHCARE_FACILITY') ||
-      detail?.contractStatus === 'ACTIVE'
+    canShowSigningStage &&
+      (signaturesByRole.has('HEALTHCARE_FACILITY') ||
+        contractStatus === 'ACTIVE')
   );
   const isAllFourSigned = Boolean(
-    detail &&
-      (signedCount >= TOTAL_PARTIES || detail.contractStatus === 'ACTIVE')
+    canShowSigningStage &&
+      detail &&
+      (signedCount >= TOTAL_PARTIES || contractStatus === 'ACTIVE')
   );
   const isWaitingOthersAfterFacilitySigned =
-    Boolean(detail) && hasFacilitySigned && !isAllFourSigned;
+    canShowSigningStage && Boolean(detail) && hasFacilitySigned && !isAllFourSigned;
 
   // Tự động kiểm tra tiến độ mỗi 10s khi CSYT đã ký và đang chờ các bên còn lại.
   useEffect(() => {
@@ -380,8 +395,44 @@ export function FacilityFourPartyDetailView({
           )}
         </div>
 
+        {/* Trạng thái 0: Chờ BS thẩm định hoặc hợp đồng đã đóng -> KHÔNG mount Documenso */}
+        {isPendingClinicalReview && (
+          <Card
+            data-testid="facility-pending-clinical-review-banner"
+            className="gap-0 space-y-2 rounded-2xl border-violet-200 bg-violet-50/70 p-5 shadow-xs"
+          >
+            <h2 className="text-sm font-bold text-violet-950">
+              Chờ BS thẩm định hồ sơ sức khỏe ban đầu
+            </h2>
+            <p className="text-xs leading-relaxed text-violet-900">
+              Hợp đồng #{detail.contractNumber} đang chờ Bác sĩ phụ trách thẩm định hồ sơ sức khỏe ban đầu của hộ gia đình. Khung ký Documenso của Cơ sở Y tế sẽ được mở sau khi Bác sĩ chấp nhận tiếp nhận và Gia đình hoàn tất ký Bên A.
+            </p>
+          </Card>
+        )}
+
+        {isCancelledOrTerminated && (
+          <Card
+            data-testid="facility-contract-closed-banner"
+            className="gap-0 space-y-2 rounded-2xl border-rose-200 bg-rose-50/70 p-5 shadow-xs"
+          >
+            <h2 className="text-sm font-bold text-rose-950">
+              {isReviewRejected
+                ? 'BS từ chối tiếp nhận hồ sơ này'
+                : isReviewExpired
+                  ? 'Hợp đồng đã quá hạn thẩm định 24 giờ'
+                  : 'Hợp đồng đã bị hủy hoặc chấm dứt'}
+            </h2>
+            <p className="text-xs leading-relaxed text-rose-900">
+              {detail.rejectionReason ||
+                (isReviewExpired
+                  ? 'Hệ thống đã tự động hủy yêu cầu và giải phóng slot giữ chỗ do quá 24 giờ chưa phản hồi.'
+                  : 'Hợp đồng không còn hiệu lực để ký kết trên Documenso.')}
+            </p>
+          </Card>
+        )}
+
         {/* Trạng thái 1: CSYT (Bên B) chưa ký -> Chỉ hiển thị khung Documenso */}
-        {!hasFacilitySigned && (
+        {canShowSigningStage && !hasFacilitySigned && (
           <div data-testid="facility-documenso-signing-section">
             <DocumensoSigningEmbed
               contractId={detail.id}

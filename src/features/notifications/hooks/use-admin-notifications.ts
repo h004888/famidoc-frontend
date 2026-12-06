@@ -1,0 +1,112 @@
+'use client';
+
+import { useAuth } from '@/features/auth/context/auth-context';
+import {
+  formatNotificationTime,
+  markNotificationsRead,
+  useNotificationFeed,
+  type NotificationItem,
+} from './use-notification-feed';
+
+export type AdminNotification = NotificationItem;
+
+const refreshEvent = 'famidoc:admin-notifications-refresh';
+
+export function getAdminNotificationTime(item: AdminNotification) {
+  return formatNotificationTime(item);
+}
+
+export function getAdminNotificationAction(item: AdminNotification) {
+  const type = (item.type || '').toUpperCase();
+
+  if (
+    type.startsWith('DOCTOR_INCIDENT_') ||
+    type.startsWith('DOCTOR_REPLACEMENT_')
+  ) {
+    return {
+      href: '/admin/contracts',
+      label: 'Xử lý sự cố bác sĩ',
+      icon: 'swap_horiz',
+      type: 'Sự cố bác sĩ',
+      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    };
+  }
+
+  if (
+    type.startsWith('PAYMENT') ||
+    type.startsWith('INVOICE') ||
+    type === 'SUPPORT_CASE_PAYMENT'
+  ) {
+    return {
+      href: '/admin/reconciliation',
+      label: 'Xử lý đối soát',
+      icon: 'receipt_long',
+      type: 'Đối soát thanh toán',
+      badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+    };
+  }
+
+  if (
+    type.startsWith('COMPLAINT') ||
+    type.startsWith('DISPUTE') ||
+    type === 'SUPPORT_CASE_COMPLAINT'
+  ) {
+    return {
+      href: '/admin/disputes',
+      label: 'Thụ lý khiếu nại',
+      icon: 'gavel',
+      type: 'Khiếu nại tranh chấp',
+      badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
+    };
+  }
+
+  if (
+    type.startsWith('CONTRACT_') ||
+    type.startsWith('STAFFING_CONTRACT_') ||
+    type.startsWith('ADDENDUM_')
+  ) {
+    return {
+      href:
+        type.startsWith('CONTRACT_') && item.referenceId
+          ? `/admin/contracts/${encodeURIComponent(item.referenceId)}/review`
+          : '/admin/contracts',
+      label: 'Xem hợp đồng',
+      icon: 'contract_edit',
+      type: 'Hợp đồng',
+      badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+    };
+  }
+
+  return {
+    href: '/notifications',
+    label: 'Xem thông báo',
+    icon: 'notifications',
+    type: 'Hệ thống',
+    badgeClass: 'bg-slate-50 text-slate-700 border-slate-200',
+  };
+}
+
+export function useAdminNotificationOwner() {
+  const { user, role, isAuthenticated } = useAuth();
+  return isAuthenticated && role === 'ADMIN' ? user?.id : undefined;
+}
+
+export function useAdminNotifications(
+  userId: string | undefined,
+  page = 1,
+  limit = 20,
+  filter = 'all',
+) {
+  return useNotificationFeed<AdminNotification>({
+    refreshEvent,
+    errorMessage: 'Chưa tải được thông báo quản trị viên.',
+    userId,
+    page,
+    limit,
+    filter,
+  });
+}
+
+export async function markAdminNotificationsRead(ids: string[]) {
+  return markNotificationsRead(ids, refreshEvent);
+}

@@ -472,4 +472,55 @@ describe('DoctorContractReviewView (Documenso signing, tracking & 4/4 PDF previe
     );
     expect(noteCard).toHaveTextContent(/Thẩm định lúc/i);
   });
+
+  it('chặn lý do từ chối dưới 5 ký tự hoặc trên 1000 ký tự và xóa trạng thái khi đóng mở lại khung từ chối', async () => {
+    const pendingReviewContract: FourPartyContract = {
+      ...mockContract,
+      status: 'DRAFT',
+      rawContractStatus: 'PENDING_DOCTOR_REVIEW',
+      signatures: {},
+    };
+
+    render(<DoctorContractReviewView contract={pendingReviewContract} />);
+
+    await screen.findByTestId('doctor-clinical-review-actions');
+    const toggleBtn = screen.getByRole('button', { name: /^Từ chối tiếp nhận$/i });
+    fireEvent.click(toggleBtn);
+
+    const textarea = screen.getByLabelText(/Lý do chuyên môn từ chối tiếp nhận/i);
+
+    // Dưới 5 ký tự -> chặn inline
+    fireEvent.change(textarea, { target: { value: 'abcd' } });
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận từ chối tiếp nhận/i }));
+    expect(screen.getByTestId('doctor-reject-dialog')).toHaveTextContent(
+      'Lý do từ chối cần tối thiểu 5 ký tự.'
+    );
+    expect(contractsApi.rejectContract).not.toHaveBeenCalled();
+
+    // Trên 1000 ký tự -> chặn inline
+    fireEvent.change(textarea, { target: { value: 'a'.repeat(1001) } });
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận từ chối tiếp nhận/i }));
+    expect(screen.getByTestId('doctor-reject-dialog')).toHaveTextContent(
+      /không được vượt quá 1000 ký tự/i
+    );
+    expect(contractsApi.rejectContract).not.toHaveBeenCalled();
+
+    // Đóng khung bằng nút toggle -> reset lý do và lỗi cũ
+    fireEvent.click(toggleBtn);
+    expect(screen.queryByTestId('doctor-reject-dialog')).toBeNull();
+
+    // Mở lại -> input trống và không còn lỗi cũ
+    fireEvent.click(toggleBtn);
+    expect(screen.getByLabelText(/Lý do chuyên môn từ chối tiếp nhận/i)).toHaveValue('');
+    expect(screen.queryByText(/không được vượt quá 1000 ký tự/i)).toBeNull();
+
+    // Nhập đủ 5 ký tự hợp lệ -> gọi API
+    fireEvent.change(screen.getByLabelText(/Lý do chuyên môn từ chối tiếp nhận/i), {
+      target: { value: 'Quá tả' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận từ chối tiếp nhận/i }));
+    await waitFor(() => {
+      expect(contractsApi.rejectContract).toHaveBeenCalledWith('ct-4p-doc-01', 'Quá tả');
+    });
+  });
 });

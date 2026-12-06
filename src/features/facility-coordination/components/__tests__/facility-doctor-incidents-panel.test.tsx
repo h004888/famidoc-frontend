@@ -208,4 +208,73 @@ describe('FacilityDoctorIncidentsPanel (Task 4.3)', () => {
     expect(screen.queryByText(/Phụ lục/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/PL-BS-41769840/i)).not.toBeInTheDocument();
   });
+
+  it('hiển thị đúng formatSlaCountdown (còn giờ/phút, quá hạn SLA, và dấu gạch khi thiếu hạn) và chặn báo cáo sự cố < 10 ký tự', async () => {
+    mockListIncidents.mockResolvedValueOnce({
+      items: [
+        {
+          id: 'inc-sla-future',
+          incidentCode: 'INC-SLA-1',
+          contractId: 'contract-1',
+          facilityId: 'fac-1',
+          originalDoctorId: 'doc-old',
+          reasonCategory: 'ILLNESS',
+          reasonDetail: 'Nghỉ ốm',
+          status: 'OPEN',
+          slaDeadlineAt: new Date(Date.now() + 5 * 3600_000 + 25 * 60_000).toISOString(),
+          isOverdue: false,
+          proposalHistory: [],
+          contract: {
+            id: 'contract-1',
+            contractNumber: 'HD-1',
+            contractStatus: 'ACTIVE',
+            familyUnit: { representativeUser: { fullName: 'Hộ Còn Hạn' } },
+          },
+          originalDoctor: { id: 'doc-old', doctorName: 'BS Cũ' },
+        },
+        {
+          id: 'inc-sla-past',
+          incidentCode: 'INC-SLA-2',
+          contractId: 'contract-2',
+          facilityId: 'fac-1',
+          originalDoctorId: 'doc-old',
+          reasonCategory: 'ACCIDENT',
+          reasonDetail: 'Tai nạn',
+          status: 'OPEN',
+          slaDeadlineAt: new Date(Date.now() - 3600_000).toISOString(),
+          isOverdue: false,
+          proposalHistory: [],
+          contract: {
+            id: 'contract-2',
+            contractNumber: 'HD-2',
+            contractStatus: 'ACTIVE',
+            familyUnit: { representativeUser: { fullName: 'Hộ Quá Hạn' } },
+          },
+          originalDoctor: { id: 'doc-old', doctorName: 'BS Cũ' },
+        },
+      ],
+      total: 2,
+      page: 1,
+      limit: 50,
+      totalPages: 1,
+    });
+
+    render(
+      <FacilityDoctorIncidentsPanel
+        contractId="contract-1"
+        assignedDoctorId="doc-old"
+      />,
+    );
+
+    expect(await screen.findByText(/Hộ gia đình Hộ Còn Hạn/i)).toBeInTheDocument();
+    expect(screen.getByText(/Còn 5h 2[345]p/i)).toBeInTheDocument();
+    expect(screen.getByText(/Đã quá hạn SLA/i)).toBeInTheDocument();
+
+    // Kiểm tra validation modal báo sự cố: < 10 ký tự -> chặn inline
+    fireEvent.click(screen.getByTestId('btn-facility-report-incident'));
+    const detailTextarea = await screen.findByLabelText(/Mô tả chi tiết/i);
+    fireEvent.change(detailTextarea, { target: { value: 'Quá ngắn' } });
+    fireEvent.click(screen.getByTestId('btn-submit-facility-report'));
+    expect(screen.getByRole('alert')).toHaveTextContent(/tối thiểu 10 ký tự/i);
+  });
 });

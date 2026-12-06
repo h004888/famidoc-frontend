@@ -19,6 +19,13 @@ import {
   useDoctorNotificationOwner,
   useDoctorNotifications,
 } from '@/features/notifications/hooks/use-doctor-notifications';
+import {
+  getAdminNotificationAction,
+  getAdminNotificationTime,
+  markAdminNotificationsRead,
+  useAdminNotificationOwner,
+  useAdminNotifications,
+} from '@/features/notifications/hooks/use-admin-notifications';
 
 export interface TopbarNotificationItem {
   id: string;
@@ -87,6 +94,8 @@ export function DashboardTopbarNotifications() {
   const facilityNotifications = useFacilityNotifications(facilityOwner, 1, 8);
   const doctorOwner = useDoctorNotificationOwner();
   const doctorNotifications = useDoctorNotifications(doctorOwner, 1, 8);
+  const adminOwner = useAdminNotificationOwner();
+  const adminNotifications = useAdminNotifications(adminOwner, 1, 8);
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<TopbarNotificationItem[]>([]);
   const [mounted, setMounted] = useState(false);
@@ -120,6 +129,8 @@ export function DashboardTopbarNotifications() {
       document.removeEventListener('keydown', handleEscape);
     };
   }, [isOpen]);
+
+  const useRealAdminFeed = Boolean(adminOwner && !adminNotifications.error);
 
   const visibleNotifications = familyOwner
     ? (familyNotifications.data?.items ?? []).map((item): TopbarNotificationItem => {
@@ -175,14 +186,33 @@ export function DashboardTopbarNotifications() {
                   : 'bg-indigo-50 text-indigo-800 border-indigo-200',
             };
           })
-        : notifications;
+        : useRealAdminFeed
+          ? (adminNotifications.data?.items ?? []).map((item): TopbarNotificationItem => {
+              const action = getAdminNotificationAction(item);
+              return {
+                id: item.id,
+                type: 'GENERAL',
+                typeLabel: action.type,
+                title: item.title,
+                message: item.content,
+                timestamp: getAdminNotificationTime(item),
+                isRead: item.isRead,
+                actionHref: action.href,
+                actionLabel: action.label,
+                icon: action.icon,
+                badgeClass: action.badgeClass,
+              };
+            })
+          : notifications;
   const unreadCount = familyOwner
     ? familyNotifications.data?.unreadCount ?? 0
     : facilityOwner
       ? facilityNotifications.data?.unreadCount ?? 0
       : doctorOwner
         ? doctorNotifications.data?.unreadCount ?? 0
-        : notifications.filter((n) => !n.isRead).length;
+        : useRealAdminFeed
+          ? adminNotifications.data?.unreadCount ?? 0
+          : notifications.filter((n) => !n.isRead).length;
   const hasVisibleUnread = visibleNotifications.some((item) => !item.isRead);
 
   function markFamilyRead(ids: string[]) {
@@ -197,6 +227,10 @@ export function DashboardTopbarNotifications() {
     void markDoctorNotificationsRead(ids).catch((error: Error) => toast.error(error.message));
   }
 
+  function markAdminRead(ids: string[]) {
+    void markAdminNotificationsRead(ids).catch((error: Error) => toast.error(error.message));
+  }
+
   const markAllAsRead = () => {
     if (familyOwner) {
       markFamilyRead(visibleNotifications.filter((item) => !item.isRead).map((item) => item.id));
@@ -208,6 +242,10 @@ export function DashboardTopbarNotifications() {
     }
     if (doctorOwner) {
       markDoctorRead(visibleNotifications.filter((item) => !item.isRead).map((item) => item.id));
+      return;
+    }
+    if (useRealAdminFeed) {
+      markAdminRead(visibleNotifications.filter((item) => !item.isRead).map((item) => item.id));
       return;
     }
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
@@ -226,6 +264,10 @@ export function DashboardTopbarNotifications() {
       if (visibleNotifications.some((item) => item.id === id && !item.isRead)) markDoctorRead([id]);
       return;
     }
+    if (useRealAdminFeed) {
+      if (visibleNotifications.some((item) => item.id === id && !item.isRead)) markAdminRead([id]);
+      return;
+    }
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
   };
 
@@ -237,6 +279,7 @@ export function DashboardTopbarNotifications() {
           if (familyOwner && !isOpen) familyNotifications.reload();
           if (facilityOwner && !isOpen) facilityNotifications.reload();
           if (doctorOwner && !isOpen) doctorNotifications.reload();
+          if (adminOwner && !isOpen) adminNotifications.reload();
           setIsOpen(!isOpen);
         }}
         aria-label={
@@ -294,7 +337,7 @@ export function DashboardTopbarNotifications() {
                 onClick={markAllAsRead}
                 className="text-[11px] font-semibold text-slate-500 hover:text-[#0046c0] transition-colors cursor-pointer"
               >
-                {familyOwner || facilityOwner || doctorOwner ? 'Đọc các tin này' : 'Đọc tất cả'}
+                {familyOwner || facilityOwner || doctorOwner || useRealAdminFeed ? 'Đọc các tin này' : 'Đọc tất cả'}
               </button>
             )}
           </div>
@@ -302,7 +345,8 @@ export function DashboardTopbarNotifications() {
           {/* Subtitle mô tả phạm vi tiếp nhận cho Admin */}
           {isAdmin && (
             <div className="px-3.5 py-2 bg-blue-50/60 border-b border-blue-100 text-[11px] text-slate-600 leading-tight">
-              Tiếp nhận: <strong>(1) Đơn thanh toán lỗi gia đình</strong> &amp; <strong>(2) Đơn khiếu nại tranh chấp gia đình - bác sĩ</strong>.
+              Tiếp nhận: <strong>Sự cố bác sĩ</strong>, <strong>hợp đồng</strong>,{' '}
+              <strong>đối soát thanh toán</strong> &amp; <strong>khiếu nại tranh chấp</strong>.
             </div>
           )}
 
@@ -318,7 +362,13 @@ export function DashboardTopbarNotifications() {
                       ? facilityNotifications.error
                       : facilityOwner && !facilityNotifications.data
                         ? 'Đang tải thông báo…'
-                        : 'Không có thông báo mới.'}
+                        : doctorOwner && doctorNotifications.error
+                          ? doctorNotifications.error
+                          : doctorOwner && !doctorNotifications.data
+                            ? 'Đang tải thông báo…'
+                            : useRealAdminFeed && !adminNotifications.data
+                              ? 'Đang tải thông báo…'
+                              : 'Không có thông báo mới.'}
               </div>
             ) : (
               visibleNotifications.map((item) => (

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -65,9 +65,15 @@ export function DoctorContractReviewView({
   const [isAcceptingReview, setIsAcceptingReview] = useState(false);
   const [isRejectDialogOpen, setIsRejectDialogOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
+  const [rejectFormError, setRejectFormError] = useState<string | null>(null);
   const [isRejectingReview, setIsRejectingReview] = useState(false);
   const [reviewActionError, setReviewActionError] = useState<string | null>(null);
   const [reviewActionSuccess, setReviewActionSuccess] = useState<string | null>(null);
+  const hasLoadedContractRef = useRef<boolean>(Boolean(contract));
+
+  useEffect(() => {
+    hasLoadedContractRef.current = Boolean(currentContract);
+  }, [currentContract]);
 
   const loadContractDetail = useCallback(
     async (options?: { showSpinner?: boolean }) => {
@@ -80,7 +86,7 @@ export function DoctorContractReviewView({
         setCurrentContract(data);
         setLoadError(null);
       } catch (err) {
-        if (!currentContract) {
+        if (!hasLoadedContractRef.current) {
           setLoadError(
             err instanceof Error
               ? err.message
@@ -92,7 +98,7 @@ export function DoctorContractReviewView({
         setIsRefreshing(false);
       }
     },
-    [contractId, currentContract]
+    [contractId]
   );
 
   useEffect(() => {
@@ -268,13 +274,18 @@ export function DoctorContractReviewView({
 
   const handleAcceptClinicalReview = async () => {
     if (!currentContract) return;
+    const trimmedNote = reviewNote.trim();
+    if (trimmedNote.length > 1000) {
+      setReviewActionError('Ghi chú chuyên môn không được vượt quá 1000 ký tự.');
+      return;
+    }
     setIsAcceptingReview(true);
     setReviewActionError(null);
     setReviewActionSuccess(null);
     try {
       const res = await contractsApi.acceptClinicalReview(
         currentContract.id,
-        reviewNote.trim() || undefined
+        trimmedNote || undefined
       );
       const updated: FourPartyContract = {
         ...currentContract,
@@ -283,7 +294,7 @@ export function DoctorContractReviewView({
         documensoEnvelopeId:
           res.documensoEnvelopeId ?? currentContract.documensoEnvelopeId,
         doctorReviewedAt: new Date().toISOString(),
-        doctorReviewNote: reviewNote.trim() || currentContract.doctorReviewNote,
+        doctorReviewNote: trimmedNote || currentContract.doctorReviewNote,
       };
       setCurrentContract(updated);
       setReviewActionSuccess(
@@ -308,12 +319,21 @@ export function DoctorContractReviewView({
     if (!currentContract) return;
     const trimmed = rejectReason.trim();
     if (!trimmed) {
-      setReviewActionError(
+      setRejectFormError(
         'Vui lòng nhập lý do chuyên môn trước khi xác nhận từ chối tiếp nhận.'
       );
       return;
     }
+    if (trimmed.length < 5) {
+      setRejectFormError('Lý do từ chối cần tối thiểu 5 ký tự.');
+      return;
+    }
+    if (trimmed.length > 1000) {
+      setRejectFormError('Lý do từ chối tiếp nhận không được vượt quá 1000 ký tự.');
+      return;
+    }
     setIsRejectingReview(true);
+    setRejectFormError(null);
     setReviewActionError(null);
     try {
       const res = await contractsApi.rejectContract(currentContract.id, trimmed);
@@ -325,12 +345,14 @@ export function DoctorContractReviewView({
       };
       setCurrentContract(updated);
       setIsRejectDialogOpen(false);
+      setRejectReason('');
+      setRejectFormError(null);
       onSignSuccess?.(updated);
       if (contractId) {
         void loadContractDetail();
       }
     } catch (err) {
-      setReviewActionError(
+      setRejectFormError(
         err instanceof Error
           ? err.message
           : 'Không thể từ chối tiếp nhận hồ sơ. Vui lòng thử lại.'
@@ -449,6 +471,7 @@ export function DoctorContractReviewView({
           contractId={currentContract.id}
           defaultExpanded={isPendingClinicalReview}
           isPendingClinicalReview={isPendingClinicalReview}
+          contractStatus={currentContract.rawContractStatus}
         />
 
         {reviewActionSuccess && (
@@ -532,8 +555,12 @@ export function DoctorContractReviewView({
               <textarea
                 id="doctor-review-note"
                 rows={2}
+                maxLength={1000}
                 value={reviewNote}
-                onChange={(e) => setReviewNote(e.target.value)}
+                onChange={(e) => {
+                  setReviewNote(e.target.value);
+                  setReviewActionError(null);
+                }}
                 placeholder="Ví dụ: Đủ điều kiện quản lý ngoại trú định kỳ, lưu ý lịch tái khám tim mạch cho người cao tuổi..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-primary focus:bg-white focus:outline-none"
               />
@@ -557,7 +584,13 @@ export function DoctorContractReviewView({
                 disabled={isAcceptingReview || isRejectingReview}
                 onClick={() => {
                   setReviewActionError(null);
-                  setIsRejectDialogOpen((prev) => !prev);
+                  setRejectFormError(null);
+                  setIsRejectDialogOpen((prev) => {
+                    if (prev) {
+                      setRejectReason('');
+                    }
+                    return !prev;
+                  });
                 }}
                 className="h-10 rounded-xl border-rose-200 bg-white px-4 text-xs font-semibold text-rose-700 hover:bg-rose-50 hover:text-rose-800"
               >
@@ -590,7 +623,10 @@ export function DoctorContractReviewView({
                     <button
                       key={preset}
                       type="button"
-                      onClick={() => setRejectReason(preset)}
+                      onClick={() => {
+                        setRejectReason(preset);
+                        setRejectFormError(null);
+                      }}
                       className="rounded-full border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-medium text-rose-800 transition-colors hover:bg-rose-100 cursor-pointer"
                     >
                       {preset}
@@ -602,11 +638,21 @@ export function DoctorContractReviewView({
                   id="doctor-rejection-reason"
                   aria-label="Lý do chuyên môn từ chối tiếp nhận"
                   rows={3}
+                  maxLength={1000}
                   value={rejectReason}
-                  onChange={(e) => setRejectReason(e.target.value)}
+                  onChange={(e) => {
+                    setRejectReason(e.target.value);
+                    setRejectFormError(null);
+                  }}
                   placeholder="Mô tả rõ lý do chuyên môn (ví dụ: ca bệnh cần quản lý chuyên khoa sâu tại bệnh viện)..."
                   className="w-full rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-rose-400 focus:outline-none"
                 />
+
+                {rejectFormError && (
+                  <p role="alert" className="text-xs font-medium text-rose-700">
+                    {rejectFormError}
+                  </p>
+                )}
 
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
@@ -628,6 +674,8 @@ export function DoctorContractReviewView({
                     disabled={isRejectingReview}
                     onClick={() => {
                       setIsRejectDialogOpen(false);
+                      setRejectReason('');
+                      setRejectFormError(null);
                       setReviewActionError(null);
                     }}
                     className="h-9 rounded-lg bg-white px-3.5 text-xs font-semibold"

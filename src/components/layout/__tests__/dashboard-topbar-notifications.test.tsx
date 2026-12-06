@@ -200,4 +200,48 @@ describe('DashboardTopbarNotifications - Nút thông báo tiếp nhận 2 loại
       expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/notif-doc-1/read');
     });
   });
+
+  it('fetches live notifications and updated multi-stream subtitle when authenticated as ADMIN', async () => {
+    mockUseAuth.mockReturnValue({
+      role: 'ADMIN',
+      isAuthenticated: true,
+      user: { id: 'admin-user-1', name: 'Super Admin' },
+    });
+
+    vi.mocked(httpClient.get).mockResolvedValue({
+      items: [
+        {
+          id: 'notif-adm-live-1',
+          title: 'Sự cố bác sĩ bất khả kháng mới',
+          content: 'BS Nguyễn Văn A tạm ngừng nhận hợp đồng mới.',
+          type: 'DOCTOR_INCIDENT_REPORTED',
+          referenceId: 'inc-live-1',
+          isRead: false,
+          createdAt: '2026-12-05T10:00:00.000Z',
+        },
+      ],
+      total: 1,
+      unreadCount: 1,
+    });
+    vi.mocked(httpClient.patch).mockResolvedValue({ id: 'notif-adm-live-1', isRead: true });
+
+    render(<DashboardTopbarNotifications />);
+
+    await waitFor(() => {
+      expect(httpClient.get).toHaveBeenCalledWith(
+        '/api/v1/notifications',
+        expect.objectContaining({ page: 1, limit: 8 }),
+        expect.any(Object),
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Thông báo hệ thống/i }));
+
+    expect(await screen.findByText('Sự cố bác sĩ bất khả kháng mới')).toBeInTheDocument();
+    expect(screen.getByText(/Sự cố bác sĩ/i, { selector: 'strong' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Xử lý sự cố bác sĩ/i })).toHaveAttribute(
+      'href',
+      '/admin/contracts',
+    );
+  });
 });

@@ -76,7 +76,7 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
     expect(container.innerHTML).toContain('tabular-nums');
   });
 
-  it('renders ADMIN portal notifications: only receives (1) payment errors of families & (2) dispute complaints between family and doctor', () => {
+  it('loads real admin notifications via useAdminNotifications, maps deep links, and marks unread as read for ADMIN', async () => {
     vi.spyOn(authContext, 'useAuth').mockReturnValue({
       role: 'ADMIN',
       user: {
@@ -94,26 +94,70 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
       getDefaultPathForRole: () => '/admin',
     });
 
+    vi.mocked(httpClient.get).mockResolvedValue({
+      items: [
+        {
+          id: 'adm-n-1',
+          title: 'Sự cố bác sĩ cần điều phối',
+          content: 'BS. Trần Minh báo ốm dài ngày, cần điều phối thay thế.',
+          type: 'DOCTOR_INCIDENT_REPORTED',
+          referenceId: 'inc-1',
+          isRead: false,
+          createdAt: '2026-12-05T09:00:00.000Z',
+        },
+        {
+          id: 'adm-n-2',
+          title: 'Hợp đồng mới cần duyệt',
+          content: 'Hợp đồng MC-2026-99 chờ bên D ký.',
+          type: 'CONTRACT_READY_FOR_ADMIN',
+          referenceId: 'ct-99',
+          isRead: false,
+          createdAt: '2026-12-05T08:30:00.000Z',
+        },
+        {
+          id: 'adm-n-3',
+          title: 'Lỗi đối soát VietQR',
+          content: 'Giao dịch thiếu 50.000 đ.',
+          type: 'PAYMENT_MISMATCH',
+          referenceId: 'pay-1',
+          isRead: true,
+          createdAt: '2026-12-05T08:00:00.000Z',
+        },
+      ],
+      total: 3,
+      unreadCount: 2,
+    });
+    vi.mocked(httpClient.patch).mockResolvedValue({ isRead: true });
+
     render(<NotificationsView />);
 
-    // Header for Admin
     expect(
-      screen.getByRole('heading', { level: 1, name: /Thông Báo Quản Trị Viên/i })
+      await screen.findByRole('heading', { level: 1, name: /Thông báo Quản trị viên/i })
     ).toBeInTheDocument();
+    expect(screen.getByText('Sự cố bác sĩ cần điều phối')).toBeInTheDocument();
+    expect(screen.getByText('Hợp đồng mới cần duyệt')).toBeInTheDocument();
+    expect(screen.getByText('Lỗi đối soát VietQR')).toBeInTheDocument();
+    expect(screen.queryByText(/FAM-88219/i)).not.toBeInTheDocument();
 
-    // 2 specific stream categories
-    expect(screen.getByRole('button', { name: /1\. Đơn thanh toán lỗi/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /2\. Khiếu nại tranh chấp/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Xử lý sự cố bác sĩ' })).toHaveAttribute(
+      'href',
+      '/admin/contracts',
+    );
+    expect(screen.getByRole('link', { name: 'Xem hợp đồng' })).toHaveAttribute(
+      'href',
+      '/admin/contracts/ct-99/review',
+    );
+    expect(screen.getByRole('link', { name: 'Xử lý đối soát' })).toHaveAttribute(
+      'href',
+      '/admin/reconciliation',
+    );
 
-    // Type 1: Đơn thanh toán lỗi
-    expect(screen.getByText(/Lỗi đối soát thanh toán VietQR - Hộ gia đình FAM-88219/i)).toBeInTheDocument();
-    const reconLink = screen.getByRole('link', { name: /Xử lý đối soát doanh thu/i });
-    expect(reconLink).toHaveAttribute('href', '/admin/reconciliation');
+    fireEvent.click(screen.getByRole('button', { name: 'Đọc tất cả trên trang' }));
 
-    // Type 2: Khiếu nại tranh chấp
-    expect(screen.getByText(/Đơn khiếu nại tranh chấp buổi khám - Hộ FAM-042 & BS.CKII Trần Mai Phương/i)).toBeInTheDocument();
-    const disputeLink = screen.getByRole('link', { name: /Thụ lý giải quyết khiếu nại/i });
-    expect(disputeLink).toHaveAttribute('href', '/admin/disputes');
+    await waitFor(() => {
+      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/adm-n-1/read');
+      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/adm-n-2/read');
+    });
   });
 
   it('loads real facility notifications, maps /facility/* links, and marks all unread as read for FACILITY', async () => {

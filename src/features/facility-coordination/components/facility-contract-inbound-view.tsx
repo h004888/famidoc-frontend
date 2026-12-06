@@ -46,8 +46,40 @@ function getFourPartyProgress(contract: FourPartyContract): {
   isFacilityTurn: boolean;
   isFacilitySigned: boolean;
 } {
+  const rawStatus = contract.rawContractStatus;
+  const isPendingDoctorReview = rawStatus === 'PENDING_DOCTOR_REVIEW';
+  const isApprovalRejected = rawStatus === 'APPROVAL_REJECTED';
+  const isApprovalExpired = rawStatus === 'APPROVAL_EXPIRED';
+  const isPendingActivation = rawStatus === 'PENDING_ACTIVATION';
+  const isCancelled =
+    contract.status === 'CANCELLED' ||
+    isApprovalRejected ||
+    isApprovalExpired ||
+    rawStatus === 'TERMINATED' ||
+    rawStatus === 'CANCELLED' ||
+    rawStatus === 'EXPIRED';
+
+  if (isPendingDoctorReview) {
+    return {
+      pills: [
+        { key: 'A', state: 'wait' },
+        { key: 'B', state: 'wait' },
+        { key: 'C', state: 'wait' },
+        { key: 'D', state: 'wait' },
+      ],
+      signedCount: 0,
+      caption: 'Chờ BS thẩm định',
+      tone: 'neutral',
+      isFacilityTurn: false,
+      isFacilitySigned: false,
+    };
+  }
+
   const allCompleteByStatus =
-    contract.status === 'PENDING_PAYMENT' || contract.status === 'ACTIVE';
+    !isCancelled &&
+    (contract.status === 'PENDING_PAYMENT' ||
+      contract.status === 'ACTIVE' ||
+      isPendingActivation);
   const familySigned =
     Boolean(contract.signatures?.family) || allCompleteByStatus;
   const facilitySigned =
@@ -56,7 +88,6 @@ function getFourPartyProgress(contract: FourPartyContract): {
     Boolean(contract.signatures?.doctor) || allCompleteByStatus;
   const platformSigned =
     Boolean(contract.signatures?.platform) || allCompleteByStatus;
-  const isCancelled = contract.status === 'CANCELLED';
 
   const signedCount = [
     familySigned,
@@ -96,6 +127,28 @@ function getFourPartyProgress(contract: FourPartyContract): {
     },
   ];
 
+  if (isApprovalRejected) {
+    return {
+      pills,
+      signedCount,
+      caption: 'BS từ chối tiếp nhận',
+      tone: 'error',
+      isFacilityTurn: false,
+      isFacilitySigned: facilitySigned,
+    };
+  }
+
+  if (isApprovalExpired) {
+    return {
+      pills,
+      signedCount,
+      caption: 'Quá hạn thẩm định',
+      tone: 'error',
+      isFacilityTurn: false,
+      isFacilitySigned: facilitySigned,
+    };
+  }
+
   if (isCancelled) {
     return {
       pills,
@@ -111,8 +164,9 @@ function getFourPartyProgress(contract: FourPartyContract): {
     return {
       pills,
       signedCount,
-      caption:
-        contract.status === 'ACTIVE'
+      caption: isPendingActivation
+        ? '4/4 · Đã thanh toán – chờ hiệu lực'
+        : contract.status === 'ACTIVE'
           ? '4/4 · Đang hiệu lực'
           : '4/4 · Đã ký đầy đủ',
       tone: 'green',
@@ -157,18 +211,33 @@ function matchesStatusFilter(
   contract: FourPartyContract,
   filter: FacilityQueueStatusFilter
 ): boolean {
+  const rawStatus = contract.rawContractStatus;
+  const isPendingDoctorReview = rawStatus === 'PENDING_DOCTOR_REVIEW';
+  const isClosed =
+    contract.status === 'CANCELLED' ||
+    rawStatus === 'APPROVAL_REJECTED' ||
+    rawStatus === 'APPROVAL_EXPIRED' ||
+    rawStatus === 'TERMINATED' ||
+    rawStatus === 'CANCELLED' ||
+    rawStatus === 'EXPIRED';
+
   if (filter === 'ALL') return true;
-  if (filter === 'CANCELLED') return contract.status === 'CANCELLED';
-  if (filter === 'ACTIVE') return contract.status === 'ACTIVE';
-  if (filter === 'PENDING_PAYMENT') return contract.status === 'PENDING_PAYMENT';
+  if (filter === 'CANCELLED') return isClosed;
+  if (filter === 'ACTIVE') {
+    return contract.status === 'ACTIVE' && rawStatus !== 'PENDING_ACTIVATION' && !isClosed;
+  }
+  if (filter === 'PENDING_PAYMENT') {
+    return contract.status === 'PENDING_PAYMENT' && !isClosed;
+  }
 
   const progress = getFourPartyProgress(contract);
   if (filter === 'WAITING_FAMILY') {
     return (
+      !isPendingDoctorReview &&
+      !isClosed &&
       !contract.signatures?.family &&
       contract.status !== 'ACTIVE' &&
-      contract.status !== 'PENDING_PAYMENT' &&
-      contract.status !== 'CANCELLED'
+      contract.status !== 'PENDING_PAYMENT'
     );
   }
   if (filter === 'READY_FOR_FACILITY') {
@@ -179,7 +248,7 @@ function matchesStatusFilter(
       progress.isFacilitySigned &&
       contract.status !== 'PENDING_PAYMENT' &&
       contract.status !== 'ACTIVE' &&
-      contract.status !== 'CANCELLED'
+      !isClosed
     );
   }
   return true;

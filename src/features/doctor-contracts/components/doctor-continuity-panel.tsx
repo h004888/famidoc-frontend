@@ -70,6 +70,7 @@ export function DoctorContinuityPanel({
   const currentUserId = user?.id ?? null;
   const [incidents, setIncidents] = useState<DoctorContinuityIncidentDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Modal báo sự cố bất khả kháng
   const [reportOpen, setReportOpen] = useState(false);
@@ -77,6 +78,7 @@ export function DoctorContinuityPanel({
     useState<DoctorIncidentReason>('ILLNESS');
   const [reasonDetail, setReasonDetail] = useState('');
   const [evidenceNote, setEvidenceNote] = useState('');
+  const [reportFormError, setReportFormError] = useState<string | null>(null);
   const [submittingReport, setSubmittingReport] = useState(false);
 
   // Modal xem tóm tắt hồ sơ sức khỏe gia đình
@@ -88,15 +90,32 @@ export function DoctorContinuityPanel({
   const [rejectTarget, setRejectTarget] =
     useState<DoctorContinuityIncidentDto | null>(null);
   const [rejectNote, setRejectNote] = useState('');
+  const [rejectFormError, setRejectFormError] = useState<string | null>(null);
   const [decidingId, setDecidingId] = useState<string | null>(null);
+
+  const resetReportModal = () => {
+    setReasonCategory('ILLNESS');
+    setReasonDetail('');
+    setEvidenceNote('');
+    setReportFormError(null);
+  };
+
+  const resetRejectModal = () => {
+    setRejectTarget(null);
+    setRejectNote('');
+    setRejectFormError(null);
+  };
 
   const loadIncidents = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await doctorContinuityApi.listIncidents({ limit: 50 });
       setIncidents(res.items ?? []);
-    } catch {
-      // Không chặn màn hình chính nếu danh sách sự cố chưa tải được
+    } catch (err) {
+      setLoadError(
+        extractErrorMessage(err, 'Không thể tải danh sách hồ sơ sự cố & bàn giao.'),
+      );
     } finally {
       setLoading(false);
     }
@@ -112,6 +131,11 @@ export function DoctorContinuityPanel({
       (currentDoctorId && item.proposedDoctorId === currentDoctorId) ||
         (currentUserId && item.proposedDoctor?.userId === currentUserId),
     );
+  const isReplacementOfMine = (item: DoctorContinuityIncidentDto) =>
+    Boolean(
+      (currentDoctorId && item.replacementDoctorId === currentDoctorId) ||
+        (currentUserId && item.replacementDoctor?.userId === currentUserId),
+    );
   const isOriginalOfMine = (item: DoctorContinuityIncidentDto) =>
     Boolean(
       (currentDoctorId && item.originalDoctorId === currentDoctorId) ||
@@ -125,9 +149,19 @@ export function DoctorContinuityPanel({
       isProposedToMe(item),
   );
 
+  const acceptedHandovers = incidents.filter(
+    (item) =>
+      hasIdentity &&
+      !isOriginalOfMine(item) &&
+      (isProposedToMe(item) || isReplacementOfMine(item)) &&
+      (item.status === 'PENDING_FAMILY_CONSENT' ||
+        item.status === 'RESOLVED_REPLACED'),
+  );
+
   const ownIncidents = incidents.filter(
     (item) =>
       !incomingHandovers.some((handover) => handover.id === item.id) &&
+      !acceptedHandovers.some((handover) => handover.id === item.id) &&
       (!hasIdentity || isOriginalOfMine(item)),
   );
 
@@ -144,16 +178,35 @@ export function DoctorContinuityPanel({
     (activeContracts?.length ?? 0) - eligibleActiveContracts.length;
 
   const handleReportIncident = async () => {
-    if (reasonDetail.trim().length < 10) {
-      toast.error('Vui lòng mô tả chi tiết sự cố tối thiểu 10 ký tự.');
+    const trimmedDetail = reasonDetail.trim();
+    const trimmedEvidence = evidenceNote.trim();
+
+    if (trimmedDetail.length < 10) {
+      const msg = 'Vui lòng mô tả chi tiết sự cố tối thiểu 10 ký tự.';
+      setReportFormError(msg);
+      toast.error(msg);
       return;
     }
+    if (trimmedDetail.length > 2000) {
+      const msg = 'Mô tả chi tiết sự cố không được vượt quá 2000 ký tự.';
+      setReportFormError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (trimmedEvidence.length > 2000) {
+      const msg = 'Ghi chú chứng từ không được vượt quá 2000 ký tự.';
+      setReportFormError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setReportFormError(null);
     setSubmittingReport(true);
     try {
       const result = await doctorContinuityApi.reportIncident({
         reasonCategory,
-        reasonDetail: reasonDetail.trim(),
-        evidenceNote: evidenceNote.trim() || undefined,
+        reasonDetail: trimmedDetail,
+        evidenceNote: trimmedEvidence || undefined,
       });
       if (result.createdCount > 0) {
         toast.success(
@@ -174,14 +227,13 @@ export function DoctorContinuityPanel({
         );
       }
       setReportOpen(false);
-      setReasonDetail('');
-      setEvidenceNote('');
+      resetReportModal();
       await loadIncidents();
       onUpdated?.();
     } catch (err) {
-      toast.error(
-        extractErrorMessage(err, 'Không thể gửi báo cáo sự cố bất khả kháng.'),
-      );
+      const msg = extractErrorMessage(err, 'Không thể gửi báo cáo sự cố bất khả kháng.');
+      setReportFormError(msg);
+      toast.error(msg);
     } finally {
       setSubmittingReport(false);
     }
@@ -231,23 +283,34 @@ export function DoctorContinuityPanel({
 
   const handleConfirmRejectHandover = async () => {
     if (!rejectTarget) return;
-    if (rejectNote.trim().length < 5) {
-      toast.error('Vui lòng nhập lý do từ chối tối thiểu 5 ký tự.');
+    const trimmedNote = rejectNote.trim();
+    if (trimmedNote.length < 5) {
+      const msg = 'Vui lòng nhập lý do từ chối tối thiểu 5 ký tự.';
+      setRejectFormError(msg);
+      toast.error(msg);
       return;
     }
+    if (trimmedNote.length > 1000) {
+      const msg = 'Lý do từ chối không được vượt quá 1000 ký tự.';
+      setRejectFormError(msg);
+      toast.error(msg);
+      return;
+    }
+    setRejectFormError(null);
     setDecidingId(rejectTarget.id);
     try {
       await doctorContinuityApi.decideDoctorHandover(rejectTarget.id, {
         decision: 'REJECT',
-        note: rejectNote.trim(),
+        note: trimmedNote,
       });
       toast.success('Đã gửi phản hồi từ chối bàn giao về Cơ sở y tế.');
-      setRejectTarget(null);
-      setRejectNote('');
+      resetRejectModal();
       await loadIncidents();
       onUpdated?.();
     } catch (err) {
-      toast.error(extractErrorMessage(err, 'Không thể gửi từ chối bàn giao.'));
+      const msg = extractErrorMessage(err, 'Không thể gửi từ chối bàn giao.');
+      setRejectFormError(msg);
+      toast.error(msg);
     } finally {
       setDecidingId(null);
     }
@@ -285,6 +348,24 @@ export function DoctorContinuityPanel({
           Báo sự cố bất khả kháng
         </Button>
       </Card>
+
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+        >
+          <span>{loadError}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={loadIncidents}
+            className="h-7 rounded-lg border-rose-300 bg-white text-xs text-rose-800 hover:bg-rose-100"
+          >
+            Thử lại
+          </Button>
+        </div>
+      )}
 
       {/* Yêu cầu tiếp nhận bàn giao (dành cho bác sĩ thay thế) */}
       {incomingHandovers.length > 0 && (
@@ -351,7 +432,7 @@ export function DoctorContinuityPanel({
                     <Button
                       type="button"
                       size="sm"
-                      disabled={decidingId === incident.id}
+                      disabled={decidingId !== null}
                       onClick={() => handleAcceptHandover(incident)}
                       className="rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                       data-testid={`btn-accept-handover-${incident.id}`}
@@ -363,10 +444,11 @@ export function DoctorContinuityPanel({
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={decidingId === incident.id}
+                      disabled={decidingId !== null}
                       onClick={() => {
                         setRejectTarget(incident);
                         setRejectNote('');
+                        setRejectFormError(null);
                       }}
                       className="rounded-lg text-xs border-rose-200 text-rose-700 hover:bg-rose-50"
                       data-testid={`btn-reject-handover-${incident.id}`}
@@ -378,6 +460,65 @@ export function DoctorContinuityPanel({
                 </div>
               </div>
             ))}
+          </div>
+        </Card>
+      )}
+
+      {/* Theo dõi các bàn giao bạn đã đồng ý tiếp nhận (Chờ Gia đình đồng thuận / Đã hoàn tất) */}
+      {!loading && acceptedHandovers.length > 0 && (
+        <Card
+          className="rounded-2xl border-emerald-200 bg-emerald-50/30 p-4 space-y-2.5"
+          data-testid="doctor-accepted-handovers"
+        >
+          <div className="space-y-0.5">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-emerald-900">
+              Bàn giao bạn đã xác nhận tiếp nhận ({acceptedHandovers.length} hợp đồng)
+            </h3>
+            <p className="text-[11px] text-emerald-800/80">
+              Theo dõi tiến độ đồng thuận của Gia đình và thời điểm hoàn tất bàn giao hợp đồng cho bạn.
+            </p>
+          </div>
+          <div className="divide-y divide-emerald-100">
+            {acceptedHandovers.map((inc) => {
+              const familyName =
+                inc.contract?.familyUnit?.representativeUser?.fullName;
+              const packageName = inc.contract?.servicePackage?.packageName;
+              return (
+                <div
+                  key={inc.id}
+                  className="py-2.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-slate-900">
+                        Hộ gia đình {familyName || 'chưa cập nhật'}
+                      </span>
+                      {packageName && (
+                        <span className="text-[11px] text-slate-500">
+                          · {packageName}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-slate-600">
+                      Bàn giao từ BS:{' '}
+                      <strong className="text-slate-800">
+                        {inc.originalDoctor?.doctorName ?? '—'}
+                      </strong>
+                    </p>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={`text-[11px] w-fit ${
+                      inc.status === 'RESOLVED_REPLACED'
+                        ? 'border-emerald-300 bg-emerald-100 text-emerald-900'
+                        : 'border-sky-300 bg-sky-50 text-sky-900'
+                    }`}
+                  >
+                    {DOCTOR_INCIDENT_STATUS_LABELS[inc.status]}
+                  </Badge>
+                </div>
+              );
+            })}
           </div>
         </Card>
       )}
@@ -453,7 +594,13 @@ export function DoctorContinuityPanel({
       )}
 
       {/* Dialog báo sự cố bất khả kháng */}
-      <Dialog open={reportOpen} onOpenChange={setReportOpen}>
+      <Dialog
+        open={reportOpen}
+        onOpenChange={(open) => {
+          setReportOpen(open);
+          if (!open) resetReportModal();
+        }}
+      >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Báo sự cố bất khả kháng</DialogTitle>
@@ -462,6 +609,14 @@ export function DoctorContinuityPanel({
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
+            {reportFormError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+              >
+                {reportFormError}
+              </p>
+            )}
             {activeContracts !== undefined && (
               <div
                 className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs space-y-1.5"
@@ -522,25 +677,33 @@ export function DoctorContinuityPanel({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="doctor-incident-detail" className="text-xs font-semibold">
-                Mô tả chi tiết tình trạng (tối thiểu 10 ký tự)
+                Mô tả chi tiết tình trạng (10–2000 ký tự)
               </Label>
               <Textarea
                 id="doctor-incident-detail"
                 rows={3}
+                maxLength={2000}
                 value={reasonDetail}
-                onChange={(e) => setReasonDetail(e.target.value)}
+                onChange={(e) => {
+                  setReasonDetail(e.target.value);
+                  setReportFormError(null);
+                }}
                 placeholder="Ví dụ: Phải nhập viện điều trị nội trú dự kiến 3 tuần, không thể tiếp tục thăm khám..."
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="doctor-incident-evidence" className="text-xs font-semibold">
-                Ghi chú chứng từ / giấy xác nhận (không bắt buộc)
+                Ghi chú chứng từ / giấy xác nhận (không bắt buộc, tối đa 2000 ký tự)
               </Label>
               <Textarea
                 id="doctor-incident-evidence"
                 rows={2}
+                maxLength={2000}
                 value={evidenceNote}
-                onChange={(e) => setEvidenceNote(e.target.value)}
+                onChange={(e) => {
+                  setEvidenceNote(e.target.value);
+                  setReportFormError(null);
+                }}
                 placeholder="Số giấy nhập viện, cơ sở điều trị..."
               />
             </div>
@@ -549,7 +712,10 @@ export function DoctorContinuityPanel({
             <Button
               type="button"
               variant="outline"
-              onClick={() => setReportOpen(false)}
+              onClick={() => {
+                setReportOpen(false);
+                resetReportModal();
+              }}
               disabled={submittingReport}
             >
               Đóng
@@ -642,7 +808,7 @@ export function DoctorContinuityPanel({
       {/* Dialog từ chối bàn giao */}
       <Dialog
         open={Boolean(rejectTarget)}
-        onOpenChange={(open) => !open && setRejectTarget(null)}
+        onOpenChange={(open) => !open && resetRejectModal()}
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -652,14 +818,26 @@ export function DoctorContinuityPanel({
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
+            {rejectFormError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+              >
+                {rejectFormError}
+              </p>
+            )}
             <Label htmlFor="doctor-reject-note" className="text-xs font-semibold">
-              Lý do từ chối (tối thiểu 5 ký tự)
+              Lý do từ chối (5–1000 ký tự)
             </Label>
             <Textarea
               id="doctor-reject-note"
               rows={3}
+              maxLength={1000}
               value={rejectNote}
-              onChange={(e) => setRejectNote(e.target.value)}
+              onChange={(e) => {
+                setRejectNote(e.target.value);
+                setRejectFormError(null);
+              }}
               placeholder="Nêu rõ lý do chuyên môn hoặc lịch công tác..."
             />
           </div>
@@ -667,7 +845,7 @@ export function DoctorContinuityPanel({
             <Button
               type="button"
               variant="outline"
-              onClick={() => setRejectTarget(null)}
+              onClick={resetRejectModal}
             >
               Hủy
             </Button>

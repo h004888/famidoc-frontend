@@ -16,8 +16,43 @@ export function getDoctorNotificationTime(item: DoctorNotification) {
   return formatNotificationTime(item);
 }
 export function getDoctorNotificationAction(item: DoctorNotification) {
+  const type = (item.type || '').toUpperCase();
+
+  if (
+    type.startsWith('DOCTOR_INCIDENT_') ||
+    type.startsWith('DOCTOR_REPLACEMENT_')
+  ) {
+    return {
+      href: '/doctor/contracts',
+      label: 'Xem bàn giao & sự cố',
+      icon: 'swap_horiz',
+      type: 'Thay thế bác sĩ',
+    };
+  }
+  if (
+    type === 'CONTRACT_PENDING_DOCTOR_REVIEW' ||
+    type === 'CONTRACT_APPROVAL_REJECTED' ||
+    type === 'CONTRACT_CLINICAL_REVIEW_ACCEPTED' ||
+    type === 'CONTRACT_CLINICAL_REVIEW_EXPIRED' ||
+    type.startsWith('CONTRACT_')
+  ) {
+    return {
+      href: item.referenceId
+        ? `/doctor/contracts/${encodeURIComponent(item.referenceId)}`
+        : '/doctor/contracts',
+      label:
+        type === 'CONTRACT_PENDING_DOCTOR_REVIEW'
+          ? 'Thẩm định hồ sơ'
+          : 'Xem hợp đồng',
+      icon: 'contract_edit',
+      type:
+        type === 'CONTRACT_PENDING_DOCTOR_REVIEW'
+          ? 'Thẩm định hồ sơ'
+          : 'Hợp đồng',
+    };
+  }
   // Thông báo xếp lịch tự động sau thanh toán: referenceId là mã HỢP ĐỒNG, không phải mã ca khám.
-  if (item.type === 'ENCOUNTER_MANUAL_SCHEDULE_REQUIRED') {
+  if (type === 'ENCOUNTER_MANUAL_SCHEDULE_REQUIRED') {
     return {
       href: '/doctor/timetable/manual-schedule',
       label: 'Xếp lịch thủ công',

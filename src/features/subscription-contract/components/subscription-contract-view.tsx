@@ -15,9 +15,25 @@ const STATUS_BADGE_MAP: Record<string, { label: string; className: string }> = {
     label: 'Đang hiệu lực',
     className: 'border-emerald-300 bg-emerald-50 text-emerald-900',
   },
+  PENDING_DOCTOR_REVIEW: {
+    label: 'Chờ BS thẩm định',
+    className: 'border-violet-300 bg-violet-50 text-violet-900',
+  },
+  APPROVAL_REJECTED: {
+    label: 'BS từ chối tiếp nhận',
+    className: 'border-rose-200 bg-rose-50 text-rose-800',
+  },
+  APPROVAL_EXPIRED: {
+    label: 'Quá hạn thẩm định',
+    className: 'border-rose-200 bg-rose-50 text-rose-800',
+  },
   PENDING_PAYMENT: {
     label: 'Chờ thanh toán',
     className: 'border-amber-300 bg-amber-50 text-amber-900',
+  },
+  PAID_PENDING_APPROVAL: {
+    label: 'Đã thanh toán – chờ duyệt',
+    className: 'border-sky-300 bg-sky-50 text-sky-900',
   },
   PENDING_ACTIVATION: {
     label: 'Đã thanh toán – chờ hiệu lực',
@@ -25,6 +41,26 @@ const STATUS_BADGE_MAP: Record<string, { label: string; className: string }> = {
   },
   PENDING_APPROVAL: {
     label: 'Chờ ký 4 bên',
+    className: 'border-amber-300 bg-amber-50 text-amber-900',
+  },
+  DRAFT: {
+    label: 'Chờ ký 4 bên',
+    className: 'border-amber-300 bg-amber-50 text-amber-900',
+  },
+  FAMILY_SIGNED: {
+    label: 'Đang ký 4 bên',
+    className: 'border-amber-300 bg-amber-50 text-amber-900',
+  },
+  FACILITY_ASSIGNED: {
+    label: 'Đang ký 4 bên',
+    className: 'border-amber-300 bg-amber-50 text-amber-900',
+  },
+  DOCTOR_ACCEPTED: {
+    label: 'Đang ký 4 bên',
+    className: 'border-amber-300 bg-amber-50 text-amber-900',
+  },
+  PLATFORM_SIGNED: {
+    label: 'Đang ký 4 bên',
     className: 'border-amber-300 bg-amber-50 text-amber-900',
   },
   EXPIRED: {
@@ -118,9 +154,10 @@ export function SubscriptionContractView() {
 
   const activeContracts = contracts.filter((item) => {
     const raw = item as FourPartyContract & { contractStatus?: string };
-    return (
-      String(raw.contractStatus || raw.status || '').toUpperCase() === 'ACTIVE'
-    );
+    const effectiveStatus = String(
+      raw.rawContractStatus || raw.contractStatus || raw.status || '',
+    ).toUpperCase();
+    return effectiveStatus === 'ACTIVE';
   });
 
   return (
@@ -214,9 +251,11 @@ export function SubscriptionContractView() {
                       totalAmountVnd?: number;
                       memberCount?: number;
                     };
-                    const statusKey = String(raw.contractStatus || raw.status || '');
+                    const statusKey = String(
+                      raw.rawContractStatus || raw.contractStatus || raw.status || '',
+                    );
                     const statusBadge = STATUS_BADGE_MAP[statusKey] ?? {
-                      label: statusKey || 'Đang xử lý',
+                      label: 'Đang xử lý',
                       className: 'border-slate-200 bg-slate-50 text-slate-700',
                     };
                     const price = Number(

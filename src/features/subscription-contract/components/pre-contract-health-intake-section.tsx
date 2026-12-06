@@ -98,6 +98,153 @@ function formatDisplayDate(raw?: string | null): string {
 }
 
 const BLOOD_TYPES = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+const MAX_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024;
+const MAX_DOCUMENT_NAME_LENGTH = 200;
+const ALLOWED_UPLOAD_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+]);
+const ALLOWED_UPLOAD_EXT_REGEX = /\.(pdf|png|jpe?g)$/i;
+
+function getVnTodayIso(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(new Date());
+}
+
+function isExternalHttpUrl(url?: string | null): boolean {
+  return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
+}
+
+function createDraftAllergyId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `draft-${crypto.randomUUID()}`;
+  }
+  return `draft-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function validateBirthDateVn(dob: string): string | null {
+  const trimmed = dob.trim();
+  if (!trimmed) {
+    return 'Vui lòng chọn ngày sinh để bác sĩ đánh giá nhóm tuổi.';
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (!match) {
+    return 'Ngày sinh không đúng định dạng hợp lệ (YYYY-MM-DD).';
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() + 1 !== month ||
+    parsed.getUTCDate() !== day
+  ) {
+    return 'Ngày sinh không hợp lệ.';
+  }
+  const todayIso = getVnTodayIso();
+  if (trimmed > todayIso) {
+    return 'Ngày sinh không được lớn hơn ngày hiện tại.';
+  }
+  const [ty, tm, td] = todayIso.split('-').map(Number);
+  const minIso = `${String(ty - 120).padStart(4, '0')}-${String(tm).padStart(2, '0')}-${String(td).padStart(2, '0')}`;
+  if (trimmed < minIso) {
+    return 'Tuổi thành viên không được vượt quá 120 tuổi.';
+  }
+  return null;
+}
+
+function validateMemberDraft(draft: MemberEditorDraft): string | null {
+  const fullName = draft.fullName.trim();
+  if (!fullName) {
+    return 'Vui lòng nhập họ và tên thành viên.';
+  }
+  if (fullName.length > 100) {
+    return 'Họ và tên không được vượt quá 100 ký tự.';
+  }
+
+  const dobError = validateBirthDateVn(draft.dateOfBirth);
+  if (dobError) return dobError;
+
+  if (!draft.gender) {
+    return 'Vui lòng chọn giới tính.';
+  }
+
+  if (draft.heightCm.trim()) {
+    const height = Number(draft.heightCm.trim());
+    if (!Number.isFinite(height) || height < 30 || height > 250) {
+      return 'Chiều cao phải nằm trong khoảng từ 30 đến 250 cm.';
+    }
+  }
+
+  if (draft.weightKg.trim()) {
+    const weight = Number(draft.weightKg.trim());
+    if (!Number.isFinite(weight) || weight < 1 || weight > 300) {
+      return 'Cân nặng phải nằm trong khoảng từ 1 đến 300 kg.';
+    }
+  }
+
+  const chronic = draft.chronicDiseases.trim();
+  if (chronic.length > 1000) {
+    return 'Danh sách bệnh nền không được vượt quá 1000 ký tự.';
+  }
+  if (chronic) {
+    const tokens = chronic.split(/[,;]/).map((item) => item.trim()).filter(Boolean);
+    const tooLongToken = tokens.find((token) => token.length > 150);
+    if (tooLongToken) {
+      return 'Mỗi tên bệnh nền (ngăn cách bằng dấu phẩy hoặc chấm phẩy) không được vượt quá 150 ký tự.';
+    }
+  }
+
+  if (draft.currentMedications.trim().length > 2000) {
+    return 'Thông tin thuốc đang sử dụng không được vượt quá 2000 ký tự.';
+  }
+
+  if (draft.surgicalAndHospitalHistory.trim().length > 2000) {
+    return 'Tiền sử phẫu thuật / nhập viện không được vượt quá 2000 ký tự.';
+  }
+
+  for (const row of draft.allergies) {
+    const allergenName = row.allergenName.trim();
+    if (!allergenName) {
+      return 'Vui lòng nhập tên dị nguyên cho tất cả các dòng dị ứng hoặc xóa dòng trống.';
+    }
+    if (allergenName.length > 150) {
+      return 'Tên dị nguyên không được vượt quá 150 ký tự.';
+    }
+    if (row.clinicalManifestation.trim().length > 500) {
+      return 'Biểu hiện dị ứng không được vượt quá 500 ký tự.';
+    }
+  }
+
+  return null;
+}
+
+function validateUploadFile(file: File): { documentName?: string; error?: string } {
+  const mime = (file.type || '').toLowerCase();
+  const isAllowedMime = mime
+    ? ALLOWED_UPLOAD_MIME_TYPES.has(mime)
+    : ALLOWED_UPLOAD_EXT_REGEX.test(file.name);
+  if (!isAllowedMime) {
+    return {
+      error: 'Chỉ chấp nhận tệp định dạng PDF, PNG hoặc JPG/JPEG (không hỗ trợ WebP).',
+    };
+  }
+  if (file.size <= 0 || file.size > MAX_UPLOAD_SIZE_BYTES) {
+    return {
+      error: 'Dung lượng tệp tài liệu phải lớn hơn 0 và không vượt quá 10MB.',
+    };
+  }
+  const documentName = (file.name.replace(/\.[^.]+$/, '').trim() || 'Tài liệu khám cũ');
+  if (documentName.length > MAX_DOCUMENT_NAME_LENGTH) {
+    return {
+      error: `Tên tệp tài liệu không được vượt quá ${MAX_DOCUMENT_NAME_LENGTH} ký tự.`,
+    };
+  }
+  return { documentName };
+}
 
 function memberHasChronicData(member: PatientDto): boolean {
   return Boolean(
@@ -358,31 +505,28 @@ export function PreContractHealthIntakeSection({
 
   const handleSaveMemberDraft = async () => {
     if (!editorDraft) return;
-    if (!editorDraft.fullName.trim()) {
-      setEditorError('Vui lòng nhập họ và tên thành viên.');
-      return;
-    }
-    if (!editorDraft.dateOfBirth) {
-      setEditorError('Vui lòng chọn ngày sinh để bác sĩ đánh giá nhóm tuổi.');
-      return;
-    }
-    if (!editorDraft.gender) {
-      setEditorError('Vui lòng chọn giới tính.');
+    const validationError = validateMemberDraft(editorDraft);
+    if (validationError) {
+      setEditorError(validationError);
       return;
     }
 
     setEditorError(null);
     setIsSavingMember(true);
     try {
+      const bloodTypeValue =
+        editorDraft.mode === 'edit'
+          ? editorDraft.bloodType.trim()
+          : editorDraft.bloodType.trim() || undefined;
       const baseDto: CreatePatientDto = {
         fullName: editorDraft.fullName.trim(),
         dateOfBirth: editorDraft.dateOfBirth,
-        gender: editorDraft.gender,
+        gender: editorDraft.gender as PatientGender,
         relationshipToHead: editorDraft.relationshipToHead,
         relationshipToRepresentative: editorDraft.relationshipToHead,
-        bloodType: editorDraft.bloodType.trim() || undefined,
-        heightCm: editorDraft.heightCm.trim() ? Number(editorDraft.heightCm) : null,
-        weightKg: editorDraft.weightKg.trim() ? Number(editorDraft.weightKg) : null,
+        bloodType: bloodTypeValue,
+        heightCm: editorDraft.heightCm.trim() ? Number(editorDraft.heightCm.trim()) : null,
+        weightKg: editorDraft.weightKg.trim() ? Number(editorDraft.weightKg.trim()) : null,
         chronicDiseases: editorDraft.chronicDiseases.trim(),
         currentMedications: editorDraft.currentMedications.trim(),
         surgicalAndHospitalHistory: editorDraft.surgicalAndHospitalHistory.trim(),
@@ -398,7 +542,7 @@ export function PreContractHealthIntakeSection({
         await patientsApi.deleteMemberAllergy(saved.id, removedId).catch(() => undefined);
       }
 
-      // Cập nhật dị ứng đã lưu nếu người dùng chỉnh sửa, và thêm dị ứng mới
+      // Cập nhật dị ứng đã lưu một cách an toàn: tạo bản ghi mới trước rồi mới xóa bản ghi cũ
       for (const row of editorDraft.allergies) {
         const trimmedName = row.allergenName.trim();
         const trimmedManifestation = row.clinicalManifestation.trim();
@@ -411,15 +555,13 @@ export function PreContractHealthIntakeSection({
             orig.severity !== row.severity ||
             orig.clinicalManifestation !== trimmedManifestation;
           if (isDirtyAllergy) {
+            await patientsApi.addMemberAllergy(saved.id, {
+              allergenType: row.allergenType,
+              allergenName: trimmedName,
+              severity: row.severity,
+              clinicalManifestation: trimmedManifestation || undefined,
+            });
             await patientsApi.deleteMemberAllergy(saved.id, row.persistedId);
-            if (trimmedName) {
-              await patientsApi.addMemberAllergy(saved.id, {
-                allergenType: row.allergenType,
-                allergenName: trimmedName,
-                severity: row.severity,
-                clinicalManifestation: trimmedManifestation || undefined,
-              });
-            }
           }
         } else if (trimmedName) {
           await patientsApi.addMemberAllergy(saved.id, {
@@ -460,12 +602,18 @@ export function PreContractHealthIntakeSection({
     file: File,
     docType: PatientDocumentType = 'LAB_RESULT'
   ) => {
+    const validated = validateUploadFile(file);
+    if (validated.error || !validated.documentName) {
+      setUploadError(validated.error ?? 'Tệp tài liệu không hợp lệ.');
+      return;
+    }
+
     setUploadingForId(memberId);
     setUploadError(null);
     try {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getVnTodayIso();
       await patientsApi.uploadMemberDocument(memberId, {
-        documentName: file.name.replace(/\.[^.]+$/, '') || 'Tài liệu khám cũ',
+        documentName: validated.documentName,
         documentType: docType,
         recordedDate: today,
         file,
@@ -483,10 +631,15 @@ export function PreContractHealthIntakeSection({
   const handleOpenDocument = async (
     memberId: string,
     documentId: string,
-    documentName: string
+    documentName: string,
+    fileUrl?: string | null
   ) => {
-    setBusyDocumentId(documentId);
     setUploadError(null);
+    if (isExternalHttpUrl(fileUrl)) {
+      window.open(fileUrl!.trim(), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    setBusyDocumentId(documentId);
     try {
       const blob = await patientsApi.downloadDocumentFile(memberId, documentId);
       const url = URL.createObjectURL(blob);
@@ -790,7 +943,7 @@ export function PreContractHealthIntakeSection({
                       {uploadingForId === member.id ? 'Đang tải...' : 'Đính kèm tài liệu'}
                       <input
                         type="file"
-                        accept=".pdf,image/png,image/jpeg,image/webp"
+                        accept=".pdf,image/png,image/jpeg"
                         className="sr-only"
                         disabled={uploadingForId === member.id}
                         onChange={(e) => {
@@ -881,10 +1034,15 @@ export function PreContractHealthIntakeSection({
                           >
                             <button
                               type="button"
-                              disabled={!doc.id || busyDocumentId === doc.id}
+                              disabled={(!doc.id && !isExternalHttpUrl(doc.fileUrl)) || busyDocumentId === doc.id}
                               onClick={() => {
-                                if (doc.id) {
-                                  void handleOpenDocument(member.id, doc.id, doc.documentName);
+                                if (doc.id || isExternalHttpUrl(doc.fileUrl)) {
+                                  void handleOpenDocument(
+                                    member.id,
+                                    doc.id || '',
+                                    doc.documentName,
+                                    doc.fileUrl
+                                  );
                                 }
                               }}
                               className="font-medium text-primary hover:underline disabled:opacity-50 cursor-pointer"
@@ -936,7 +1094,10 @@ export function PreContractHealthIntakeSection({
             </h3>
             <button
               type="button"
-              onClick={() => setEditorDraft(null)}
+              onClick={() => {
+                setEditorDraft(null);
+                setEditorError(null);
+              }}
               className="text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
             >
               Đóng
@@ -956,6 +1117,7 @@ export function PreContractHealthIntakeSection({
               </label>
               <input
                 type="text"
+                maxLength={100}
                 value={editorDraft.fullName}
                 onChange={(e) =>
                   setEditorDraft({ ...editorDraft, fullName: e.target.value })
@@ -994,6 +1156,7 @@ export function PreContractHealthIntakeSection({
               </label>
               <input
                 type="date"
+                max={getVnTodayIso()}
                 value={editorDraft.dateOfBirth}
                 onChange={(e) =>
                   setEditorDraft({ ...editorDraft, dateOfBirth: e.target.value })
@@ -1081,6 +1244,7 @@ export function PreContractHealthIntakeSection({
             </label>
             <input
               type="text"
+              maxLength={1000}
               value={editorDraft.chronicDiseases}
               onChange={(e) =>
                 setEditorDraft({
@@ -1136,7 +1300,7 @@ export function PreContractHealthIntakeSection({
                   allergies: [
                     ...editorDraft.allergies,
                     {
-                      id: `draft-${Date.now()}`,
+                      id: createDraftAllergyId(),
                       allergenType: 'DRUG',
                       allergenName: '',
                       severity: 'MODERATE',
@@ -1190,6 +1354,7 @@ export function PreContractHealthIntakeSection({
               </label>
               <textarea
                 rows={2}
+                maxLength={2000}
                 value={editorDraft.currentMedications}
                 onChange={(e) =>
                   setEditorDraft({ ...editorDraft, currentMedications: e.target.value })
@@ -1205,6 +1370,7 @@ export function PreContractHealthIntakeSection({
               </label>
               <textarea
                 rows={2}
+                maxLength={2000}
                 value={editorDraft.surgicalAndHospitalHistory}
                 onChange={(e) =>
                   setEditorDraft({
@@ -1221,7 +1387,10 @@ export function PreContractHealthIntakeSection({
           <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
-              onClick={() => setEditorDraft(null)}
+              onClick={() => {
+                setEditorDraft(null);
+                setEditorError(null);
+              }}
               className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer"
             >
               Hủy
@@ -1298,6 +1467,7 @@ export function PreContractHealthIntakeSection({
             <textarea
               id="intake-care-goals"
               rows={2}
+              maxLength={1500}
               value={careGoals}
               onChange={(e) => setCareGoals(e.target.value)}
               placeholder="VD: Theo dõi huyết áp định kỳ cho ông bà và tư vấn dinh dưỡng cho trẻ nhỏ..."
@@ -1315,6 +1485,7 @@ export function PreContractHealthIntakeSection({
             <textarea
               id="intake-additional-notes"
               rows={2}
+              maxLength={1500}
               value={additionalNotes}
               onChange={(e) => setAdditionalNotes(e.target.value)}
               placeholder="VD: Ông nội khó đi lại cần khám tại phòng tầng 1..."

@@ -224,7 +224,7 @@ function normalizeToContractListItem(
   return {
     id: item.id,
     contractNumber: item.contractNumber,
-    contractStatus: item.contractStatus ?? item.status ?? 'DRAFT',
+    contractStatus: (item.rawContractStatus ?? item.contractStatus ?? item.status ?? 'DRAFT') as MedicalContractListItem['contractStatus'],
     packageId: item.packageId || 'pkg-default',
     packageName: item.packageName || 'Gói Chăm Sóc Sức Khỏe Gia Đình',
     facilityId: item.facilityId || '',
@@ -594,8 +594,8 @@ export function FamilyDashboardView() {
           </div>
         </header>
 
-        {/* BANNER NHẮC THANH TOÁN VIETQR HỢP ĐỒNG (NẾU ĐANG CHỜ KÍCH HOẠT) */}
-        {activeContract && activeContract.contractStatus !== 'ACTIVE' && (
+        {/* BANNER NHẮC THANH TOÁN VIETQR HỢP ĐỒNG (CHỈ KHI CHỜ THANH TOÁN) */}
+        {activeContract && activeContract.contractStatus === 'PENDING_PAYMENT' && (
           <aside
             aria-label="Thanh toán kích hoạt hợp đồng"
             className="p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-emerald-700 via-emerald-800 to-teal-900 text-white flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-lg shadow-emerald-950/15"

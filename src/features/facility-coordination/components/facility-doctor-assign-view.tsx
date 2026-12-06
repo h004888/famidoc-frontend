@@ -15,6 +15,25 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
+const ASSIGN_STATUS_LABELS: Record<string, string> = {
+  PENDING_DOCTOR_REVIEW: 'Chờ BS thẩm định',
+  PENDING_APPROVAL: 'Chờ ký 4 bên',
+  PENDING_PAYMENT: 'Chờ thanh toán',
+  PAID_PENDING_APPROVAL: 'Đã thanh toán – chờ duyệt',
+  PENDING_ACTIVATION: 'Đã thanh toán – chờ hiệu lực',
+  APPROVAL_REJECTED: 'BS từ chối tiếp nhận',
+  APPROVAL_EXPIRED: 'Quá hạn thẩm định',
+  ACTIVE: 'Đang hiệu lực',
+  EXPIRED: 'Đã hết hạn',
+  TERMINATED: 'Đã chấm dứt',
+  CANCELLED: 'Đã hủy',
+  DRAFT: 'Bản nháp',
+  FAMILY_SIGNED: 'Gia đình đã ký',
+  FACILITY_ASSIGNED: 'CSYT đã ký',
+  DOCTOR_ACCEPTED: 'Bác sĩ đã ký',
+  PLATFORM_SIGNED: 'FamiDoc đã ký',
+};
+
 export interface AvailableDoctor {
   id: string;
   name: string;
@@ -232,10 +251,24 @@ export function FacilityDoctorAssignView({
     }
   };
 
+  const rawStatus = currentContract.rawContractStatus || currentContract.status;
+  const isPendingClinicalReview = rawStatus === 'PENDING_DOCTOR_REVIEW';
+  const isClosedContract =
+    rawStatus === 'APPROVAL_REJECTED' ||
+    rawStatus === 'APPROVAL_EXPIRED' ||
+    rawStatus === 'CANCELLED' ||
+    rawStatus === 'TERMINATED' ||
+    rawStatus === 'EXPIRED' ||
+    currentContract.status === 'CANCELLED';
+  const canShowDocumenso = !isPendingClinicalReview && !isClosedContract;
+  const statusDisplayLabel =
+    ASSIGN_STATUS_LABELS[rawStatus] ?? ASSIGN_STATUS_LABELS[currentContract.status] ?? 'Đang xử lý';
+
   const isFacilitySigned = Boolean(
-    currentContract.signatures?.facility ||
-      currentContract.status === 'PENDING_PAYMENT' ||
-      currentContract.status === 'ACTIVE'
+    canShowDocumenso &&
+      (currentContract.signatures?.facility ||
+        currentContract.status === 'PENDING_PAYMENT' ||
+        currentContract.status === 'ACTIVE')
   );
 
   return (
@@ -274,7 +307,7 @@ export function FacilityDoctorAssignView({
                 {currentContract.contractNumber}
               </span>{' '}
               • Trạng thái hiện tại:{' '}
-              <span className="font-medium text-amber-700">{currentContract.status}</span>
+              <span className="font-medium text-amber-700">{statusDisplayLabel}</span>
             </p>
           </div>
 
@@ -282,7 +315,15 @@ export function FacilityDoctorAssignView({
             <Badge variant="outline" className="px-3 py-1 rounded-full text-xs font-medium bg-accent text-primary border-primary/20">
               Phân Công Bác Sĩ & Ký Số
             </Badge>
-            {isFacilitySigned ? (
+            {isPendingClinicalReview ? (
+              <Badge variant="outline" className="px-3 py-1 rounded-full text-xs font-medium bg-violet-50 text-violet-800 border-violet-200">
+                Chờ BS thẩm định
+              </Badge>
+            ) : isClosedContract ? (
+              <Badge variant="outline" className="px-3 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-800 border-rose-200">
+                {statusDisplayLabel}
+              </Badge>
+            ) : isFacilitySigned ? (
               <Badge variant="outline" className="px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border-emerald-200">
                 Đã ký Documenso CSYT (Bên B)
               </Badge>
@@ -472,36 +513,55 @@ export function FacilityDoctorAssignView({
 
         {/* Right Column: Documenso Signing & Doctor Reassignment (7 cols) */}
         <div className="lg:col-span-7 space-y-6">
-          <div data-testid="facility-Documenso-signing-section">
-            <DocumensoSigningEmbed
-              contractId={currentContract.id}
-              onSyncCompleted={(res) => {
-                const updated: FourPartyContract = {
-                  ...currentContract,
-                  status:
-                    res.contractStatus === 'PENDING_PAYMENT'
-                      ? 'PENDING_PAYMENT'
-                      : res.contractStatus === 'ACTIVE'
-                      ? 'ACTIVE'
-                      : 'FACILITY_ASSIGNED',
-                  signatures: {
-                    ...currentContract.signatures,
-                    facility: {
-                      signedBy: currentContract.facilityName || 'Cơ sở Y tế Đối tác',
-                      signerRole: 'FACILITY',
-                      signedAt: new Date().toISOString(),
-                      sha256Hash: 'Documenso-verified-signature',
+          {canShowDocumenso ? (
+            <div data-testid="facility-Documenso-signing-section">
+              <DocumensoSigningEmbed
+                contractId={currentContract.id}
+                onSyncCompleted={(res) => {
+                  const updated: FourPartyContract = {
+                    ...currentContract,
+                    status:
+                      res.contractStatus === 'PENDING_PAYMENT'
+                        ? 'PENDING_PAYMENT'
+                        : res.contractStatus === 'ACTIVE'
+                        ? 'ACTIVE'
+                        : 'FACILITY_ASSIGNED',
+                    signatures: {
+                      ...currentContract.signatures,
+                      facility: {
+                        signedBy: currentContract.facilityName || 'Cơ sở Y tế Đối tác',
+                        signerRole: 'FACILITY',
+                        signedAt: new Date().toISOString(),
+                        sha256Hash: 'Documenso-verified-signature',
+                      },
                     },
-                  },
-                };
-                setCurrentContract(updated);
-                setSuccessMessage(
-                  `Đã đồng bộ chữ ký Cơ sở Y tế trên Documenso (${res.signedRoles.length}/4 bên).`
-                );
-                onAssignSuccess?.(updated);
-              }}
-            />
-          </div>
+                  };
+                  setCurrentContract(updated);
+                  setSuccessMessage(
+                    `Đã đồng bộ chữ ký Cơ sở Y tế trên Documenso (${res.signedRoles.length}/4 bên).`
+                  );
+                  onAssignSuccess?.(updated);
+                }}
+              />
+            </div>
+          ) : (
+            <div
+              data-testid="facility-assign-signing-blocked-banner"
+              className="rounded-xl border border-slate-200 bg-white p-5 text-xs text-slate-700 space-y-1.5 shadow-xs"
+            >
+              <p className="text-sm font-bold text-slate-900">
+                {isPendingClinicalReview
+                  ? 'Chờ Bác sĩ thẩm định sức khỏe ban đầu'
+                  : statusDisplayLabel}
+              </p>
+              <p className="leading-relaxed text-slate-600">
+                {isPendingClinicalReview
+                  ? 'Khung ký Documenso của Cơ sở Y tế chỉ khả dụng sau khi Bác sĩ phụ trách chấp nhận tiếp nhận hồ sơ sức khỏe ban đầu.'
+                  : currentContract.rejectionReason ||
+                    'Hợp đồng không ở trạng thái khả dụng để ký kết trên Documenso.'}
+              </p>
+            </div>
+          )}
 
           {/* Doctor Selection Panel */}
           {doctors.length > 0 && (

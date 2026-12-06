@@ -141,7 +141,7 @@ export function AllergyEditorBlock({
               <div className="flex items-center gap-2">
                 <Input
                   type="text"
-                  maxLength={120}
+                  maxLength={150}
                   aria-label={`Chất hoặc thuốc gây dị ứng ${idx + 1}`}
                   value={row.allergenName}
                   onChange={(e) =>
@@ -203,7 +203,7 @@ export function AllergyEditorBlock({
 
               <Input
                 type="text"
-                maxLength={250}
+                maxLength={500}
                 aria-label={`Triệu chứng gặp phải ${idx + 1}`}
                 value={row.clinicalManifestation}
                 onChange={(e) =>
