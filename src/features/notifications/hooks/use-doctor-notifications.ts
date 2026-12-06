@@ -62,6 +62,47 @@ export function getDoctorNotificationAction(item: DoctorNotification) {
       type: 'Lịch khám',
     };
   }
+  if (item.type === 'REFERRAL_RESULT_SUBMITTED') {
+    return {
+      href: item.referenceId
+        ? `/doctor/encounters?encounterId=${encodeURIComponent(item.referenceId)}`
+        : '/doctor/encounters',
+      label: 'Xem kết quả chỉ định',
+      icon: 'assignment_turned_in',
+      type: 'Kết quả chỉ định',
+    };
+  }
+  if (item.type.startsWith('STAFFING_CONTRACT_')) {
+    return {
+      href: item.referenceId
+        ? `/doctor/contracts/${encodeURIComponent(item.referenceId)}`
+        : '/doctor/contracts',
+      label: 'Xem hợp đồng',
+      icon: 'contract_edit',
+      type: 'Hợp đồng',
+    };
+  }
+  if (
+    item.type.startsWith('DOCTOR_CREDENTIALS_') ||
+    item.type.startsWith('DOCTOR_FACILITY_') ||
+    item.type.startsWith('DOCTOR_PLATFORM_') ||
+    item.type === 'DOCTOR_ONBOARDING_COMPLETED'
+  ) {
+    return {
+      href: '/doctor/verification',
+      label: 'Xem hồ sơ xác minh',
+      icon: 'verified_user',
+      type: 'Xác minh',
+    };
+  }
+  if (item.type === 'HOME_VISIT' || item.type.startsWith('RESCHEDULE_')) {
+    return {
+      href: '/doctor/timetable',
+      label: 'Xem lịch trực',
+      icon: 'calendar_month',
+      type: 'Lịch khám',
+    };
+  }
   return {
     href: '/notifications',
     label: 'Xem thông báo',

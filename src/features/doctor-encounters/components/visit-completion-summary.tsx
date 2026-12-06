@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, CheckCircle2, Clock } from 'lucide-react';
+import { ArrowLeft, Clock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -115,19 +115,7 @@ export function VisitCompletionSummary({
 
   return (
     <div className="space-y-4">
-      {isCompleted ? (
-        <Card className="p-5 border border-emerald-200 bg-emerald-50/50 space-y-2">
-          <div className="flex items-center gap-2 text-emerald-800">
-            <CheckCircle2 className="w-5 h-5" />
-            <h2 className="text-lg font-bold">Đã hoàn tất ca khám tại nhà</h2>
-          </div>
-          <p className="text-xs text-emerald-900">
-            {encounter.familyConfirmedArrivalAt
-              ? 'Gia đình đã xác nhận bác sĩ có mặt. Toàn bộ hồ sơ khám đã được chuyển sang trạng thái Hoàn tất.'
-              : 'Hồ sơ bệnh án đã được gửi tới gia đình. Hệ thống đã gửi thông báo nhắc gia đình xác nhận 1 chạm trong vòng 48 giờ.'}
-          </p>
-        </Card>
-      ) : (
+      {!isCompleted && (
         <Card className="p-5 border border-slate-200 bg-white space-y-1">
           <h2 className="text-lg font-bold text-slate-900">Kết thúc buổi khám tại nhà</h2>
           <p className="text-xs text-slate-600">

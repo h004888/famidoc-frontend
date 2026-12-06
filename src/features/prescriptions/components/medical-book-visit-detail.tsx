@@ -34,7 +34,9 @@ import {
   visitTypes,
 } from './medical-book.utils';
 import { NationalPrescriptionDialog } from './national-prescription-dialog';
+import { PatientAdherenceCard } from './patient-adherence-card';
 import { PrescriptionContextSummary } from './prescription-context-summary';
+import { ReferralOrderCard } from './referral-order-card';
 
 function mergeSnapshotPatient<T extends object>(
   current: T,
@@ -52,9 +54,11 @@ function mergeSnapshotPatient<T extends object>(
 function ReadVisit({
   visit: currentVisit,
   initialSubTab = 'clinical',
+  onRefresh,
 }: {
   visit: BookVisitDetail;
   initialSubTab?: 'clinical' | 'prescription';
+  onRefresh?: () => void;
 }) {
   const [visitSubTab, setVisitSubTab] = useState<'clinical' | 'prescription'>(
     initialSubTab,
@@ -253,7 +257,8 @@ function ReadVisit({
         !exam &&
         !vitalItems.length &&
         !homeMeds.length &&
-        !homeEnv && (
+        !homeEnv &&
+        !visit.referralOrder && (
           <section className={`${paper} p-6 text-center space-y-2`}>
             <Info className="mx-auto size-8 text-slate-300" aria-hidden="true" />
             <p className="text-sm font-medium text-slate-700">
@@ -263,8 +268,21 @@ function ReadVisit({
         )}
 
       {visitSubTab === 'clinical' &&
-        (exam || vitalItems.length > 0 || homeMeds.length > 0 || homeEnv) && (
+        (exam ||
+          vitalItems.length > 0 ||
+          homeMeds.length > 0 ||
+          homeEnv ||
+          visit.referralOrder) && (
           <div className="space-y-4">
+            {visit.referralOrder && (
+              <ReferralOrderCard
+                referral={visit.referralOrder}
+                familyId={visit.patient.familyId}
+                patientId={visit.patient.id}
+                onUpdated={() => onRefresh?.()}
+              />
+            )}
+
             {vitalItems.length > 0 && (
               <section className={`${paper} space-y-3 p-4 sm:p-5`}>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
@@ -608,7 +626,29 @@ function ReadVisit({
           )}
 
           <BachMaiPrescriptionSheet {...bachMaiProps} />
+
+          {visit.isFinalized && (
+            <PatientAdherenceCard
+              encounterId={visit.id}
+              patientId={visit.patient.id}
+              initialStatus={visit.patientAdherenceStatus}
+              initialNote={visit.patientAdherenceNote}
+              initialUpdatedAt={visit.patientAdherenceUpdatedAt}
+              onSaved={() => onRefresh?.()}
+            />
+          )}
         </section>
+      )}
+
+      {visitSubTab === 'clinical' && visit.isFinalized && !prescription && (
+        <PatientAdherenceCard
+          encounterId={visit.id}
+          patientId={visit.patient.id}
+          initialStatus={visit.patientAdherenceStatus}
+          initialNote={visit.patientAdherenceNote}
+          initialUpdatedAt={visit.patientAdherenceUpdatedAt}
+          onSaved={() => onRefresh?.()}
+        />
       )}
 
       {visitSubTab === 'clinical' && visit.isFinalized && (
@@ -704,7 +744,11 @@ export function VisitPage({
           )}
         </div>
       </header>
-      <ReadVisit visit={visit} initialSubTab={initialSubTab} />
+      <ReadVisit
+        visit={visit}
+        initialSubTab={initialSubTab}
+        onRefresh={query.reload}
+      />
       {visit.prescriptionHistory?.map((previous) => (
         <details
           key={previous.id}

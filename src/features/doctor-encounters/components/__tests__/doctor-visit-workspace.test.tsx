@@ -215,7 +215,9 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
       });
     });
 
-    expect(await screen.findByText(/Đã hoàn tất ca khám tại nhà/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Tổng hợp kết quả khám từng thành viên/i),
+    ).toBeInTheDocument();
     const backLinks = screen.getAllByRole('link', { name: /Quay về Lịch trực & Ca khám/i });
     expect(backLinks[0]).toHaveAttribute('href', '/doctor/timetable');
   });
@@ -315,7 +317,10 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
     } as any);
 
     render(<DoctorVisitWorkspace encounterId="enc-ws-1" />);
-    expect(await screen.findByText(/Ca khám đang bị khóa — chỉ xem\./i)).toBeInTheDocument();
+    expect(
+      (await screen.findAllByRole('button', { name: /Xem hồ sơ/i })).length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByRole('button', { name: /^Khám$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Hoàn tất ca khám/i })).not.toBeInTheDocument();
   });
 
