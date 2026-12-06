@@ -87,10 +87,32 @@ export function MemberDirectoryList({
                           >
                             {m.relationship}
                           </span>
+                          {m.verificationStatus === 'VERIFIED' ? (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              Đã xác minh
+                            </span>
+                          ) : m.verificationStatus === 'NEEDS_CORRECTION' ? (
+                            <span
+                              title={m.verificationNote ?? undefined}
+                              className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200"
+                            >
+                              Cần chỉnh sửa
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                              Chờ bác sĩ xác minh
+                            </span>
+                          )}
                         </div>
                         <div className="text-xs text-slate-500 mt-0.5">
                           {m.gender} • {ageDisplay}
                         </div>
+                        {m.verificationStatus === 'NEEDS_CORRECTION' &&
+                          m.verificationNote && (
+                            <div className="text-[11px] text-rose-600 mt-0.5">
+                              Ghi chú bác sĩ: {m.verificationNote}
+                            </div>
+                          )}
                       </div>
                     </div>
                   </td>

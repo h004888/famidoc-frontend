@@ -6,6 +6,7 @@ import type {
   PatientDto,
   PatientGender,
   PatientRelationship,
+  PatientVerificationStatus,
 } from '@/lib/api';
 
 export interface MemberProfile {
@@ -30,6 +31,8 @@ export interface MemberProfile {
   chronicDiseases: string[];
   emergencyContact: { name: string; phone: string; relation: string };
   isHouseholdHead?: boolean;
+  verificationStatus?: PatientVerificationStatus;
+  verificationNote?: string | null;
 }
 
 export interface DraftAllergyItem {
@@ -91,6 +94,22 @@ export function getTodayIsoInVietnam(): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Ho_Chi_Minh',
   }).format(new Date());
+}
+
+export function validateFullNameInput(rawName: string): string | null {
+  const trimmed = rawName.trim();
+  if (!trimmed) return 'Vui lòng nhập họ và tên thành viên.';
+  if (trimmed.length < 2 || trimmed.length > 100) {
+    return 'Họ và tên phải có từ 2 đến 100 ký tự.';
+  }
+  if (!/^[\p{L}\s'.-]+$/u.test(trimmed)) {
+    return 'Họ và tên chỉ được chứa chữ cái và khoảng trắng hợp lệ.';
+  }
+  const letters = trimmed.match(/\p{L}/gu);
+  if (!letters || letters.length < 2) {
+    return 'Họ và tên phải có ít nhất 2 chữ cái.';
+  }
+  return null;
 }
 
 export function validateBirthDateInput(
@@ -307,6 +326,8 @@ export function mapPatientDtoToMemberProfile(
       relation: 'Đại diện hộ gia đình',
     },
     isHouseholdHead: relKey === 'SELF',
+    verificationStatus: p.verificationStatus ?? 'UNVERIFIED',
+    verificationNote: p.verificationNote ?? null,
   };
 }
 

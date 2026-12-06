@@ -10,8 +10,14 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/lib/api/encounters.api', () => ({
   encountersApi: {
-    getDetail: vi.fn(),
+    getEncounterDetail: vi.fn(),
     getFamilyTimetable: vi.fn(),
+  },
+}));
+
+vi.mock('@/lib/api/telehealth.api', () => ({
+  telehealthApi: {
+    listConsultNotes: vi.fn().mockResolvedValue([]),
   },
 }));
 
@@ -45,10 +51,16 @@ vi.mock('@/features/telehealth-shared', () => ({
     toggleScreenShare: vi.fn(),
     sendMessage: vi.fn(),
     uploadAttachment: vi.fn(),
+    mediaWarning: null,
+    audioBlocked: false,
+    sessionEnded: false,
+    startAudio: vi.fn(),
+    retry: vi.fn(),
     endCall: vi.fn(),
   }),
   TelehealthVideoStage: () => <div data-testid="video-stage" />,
   TelehealthChatPanel: () => <div data-testid="chat-panel" />,
+  ConsultNoteCard: ({ note }: any) => <div data-testid="note-card">{note.medicationAdvice}</div>,
 }));
 
 describe('FamilyTelemedicineView', () => {

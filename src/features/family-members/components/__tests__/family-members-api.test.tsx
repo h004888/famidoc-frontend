@@ -602,11 +602,20 @@ describe('FamilyMembersView full real API integration', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/i }));
 
+    // Bắt buộc nhập ngày sinh và giới tính trước khi lưu hồ sơ
+    expect(updateSpy).not.toHaveBeenCalled();
+
+    const dobInput = screen.getByLabelText(/Ngày tháng năm sinh/i);
+    await userEvent.type(dobInput, '1990-05-15');
+    await userEvent.click(screen.getByRole('button', { name: 'Nam' }));
+    await userEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/i }));
+
     await waitFor(() => {
       expect(updateSpy).toHaveBeenCalledWith(
         'pt-null-1',
         expect.objectContaining({
-          gender: undefined,
+          dateOfBirth: '1990-05-15',
+          gender: 'MALE',
         }),
       );
     });

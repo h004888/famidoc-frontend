@@ -120,7 +120,7 @@ export function ChangePasswordForm() {
             <p className="text-xs text-emerald-700">Đang tự động chuyển hướng vào bàn làm việc của bạn...</p>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form method="post" onSubmit={handleSubmit} className="space-y-4">
             {/* Mật khẩu khởi tạo */}
             <div className="space-y-1.5">
               <label className="block text-xs font-semibold text-slate-700">

@@ -4,12 +4,16 @@ import { useEffect, useRef } from 'react';
 import { ConnectionState, Track } from 'livekit-client';
 import {
   AlertTriangle,
+  CheckCircle2,
+  Loader2,
   Mic,
   MicOff,
   MonitorUp,
   PhoneOff,
+  RefreshCw,
   Video,
   VideoOff,
+  Volume2,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -70,6 +74,7 @@ export interface TelehealthVideoStageProps {
   allowScreenShare?: boolean;
   endCallLabel?: string;
   onEndCall: () => void;
+  sessionEndedMessage?: string;
 }
 
 export function TelehealthVideoStage({
@@ -78,9 +83,27 @@ export function TelehealthVideoStage({
   allowScreenShare = false,
   endCallLabel = 'Rời phòng',
   onEndCall,
+  sessionEndedMessage,
 }: TelehealthVideoStageProps) {
   const mainTrack = roomState.remoteScreenTrack ?? roomState.remoteCameraTrack;
   const isConnected = roomState.connectionState === ConnectionState.Connected;
+  const isConnecting =
+    !roomState.error &&
+    (roomState.connectionState === ConnectionState.Connecting ||
+      roomState.connectionState === ConnectionState.SignalReconnecting);
+
+  if (roomState.sessionEnded) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
+        <CheckCircle2 className="h-10 w-10 text-emerald-600" />
+        <p className="text-base font-bold text-slate-900">Buổi Tư vấn Video đã kết thúc</p>
+        <p className="max-w-md text-sm text-slate-600">
+          {sessionEndedMessage ??
+            'Cảm ơn bạn đã tham gia. Lời dặn của bác sĩ sẽ hiển thị ngay khi bác sĩ gửi.'}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="relative flex flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 text-white shadow-lg">
@@ -92,12 +115,19 @@ export function TelehealthVideoStage({
               <Wifi className="h-3.5 w-3.5" />
               Đã kết nối ({roomState.networkQuality})
             </span>
+          ) : isConnecting ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-2.5 py-0.5 font-medium text-sky-300">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Đang kết nối phòng khám...
+            </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 font-medium text-amber-300">
               <WifiOff className="h-3.5 w-3.5" />
               {roomState.connectionState === ConnectionState.Reconnecting
                 ? 'Đang kết nối lại...'
-                : 'Chế độ chat dự phòng'}
+                : roomState.error
+                  ? 'Chưa kết nối được'
+                  : 'Mất kết nối'}
             </span>
           )}
           <span className="tabular-nums text-slate-300">
@@ -122,8 +152,42 @@ export function TelehealthVideoStage({
         )}
       </div>
 
+      {/* Blocking connection error */}
+      {roomState.error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 bg-rose-500/15 px-4 py-2.5 text-xs text-rose-100"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-300" />
+          <span className="flex-1">{roomState.error}</span>
+          <Button type="button" size="sm" variant="secondary" onClick={roomState.retry}>
+            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+            Thử kết nối lại
+          </Button>
+        </div>
+      )}
+
+      {/* Autoplay blocked */}
+      {roomState.audioBlocked && isConnected && (
+        <div className="flex flex-wrap items-center gap-3 bg-sky-500/15 px-4 py-2 text-xs text-sky-100">
+          <Volume2 className="h-4 w-4 shrink-0 text-sky-300" />
+          <span className="flex-1">Trình duyệt đang chặn âm thanh tự phát.</span>
+          <Button type="button" size="sm" variant="secondary" onClick={() => void roomState.startAudio()}>
+            Bật âm thanh
+          </Button>
+        </div>
+      )}
+
+      {/* Device warning (mic/cam) */}
+      {roomState.mediaWarning && (
+        <div className="flex items-center gap-2 bg-amber-500/10 px-4 py-2 text-xs text-amber-100">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
+          <span>{roomState.mediaWarning}</span>
+        </div>
+      )}
+
       {/* Fallback warning */}
-      {roomState.isFallbackChat && (
+      {roomState.isFallbackChat && !roomState.error && (
         <div className="flex items-center gap-2 bg-amber-500/15 px-4 py-2 text-xs text-amber-200">
           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
           <span>
@@ -141,9 +205,13 @@ export function TelehealthVideoStage({
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center text-slate-400">
             <VideoOff className="h-10 w-10 text-slate-500" />
             <p className="text-sm font-medium text-slate-200">
-              {roomState.remoteParticipant
-                ? `${remoteLabel} đang tắt camera`
-                : `Đang chờ ${remoteLabel} tham gia phòng...`}
+              {roomState.error
+                ? 'Chưa vào được phòng khám'
+                : isConnecting
+                  ? 'Đang kết nối phòng khám...'
+                  : roomState.remoteParticipant
+                    ? `${remoteLabel} đang tắt camera`
+                    : `Đang chờ ${remoteLabel} tham gia phòng...`}
             </p>
           </div>
         )}
