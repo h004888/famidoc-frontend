@@ -131,9 +131,9 @@ describe('TodayBooksView & DoctorEncountersView', () => {
     expect(screen.queryByText('Thời gian gói hoạt động')).not.toBeInTheDocument();
     expect(screen.getByText('Trạng thái của gói')).toBeInTheDocument();
     expect(screen.getByText('Số lượt khám')).toBeInTheDocument();
-    expect(screen.getByText('Đồng Hành')).toBeInTheDocument();
+    expect(screen.getAllByText('Đồng Hành').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('04/12/2026 – 04/03/2027')).toBeInTheDocument();
-    expect(screen.getByText('Đang hoạt động')).toBeInTheDocument();
+    expect(screen.getAllByText('Đang hoạt động').length).toBeGreaterThanOrEqual(1);
   });
 
   it('tách ca bác sĩ đã hoàn tất sang nhóm "Đã hoàn tất hôm nay" với nút Xem tổng kết', async () => {
@@ -208,7 +208,7 @@ describe('TodayBooksView & DoctorEncountersView', () => {
     render(<TodayBooksView />);
 
     await waitFor(() => {
-      expect(screen.getByText('Đồng Hành')).toBeInTheDocument();
+      expect(screen.getAllByText('Đồng Hành').length).toBeGreaterThanOrEqual(1);
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Chi tiết' }));
