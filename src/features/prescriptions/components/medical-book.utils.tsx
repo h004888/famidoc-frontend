@@ -134,10 +134,11 @@ export function useBookQuery<T>(request: (signal: AbortSignal) => Promise<T>) {
   }, [request, attempt]);
 
   const reload = () => retry((value) => value + 1);
+  const isSameRequest = result?.request === request;
+  const isCurrentAttempt = isSameRequest && result?.attempt === attempt;
   return {
-    ...(result?.request === request && result.attempt === attempt
-      ? result
-      : null),
+    data: isSameRequest ? result?.data : undefined,
+    error: isCurrentAttempt ? result?.error : undefined,
     reload,
   };
 }

@@ -35,8 +35,10 @@ import {
 
 export function MedicalBookView({
   initialPatientId,
+  initialVisitId,
 }: {
   initialPatientId?: string;
+  initialVisitId?: string;
 }) {
   const [pending, setPending] = useState(false);
   const request = useCallback(
@@ -57,6 +59,7 @@ export function MedicalBookView({
           key={family.id}
           family={family}
           initialPatientId={initialPatientId}
+          initialVisitId={initialVisitId}
           pending={pending}
           setPending={setPending}
         />
@@ -109,11 +112,13 @@ const MEMBER_TABS = {
 function FamilyBook({
   family,
   initialPatientId,
+  initialVisitId,
   pending,
   setPending,
 }: {
   family: BookFamily;
   initialPatientId?: string;
+  initialVisitId?: string;
   pending: boolean;
   setPending: (value: boolean) => void;
 }) {
@@ -124,7 +129,7 @@ function FamilyBook({
     initialSubTab: 'clinical' | 'prescription';
   } | null>(null);
   const [visitPage, setVisitPage] = useState(1);
-  const [visitId, setVisitId] = useState('');
+  const [visitId, setVisitId] = useState(initialVisitId ?? '');
   const [encounterFilter, setEncounterFilter] = useState<string>('ALL');
 
   const effectivePatientId = patientId || (family.members[0]?.id ?? '');

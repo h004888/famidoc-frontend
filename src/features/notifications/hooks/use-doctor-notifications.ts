@@ -71,6 +71,16 @@ export function getDoctorNotificationAction(item: DoctorNotification) {
       type: 'Lịch khám',
     };
   }
+  if (item.type === 'REFERRAL_RESULT_SUBMITTED') {
+    return {
+      href: item.referenceId
+        ? `/doctor/encounters?encounterId=${encodeURIComponent(item.referenceId)}`
+        : '/doctor/encounters',
+      label: 'Xem kết quả chỉ định',
+      icon: 'assignment_turned_in',
+      type: 'Kết quả chỉ định',
+    };
+  }
   if (
     item.type === 'CONTRACT' ||
     item.type.startsWith('CONTRACT_') ||
@@ -108,6 +118,14 @@ export function getDoctorNotificationAction(item: DoctorNotification) {
       label: 'Xem hồ sơ hành nghề',
       icon: 'badge',
       type: 'Hồ sơ hành nghề',
+    };
+  }
+  if (item.type === 'HOME_VISIT' || item.type.startsWith('RESCHEDULE_')) {
+    return {
+      href: '/doctor/timetable',
+      label: 'Xem lịch trực',
+      icon: 'calendar_month',
+      type: 'Lịch khám',
     };
   }
   return {

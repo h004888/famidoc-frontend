@@ -41,6 +41,16 @@ export function getNotificationAction(item: FamilyNotification) {
       type: 'Lời dặn bác sĩ',
     };
   }
+  if (item.type === 'REFERRAL_ORDER_ISSUED') {
+    return {
+      href: item.referenceId
+        ? `/family/medical-book?encounterId=${encodeURIComponent(item.referenceId)}`
+        : '/family/medical-book',
+      label: 'Xem phiếu chỉ định',
+      icon: 'assignment',
+      type: 'Chỉ định khám',
+    };
+  }
   // Xếp lịch tự động sau thanh toán chưa xong: referenceId là mã hợp đồng.
   if (
     item.type === 'ENCOUNTER_MANUAL_SCHEDULE_REQUIRED' ||
@@ -61,7 +71,8 @@ export function getNotificationAction(item: FamilyNotification) {
   }
   if (
     item.type.startsWith('ENCOUNTER_') ||
-    item.type.startsWith('RESCHEDULE_')
+    item.type.startsWith('RESCHEDULE_') ||
+    item.type === 'HOME_VISIT'
   ) {
     return {
       href: '/family/appointments',
