@@ -3,6 +3,7 @@ import {
   getAdminNotificationAction,
   type AdminNotification,
 } from '../use-admin-notifications';
+import { getNotificationDetailHref } from '../notification-detail-links';
 
 function makeNotification(
   type: string,
@@ -64,19 +65,29 @@ describe('getAdminNotificationAction', () => {
     );
   });
 
-  it('routes CONTRACT_* with referenceId to /admin/contracts/:id/review and falls back to /admin/contracts without referenceId', () => {
-    expect(
-      getAdminNotificationAction(makeNotification('CONTRACT_PENDING_ADMIN_SIGN', 'ct-42')),
-    ).toEqual(
+  it('routes CONTRACT_* group action to /admin/contracts and resolves record detail to /admin/contracts/:id/review', () => {
+    const pendingContract = makeNotification('CONTRACT_PENDING_ADMIN_SIGN', 'ct-42');
+    const action = getAdminNotificationAction(pendingContract);
+    expect(action).toEqual(
       expect.objectContaining({
-        href: '/admin/contracts/ct-42/review',
-        label: 'Xem hợp đồng',
+        href: '/admin/contracts',
+        label: 'Danh sách hợp đồng',
       }),
     );
+    expect(getNotificationDetailHref('admin', pendingContract, action.href)).toBe(
+      '/admin/contracts/ct-42/review',
+    );
+    expect(
+      getNotificationDetailHref(
+        'admin',
+        makeNotification('CONTRACT_PENDING_ADMIN_SIGN', null),
+        action.href,
+      ),
+    ).toBe('/admin/contracts');
     expect(getAdminNotificationAction(makeNotification('STAFFING_CONTRACT_ACTIVE', 'b2b-1'))).toEqual(
       expect.objectContaining({
         href: '/admin/contracts',
-        label: 'Xem hợp đồng',
+        label: 'Danh sách hợp đồng',
       }),
     );
   });

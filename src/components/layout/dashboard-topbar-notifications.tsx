@@ -217,10 +217,6 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
     void role.markRead(ids).catch((error: Error) => toast.error(error.message));
   }
 
-  function markAdminRead(ids: string[]) {
-    void markAdminNotificationsRead(ids).catch((error: Error) => toast.error(error.message));
-  }
-
   const markAllAsRead = () => {
     markRead(visibleNotifications.filter((item) => !item.isRead).map((item) => item.id));
   };

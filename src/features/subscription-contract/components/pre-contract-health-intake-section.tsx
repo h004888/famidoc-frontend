@@ -1,6 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   patientsApi,
   type CreatePatientDto,
@@ -501,13 +508,22 @@ export function PreContractHealthIntakeSection({
     replaceContractId,
     requiredMemberCount,
   });
-  loadContextRef.current = {
+
+  useLayoutEffect(() => {
+    loadContextRef.current = {
+      initialPatientIds,
+      initialPatientIdsKey,
+      registrationMode,
+      replaceContractId,
+      requiredMemberCount,
+    };
+  }, [
     initialPatientIds,
     initialPatientIdsKey,
     registrationMode,
     replaceContractId,
     requiredMemberCount,
-  };
+  ]);
 
   const loadMembers = useCallback(async () => {
     setIsLoading(true);
@@ -929,7 +945,7 @@ export function PreContractHealthIntakeSection({
     selfLockedByOtherContract,
   ]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onChange(intakeState);
   }, [intakeState, onChange]);
 
