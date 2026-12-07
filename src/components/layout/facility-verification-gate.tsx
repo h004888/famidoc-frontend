@@ -36,7 +36,7 @@ export function isRestrictedFacilityPath(pathname: string | null | undefined): b
  * Giai đoạn 2 (theo sơ đồ Step 8): Khi CSYT đã duyệt pháp lý nhưng chưa có Hợp đồng B2B `ACTIVE`,
  * chỉ cho phép `/facility`, `/facility/legal-profile`, `/facility/contracts*`; khóa các phân hệ vận hành
  * (`/facility/doctors*`, `/facility/staff*`, `/facility/coordination*`, `/facility/revenue*`).
- * Nếu CSYT từng có HĐ B2B (`hasHistoricalStaffingContract = true`), vẫn mở `/facility/coordination*` và `/facility/revenue*`
+ * Nếu CSYT từng có HĐ B2B (`hasHistoricalStaffingContract = true`), vẫn mở `/facility/coordination*`, `/facility/encounters*` và `/facility/revenue*`
  * để bàn giao và tất toán tài chính.
  */
 export function isFacilityB2bOperationalPath(pathname: string | null | undefined): boolean {
@@ -47,6 +47,8 @@ export function isFacilityB2bOperationalPath(pathname: string | null | undefined
     normalized.startsWith('/facility/doctors/') ||
     normalized === '/facility/schedules' ||
     normalized.startsWith('/facility/schedules/') ||
+    normalized === '/facility/encounters' ||
+    normalized.startsWith('/facility/encounters/') ||
     normalized === '/facility/staff' ||
     normalized.startsWith('/facility/staff/') ||
     normalized === '/facility/coordination' ||
@@ -100,6 +102,9 @@ export function getFacilityPathLockInfo(
     Boolean(profile.hasHistoricalStaffingContract) &&
     (normalized === '/facility/coordination' ||
       normalized.startsWith('/facility/coordination/') ||
+      // Lịch sử khám vẫn cần tra cứu sau khi hết HĐ B2B (khiếu nại, hậu kiểm).
+      normalized === '/facility/encounters' ||
+      normalized.startsWith('/facility/encounters/') ||
       normalized === '/facility/revenue' ||
       normalized.startsWith('/facility/revenue/'));
 

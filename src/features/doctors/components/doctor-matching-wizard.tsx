@@ -9,13 +9,17 @@ import { LandingHeader, LandingFooter } from '@/features/landing';
 import {
   extractErrorMessage,
   matchingApi,
+  pricingPolicyApi,
   publicApi,
+  type DoctorPriceGroup,
+  type FacilityTier,
   type MatchedDoctorPreviewDto,
   type MatchingOptionsDto,
   type PlatformFullMatchingResultDto,
   type PublicPackageItemDto,
+  type PublicPricingPolicy,
 } from '@/lib/api';
-import { DOCTOR_ACADEMIC_TITLE_OPTIONS } from '@/lib/constants/doctor-academic-titles';
+import { PricingTierPicker } from './pricing-tier-picker';
 
 const FALLBACK_AGE_GROUPS = [
   'Trẻ nhỏ (<12 tuổi)',
@@ -54,7 +58,9 @@ export function DoctorMatchingWizard() {
   const [isLoadingPackages, setIsLoadingPackages] = useState(true);
   const [selectedPackageId, setSelectedPackageId] = useState<string>('');
   const [memberCount, setMemberCount] = useState<number>(1);
-  const [requestedAcademicTitle, setRequestedAcademicTitle] = useState<string>('ANY');
+  const [facilityTier, setFacilityTier] = useState<FacilityTier>('STANDARD_CLINIC');
+  const [doctorGroup, setDoctorGroup] = useState<DoctorPriceGroup>('BASIC');
+  const [pricingPolicy, setPricingPolicy] = useState<PublicPricingPolicy | null>(null);
   const [ageGroups, setAgeGroups] = useState<string[]>(['Người cao tuổi (≥60 tuổi)']);
   const [careCategories, setCareCategories] = useState<string[]>(['Khám định kỳ cả nhà']);
   const [selectedCity, setSelectedCity] = useState<string>('');
@@ -151,13 +157,18 @@ export function DoctorMatchingWizard() {
     [matchingOptions]
   );
 
-  const academicTitleOptions = useMemo(
-    () =>
-      matchingOptions?.academicTitles?.length
-        ? matchingOptions.academicTitles
-        : DOCTOR_ACADEMIC_TITLE_OPTIONS,
-    [matchingOptions]
-  );
+  useEffect(() => {
+    let cancelled = false;
+    pricingPolicyApi
+      .getPublic()
+      .then((p) => {
+        if (!cancelled) setPricingPolicy(p);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const availableDistricts = useMemo(() => {
     if (!selectedCity) return [];
@@ -222,7 +233,8 @@ export function DoctorMatchingWizard() {
       const result = await matchingApi.matchDoctors({
         packageId: selectedPackage.id,
         memberCount: clampedMembers,
-        ...(requestedAcademicTitle !== 'ANY' ? { requestedAcademicTitle } : {}),
+        requestedFacilityTier: facilityTier,
+        requestedDoctorGroup: doctorGroup,
         ageGroups,
         careCategories,
         ...(effectiveDistrictArea ? { districtArea: effectiveDistrictArea } : {}),
@@ -704,48 +716,24 @@ export function DoctorMatchingWizard() {
                 )}
               </div>
 
-              {/* Step 2: Doctor Academic Title */}
+              {/* Step 2: Hạng CSYT + trình độ bác sĩ (tính vào giá) */}
               <div className="space-y-3">
                 <h2 className="text-sm font-bold text-slate-900 uppercase">
-                  2. Học hàm / Học vị bác sĩ mong muốn
+                  2. Hạng cơ sở y tế &amp; Trình độ bác sĩ
                 </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setRequestedAcademicTitle('ANY')}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer sm:col-span-2 lg:col-span-3 ${
-                      requestedAcademicTitle === 'ANY'
-                        ? 'border-[#0037c1] bg-blue-50/60 ring-1 ring-[#0037c1]'
-                        : 'border-slate-200 hover:border-slate-300 bg-white'
-                    }`}
-                  >
-                    <div className="font-bold text-xs sm:text-sm text-slate-900">
-                      Hệ thống tự chọn phù hợp nhất
-                    </div>
-                    <div className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
-                      Ưu tiên bác sĩ đúng chuyên khoa và còn lịch trống
-                    </div>
-                  </button>
-                  {academicTitleOptions.map((titleOpt) => (
-                    <button
-                      key={titleOpt.value}
-                      type="button"
-                      onClick={() => setRequestedAcademicTitle(titleOpt.value)}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                        requestedAcademicTitle === titleOpt.value
-                          ? 'border-[#0037c1] bg-blue-50/60 ring-1 ring-[#0037c1]'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
-                      }`}
-                    >
-                      <div className="font-bold text-xs sm:text-sm text-slate-900">
-                        {titleOpt.label}
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        {titleOpt.desc}
-                      </div>
-                    </button>
-                  ))}
-                </div>
+                <p className="text-xs text-slate-500">
+                  Mặc định là mức cơ bản (phòng khám thông thường, bác sĩ đa khoa). Chọn hạng cao hơn sẽ cộng phụ thu
+                  cho mỗi lượt khám trong gói; hệ thống chỉ ghép bác sĩ đạt đúng hạng bạn chọn.
+                </p>
+                <PricingTierPicker
+                  policy={pricingPolicy}
+                  facilityTier={facilityTier}
+                  doctorGroup={doctorGroup}
+                  onFacilityTierChange={setFacilityTier}
+                  onDoctorGroupChange={setDoctorGroup}
+                  homeVisits={selectedPackage?.periodicVisitsQuota ?? 0}
+                  videoVisits={selectedPackage?.telehealthQuota ?? 0}
+                />
               </div>
 
               {/* Step 3: Quick-Select Tags */}

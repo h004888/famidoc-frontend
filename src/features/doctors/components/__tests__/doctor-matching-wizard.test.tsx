@@ -28,6 +28,24 @@ vi.mock('@/lib/api', async (importOriginal) => {
       ...actual.matchingApi,
       matchDoctors: vi.fn(),
     },
+    pricingPolicyApi: {
+      ...actual.pricingPolicyApi,
+      getPublic: vi.fn().mockResolvedValue({
+        version: 1,
+        facilityTiers: [
+          { tier: 'STANDARD_CLINIC', label: 'Phòng khám thông thường', homeVisitVnd: 0, videoVnd: 0 },
+          { tier: 'PREMIUM_PRIVATE', label: 'Tư nhân cao cấp', homeVisitVnd: 150000, videoVnd: 50000 },
+          { tier: 'PROVINCIAL', label: 'Tuyến tỉnh/huyện', homeVisitVnd: 100000, videoVnd: 30000 },
+          { tier: 'CENTRAL', label: 'Tuyến trung ương', homeVisitVnd: 200000, videoVnd: 60000 },
+        ],
+        doctorGroups: [
+          { group: 'BASIC', label: 'BS', homeVisitVnd: 0, videoVnd: 0 },
+          { group: 'GROUP_1', label: 'ThS/CKI', homeVisitVnd: 50000, videoVnd: 20000 },
+          { group: 'GROUP_2', label: 'CKII/TS', homeVisitVnd: 100000, videoVnd: 40000 },
+          { group: 'GROUP_3', label: 'PGS/GS', homeVisitVnd: 200000, videoVnd: 80000 },
+        ],
+      }),
+    },
   };
 });
 
@@ -151,7 +169,13 @@ describe('DoctorMatchingWizard (/doctors/matching - Task 6.1)', () => {
     fireEvent.change(screen.getByLabelText('Phường / Xã'), {
       target: { value: 'Quận 1' },
     });
-    fireEvent.click(screen.getByText('Bác sĩ Chuyên khoa I (BS.CKI)'));
+    expect(screen.getByTestId('pricing-tier-estimate')).toHaveTextContent('Mức cơ bản');
+    fireEvent.click(screen.getByRole('radio', { name: /CSYT tuyến tỉnh\/huyện/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /CKII \/ Tiến sĩ/ }));
+    await waitFor(() => {
+      // Gói 3 lượt nhà × (100k + 100k) + 20 lượt video × (30k + 40k) = 600k + 1.400k
+      expect(screen.getByTestId('pricing-tier-estimate')).toHaveTextContent('2.000.000đ');
+    });
     fireEvent.click(
       screen.getByRole('button', { name: /Tìm bác sĩ phù hợp ngay/i })
     );
@@ -161,7 +185,8 @@ describe('DoctorMatchingWizard (/doctors/matching - Task 6.1)', () => {
         expect.objectContaining({
           packageId: 'pkg-1',
           memberCount: 4,
-          requestedAcademicTitle: 'BS.CKI',
+          requestedFacilityTier: 'PROVINCIAL',
+          requestedDoctorGroup: 'GROUP_2',
           districtArea: 'Quận 1, TP. Hồ Chí Minh',
         })
       );

@@ -467,18 +467,21 @@ export const encountersApi = {
 
   getFacilityScheduleBoard: async (
     fromDate?: string,
-    toDate?: string
+    toDate?: string,
+    /** Chỉ Admin dùng; bỏ trống để xem toàn bộ nền tảng. CSYT luôn bị giới hạn ở cơ sở của mình. */
+    facilityId?: string
   ): Promise<{
-    facilityId: string;
+    facilityId: string | null;
     encounters: EncounterItem[];
     pendingRescheduleRequests: EncounterRescheduleRequestItem[];
   }> => {
     const raw = await httpClient.get<any>('/api/v1/encounters/facility/schedule-board', {
       fromDate,
       toDate,
+      facilityId,
     });
     return unwrapApiEnvelope(raw) as {
-      facilityId: string;
+      facilityId: string | null;
       encounters: EncounterItem[];
       pendingRescheduleRequests: EncounterRescheduleRequestItem[];
     };

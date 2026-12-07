@@ -4,8 +4,15 @@ import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { LandingHeader, LandingFooter } from '@/features/landing';
 import { publicApi, type DoctorClinicalTier } from '@/lib/api';
+import {
+  pricingPolicyApi,
+  type DoctorPriceGroup,
+  type FacilityTier,
+  type PublicPricingPolicy,
+} from '@/lib/api/pricing-policy.api';
 import { Pagination } from '@/components/ui/pagination';
 import { DoctorDetailView } from './doctor-detail-view';
+import { DoctorTierBadges } from './doctor-tier-badges';
 
 // Types
 export interface Doctor {
@@ -26,6 +33,8 @@ export interface Doctor {
   fee: string;
   bio: string;
   clinicalTier?: DoctorClinicalTier;
+  facilityTier?: FacilityTier;
+  doctorGroup?: DoctorPriceGroup;
   remainingSlots?: number;
   maxPanelCapacity?: number;
   isQuotaFull?: boolean;
@@ -341,6 +350,20 @@ export function DoctorDirectoryView({
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [doctorsList, setDoctorsList] = useState<Doctor[]>([]);
+  const [pricingPolicy, setPricingPolicy] = useState<PublicPricingPolicy | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    pricingPolicyApi
+      .getPublic()
+      .then((p) => {
+        if (!cancelled) setPricingPolicy(p);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -359,7 +382,7 @@ export function DoctorDirectoryView({
           const mapped: Doctor[] = docs.items.map((d) => ({
             id: d.id,
             name: d.doctorName || d.fullName || 'Bác sĩ',
-            title: d.academicTitle || d.title || 'BS.CKII',
+            title: d.academicTitle || d.title || 'BS',
             specialty: d.specialty || 'Y học Gia đình',
             specialtyKey: (selectedSpecialty !== 'all' ? selectedSpecialty : 'general') as Doctor['specialtyKey'],
             experienceYears: d.experienceYears || 15,
@@ -373,6 +396,8 @@ export function DoctorDirectoryView({
             fee: '350.000đ',
             bio: d.bio || 'Bác sĩ chuyên khoa y học gia đình và chăm sóc sức khỏe ban đầu.',
             clinicalTier: d.clinicalTier,
+            facilityTier: d.facilityTier,
+            doctorGroup: d.doctorGroup,
             remainingSlots:
               typeof d.remainingSlots === 'number'
                 ? d.remainingSlots
@@ -686,6 +711,11 @@ export function DoctorDirectoryView({
                                 )}
                               </div>
                             )}
+                            <DoctorTierBadges
+                              facilityTier={doc.facilityTier}
+                              doctorGroup={doc.doctorGroup}
+                              policy={pricingPolicy}
+                            />
                             {doc.title && (
                               <div className="flex items-center justify-center gap-1.5 w-full text-xs font-semibold text-[#0046c0] uppercase tracking-wider">
                                 <span className="material-symbols-outlined text-sm shrink-0" aria-hidden="true">

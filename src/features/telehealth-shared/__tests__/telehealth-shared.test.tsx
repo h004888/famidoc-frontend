@@ -4,7 +4,10 @@ import { ConnectionState } from 'livekit-client';
 import { TelehealthVideoStage, formatDurationClock } from '../components/telehealth-video-stage';
 import { TelehealthChatPanel } from '../components/telehealth-chat-panel';
 import { ConsultNoteCard } from '../components/consult-note-card';
-import type { LivekitTelehealthRoomState } from '../hooks/use-livekit-telehealth-room';
+import {
+  enableLocalMedia,
+  type LivekitTelehealthRoomState,
+} from '../hooks/use-livekit-telehealth-room';
 
 function buildRoomState(overrides: Partial<LivekitTelehealthRoomState> = {}): LivekitTelehealthRoomState {
   return {
@@ -21,8 +24,15 @@ function buildRoomState(overrides: Partial<LivekitTelehealthRoomState> = {}): Li
     remoteCameraTrack: null,
     remoteScreenTrack: null,
     remoteAudioTrack: null,
+    remoteAudioTracks: [],
+    isLocalSpeaking: false,
+    isRemoteSpeaking: false,
+    audioInputs: [],
+    activeMicId: null,
+    switchMic: vi.fn(),
     remoteMicMuted: false,
     remoteCamMuted: false,
+    remoteLeft: false,
     messages: [],
     error: null,
     mediaWarning: null,
@@ -61,6 +71,97 @@ describe('telehealth-shared components', () => {
     expect(screen.getByText('02:05')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Tắt micro/i }));
     expect(roomState.toggleMic).toHaveBeenCalled();
+  });
+
+  it('phóng to toàn màn hình (gọi Fullscreen API) và thoát bằng Esc', async () => {
+    const requestFullscreen = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+      configurable: true,
+      value: requestFullscreen,
+    });
+    render(<TelehealthVideoStage roomState={buildRoomState()} remoteLabel="BS. Minh" onEndCall={vi.fn()} />);
+    const stage = screen.getByTestId('telehealth-video-stage');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toàn màn hình' }));
+    expect(await screen.findByRole('button', { name: 'Thoát toàn màn hình' })).toBeTruthy();
+    expect(requestFullscreen).toHaveBeenCalled();
+    expect(stage.getAttribute('data-view-mode')).toBe('fullscreen');
+    expect(stage.className).toContain('fixed inset-0');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(stage.getAttribute('data-view-mode')).toBe('normal');
+
+    // @ts-expect-error dọn mock khỏi prototype
+    delete HTMLElement.prototype.requestFullscreen;
+  });
+
+  it('thu nhỏ thành khung nổi ở góc, vẫn bật/tắt mic và phóng to lại được', async () => {
+    const roomState = buildRoomState();
+    render(<TelehealthVideoStage roomState={roomState} remoteLabel="BS. Minh" allowScreenShare onEndCall={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thu nhỏ khung gọi' }));
+    const mini = await screen.findByRole('region', { name: 'Cuộc gọi video thu nhỏ' });
+    expect(mini.className).toContain('fixed');
+    expect(screen.getByText(/Cuộc gọi đang thu nhỏ ở góc màn hình/)).toBeTruthy();
+    // Khung nhỏ chỉ giữ nút cần thiết.
+    expect(screen.queryByRole('button', { name: 'Chia sẻ màn hình' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Tắt micro/i }));
+    expect(roomState.toggleMic).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Phóng to khung gọi' }));
+    expect(screen.getByTestId('telehealth-video-stage').getAttribute('data-view-mode')).toBe('normal');
+    expect(screen.queryByText(/Cuộc gọi đang thu nhỏ ở góc màn hình/)).toBeNull();
+  });
+
+  it('bị ngắt khỏi phòng (chuyển app/mất mạng): hiện cảnh báo và nút "Kết nối lại"', () => {
+    const roomState = buildRoomState({
+      connectionState: ConnectionState.Disconnected,
+      session: { id: 'sess-1', startedAt: '2026-12-05T01:00:00.000Z' } as never,
+    });
+    render(<TelehealthVideoStage roomState={roomState} remoteLabel="BS. Minh" onEndCall={vi.fn()} />);
+
+    expect(screen.getByRole('alert').textContent).toContain('Bạn đã bị ngắt khỏi phòng khám');
+    expect(screen.getByText('Đã ngắt khỏi phòng khám')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Kết nối lại/ }));
+    expect(roomState.retry).toHaveBeenCalled();
+  });
+
+  it('không báo "bị ngắt" khi chưa từng vào phòng', () => {
+    render(
+      <TelehealthVideoStage
+        roomState={buildRoomState({ connectionState: ConnectionState.Disconnected })}
+        remoteLabel="BS. Minh"
+        onEndCall={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /Kết nối lại/ })).toBeNull();
+  });
+
+  it('đầu bên kia rời phòng: báo "đã rời phòng" thay vì "đang chờ tham gia"', () => {
+    render(
+      <TelehealthVideoStage
+        roomState={buildRoomState({ remoteLeft: true })}
+        remoteLabel="BS. Minh"
+        onEndCall={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/BS\. Minh đã rời phòng hoặc mất kết nối/)).toBeTruthy();
+    expect(screen.queryByText(/Đang chờ BS\. Minh tham gia/)).toBeNull();
+  });
+
+  it('màn hình kết thúc hiển thị nút hành động truyền vào (VD: Hoàn tất hồ sơ)', () => {
+    render(
+      <TelehealthVideoStage
+        roomState={buildRoomState({ sessionEnded: true })}
+        remoteLabel="Gia đình"
+        onEndCall={vi.fn()}
+        sessionEndedAction={<a href="/doctor/encounters/enc-1/wrap-up">Hoàn tất hồ sơ</a>}
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'Hoàn tất hồ sơ' }).getAttribute('href')).toBe(
+      '/doctor/encounters/enc-1/wrap-up',
+    );
   });
 
   it('hiển thị lỗi kết nối và nút "Thử kết nối lại" thay vì im lặng', () => {
@@ -105,6 +206,75 @@ describe('telehealth-shared components', () => {
     );
     expect(screen.getByText('Buổi Tư vấn Video đã kết thúc')).toBeTruthy();
     expect(screen.queryByText(/Đường truyền video không ổn định/)).toBeNull();
+  });
+
+  it('phát tiếng của MỌI người tham gia từ xa, không chỉ người đầu tiên', () => {
+    const makeTrack = (sid: string) =>
+      ({ sid, mediaStreamTrack: { id: sid }, attach: vi.fn(), detach: vi.fn() }) as any;
+    const a = makeTrack('TR_a');
+    const b = makeTrack('TR_b');
+    const { container } = render(
+      <TelehealthVideoStage
+        roomState={buildRoomState({ remoteAudioTracks: [a, b], remoteAudioTrack: a })}
+        remoteLabel="Gia đình"
+        onEndCall={vi.fn()}
+      />,
+    );
+    expect(container.querySelectorAll('audio')).toHaveLength(2);
+    expect(a.attach).toHaveBeenCalled();
+    expect(b.attach).toHaveBeenCalled();
+  });
+
+  it('cho biết micro có thu tiếng không và cho chọn micro khác', () => {
+    const roomState = buildRoomState({
+      audioInputs: [
+        { deviceId: 'mic-1', label: 'Micro laptop' },
+        { deviceId: 'mic-2', label: 'Tai nghe' },
+      ] as MediaDeviceInfo[],
+      activeMicId: 'mic-1',
+    });
+    const { rerender } = render(
+      <TelehealthVideoStage roomState={roomState} remoteLabel="BS. Minh" onEndCall={vi.fn()} />,
+    );
+    expect(screen.getByTestId('mic-activity').textContent).toMatch(/Hãy nói thử/);
+
+    fireEvent.change(screen.getByLabelText('Chọn micro'), { target: { value: 'mic-2' } });
+    expect(roomState.switchMic).toHaveBeenCalledWith('mic-2');
+
+    rerender(
+      <TelehealthVideoStage
+        roomState={{ ...roomState, isLocalSpeaking: true }}
+        remoteLabel="BS. Minh"
+        onEndCall={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('mic-activity').textContent).toMatch(/Micro đang thu tiếng/);
+  });
+
+  it('enableLocalMedia xin mic+cam một lần; nếu lỗi thì vẫn bật riêng micro', async () => {
+    const ok = {
+      localParticipant: {
+        enableCameraAndMicrophone: vi.fn().mockResolvedValue(undefined),
+        setMicrophoneEnabled: vi.fn(),
+        setCameraEnabled: vi.fn(),
+      },
+    } as any;
+    expect(await enableLocalMedia(ok)).toEqual([]);
+    expect(ok.localParticipant.setMicrophoneEnabled).not.toHaveBeenCalled();
+
+    const camBusy = Object.assign(new Error('busy'), { name: 'NotReadableError' });
+    const fallback = {
+      localParticipant: {
+        isMicrophoneEnabled: false,
+        isCameraEnabled: false,
+        enableCameraAndMicrophone: vi.fn().mockRejectedValue(camBusy),
+        setMicrophoneEnabled: vi.fn().mockResolvedValue(undefined),
+        setCameraEnabled: vi.fn().mockRejectedValue(camBusy),
+      },
+    } as any;
+    const warnings = await enableLocalMedia(fallback);
+    expect(fallback.localParticipant.setMicrophoneEnabled).toHaveBeenCalledWith(true);
+    expect(warnings).toEqual([expect.stringMatching(/camera/)]);
   });
 
   it('ConsultNoteCard hiển thị lời dặn theo mục và ẩn mục trống', () => {

@@ -29,6 +29,18 @@ export function getNotificationAction(item: FamilyNotification) {
       type: 'Đơn thuốc',
     };
   }
+  // Lời dặn sau buổi Tư vấn Video (bác sĩ gửi ngay / hoàn tất ca).
+  if (
+    item.type === 'TELEHEALTH_CONSULT_NOTE_SHARED' ||
+    item.type === 'TELEHEALTH_ENCOUNTER_COMPLETED'
+  ) {
+    return {
+      href: '/family/doctor-notes',
+      label: 'Xem lời dặn của bác sĩ',
+      icon: 'medication',
+      type: 'Lời dặn bác sĩ',
+    };
+  }
   if (item.type === 'REFERRAL_ORDER_ISSUED') {
     return {
       href: item.referenceId
@@ -70,12 +82,13 @@ export function getNotificationAction(item: FamilyNotification) {
     };
   }
   if (
-    item.type === 'CONTRACT_EXPIRY_15D' ||
-    item.type === 'CONTRACT_EXPIRY_7D'
+    item.type === 'CONTRACT' ||
+    item.type.startsWith('CONTRACT_') ||
+    item.type.startsWith('ADDENDUM_')
   ) {
     return {
       href: '/family/subscription',
-      label: 'Xem hợp đồng',
+      label: 'Gói dịch vụ của tôi',
       icon: 'event_note',
       type: 'Hợp đồng',
     };

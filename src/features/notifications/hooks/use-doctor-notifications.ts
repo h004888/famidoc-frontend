@@ -33,6 +33,15 @@ export function getDoctorNotificationAction(item: DoctorNotification) {
       type: 'Lịch tự động',
     };
   }
+  // Gia đình xin tư vấn/khám đột xuất → cần bác sĩ duyệt ở mục "Cần Bác sĩ phản hồi ngay".
+  if (item.type === 'ENCOUNTER_ADHOC_REQUESTED') {
+    return {
+      href: '/doctor/timetable',
+      label: 'Duyệt yêu cầu',
+      icon: 'pending_actions',
+      type: 'Yêu cầu khám mới',
+    };
+  }
   if (item.type === 'ENCOUNTER_RESCHEDULE_REQUESTED') {
     return {
       href: '/doctor/timetable',
@@ -72,27 +81,43 @@ export function getDoctorNotificationAction(item: DoctorNotification) {
       type: 'Kết quả chỉ định',
     };
   }
-  if (item.type.startsWith('STAFFING_CONTRACT_')) {
+  if (
+    item.type === 'CONTRACT' ||
+    item.type.startsWith('CONTRACT_') ||
+    item.type.startsWith('ADDENDUM_') ||
+    item.type.startsWith('STAFFING_CONTRACT_') ||
+    item.type.startsWith('MATCHING_QUEUE_')
+  ) {
     return {
-      href: item.referenceId
-        ? `/doctor/contracts/${encodeURIComponent(item.referenceId)}`
-        : '/doctor/contracts',
-      label: 'Xem hợp đồng',
-      icon: 'contract_edit',
+      href: '/doctor/contracts',
+      label: 'Danh sách hợp đồng',
+      icon: 'contract',
       type: 'Hợp đồng',
     };
   }
-  if (
-    item.type.startsWith('DOCTOR_CREDENTIALS_') ||
-    item.type.startsWith('DOCTOR_FACILITY_') ||
-    item.type.startsWith('DOCTOR_PLATFORM_') ||
-    item.type === 'DOCTOR_ONBOARDING_COMPLETED'
-  ) {
+  // Phản ánh dịch vụ: referenceId là mã hợp đồng liên quan.
+  if (item.type === 'COMPLAINT' || item.type.startsWith('COMPLAINT_')) {
+    return {
+      href: '/doctor/contracts',
+      label: 'Danh sách hợp đồng',
+      icon: 'support_agent',
+      type: 'Phản ánh dịch vụ',
+    };
+  }
+  if (item.type === 'DOCTOR_REVIEW') {
+    return {
+      href: '/doctor/profile',
+      label: 'Xem đánh giá',
+      icon: 'star',
+      type: 'Đánh giá',
+    };
+  }
+  if (item.type.startsWith('DOCTOR_')) {
     return {
       href: '/doctor/verification',
-      label: 'Xem hồ sơ xác minh',
-      icon: 'verified_user',
-      type: 'Xác minh',
+      label: 'Xem hồ sơ hành nghề',
+      icon: 'badge',
+      type: 'Hồ sơ hành nghề',
     };
   }
   if (item.type === 'HOME_VISIT' || item.type.startsWith('RESCHEDULE_')) {
