@@ -1,4 +1,5 @@
 import { httpClient } from './http-client';
+import type { DoctorDegree, DoctorPriceGroup, FacilityTier } from './pricing-policy.api';
 import { FALLBACK_VIETQR_BANKS, type VietQRBankItem } from '../vietqr';
 
 export type DoctorClinicalTier = 'JUNIOR' | 'STANDARD' | 'SENIOR';
@@ -10,6 +11,8 @@ export interface PublicDoctorsQuery {
   city?: string;
   minExperienceYears?: number;
   clinicalTier?: DoctorClinicalTier;
+  facilityTier?: FacilityTier;
+  doctorGroup?: DoctorPriceGroup;
   onlyAvailable?: boolean;
   page?: number;
   limit?: number;
@@ -87,6 +90,10 @@ export interface PublicDoctorDto {
   title?: string;
   experienceYears?: number;
   clinicalTier?: DoctorClinicalTier;
+  /** Hạng CSYT / nhóm trình độ có hiệu lực tính giá. */
+  doctorDegree?: DoctorDegree | null;
+  facilityTier?: FacilityTier;
+  doctorGroup?: DoctorPriceGroup;
   bio?: string | null;
   ratingAvg?: number;
   rating?: number;
@@ -196,6 +203,10 @@ export interface PublicDoctorDetailDto {
   isVerified: boolean;
   isAvailable: boolean;
   clinicalTier?: DoctorClinicalTier;
+  /** Hạng CSYT / nhóm trình độ có hiệu lực tính giá. */
+  doctorDegree?: DoctorDegree | null;
+  facilityTier?: FacilityTier;
+  doctorGroup?: DoctorPriceGroup;
   remainingSlots?: number;
   isQuotaFull?: boolean;
   juniorAlternatives?: PublicDoctorDto[];

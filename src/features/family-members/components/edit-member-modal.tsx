@@ -16,6 +16,7 @@ import {
   getTodayIsoInVietnam,
   STANDARD_RELATION_OPTIONS,
   validateBirthDateInput,
+  validateFullNameInput,
   type DraftAllergyItem,
   type MemberProfile,
 } from './family-members.utils';
@@ -100,6 +101,19 @@ export function EditMemberModal({
                   </div>
                 )}
 
+                {member.verificationStatus === 'VERIFIED' && (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
+                    Thông tin định danh (họ tên, ngày sinh, giới tính, quan hệ) đã được bác sĩ xác minh và khóa thay đổi. Bạn vẫn có thể cập nhật nhóm máu, bệnh nền và dị ứng.
+                  </div>
+                )}
+
+                {member.verificationStatus === 'NEEDS_CORRECTION' &&
+                  member.verificationNote && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium">
+                      Yêu cầu chỉnh sửa từ bác sĩ: {member.verificationNote}
+                    </div>
+                  )}
+
                 <div>
                   <Label
                     htmlFor="edit-member-name"
@@ -111,13 +125,16 @@ export function EditMemberModal({
                     id="edit-member-name"
                     type="text"
                     required
-                    maxLength={120}
-                    aria-invalid={Boolean(error && !member.name.trim())}
+                    disabled={member.verificationStatus === 'VERIFIED'}
+                    maxLength={100}
+                    aria-invalid={Boolean(
+                      error && Boolean(validateFullNameInput(member.name)),
+                    )}
                     value={member.name}
                     onChange={(e) =>
                       onMemberChange({ ...member, name: e.target.value })
                     }
-                    className="min-h-11 sm:h-10 rounded-xl bg-slate-50/50 focus:bg-white text-slate-900 font-semibold text-base sm:text-sm"
+                    className="min-h-11 sm:h-10 rounded-xl bg-slate-50/50 focus:bg-white text-slate-900 font-semibold text-base sm:text-sm disabled:opacity-60"
                   />
                 </div>
 
@@ -127,18 +144,20 @@ export function EditMemberModal({
                       htmlFor="edit-member-dob"
                       className="block font-semibold text-slate-700 mb-1"
                     >
-                      Ngày tháng năm sinh
+                      Ngày tháng năm sinh <span className="text-rose-500">*</span>
                     </Label>
                     <Input
                       id="edit-member-dob"
                       type="date"
+                      required
+                      disabled={member.verificationStatus === 'VERIFIED'}
                       max={getTodayIsoInVietnam()}
                       aria-invalid={Boolean(
                         error &&
                           Boolean(
                             validateBirthDateInput(
                               member.rawDateOfBirth,
-                              false,
+                              true,
                             ),
                           ),
                       )}
@@ -149,7 +168,7 @@ export function EditMemberModal({
                           rawDateOfBirth: e.target.value,
                         })
                       }
-                      className="min-h-11 sm:h-10 rounded-xl bg-slate-50/50 focus:bg-white text-slate-900 font-semibold text-base sm:text-sm"
+                      className="min-h-11 sm:h-10 rounded-xl bg-slate-50/50 focus:bg-white text-slate-900 font-semibold text-base sm:text-sm disabled:opacity-60"
                     />
                   </div>
 
@@ -178,6 +197,7 @@ export function EditMemberModal({
                         </Label>
                         <select
                           id="edit-member-relation"
+                          disabled={member.verificationStatus === 'VERIFIED'}
                           value={member.relationship}
                           onChange={(e) =>
                             onMemberChange({
@@ -185,7 +205,7 @@ export function EditMemberModal({
                               relationship: e.target.value,
                             })
                           }
-                          className="w-full min-h-11 sm:h-10 px-3.5 rounded-xl border border-input bg-slate-50/50 focus:bg-white text-slate-900 font-semibold text-base sm:text-sm focus:border-primary outline-none"
+                          className="w-full min-h-11 sm:h-10 px-3.5 rounded-xl border border-input bg-slate-50/50 focus:bg-white text-slate-900 font-semibold text-base sm:text-sm focus:border-primary outline-none disabled:opacity-60"
                         >
                           {!STANDARD_RELATION_OPTIONS.some(
                             (opt) => opt.value === member.relationship,
@@ -208,7 +228,7 @@ export function EditMemberModal({
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                   <div className="sm:col-span-8">
                     <Label className="block font-semibold text-slate-700 mb-1">
-                      Giới tính
+                      Giới tính <span className="text-rose-500">*</span>
                     </Label>
                     <div
                       role="radiogroup"
@@ -219,11 +239,12 @@ export function EditMemberModal({
                         <button
                           key={g}
                           type="button"
+                          disabled={member.verificationStatus === 'VERIFIED'}
                           aria-pressed={member.gender === g}
                           onClick={() =>
                             onMemberChange({ ...member, gender: g })
                           }
-                          className={`min-h-11 sm:min-h-10 py-2 rounded-xl font-semibold border transition-all cursor-pointer ${
+                          className={`min-h-11 sm:min-h-10 py-2 rounded-xl font-semibold border transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                             member.gender === g
                               ? 'bg-primary/10 border-primary text-primary'
                               : 'border-slate-200 text-slate-600 hover:border-slate-300'

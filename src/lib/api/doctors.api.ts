@@ -1,3 +1,4 @@
+import type { DoctorDegree, DoctorPriceGroup, FacilityTier } from './pricing-policy.api';
 import { httpClient } from './http-client';
 import { fetchPaginatedList } from './paginated-list';
 import { unwrapApiEnvelope } from './envelope';
@@ -49,6 +50,11 @@ export interface DoctorProfileDto {
   phone?: string;
   specialty: string;
   academicTitle?: string | null;
+  doctorDegree?: DoctorDegree | null;
+  /** Nhóm trình độ có hiệu lực tính giá (văn bằng đã được nền tảng duyệt). */
+  doctorPriceGroup?: DoctorPriceGroup;
+  /** Hạng CSYT có hiệu lực tính giá (đã được Admin xác nhận). */
+  facilityTier?: FacilityTier;
   experienceYears: number;
   clinicalTier?: DoctorClinicalTier;
   bio?: string | null;
@@ -261,6 +267,10 @@ export interface DoctorFamilyItemDto {
 }
 
 export type DoctorFamilyMemberGender = 'MALE' | 'FEMALE' | 'OTHER';
+export type DoctorFamilyMemberVerificationStatus =
+  | 'UNVERIFIED'
+  | 'VERIFIED'
+  | 'NEEDS_CORRECTION';
 
 export interface DoctorFamilyMemberAllergyDto {
   id: string;
@@ -307,6 +317,14 @@ export interface DoctorFamilyMemberDto {
   allergies?: DoctorFamilyMemberAllergyDto[];
   chronicConditions?: DoctorFamilyMemberChronicConditionDto[];
   documents?: DoctorFamilyMemberDocumentDto[];
+  isCoveredByContract?: boolean;
+  verificationStatus?: DoctorFamilyMemberVerificationStatus;
+  verifiedAt?: string | null;
+  verificationNote?: string | null;
+  profileCompleteness?: {
+    isComplete: boolean;
+    missing: Array<'dateOfBirth' | 'gender'>;
+  };
 }
 
 export interface DoctorFamilyDetailDto
@@ -326,6 +344,21 @@ export const doctorsApi = {
     unwrapApiEnvelope<DoctorFamilyDetailDto>(
       await httpClient.get<unknown>(
         `/api/v1/doctors/me/families/${encodeURIComponent(contractId)}`,
+      ),
+    ),
+
+  verifyFamilyMember: async (
+    familyId: string,
+    patientId: string,
+    payload: {
+      verificationStatus: 'VERIFIED' | 'NEEDS_CORRECTION';
+      verificationNote?: string;
+    },
+  ): Promise<DoctorFamilyMemberDto> =>
+    unwrapApiEnvelope<DoctorFamilyMemberDto>(
+      await httpClient.patch<unknown>(
+        `/api/v1/doctors/me/families/${encodeURIComponent(familyId)}/members/${encodeURIComponent(patientId)}/verify`,
+        payload,
       ),
     ),
 

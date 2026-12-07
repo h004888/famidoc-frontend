@@ -36,56 +36,10 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
     expect(isRestrictedFamilyPath(action?.href)).toBe(false);
     expect(isRestrictedFamilyPath('/family/appointments')).toBe(true);
   });
-  it('renders heading and notification items correctly', () => {
-    render(<NotificationsView />);
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: /Thông Báo Gia Đình|Multi-Channel Notification Hub/i })
-    ).toBeInTheDocument();
-
-    expect(screen.getByText(/Huyết áp của Ông Nguyễn Văn Phúc hơi cao/i)).toBeInTheDocument();
-    expect(screen.getByText(/Đã cập nhật đơn thuốc mới cho Ông Nguyễn Văn Phúc/i)).toBeInTheDocument();
-  });
-
-  it('marks all notifications as read when clicking "Đọc tất cả"', () => {
-    render(<NotificationsView />);
-
-    const markAllBtn = screen.getByRole('button', { name: /Đọc tất cả|Đánh dấu đã đọc/i });
-    expect(markAllBtn).toBeInTheDocument();
-
-    fireEvent.click(markAllBtn);
-
-    // Unread count badge should disappear and display "Đã xem tất cả"
-    expect(screen.queryByText(/tin chưa đọc/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Đã xem tất cả/i)).toBeInTheDocument();
-  });
-
-  it('filters notifications when selecting category tabs', () => {
-    render(<NotificationsView />);
-
-    const healthTab = screen.getByRole('button', { name: /Sức khỏe/i });
-    fireEvent.click(healthTab);
-
-    expect(screen.getByText(/Huyết áp của Ông Nguyễn Văn Phúc hơi cao/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Đã phát hành biên lai điện tử/i)).not.toBeInTheDocument();
-  });
-
-  it('standardizes typography on NotificationsView (tabular-nums without tracking-wide, font-bold without font-extrabold)', () => {
-    const { container } = render(<NotificationsView />);
-    expect(container.innerHTML).not.toMatch(/\bfont-(mono|black|extrabold)\b/);
-    expect(container.innerHTML).toContain('tabular-nums');
-  });
-
-  it('loads real admin notifications via useAdminNotifications, maps deep links, and marks unread as read for ADMIN', async () => {
+  const mockAdminAuth = () =>
     vi.spyOn(authContext, 'useAuth').mockReturnValue({
       role: 'ADMIN',
-      user: {
-        id: 'ADM-001',
-        name: 'Super Admin',
-        phone: '0901888999',
-        role: 'ADMIN',
-        avatarText: 'AD',
-      },
+      user: { id: 'ADM-001', name: 'Super Admin', phone: '0901888999', role: 'ADMIN', avatarText: 'AD' },
       isAuthenticated: true,
       isLoading: false,
       applySession: vi.fn(),
@@ -94,71 +48,104 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
       getDefaultPathForRole: () => '/admin',
     });
 
-    vi.mocked(httpClient.get).mockResolvedValue({
-      items: [
-        {
-          id: 'adm-n-1',
-          title: 'Sự cố bác sĩ cần điều phối',
-          content: 'BS. Trần Minh báo ốm dài ngày, cần điều phối thay thế.',
-          type: 'DOCTOR_INCIDENT_REPORTED',
-          referenceId: 'inc-1',
-          isRead: false,
-          createdAt: '2026-12-05T09:00:00.000Z',
-        },
-        {
-          id: 'adm-n-2',
-          title: 'Hợp đồng mới cần duyệt',
-          content: 'Hợp đồng MC-2026-99 chờ bên D ký.',
-          type: 'CONTRACT_READY_FOR_ADMIN',
-          referenceId: 'ct-99',
-          isRead: false,
-          createdAt: '2026-12-05T08:30:00.000Z',
-        },
-        {
-          id: 'adm-n-3',
-          title: 'Lỗi đối soát VietQR',
-          content: 'Giao dịch thiếu 50.000 đ.',
-          type: 'PAYMENT_MISMATCH',
-          referenceId: 'pay-1',
-          isRead: true,
-          createdAt: '2026-12-05T08:00:00.000Z',
-        },
-      ],
-      total: 3,
-      unreadCount: 2,
-    });
-    vi.mocked(httpClient.patch).mockResolvedValue({ isRead: true });
+  const adminItems = [
+    {
+      id: 'adm-n1',
+      title: 'Khiếu nại mới từ gia đình',
+      content: 'Hộ gia đình phản ánh buổi khám.',
+      type: 'COMPLAINT_CREATED',
+      referenceId: 'c-1',
+      isRead: false,
+      createdAt: '2026-11-22T10:00:00Z',
+    },
+    {
+      id: 'adm-n2',
+      title: 'Thanh toán cần đối soát',
+      content: 'Giao dịch chưa khớp.',
+      type: 'PAYMENT_FAILED',
+      referenceId: 'p-1',
+      isRead: false,
+      createdAt: '2026-11-22T09:00:00Z',
+    },
+    {
+      id: 'adm-n3',
+      title: 'Bảo trì hệ thống',
+      content: 'Thông báo chung.',
+      type: 'SYSTEM',
+      referenceId: null,
+      isRead: true,
+      createdAt: '2026-11-21T09:00:00Z',
+    },
+  ];
 
+  it('asks the visitor to sign in instead of showing mock notifications when unauthenticated', () => {
     render(<NotificationsView />);
+    expect(screen.getByText('Đăng nhập để xem thông báo')).toBeInTheDocument();
+    expect(screen.queryByText(/Huyết áp của Ông Nguyễn Văn Phúc/i)).not.toBeInTheDocument();
+  });
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: /Thông báo Quản trị viên/i })
-    ).toBeInTheDocument();
-    expect(screen.getByText('Sự cố bác sĩ cần điều phối')).toBeInTheDocument();
-    expect(screen.getByText('Hợp đồng mới cần duyệt')).toBeInTheDocument();
-    expect(screen.getByText('Lỗi đối soát VietQR')).toBeInTheDocument();
-    expect(screen.queryByText(/FAM-88219/i)).not.toBeInTheDocument();
+  it('maps family consult-note notifications to the doctor notes page', () => {
+    const action = getNotificationAction({
+      id: 'n-note',
+      title: 'Bác sĩ đã gửi lời dặn',
+      content: '',
+      type: 'TELEHEALTH_CONSULT_NOTE_SHARED',
+      referenceId: 'enc-1',
+      isRead: false,
+      createdAt: '2026-11-22T09:00:00Z',
+    });
+    expect(action?.href).toBe('/family/doctor-notes');
+  });
 
-    expect(screen.getByRole('link', { name: 'Xử lý sự cố bác sĩ' })).toHaveAttribute(
+  it('renders real ADMIN notifications with disputes/reconciliation links and no self-loop link', async () => {
+    mockAdminAuth();
+    vi.mocked(httpClient.get).mockResolvedValue({ items: adminItems, total: 3, unreadCount: 2 });
+
+    const { container } = render(<NotificationsView />);
+
+    expect(screen.getByRole('heading', { level: 1, name: /Thông báo Quản trị viên/i })).toBeInTheDocument();
+    expect(await screen.findByText('Khiếu nại mới từ gia đình')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Xem chi tiết: Khiếu nại mới từ gia đình' })).toHaveAttribute(
       'href',
-      '/admin/contracts',
+      '/admin/disputes?complaintId=c-1',
     );
-    expect(screen.getByRole('link', { name: 'Xem hợp đồng' })).toHaveAttribute(
-      'href',
-      '/admin/contracts/ct-99/review',
-    );
-    expect(screen.getByRole('link', { name: 'Xử lý đối soát' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Thụ lý khiếu nại/i })).toHaveAttribute('href', '/admin/disputes');
+    expect(screen.getByRole('link', { name: 'Xem chi tiết: Thanh toán cần đối soát' })).toHaveAttribute(
       'href',
       '/admin/reconciliation',
     );
+    // Loại "Hệ thống" không có nút dẫn ngược về /notifications.
+    expect(screen.getByText('Bảo trì hệ thống')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Xem thông báo/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Xem chi tiết: Bảo trì hệ thống' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Đọc tất cả trên trang' }));
+    expect(container.innerHTML).not.toMatch(/\bfont-(mono|black|extrabold)\b/);
+    expect(container.innerHTML).toContain('tabular-nums');
+  });
+
+  it('marks all unread ADMIN notifications as read via API', async () => {
+    mockAdminAuth();
+    vi.mocked(httpClient.get).mockResolvedValue({ items: adminItems, total: 3, unreadCount: 2 });
+    vi.mocked(httpClient.patch).mockResolvedValue({ isRead: true });
+
+    render(<NotificationsView />);
+    fireEvent.click(await screen.findByRole('button', { name: /Đọc tất cả trên trang/i }));
 
     await waitFor(() => {
-      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/adm-n-1/read');
-      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/adm-n-2/read');
+      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/adm-n1/read');
+      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/adm-n2/read');
     });
+    expect(httpClient.patch).not.toHaveBeenCalledWith('/api/v1/notifications/adm-n3/read');
   });
+
+  it('shows an error state when the ADMIN feed fails to load', async () => {
+    mockAdminAuth();
+    vi.mocked(httpClient.get).mockRejectedValue(new Error('network'));
+
+    render(<NotificationsView />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Chưa tải được thông báo quản trị/i);
+  });
+
 
   it('loads real facility notifications, maps /facility/* links, and marks all unread as read for FACILITY', async () => {
     vi.spyOn(authContext, 'useAuth').mockReturnValue({
@@ -213,11 +200,16 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
     expect(screen.getByText('Hợp đồng B2B đã có hiệu lực')).toBeInTheDocument();
     expect(screen.queryByText(/Huyết áp của Ông Nguyễn Văn Phúc hơi cao/i)).not.toBeInTheDocument();
 
-    expect(screen.getByRole('link', { name: 'Xem điều phối' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Xem chi tiết: Đồng bộ lịch khám mới' })).toHaveAttribute(
       'href',
       '/facility/coordination',
     );
-    expect(screen.getByRole('link', { name: 'Xem hợp đồng' })).toHaveAttribute(
+    // Hợp đồng B2B: "Xem chi tiết" mở đúng hợp đồng, nút phụ về danh sách.
+    expect(screen.getByRole('link', { name: 'Xem chi tiết: Hợp đồng B2B đã có hiệu lực' })).toHaveAttribute(
+      'href',
+      '/facility/contracts/b2b-1',
+    );
+    expect(screen.getByRole('link', { name: 'Danh sách hợp đồng B2B' })).toHaveAttribute(
       'href',
       '/facility/contracts',
     );

@@ -71,16 +71,21 @@ export function getFacilityNotificationAction(item: FacilityNotification) {
       type: 'Thẩm định hợp đồng',
     };
   }
-  if (
-    type.startsWith('STAFFING_CONTRACT_') ||
-    type.startsWith('CONTRACT_') ||
-    type.startsWith('ADDENDUM_') ||
-    type.startsWith('MATCHING_QUEUE_')
-  ) {
+  // Hợp đồng B2B cung ứng nhân lực với nền tảng.
+  if (type.startsWith('STAFFING_CONTRACT_') || type.startsWith('MATCHING_QUEUE_')) {
     return {
       href: '/facility/contracts',
-      label: 'Xem hợp đồng',
+      label: 'Danh sách hợp đồng B2B',
       icon: 'contract_edit',
+      type: 'Hợp đồng B2B',
+    };
+  }
+  // Hợp đồng chăm sóc 4 bên (referenceId là mã hợp đồng) → mục Điều phối.
+  if (type === 'CONTRACT' || type.startsWith('CONTRACT_') || type.startsWith('ADDENDUM_')) {
+    return {
+      href: '/facility/coordination',
+      label: 'Danh sách điều phối',
+      icon: 'contract',
       type: 'Hợp đồng',
     };
   }

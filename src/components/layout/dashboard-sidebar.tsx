@@ -7,6 +7,7 @@ import { useAuth, getDefaultPathForRole } from '@/features/auth/context/auth-con
 import { LoginRole } from '@/features/auth/schemas/auth.schema';
 import { getCurrentBrowserHost, getSubdomainPortal } from '@/lib/portal-routing';
 import { DashboardTopbarUser } from './dashboard-topbar-user';
+import { DashboardTopbarNotifications } from './dashboard-topbar-notifications';
 import {
   getFacilityPathLockInfo,
   useFacilityVerificationGateState,
@@ -101,6 +102,7 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
         icon: 'tune',
       },
       { href: '/admin/packages', label: 'Quản lý Gói dịch vụ', shortLabel: 'Gói DV', icon: 'inventory_2' },
+      { href: '/admin/pricing-policy', label: 'Giá theo hạng CSYT/BS', shortLabel: 'Giá hạng', icon: 'sell' },
       { href: '/admin/drug-catalog', label: 'Danh mục thuốc', shortLabel: 'Thuốc', icon: 'medication' },
       { href: '/admin/contracts', label: 'Hợp đồng & Pháp lý', shortLabel: 'Hợp đồng', icon: 'handshake' },
       { href: '/admin/reconciliation', label: 'Đối soát doanh thu', shortLabel: 'Đối soát', icon: 'payments' },
@@ -145,6 +147,12 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
         label: 'Quản lý Lịch khám',
         shortLabel: 'Lịch khám',
         icon: 'calendar_month',
+      },
+      {
+        href: '/facility/encounters',
+        label: 'Lịch sử khám & Kê đơn',
+        shortLabel: 'Lịch sử khám',
+        icon: 'clinical_notes',
       },
       { href: '/facility/revenue', label: 'Đối soát Doanh thu B2B', shortLabel: 'Doanh thu', icon: 'payments' },
       { href: '/facility/complaints', label: 'Xác minh khiếu nại', shortLabel: 'Khiếu nại', icon: 'gavel' },
@@ -238,6 +246,7 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
         icon: 'videocam',
       },
       { group: 'Khám & Điều trị', href: '/family/medical-book', label: 'Sổ khám', icon: 'clinical_notes' },
+      { group: 'Khám & Điều trị', href: '/family/doctor-notes', label: 'Lời dặn của bác sĩ', shortLabel: 'Lời dặn', icon: 'medication' },
       { group: 'Gói dịch vụ & Hỗ trợ', href: '/family/subscription', label: 'Gói Chăm sóc & Hợp đồng', shortLabel: 'Gói & HĐ', icon: 'history_edu' },
       { group: 'Gói dịch vụ & Hỗ trợ', href: '/family/billing', label: 'Thanh toán VietQR & Biên lai', shortLabel: 'Thanh toán', icon: 'receipt_long' },
       { group: 'Gói dịch vụ & Hỗ trợ', href: '/family/feedback', label: 'Đánh giá & Phản ánh', shortLabel: 'Phản ánh', icon: 'rate_review' },
@@ -266,6 +275,7 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
         icon: 'videocam',
       },
       { group: 'Khám & Điều trị', href: '/family/medical-book', label: 'Sổ khám', icon: 'clinical_notes' },
+      { group: 'Khám & Điều trị', href: '/family/doctor-notes', label: 'Lời dặn của bác sĩ', shortLabel: 'Lời dặn', icon: 'medication' },
       { group: 'Gói dịch vụ & Hỗ trợ', href: '/family/subscription', label: 'Gói Chăm sóc & Hợp đồng', shortLabel: 'Gói & HĐ', icon: 'history_edu' },
       { group: 'Gói dịch vụ & Hỗ trợ', href: '/family/billing', label: 'Thanh toán VietQR & Biên lai', shortLabel: 'Thanh toán', icon: 'receipt_long' },
       { group: 'Gói dịch vụ & Hỗ trợ', href: '/family/feedback', label: 'Đánh giá & Phản ánh', shortLabel: 'Phản ánh', icon: 'rate_review' },
@@ -688,15 +698,8 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
         </div>
 
         <div className="flex items-center gap-2">
-          <Link
-            href="/notifications"
-            className="relative flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-accent hover:text-primary outline-hidden"
-            aria-label="Thông báo hệ thống"
-            title="Trung tâm thông báo đa kênh"
-          >
-            <span className="material-symbols-outlined text-[20px]">notifications</span>
-            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
-          </Link>
+          {/* Cùng chuông thật như desktop: số chưa đọc thật + danh sách thả xuống. */}
+          <DashboardTopbarNotifications compact />
 
           <DashboardTopbarUser compact />
         </div>

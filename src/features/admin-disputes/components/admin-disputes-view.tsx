@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   ClipboardList,
   Clock,
@@ -56,7 +57,54 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh',
 });
 
+/**
+ * Mở thẳng hồ sơ khiếu nại khi vào từ thông báo: /admin/disputes?complaintId=...
+ */
+function ComplaintDeepLink({ onChange }: { onChange: () => void }) {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const complaintId = searchParams?.get('complaintId')?.trim() || '';
+
+  const { data, error } = useAdminQuery(
+    useCallback(
+      () => (complaintId ? adminApi.complaint(complaintId) : Promise.resolve(null)),
+      [complaintId]
+    )
+  );
+
+  if (!complaintId) return null;
+
+  const close = () => {
+    const next = new URLSearchParams(searchParams?.toString());
+    next.delete('complaintId');
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
+
+  if (error) {
+    return (
+      <div
+        role="alert"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+      >
+        <span>Không mở được hồ sơ khiếu nại từ thông báo: {error}</span>
+        <Button type="button" variant="outline" size="sm" onClick={close} className="bg-white">
+          Đóng
+        </Button>
+      </div>
+    );
+  }
+  if (!data) return null;
+
+  return (
+    <ComplaintDialog key={data.id} item={data} facility={false} close={close} onChange={onChange} />
+  );
+}
+
 export function AdminDisputesView({ facility = false }: { facility?: boolean } = {}) {
+  // Đổi khóa để tải lại danh sách sau khi xử lý hồ sơ mở từ thông báo.
+  const [listVersion, setListVersion] = useState(0);
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 font-sans antialiased text-slate-900">
       {facility ? (
@@ -130,8 +178,12 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
             </div>
           </div>
 
+          <Suspense fallback={null}>
+            <ComplaintDeepLink onChange={() => setListVersion((v) => v + 1)} />
+          </Suspense>
+
           {/* Tabs Gia đình / Bác sĩ / Xem xét lại & Câu hỏi / Đối soát ca khám 2 làn */}
-          <Tabs defaultValue="FAMILY_REP" className="min-w-0 gap-5">
+          <Tabs key={listVersion} defaultValue="FAMILY_REP" className="min-w-0 gap-5">
             <TabsList
               aria-label="Người gửi khiếu nại"
               className="grid w-full max-w-4xl grid-cols-1 items-stretch gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 group-data-[orientation=horizontal]/tabs:h-auto shadow-xs sm:grid-cols-4"

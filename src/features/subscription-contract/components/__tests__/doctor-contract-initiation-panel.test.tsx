@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DoctorContractInitiationPanel } from '../doctor-contract-initiation-panel';
 import { contractsApi, matchingApi, patientsApi, publicApi } from '@/lib/api';
+import * as pricingPolicyApi from '@/lib/api/pricing-policy.api';
 import { ApiError } from '@/lib/http/errors';
 
 const pushMock = vi.fn();
@@ -127,6 +128,7 @@ describe('DoctorContractInitiationPanel', () => {
     pushMock.mockReset();
     window.sessionStorage.clear();
     vi.spyOn(patientsApi, 'getFamilyMembers').mockResolvedValue(readyMembersFixture as never);
+    vi.spyOn(pricingPolicyApi, 'quoteCarePackage').mockResolvedValue(null as never);
     vi.spyOn(matchingApi, 'getMatchingOptions').mockResolvedValue({
       areas: [
         {

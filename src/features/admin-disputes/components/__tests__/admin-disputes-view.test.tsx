@@ -5,6 +5,14 @@ import { adminApi, type AdminComplaint, type AdminComplaintDetail } from '@/lib/
 import { supportCasesApi } from '@/lib/api/support-cases.api';
 import { AdminDisputesView } from '../admin-disputes-view';
 
+const mockSearchParams = { current: new URLSearchParams() };
+const mockReplace = vi.fn();
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => mockSearchParams.current,
+  useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
+  usePathname: () => '/admin/disputes',
+}));
+
 vi.mock('@/lib/api/admin.api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api/admin.api')>()),
   adminApi: {
@@ -43,6 +51,32 @@ const doctorComplaint: AdminComplaint = {
 };
 
 describe('Admin complaint tabs', () => {
+  it('opens the complaint dialog directly from a notification deep link (?complaintId=)', async () => {
+    vi.mocked(adminApi.complaints).mockResolvedValue({ items: [], total: 0, page: 1, limit: 20 });
+    const detail: AdminComplaintDetail = {
+      ...familyComplaint,
+      contract: { contractNumber: 'CTR-DEEP-001', facility: { facilityName: 'BV Bạch Mai' } },
+    };
+    vi.mocked(adminApi.complaint).mockResolvedValue(detail);
+    mockSearchParams.current = new URLSearchParams('complaintId=family-complaint');
+    mockReplace.mockClear();
+
+    try {
+      render(<AdminDisputesView />);
+
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('CP-FAMILY');
+      expect(adminApi.complaint).toHaveBeenCalledWith('family-complaint');
+
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      await waitFor(() => {
+        expect(mockReplace).toHaveBeenCalledWith('/admin/disputes', { scroll: false });
+      });
+    } finally {
+      mockSearchParams.current = new URLSearchParams();
+    }
+  });
+
   it('loads complaints by sender before pagination and resets page when changing tabs', async () => {
     vi.mocked(adminApi.complaints).mockImplementation(async ({ complainantRole, page }) => ({
       items: [complainantRole === 'FAMILY_REP' ? familyComplaint : doctorComplaint],

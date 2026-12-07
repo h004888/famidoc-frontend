@@ -11,6 +11,12 @@ import {
   type PublicDoctorCarePackageDto,
   type PublicDoctorDetailDto,
 } from '@/lib/api';
+import {
+  doctorGroupLabel,
+  facilityTierLabel,
+  quoteCarePackage,
+  type CarePackageQuoteDto,
+} from '@/lib/api/pricing-policy.api';
 import { ApiError } from '@/lib/http/errors';
 import { calculatePackagePrice } from '@/features/doctors/components/doctor-package-selector';
 import { useBookingNavigationOptional } from '@/features/booking/components/booking-navigation-context';
@@ -520,9 +526,46 @@ export function DoctorContractInitiationPanel({
     maxPkgMembers
   );
   const effectiveCount = Math.max(minPkgMembers, Math.min(memberCount, maxPkgMembers));
-  const pricing = selectedPackage
+  // Giá hiển thị lấy từ backend (gồm phụ thu theo hạng CSYT + trình độ bác sĩ), cùng quy tắc lúc tạo hợp đồng.
+  const [quote, setQuote] = useState<CarePackageQuoteDto | null>(null);
+  const selectedPackageId = selectedPackage?.id;
+  useEffect(() => {
+    if (!selectedPackageId) return;
+    let cancelled = false;
+    quoteCarePackage(selectedPackageId, {
+      memberCount: effectiveCount,
+      ...(matchSessionId
+        ? { matchingSessionId: matchSessionId }
+        : queueId
+          ? { queueRequestId: queueId }
+          : resolvedDoctorId
+            ? { doctorId: resolvedDoctorId }
+            : resolvedFacilityId
+              ? { facilityId: resolvedFacilityId }
+              : {}),
+    })
+      .then((q) => {
+        if (!cancelled) setQuote(q);
+      })
+      .catch(() => {
+        if (!cancelled) setQuote(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveCount, matchSessionId, queueId, resolvedDoctorId, resolvedFacilityId, selectedPackageId]);
+
+  const localPricing = selectedPackage
     ? calculatePackagePrice(selectedPackage, effectiveCount)
     : { extraMembers: 0, additionalCost: 0, totalPrice: 0 };
+  const pricing = quote
+    ? {
+        extraMembers: quote.members.additionalCount,
+        additionalCost: quote.pricing.additionalMembersTotalVnd,
+        totalPrice: quote.pricing.totalPriceVnd,
+      }
+    : localPricing;
+  const tierSurchargeTotal = quote?.pricing.doctorSurchargeTotalVnd ?? 0;
 
   const isContractActive = existingContract?.contractStatus === 'ACTIVE';
   const isExistingUnpaid =
@@ -1553,6 +1596,35 @@ export function DoctorContractInitiationPanel({
                     {doctor.facility.facilityName}
                   </span>
                 </p>
+              )}
+              {pricing.additionalCost > 0 && (
+                <p className="text-xs text-slate-600">
+                  Phụ phí {pricing.extraMembers} thành viên bổ sung:{' '}
+                  <span className="tabular-nums">{pricing.additionalCost.toLocaleString('vi-VN')}đ</span>
+                </p>
+              )}
+              {quote?.pricing.facilityTier && (
+                <div data-testid="tier-surcharge-breakdown" className="text-xs text-slate-600">
+                  <p>
+                    Hạng: {facilityTierLabel(quote.pricing.facilityTier)} ·{' '}
+                    {doctorGroupLabel(quote.pricing.doctorGroup)}
+                  </p>
+                  {tierSurchargeTotal > 0 ? (
+                    <p>
+                      Phụ thu theo hạng:{' '}
+                      <span className="tabular-nums font-medium text-slate-900">
+                        {tierSurchargeTotal.toLocaleString('vi-VN')}đ
+                      </span>{' '}
+                      ({quote.benefits.quotas.homeVisits} lượt tại nhà ×{' '}
+                      {(quote.pricing.doctorSurchargePerVisitVnd ?? 0).toLocaleString('vi-VN')}đ
+                      {(quote.benefits.quotas.videoConsultations ?? 0) > 0 &&
+                        ` + ${quote.benefits.quotas.videoConsultations} lượt video × ${(quote.pricing.tierSurchargePerVideoVnd ?? 0).toLocaleString('vi-VN')}đ`}
+                      )
+                    </p>
+                  ) : (
+                    <p>Mức cơ bản, không phụ thu.</p>
+                  )}
+                </div>
               )}
             </div>
 

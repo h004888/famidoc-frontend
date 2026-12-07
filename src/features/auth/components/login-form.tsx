@@ -159,7 +159,7 @@ export function LoginForm() {
             )}
 
             {/* Form Đăng Nhập */}
-            <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5" data-purpose="login-form">
+            <form method="post" onSubmit={handleSubmit} className="space-y-4 sm:space-y-5" data-purpose="login-form">
               {errors.global && (
                 <Alert variant="destructive" className="rounded-2xl border-red-200 bg-red-50 text-red-700">
                   <AlertDescription className="flex flex-col gap-2 text-xs font-semibold text-red-700">

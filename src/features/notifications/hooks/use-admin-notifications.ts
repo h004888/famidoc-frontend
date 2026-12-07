@@ -16,6 +16,7 @@ export function getAdminNotificationTime(item: AdminNotification) {
   return formatNotificationTime(item);
 }
 
+/** Trang đích theo loại thông báo backend gửi cho quản trị viên. */
 export function getAdminNotificationAction(item: AdminNotification) {
   const type = (item.type || '').toUpperCase();
 
@@ -29,20 +30,6 @@ export function getAdminNotificationAction(item: AdminNotification) {
       icon: 'swap_horiz',
       type: 'Sự cố bác sĩ',
       badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-    };
-  }
-
-  if (
-    type.startsWith('PAYMENT') ||
-    type.startsWith('INVOICE') ||
-    type === 'SUPPORT_CASE_PAYMENT'
-  ) {
-    return {
-      href: '/admin/reconciliation',
-      label: 'Xử lý đối soát',
-      icon: 'receipt_long',
-      type: 'Đối soát thanh toán',
-      badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
     };
   }
 
@@ -61,16 +48,51 @@ export function getAdminNotificationAction(item: AdminNotification) {
   }
 
   if (
+    type.startsWith('PAYMENT') ||
+    type.startsWith('SETTLEMENT') ||
+    type.startsWith('INVOICE') ||
+    type.startsWith('RECONCILIATION') ||
+    type === 'SUPPORT_CASE_PAYMENT' ||
+    type === 'SUPPORT_CASE'
+  ) {
+    return {
+      href: '/admin/reconciliation',
+      label: 'Xử lý đối soát',
+      icon: 'receipt_long',
+      type: 'Đối soát thanh toán',
+      badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+    };
+  }
+
+  if (type.startsWith('DOCTOR_')) {
+    return {
+      href: '/admin/doctors',
+      label: 'Danh sách bác sĩ',
+      icon: 'stethoscope',
+      type: 'Bác sĩ',
+      badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+    };
+  }
+
+  if (type.startsWith('FACILITY_')) {
+    return {
+      href: '/admin/facilities',
+      label: 'Danh sách CSYT',
+      icon: 'local_hospital',
+      type: 'Cơ sở y tế',
+      badgeClass: 'bg-teal-50 text-teal-700 border-teal-200',
+    };
+  }
+
+  if (
+    type === 'CONTRACT' ||
     type.startsWith('CONTRACT_') ||
     type.startsWith('STAFFING_CONTRACT_') ||
     type.startsWith('ADDENDUM_')
   ) {
     return {
-      href:
-        type.startsWith('CONTRACT_') && item.referenceId
-          ? `/admin/contracts/${encodeURIComponent(item.referenceId)}/review`
-          : '/admin/contracts',
-      label: 'Xem hợp đồng',
+      href: '/admin/contracts',
+      label: 'Danh sách hợp đồng',
       icon: 'contract_edit',
       type: 'Hợp đồng',
       badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',

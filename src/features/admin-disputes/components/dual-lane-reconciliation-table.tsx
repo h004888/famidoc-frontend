@@ -14,6 +14,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { encountersApi, type EncounterItem } from '@/lib/api/encounters.api';
+import { extractErrorMessage } from '@/lib/api/error-handler';
 import {
   deriveDualLaneState,
   formatRemainingRecordDeadline,
@@ -43,6 +44,8 @@ export function DualLaneReconciliationTable({
 }: DualLaneReconciliationTableProps) {
   const [encounters, setEncounters] = useState<EncounterItem[]>(propEncounters ?? []);
   const [loading, setLoading] = useState(!propEncounters);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [filter, setFilter] = useState<ReconciliationFilter>('ALL');
   const [remindedIds, setRemindedIds] = useState<Record<string, boolean>>({});
   const [remindingId, setRemindingId] = useState<string | null>(null);
@@ -55,6 +58,7 @@ export function DualLaneReconciliationTable({
     }
     let mounted = true;
     setLoading(true);
+    setLoadError('');
     encountersApi
       .getFacilityScheduleBoard()
       .then((res) => {
@@ -64,14 +68,19 @@ export function DualLaneReconciliationTable({
           );
         }
       })
-      .catch(() => {})
+      .catch((error: unknown) => {
+        if (!mounted) return;
+        // Không nuốt lỗi: hiển thị để người dùng biết danh sách chưa tải được, tránh hiểu nhầm là "0 ca".
+        setEncounters([]);
+        setLoadError(extractErrorMessage(error, 'Không tải được danh sách ca khám cần đối soát.'));
+      })
       .finally(() => {
         if (mounted) setLoading(false);
       });
     return () => {
       mounted = false;
     };
-  }, [propEncounters]);
+  }, [propEncounters, reloadKey]);
 
   const currentNow = now ?? new Date();
   const rows = encounters.map((enc) => ({
@@ -134,6 +143,16 @@ export function DualLaneReconciliationTable({
 
       {loading ? (
         <p className="px-4 py-4 text-sm text-slate-600 sm:px-5">Đang tải dữ liệu đối soát...</p>
+      ) : loadError ? (
+        <div
+          role="alert"
+          className="m-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 sm:mx-5"
+        >
+          <span>{loadError}</span>
+          <Button type="button" size="sm" variant="outline" onClick={() => setReloadKey((key) => key + 1)}>
+            Thử lại
+          </Button>
+        </div>
       ) : visibleRows.length === 0 ? (
         <p className="px-4 py-4 text-sm text-slate-600 sm:px-5">Không có ca khám nào trong bộ lọc này.</p>
       ) : (

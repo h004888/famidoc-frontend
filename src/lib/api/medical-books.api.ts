@@ -17,12 +17,27 @@ export interface BookMember {
   relationshipToHead: string;
 }
 
+export interface BookFamilyContract {
+  id: string;
+  contractNumber: string;
+  packageName: string;
+  contractStatus: string;
+  startDate: string;
+  endDate: string;
+  remainingHomeVisits: number;
+  remainingTelehealth: number;
+  totalHomeVisits: number;
+  totalTelehealth: number;
+}
+
 export interface BookFamily {
   id: string;
   contractId?: string;
   careGroupName?: string | null;
   representativeName: string;
+  homeAddress?: string | null;
   members: BookMember[];
+  contract?: BookFamilyContract | null;
 }
 
 export interface BookVisit {
@@ -155,6 +170,59 @@ export interface BookVisitDetail extends Omit<BookVisit, 'diagnosis'> {
     FamilyPrescriptionDetail,
     'id' | 'prescriptionCode' | 'status' | 'prescribedDate' | 'validUntil' | 'details'
   > | null;
+  patientAdherenceStatus?: PatientAdherenceStatus | null;
+  patientAdherenceNote?: string | null;
+  patientAdherenceUpdatedAt?: string | null;
+  referralOrder?: ReferralOrderSummary | null;
+  previousVisitContext?: PreviousVisitContext | null;
+}
+
+export type ReferralOrderStatus = 'ISSUED' | 'RESULT_SUBMITTED' | 'REVIEWED';
+export type ReferralPatientProgress = 'PENDING' | 'COMPLETED' | 'UNABLE_TO_ATTEND';
+export type PatientAdherenceStatus = 'FULL' | 'PARTIAL' | 'NOT_FOLLOWED' | 'SIDE_EFFECTS';
+
+export interface ReferralOrderSummary {
+  id: string;
+  referralCode: string;
+  targetFacilityName: string;
+  reasonForReferral: string;
+  clinicalSummary: string;
+  transportationMethod?: string | null;
+  status: ReferralOrderStatus;
+  patientProgress: ReferralPatientProgress;
+  patientNote?: string | null;
+  issuedAt: string;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
+  encounterId?: string;
+  scheduledDate?: string | null;
+  documents: BookDocument[];
+}
+
+export interface PreviousVisitContext {
+  previousVisit: {
+    encounterId: string;
+    scheduledDate: string;
+    doctorName: string;
+    icd10Code: string;
+    icd10Diagnosis: string;
+    treatmentPlan: string;
+    patientAdherenceStatus?: PatientAdherenceStatus | null;
+    patientAdherenceNote?: string | null;
+    patientAdherenceUpdatedAt?: string | null;
+    prescription?: {
+      id: string;
+      prescriptionCode: string;
+      instructions?: string | null;
+      details: Array<{
+        medicineName: string;
+        dosage: string;
+        frequency: string;
+        durationDays: number;
+      }>;
+    } | null;
+  } | null;
+  pendingReferrals: ReferralOrderSummary[];
 }
 
 export interface BookDocument {
@@ -421,6 +489,62 @@ export const medicalBooksApi = {
       ),
     );
     return normalizeHomeEnvironmentResponse(raw) ?? {};
+  },
+  async upsertReferralOrder(
+    encounterId: string,
+    patientId: string,
+    body: {
+      targetFacilityName: string;
+      reasonForReferral: string;
+      clinicalSummary: string;
+      transportationMethod?: string;
+    },
+  ) {
+    return unwrapApiEnvelope<ReferralOrderSummary>(
+      await httpClient.post(
+        `${path}/encounters/${encodeURIComponent(encounterId)}/patients/${encodeURIComponent(patientId)}/referral`,
+        body,
+      ),
+    );
+  },
+  async submitReferralResult(referralId: string, body: FormData) {
+    return unwrapApiEnvelope<{
+      referral: ReferralOrderSummary;
+      document: BookDocument | null;
+    }>(
+      await httpClient.upload(
+        `${path}/referrals/${encodeURIComponent(referralId)}/results`,
+        body,
+      ),
+    );
+  },
+  async reviewReferralOrder(referralId: string) {
+    return unwrapApiEnvelope<ReferralOrderSummary>(
+      await httpClient.patch(
+        `${path}/referrals/${encodeURIComponent(referralId)}/review`,
+        {},
+      ),
+    );
+  },
+  async updatePatientAdherence(
+    encounterId: string,
+    patientId: string,
+    body: {
+      patientAdherenceStatus: PatientAdherenceStatus;
+      patientAdherenceNote?: string;
+    },
+  ) {
+    return unwrapApiEnvelope<{
+      id: string;
+      patientAdherenceStatus: PatientAdherenceStatus;
+      patientAdherenceNote: string | null;
+      patientAdherenceUpdatedAt: string;
+    }>(
+      await httpClient.patch(
+        `${path}/encounters/${encodeURIComponent(encounterId)}/patients/${encodeURIComponent(patientId)}/adherence`,
+        body,
+      ),
+    );
   },
 };
 

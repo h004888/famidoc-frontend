@@ -4,6 +4,7 @@ import { unwrapApiEnvelope } from './envelope';
 export type PatientGender = 'MALE' | 'FEMALE' | 'OTHER';
 export type PatientRelationship = 'SELF' | 'SPOUSE' | 'CHILD' | 'PARENT' | 'OTHER';
 export type PatientStatus = 'ACTIVE' | 'INACTIVE';
+export type PatientVerificationStatus = 'UNVERIFIED' | 'VERIFIED' | 'NEEDS_CORRECTION';
 export type AllergenType = 'DRUG' | 'FOOD' | 'ENVIRONMENTAL';
 export type AllergySeverity = 'MILD' | 'MODERATE' | 'LIFE_THREATENING_ANAPHYLAXIS';
 export type PatientDocumentType =
@@ -102,6 +103,9 @@ export interface PatientDto {
   surgicalAndHospitalHistory?: string | null;
   chronicConditions?: PatientChronicConditionDto[];
   status?: PatientStatus;
+  verificationStatus?: PatientVerificationStatus;
+  verifiedAt?: string | null;
+  verificationNote?: string | null;
   allergies?: PatientAllergyDto[];
   documents?: PatientDocumentDto[];
   profileCompleteness?: ProfileCompletenessDto;
@@ -203,6 +207,17 @@ export const patientsApi = {
       { contractId }
     );
     return unwrapApiEnvelope<{ patientId: string; contractId: string }>(payload);
+  },
+
+  verifyMember: async (
+    id: string,
+    dto: {
+      verificationStatus: 'VERIFIED' | 'NEEDS_CORRECTION';
+      verificationNote?: string;
+    },
+  ): Promise<PatientDto> => {
+    const payload = await httpClient.patch<unknown>(`/api/v1/patients/${id}/verify`, dto);
+    return unwrapApiEnvelope<PatientDto>(payload);
   },
 
   addMemberAllergy: async (patientId: string, dto: PatientAllergyDto): Promise<PatientAllergyDto> => {

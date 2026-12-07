@@ -61,6 +61,10 @@ const actionMeta: Record<string, { label: string; badgeClass: string; icon: stri
     label: 'Duyệt đối soát doanh thu',
     badgeClass: 'bg-purple-50 text-purple-700 border-purple-200/80',
     icon: 'payments',
+  },  FACILITY_VIEW_CLINICAL_RECORD: {
+    label: 'CSYT mở hồ sơ chuyên môn',
+    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200/80',
+    icon: 'shield_person',
   },
 };
 
@@ -70,6 +74,7 @@ const resourceLabels: Record<string, string> = {
   Doctor: 'Bác sĩ CCHN',
   Contract: 'Hợp đồng dịch vụ',
   Settlement: 'Quyết toán đối soát',
+  encounters: 'Ca khám',
 };
 
 const dateTimeFormatter = new Intl.DateTimeFormat('vi-VN', {
@@ -158,6 +163,7 @@ export function AuditList() {
               <option value="DOCTOR_VERIFIED">Thẩm định Bác sĩ</option>
               <option value="ROLE_ASSIGNED">Cập nhật phân quyền</option>
               <option value="SETTLEMENT_REVIEWED">Duyệt đối soát doanh thu</option>
+              <option value="FACILITY_VIEW_CLINICAL_RECORD">CSYT mở hồ sơ chuyên môn</option>
             </select>
           </div>
 

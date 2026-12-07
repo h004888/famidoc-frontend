@@ -399,8 +399,18 @@ export const encountersApi = {
     return unwrapApiEnvelope(raw) as EncounterItem;
   },
 
-  confirmEncounter: async (id: string, payload: { confirmed?: boolean } | boolean = true): Promise<any> => {
-    const body = typeof payload === 'boolean' ? { confirmed: payload } : { confirmed: payload.confirmed ?? true };
+  confirmEncounter: async (
+    id: string,
+    payload: { confirmed?: boolean; confirmedTime?: string } | boolean = true,
+    confirmedTime?: string,
+  ): Promise<any> => {
+    const body: { confirmed: boolean; confirmedTime?: string } =
+      typeof payload === 'boolean'
+        ? { confirmed: payload }
+        : { confirmed: payload.confirmed ?? true };
+    // Giờ gọi bác sĩ chốt (HH:mm) phải được gửi lên, nếu không backend giữ 08:00/13:30.
+    const time = typeof payload === 'boolean' ? confirmedTime : (payload.confirmedTime ?? confirmedTime);
+    if (body.confirmed && time) body.confirmedTime = time;
     const raw = await httpClient.patch(`/api/v1/encounters/${id}/confirm`, body);
     return unwrapApiEnvelope(raw);
   },
@@ -471,18 +481,21 @@ export const encountersApi = {
 
   getFacilityScheduleBoard: async (
     fromDate?: string,
-    toDate?: string
+    toDate?: string,
+    /** Chỉ Admin dùng; bỏ trống để xem toàn bộ nền tảng. CSYT luôn bị giới hạn ở cơ sở của mình. */
+    facilityId?: string
   ): Promise<{
-    facilityId: string;
+    facilityId: string | null;
     encounters: EncounterItem[];
     pendingRescheduleRequests: EncounterRescheduleRequestItem[];
   }> => {
     const raw = await httpClient.get<any>('/api/v1/encounters/facility/schedule-board', {
       fromDate,
       toDate,
+      facilityId,
     });
     return unwrapApiEnvelope(raw) as {
-      facilityId: string;
+      facilityId: string | null;
       encounters: EncounterItem[];
       pendingRescheduleRequests: EncounterRescheduleRequestItem[];
     };

@@ -13,7 +13,7 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/lib/api/encounters.api', () => ({
   encountersApi: {
-    getDetail: vi.fn(),
+    getEncounterDetail: vi.fn(),
     getDoctorTimetable: vi.fn(),
   },
 }));
@@ -33,8 +33,15 @@ vi.mock('@/features/telehealth-shared', () => ({
     remoteCameraTrack: null,
     remoteScreenTrack: null,
     remoteAudioTrack: null,
+    remoteAudioTracks: [],
+    isLocalSpeaking: false,
+    isRemoteSpeaking: false,
+    audioInputs: [],
+    activeMicId: null,
+    switchMic: vi.fn(),
     remoteMicMuted: false,
     remoteCamMuted: false,
+    remoteLeft: false,
     messages: [],
     error: null,
     toggleMic: vi.fn(),
@@ -42,23 +49,26 @@ vi.mock('@/features/telehealth-shared', () => ({
     toggleScreenShare: vi.fn(),
     sendMessage: vi.fn(),
     uploadAttachment: vi.fn(),
+    mediaWarning: null,
+    audioBlocked: false,
+    sessionEnded: false,
+    startAudio: vi.fn(),
+    retry: vi.fn(),
     endCall: endCallMock,
   }),
   TelehealthVideoStage: () => <div data-testid="doctor-video-stage" />,
   TelehealthChatPanel: () => <div data-testid="doctor-chat-panel" />,
+  ConsultNoteEditor: () => <div data-testid="doctor-note-editor" />,
+  FamilyClinicalSnapshotPanel: () => <div data-testid="doctor-snapshot" />,
 }));
 
 describe('DoctorTelemedicineView', () => {
   it('không hiển thị REC giả và gọi endCall khi bấm Kết Thúc Ca Khám', async () => {
-    (encountersApi.getDoctorTimetable as any).mockResolvedValue({
-      data: [
-        {
-          id: 'enc-doc-1',
-          encounterType: 'TELEHEALTH',
-          encounterStatus: 'IN_PROGRESS',
-          patient: { fullName: 'Nguyễn Văn B' },
-        },
-      ],
+    (encountersApi.getEncounterDetail as any).mockResolvedValue({
+      id: 'enc-doc-1',
+      encounterType: 'TELEHEALTH',
+      encounterStatus: 'IN_PROGRESS',
+      patient: { fullName: 'Nguyễn Văn B' },
     });
 
     render(<DoctorTelemedicineView />);
@@ -69,6 +79,14 @@ describe('DoctorTelemedicineView', () => {
 
     expect(screen.queryByText('REC')).toBeNull();
     expect(screen.queryByText('00:14:32')).toBeNull();
+    expect(encountersApi.getEncounterDetail).toHaveBeenCalledWith('enc-doc-1');
+    expect(encountersApi.getDoctorTimetable).not.toHaveBeenCalled();
+    // Bảng ghi chú khám hiển thị ngay cạnh phòng Video.
+    expect(screen.getByTestId('doctor-note-editor')).toBeTruthy();
+
+    // Chưa vào phòng thì không có nút kết thúc (tránh POST /end khi chưa có phiên → 404).
+    expect(screen.queryByRole('button', { name: 'Kết Thúc Ca Khám' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tham gia phòng ngay' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Kết Thúc Ca Khám' }));
     const confirmEndBtn = await screen.findByRole('button', {

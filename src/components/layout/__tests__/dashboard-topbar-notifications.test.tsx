@@ -22,73 +22,131 @@ describe('DashboardTopbarNotifications - Nút thông báo tiếp nhận 2 loại
     vi.clearAllMocks();
   });
 
-  it('renders notification bell button and opens dropdown menu on click for ADMIN', () => {
+  const adminFeed = {
+    items: [
+      {
+        id: 'notif-adm-1',
+        title: 'Khiếu nại mới từ gia đình',
+        content: 'Hộ gia đình phản ánh buổi khám ngày 20/11.',
+        type: 'COMPLAINT',
+        referenceId: 'cmp-1',
+        isRead: false,
+        createdAt: '2026-11-22T10:00:00.000Z',
+      },
+      {
+        id: 'notif-adm-2',
+        title: 'Thanh toán cần đối soát',
+        content: 'Giao dịch VietQR chưa khớp số tiền.',
+        type: 'PAYMENT_FAILED',
+        referenceId: 'pay-1',
+        isRead: false,
+        createdAt: '2026-11-22T09:00:00.000Z',
+      },
+    ],
+    total: 2,
+    unreadCount: 2,
+  };
+
+  it('loads real ADMIN notifications from the API (no mock data) and shows the unread badge', async () => {
     mockUseAuth.mockReturnValue({
       role: 'ADMIN',
-      user: { name: 'Super Admin' },
+      isAuthenticated: true,
+      user: { id: 'adm-1', name: 'Super Admin' },
     });
+    vi.mocked(httpClient.get).mockResolvedValue(adminFeed);
 
     render(<DashboardTopbarNotifications />);
 
-    const bellBtn = screen.getByRole('button', { name: /Thông báo hệ thống/i });
-    expect(bellBtn).toBeInTheDocument();
-    expect(screen.getByTestId('notification-unread-badge')).toHaveTextContent('2');
+    await waitFor(() => {
+      expect(screen.getByTestId('notification-unread-badge')).toHaveTextContent('2');
+    });
+    expect(httpClient.get).toHaveBeenCalledWith(
+      '/api/v1/notifications',
+      expect.objectContaining({ page: 1, limit: 8 }),
+      expect.any(Object),
+    );
 
-    // Menu initially closed
+    const bellBtn = screen.getByRole('button', { name: /Thông báo hệ thống/i });
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-
     fireEvent.click(bellBtn);
 
-    // Menu opened
-    const menu = screen.getByRole('menu');
-    expect(menu).toBeInTheDocument();
+    expect(screen.getByRole('menu')).toBeInTheDocument();
     expect(screen.getByText('Thông báo Quản trị viên')).toBeInTheDocument();
+    expect(screen.queryByText(/FAM-88219/)).not.toBeInTheDocument();
   });
 
-  it('only displays 2 notification types for Admin: (1) Đơn thanh toán lỗi của gia đình & (2) Đơn khiếu nại tranh chấp giữa gia đình và bác sĩ', () => {
+  it('maps ADMIN complaint and payment notifications to disputes and reconciliation pages', async () => {
     mockUseAuth.mockReturnValue({
       role: 'ADMIN',
-      user: { name: 'Super Admin' },
+      isAuthenticated: true,
+      user: { id: 'adm-1', name: 'Super Admin' },
     });
+    vi.mocked(httpClient.get).mockResolvedValue(adminFeed);
 
     render(<DashboardTopbarNotifications />);
+    fireEvent.click(screen.getByRole('button', { name: /Thông báo hệ thống/i }));
 
-    const bellBtn = screen.getByRole('button', { name: /Thông báo hệ thống/i });
-    fireEvent.click(bellBtn);
-
-    // Scope note
-    expect(screen.getByText(/Tiếp nhận:/i)).toBeInTheDocument();
-
-    // Type 1: Đơn thanh toán lỗi (Gia đình)
-    expect(screen.getByText('Đơn thanh toán lỗi (Gia đình)')).toBeInTheDocument();
-    expect(screen.getByText(/Lỗi đối soát thanh toán VietQR - Hộ FAM-88219/i)).toBeInTheDocument();
-    const reconLink = screen.getByRole('link', { name: /Xử lý đối soát/i });
-    expect(reconLink).toHaveAttribute('href', '/admin/reconciliation');
-
-    // Type 2: Đơn khiếu nại tranh chấp (Gia đình - Bác sĩ)
-    expect(screen.getByText('Khiếu nại tranh chấp (Gia đình - Bác sĩ)')).toBeInTheDocument();
-    expect(screen.getByText(/Khiếu nại tranh chấp buổi khám - Hộ FAM-042 & BS Trần Mai Phương/i)).toBeInTheDocument();
-    const disputeLink = screen.getByRole('link', { name: /Thụ lý khiếu nại/i });
-    expect(disputeLink).toHaveAttribute('href', '/admin/disputes');
+    expect(await screen.findByText('Khiếu nại mới từ gia đình')).toBeInTheDocument();
+    expect(screen.getByText('Thanh toán cần đối soát')).toBeInTheDocument();
+    // "Xem chi tiết" mở thẳng hồ sơ khiếu nại; hành động nhóm dẫn về danh sách.
+    expect(screen.getByRole('link', { name: 'Xem chi tiết: Khiếu nại mới từ gia đình' })).toHaveAttribute(
+      'href',
+      '/admin/disputes?complaintId=cmp-1',
+    );
+    expect(screen.getByRole('link', { name: /Thụ lý khiếu nại/i })).toHaveAttribute('href', '/admin/disputes');
+    // Không có trang chi tiết riêng → chỉ một nút "Xem chi tiết", không lặp link trùng đích.
+    expect(screen.getByRole('link', { name: 'Xem chi tiết: Thanh toán cần đối soát' })).toHaveAttribute(
+      'href',
+      '/admin/reconciliation',
+    );
+    expect(screen.queryByRole('link', { name: /Xử lý đối soát/i })).not.toBeInTheDocument();
   });
 
-  it('allows marking all notifications as read and provides link to full notification center', () => {
+  it('marks all ADMIN notifications read via API and links to the full notification center', async () => {
     mockUseAuth.mockReturnValue({
       role: 'ADMIN',
-      user: { name: 'Super Admin' },
+      isAuthenticated: true,
+      user: { id: 'adm-1', name: 'Super Admin' },
     });
+    vi.mocked(httpClient.get).mockResolvedValue(adminFeed);
+    vi.mocked(httpClient.patch).mockResolvedValue({ isRead: true });
 
     render(<DashboardTopbarNotifications />);
+    fireEvent.click(screen.getByRole('button', { name: /Thông báo hệ thống/i }));
+    await screen.findByText('Khiếu nại mới từ gia đình');
 
+    fireEvent.click(screen.getByRole('button', { name: /Đọc các tin này/i }));
+    await waitFor(() => {
+      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/notif-adm-1/read');
+      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/notif-adm-2/read');
+    });
+
+    expect(screen.getByRole('link', { name: /Xem tất cả tại Trung tâm thông báo/i })).toHaveAttribute(
+      'href',
+      '/notifications',
+    );
+  });
+
+  it('shows an error message in the dropdown when the feed fails to load', async () => {
+    mockUseAuth.mockReturnValue({
+      role: 'DOCTOR',
+      isAuthenticated: true,
+      user: { id: 'doc-1', name: 'BS An' },
+    });
+    vi.mocked(httpClient.get).mockRejectedValue(new Error('network'));
+
+    render(<DashboardTopbarNotifications />);
+    fireEvent.click(screen.getByRole('button', { name: /Thông báo hệ thống/i }));
+
+    expect(await screen.findByText(/Chưa tải được/i)).toBeInTheDocument();
+  });
+
+  it('renders the compact bell for the mobile header', () => {
+    mockUseAuth.mockReturnValue({ role: undefined, isAuthenticated: false, user: undefined });
+    render(<DashboardTopbarNotifications compact />);
     const bellBtn = screen.getByRole('button', { name: /Thông báo hệ thống/i });
-    fireEvent.click(bellBtn);
-
-    const markAllBtn = screen.getByRole('button', { name: /Đọc tất cả/i });
-    fireEvent.click(markAllBtn);
-
-    // Link to full notifications view
-    const allNotifsLink = screen.getByRole('link', { name: /Xem tất cả tại Trung tâm thông báo/i });
-    expect(allNotifsLink).toHaveAttribute('href', '/notifications');
+    expect(bellBtn.className).toContain('h-10');
+    expect(screen.queryByTestId('notification-unread-badge')).not.toBeInTheDocument();
   });
 
   it('fetches real notifications and marks as read via API when role is FACILITY', async () => {
@@ -134,6 +192,9 @@ describe('DashboardTopbarNotifications - Nút thông báo tiếp nhận 2 loại
 
     const actionLink = screen.getByRole('link', { name: /Quản lý bác sĩ/i });
     expect(actionLink).toHaveAttribute('href', '/facility/doctors');
+    expect(
+      screen.getByRole('link', { name: 'Xem chi tiết: Hồ sơ chứng chỉ bác sĩ mới cần thẩm định' }),
+    ).toHaveAttribute('href', '/facility/doctors/doc-1');
 
     fireEvent.click(screen.getByRole('button', { name: 'Đã đọc' }));
     await waitFor(() => {
@@ -190,7 +251,7 @@ describe('DashboardTopbarNotifications - Nút thông báo tiếp nhận 2 loại
     expect(await screen.findByText('Hồ sơ ca khám đã quá hạn')).toBeInTheDocument();
     expect(screen.queryByText(/Xác nhận lịch bác sĩ khám tại nhà/i)).not.toBeInTheDocument();
 
-    const links = screen.getAllByRole('link', { name: /Mở ca khám/i });
+    const links = screen.getAllByRole('link', { name: /^Xem chi tiết/i });
     expect(links.length).toBeGreaterThanOrEqual(2);
     expect(links[0]).toHaveAttribute('href', '/doctor/encounters?encounterId=enc-123');
 

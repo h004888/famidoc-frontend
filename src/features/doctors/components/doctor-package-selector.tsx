@@ -1,10 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import type { PublicDoctorCarePackageDto, PublicDoctorDto } from '@/lib/api';
+import {
+  doctorGroupLabel,
+  facilityTierLabel,
+  quoteCarePackage,
+  type CarePackageQuoteDto,
+} from '@/lib/api/pricing-policy.api';
 
 export interface DoctorPackageSelectorProps {
   doctorId: string;
@@ -107,6 +113,27 @@ export function DoctorPackageSelector({
       : 1
   );
 
+  // Báo giá từ backend theo hạng thực tế của bác sĩ (CSYT đã xác nhận + văn bằng đã duyệt).
+  const [tierQuote, setTierQuote] = useState<CarePackageQuoteDto | null>(null);
+  const quotePackageId = initialPackage?.id;
+  const quoteMembers = initialPackage
+    ? clampSelectorMemberCount(memberCount, initialPackage.includedMembers, initialPackage.maxMembers)
+    : 1;
+  useEffect(() => {
+    if (!quotePackageId) return;
+    let cancelled = false;
+    quoteCarePackage(quotePackageId, { memberCount: quoteMembers, doctorId })
+      .then((q) => {
+        if (!cancelled) setTierQuote(q);
+      })
+      .catch(() => {
+        if (!cancelled) setTierQuote(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [doctorId, quoteMembers, quotePackageId]);
+
   if (carePackages.length === 0 || !initialPackage) {
     return (
       <Card className="bg-white rounded-lg border-slate-200 p-5 shadow-xs gap-0">
@@ -133,10 +160,18 @@ export function DoctorPackageSelector({
     selectedPackage.includedMembers,
     selectedPackage.maxMembers
   );
-  const { extraMembers, additionalCost, totalPrice } = calculatePackagePrice(
-    selectedPackage,
-    clampedMembers
-  );
+  const localPrice = calculatePackagePrice(selectedPackage, clampedMembers);
+  // Chỉ dùng báo giá backend khi khớp đúng gói + số người đang chọn (tránh nháy số cũ).
+  const quote =
+    tierQuote &&
+    tierQuote.members.requestedCount === clampedMembers &&
+    tierQuote.pricing.basePriceVnd === selectedPackage.basePrice
+      ? tierQuote
+      : null;
+  const extraMembers = quote ? quote.members.additionalCount : localPrice.extraMembers;
+  const additionalCost = quote ? quote.pricing.additionalMembersTotalVnd : localPrice.additionalCost;
+  const totalPrice = quote ? quote.pricing.totalPriceVnd : localPrice.totalPrice;
+  const tierTotal = quote?.pricing.doctorSurchargeTotalVnd ?? 0;
 
   const handleSelectPackage = (pkg: PublicDoctorCarePackageDto) => {
     setSelectedPackageId(pkg.id);
@@ -289,6 +324,25 @@ export function DoctorPackageSelector({
             <span className="tabular-nums font-medium text-slate-800">
               +{additionalCost.toLocaleString('vi-VN')}đ
             </span>
+          </div>
+        )}
+        {quote && tierTotal > 0 && (
+          <div data-testid="selector-tier-surcharge" className="space-y-0.5 text-[11px] text-slate-600">
+            <div className="flex items-center justify-between">
+              <span>
+                Phụ thu hạng ({facilityTierLabel(quote.pricing.facilityTier)} ·{' '}
+                {doctorGroupLabel(quote.pricing.doctorGroup)})
+              </span>
+              <span className="tabular-nums font-medium text-slate-800">
+                +{tierTotal.toLocaleString('vi-VN')}đ
+              </span>
+            </div>
+            <p className="text-[10px] text-slate-500">
+              {quote.benefits.quotas.homeVisits} lượt tại nhà ×{' '}
+              {(quote.pricing.doctorSurchargePerVisitVnd ?? 0).toLocaleString('vi-VN')}đ
+              {(quote.benefits.quotas.videoConsultations ?? 0) > 0 &&
+                ` + ${quote.benefits.quotas.videoConsultations} lượt video × ${(quote.pricing.tierSurchargePerVideoVnd ?? 0).toLocaleString('vi-VN')}đ`}
+            </p>
           </div>
         )}
         <div className="flex items-center justify-between pt-1">

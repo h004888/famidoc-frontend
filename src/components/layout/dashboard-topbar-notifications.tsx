@@ -3,8 +3,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { useAuth } from '@/features/auth/context/auth-context';
-import { getNotificationAction, getNotificationTime, markFamilyNotificationsRead, useFamilyNotificationOwner, useFamilyNotifications } from '@/features/notifications/hooks/use-family-notifications';
+import {
+  getNotificationAction,
+  getNotificationTime,
+  markFamilyNotificationsRead,
+  useFamilyNotificationOwner,
+  useFamilyNotifications,
+} from '@/features/notifications/hooks/use-family-notifications';
 import {
   getFacilityNotificationAction,
   getFacilityNotificationTime,
@@ -26,68 +31,65 @@ import {
   useAdminNotificationOwner,
   useAdminNotifications,
 } from '@/features/notifications/hooks/use-admin-notifications';
+import type { NotificationItem } from '@/features/notifications/hooks/use-notification-feed';
+import {
+  getNotificationDetailHref,
+  getSecondaryActionHref,
+  type NotificationRole,
+} from '@/features/notifications/hooks/notification-detail-links';
 
 export interface TopbarNotificationItem {
   id: string;
-  type: 'PAYMENT_ERROR' | 'DISPUTE' | 'GENERAL';
   typeLabel: string;
   title: string;
   message: string;
   timestamp: string;
   isRead: boolean;
-  actionHref: string;
+  /** Trang chi tiết của bản ghi (nút "Xem chi tiết"); null = chỉ đọc nội dung. */
+  detailHref: string | null;
+  /** Hành động theo nhóm, chỉ có khi dẫn tới nơi khác trang chi tiết. */
+  secondaryHref: string | null;
   actionLabel: string;
   icon: string;
   badgeClass: string;
 }
 
-const ADMIN_TOPBAR_NOTIFICATIONS: TopbarNotificationItem[] = [
-  {
-    id: 'ADMIN-NOTIF-01',
-    type: 'PAYMENT_ERROR',
-    typeLabel: 'Đơn thanh toán lỗi (Gia đình)',
-    title: 'Lỗi đối soát thanh toán VietQR - Hộ FAM-88219',
-    message: 'Gia đình Nguyễn Văn An chuyển khoản sai cú pháp nội dung gói khám 6 tháng. Cần đối soát thủ công để kích hoạt.',
-    timestamp: '10 phút trước',
-    isRead: false,
-    actionHref: '/admin/reconciliation',
-    actionLabel: 'Xử lý đối soát',
-    icon: 'receipt_long',
-    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
-  },
-  {
-    id: 'ADMIN-NOTIF-02',
-    type: 'DISPUTE',
-    typeLabel: 'Khiếu nại tranh chấp (Gia đình - Bác sĩ)',
-    title: 'Khiếu nại tranh chấp buổi khám - Hộ FAM-042 & BS Trần Mai Phương',
-    message: 'Gia đình phản ánh bác sĩ đến muộn 45 phút và không đo điện tim theo thỏa thuận gói. Cần thụ lý xác minh.',
-    timestamp: '35 phút trước',
-    isRead: false,
-    actionHref: '/admin/disputes',
-    actionLabel: 'Thụ lý khiếu nại',
-    icon: 'gavel',
-    badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
-  },
-];
+interface RoleFeed {
+  key: NotificationRole;
+  title: string;
+  feed: {
+    data?: { items: NotificationItem[]; unreadCount: number };
+    error?: string;
+    reload: () => void;
+  };
+  toItem: (item: NotificationItem) => TopbarNotificationItem;
+  markRead: (ids: string[]) => Promise<void>;
+}
 
-const GENERAL_TOPBAR_NOTIFICATIONS: TopbarNotificationItem[] = [
-  {
-    id: 'GEN-NOTIF-01',
-    type: 'GENERAL',
-    typeLabel: 'Lịch khám',
-    title: 'Xác nhận lịch bác sĩ khám tại nhà',
-    message: 'Bác sĩ phụ trách gia đình sẽ đến khám định kỳ vào lúc 09:30 ngày mai.',
-    timestamp: '1 giờ trước',
-    isRead: false,
-    actionHref: '/family/appointments',
-    actionLabel: 'Xem lịch hẹn',
-    icon: 'calendar_month',
-    badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
-  },
-];
+function baseItem(
+  role: NotificationRole,
+  item: NotificationItem,
+  timestamp: string,
+  actionHref: string | null | undefined,
+) {
+  const detailHref = getNotificationDetailHref(role, item, actionHref);
+  return {
+    detailHref,
+    secondaryHref: getSecondaryActionHref(actionHref, detailHref),
+    id: item.id,
+    title: item.title,
+    message: item.content,
+    timestamp,
+    isRead: item.isRead,
+  };
+}
 
-export function DashboardTopbarNotifications() {
-  const { role } = useAuth();
+export interface DashboardTopbarNotificationsProps {
+  /** Nút gọn hơn cho thanh tiêu đề trên điện thoại/tablet. */
+  compact?: boolean;
+}
+
+export function DashboardTopbarNotifications({ compact = false }: DashboardTopbarNotificationsProps = {}) {
   const familyOwner = useFamilyNotificationOwner();
   const familyNotifications = useFamilyNotifications(familyOwner, 1, 8);
   const facilityOwner = useFacilityNotificationOwner();
@@ -97,16 +99,13 @@ export function DashboardTopbarNotifications() {
   const adminOwner = useAdminNotificationOwner();
   const adminNotifications = useAdminNotifications(adminOwner, 1, 8);
   const [isOpen, setIsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<TopbarNotificationItem[]>([]);
   const [mounted, setMounted] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-
-  const isAdmin = role === 'ADMIN';
 
   useEffect(() => {
     setMounted(true);
-    setNotifications(isAdmin ? ADMIN_TOPBAR_NOTIFICATIONS : GENERAL_TOPBAR_NOTIFICATIONS);
-  }, [isAdmin]);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -130,101 +129,92 @@ export function DashboardTopbarNotifications() {
     };
   }, [isOpen]);
 
-  const useRealAdminFeed = Boolean(adminOwner && !adminNotifications.error);
-
-  const visibleNotifications = familyOwner
-    ? (familyNotifications.data?.items ?? []).map((item): TopbarNotificationItem => {
-        const action = getNotificationAction(item);
-        return {
-          id: item.id,
-          type: 'GENERAL',
-          typeLabel: action?.type ?? 'Cập nhật',
-          title: item.title,
-          message: item.content,
-          timestamp: getNotificationTime(item),
-          isRead: item.isRead,
-          actionHref: action?.href ?? '/notifications',
-          actionLabel: action?.label ?? 'Xem thông báo',
-          icon: action?.icon ?? 'notifications',
-          badgeClass: 'bg-teal-50 text-teal-800 border-teal-200',
-        };
-      })
-    : facilityOwner
-      ? (facilityNotifications.data?.items ?? []).map((item): TopbarNotificationItem => {
-          const action = getFacilityNotificationAction(item);
+  const role: RoleFeed | null = familyOwner
+    ? {
+        key: 'family',
+        title: 'Thông báo gia đình',
+        feed: familyNotifications,
+        markRead: markFamilyNotificationsRead,
+        toItem: (item) => {
+          const action = getNotificationAction(item);
           return {
-            id: item.id,
-            type: 'GENERAL',
-            typeLabel: action.type,
-            title: item.title,
-            message: item.content,
-            timestamp: getFacilityNotificationTime(item),
-            isRead: item.isRead,
-            actionHref: action.href,
-            actionLabel: action.label,
-            icon: action.icon,
-            badgeClass: 'bg-blue-50 text-primary border-blue-200',
+            ...baseItem('family', item, getNotificationTime(item), action?.href),
+            typeLabel: action?.type ?? 'Hệ thống',
+            actionLabel: action?.label ?? 'Xem thông báo',
+            icon: action?.icon ?? 'notifications',
+            badgeClass: 'bg-teal-50 text-teal-800 border-teal-200',
           };
-        })
-      : doctorOwner
-        ? (doctorNotifications.data?.items ?? []).map((item): TopbarNotificationItem => {
-            const action = getDoctorNotificationAction(item);
+        },
+      }
+    : facilityOwner
+      ? {
+          key: 'facility',
+          title: 'Thông báo Cơ sở Y tế',
+          feed: facilityNotifications,
+          markRead: markFacilityNotificationsRead,
+          toItem: (item) => {
+            const action = getFacilityNotificationAction(item);
             return {
-              id: item.id,
-              type: 'GENERAL',
+              ...baseItem('facility', item, getFacilityNotificationTime(item), action.href),
               typeLabel: action.type,
-              title: item.title,
-              message: item.content,
-              timestamp: getDoctorNotificationTime(item),
-              isRead: item.isRead,
-              actionHref: action.href,
               actionLabel: action.label,
               icon: action.icon,
-              badgeClass:
-                item.type === 'ENCOUNTER_RECORD_OVERDUE'
-                  ? 'bg-rose-50 text-rose-700 border-rose-200'
-                  : 'bg-indigo-50 text-indigo-800 border-indigo-200',
+              badgeClass: 'bg-blue-50 text-primary border-blue-200',
             };
-          })
-        : useRealAdminFeed
-          ? (adminNotifications.data?.items ?? []).map((item): TopbarNotificationItem => {
-              const action = getAdminNotificationAction(item);
+          },
+        }
+      : doctorOwner
+        ? {
+            key: 'doctor',
+            title: 'Thông báo Bác sĩ',
+            feed: doctorNotifications,
+            markRead: markDoctorNotificationsRead,
+            toItem: (item) => {
+              const action = getDoctorNotificationAction(item);
               return {
-                id: item.id,
-                type: 'GENERAL',
+                ...baseItem('doctor', item, getDoctorNotificationTime(item), action.href),
                 typeLabel: action.type,
-                title: item.title,
-                message: item.content,
-                timestamp: getAdminNotificationTime(item),
-                isRead: item.isRead,
-                actionHref: action.href,
                 actionLabel: action.label,
                 icon: action.icon,
-                badgeClass: action.badgeClass,
+                badgeClass:
+                  item.type === 'ENCOUNTER_RECORD_OVERDUE'
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : 'bg-indigo-50 text-indigo-800 border-indigo-200',
               };
-            })
-          : notifications;
-  const unreadCount = familyOwner
-    ? familyNotifications.data?.unreadCount ?? 0
-    : facilityOwner
-      ? facilityNotifications.data?.unreadCount ?? 0
-      : doctorOwner
-        ? doctorNotifications.data?.unreadCount ?? 0
-        : useRealAdminFeed
-          ? adminNotifications.data?.unreadCount ?? 0
-          : notifications.filter((n) => !n.isRead).length;
+            },
+          }
+        : adminOwner
+          ? {
+              key: 'admin',
+              title: 'Thông báo Quản trị viên',
+              feed: adminNotifications,
+              markRead: markAdminNotificationsRead,
+              toItem: (item) => {
+                const action = getAdminNotificationAction(item);
+                return {
+                  ...baseItem('admin', item, getAdminNotificationTime(item), action.href),
+                  typeLabel: action.type,
+                  actionLabel: action.label,
+                  icon: action.icon,
+                  badgeClass:
+                    action.badgeClass ??
+                    (action.href === '/admin/disputes'
+                      ? 'bg-purple-50 text-purple-700 border-purple-200'
+                      : action.href === '/admin/reconciliation'
+                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                        : 'bg-blue-50 text-primary border-blue-200'),
+                };
+              },
+            }
+          : null;
+
+  const visibleNotifications = role ? (role.feed.data?.items ?? []).map(role.toItem) : [];
+  const unreadCount = role?.feed.data?.unreadCount ?? 0;
   const hasVisibleUnread = visibleNotifications.some((item) => !item.isRead);
 
-  function markFamilyRead(ids: string[]) {
-    void markFamilyNotificationsRead(ids).catch((error: Error) => toast.error(error.message));
-  }
-
-  function markFacilityRead(ids: string[]) {
-    void markFacilityNotificationsRead(ids).catch((error: Error) => toast.error(error.message));
-  }
-
-  function markDoctorRead(ids: string[]) {
-    void markDoctorNotificationsRead(ids).catch((error: Error) => toast.error(error.message));
+  function markRead(ids: string[]) {
+    if (!role || ids.length === 0) return;
+    void role.markRead(ids).catch((error: Error) => toast.error(error.message));
   }
 
   function markAdminRead(ids: string[]) {
@@ -232,54 +222,27 @@ export function DashboardTopbarNotifications() {
   }
 
   const markAllAsRead = () => {
-    if (familyOwner) {
-      markFamilyRead(visibleNotifications.filter((item) => !item.isRead).map((item) => item.id));
-      return;
-    }
-    if (facilityOwner) {
-      markFacilityRead(visibleNotifications.filter((item) => !item.isRead).map((item) => item.id));
-      return;
-    }
-    if (doctorOwner) {
-      markDoctorRead(visibleNotifications.filter((item) => !item.isRead).map((item) => item.id));
-      return;
-    }
-    if (useRealAdminFeed) {
-      markAdminRead(visibleNotifications.filter((item) => !item.isRead).map((item) => item.id));
-      return;
-    }
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    markRead(visibleNotifications.filter((item) => !item.isRead).map((item) => item.id));
   };
 
   const markItemAsRead = (id: string) => {
-    if (familyOwner) {
-      if (visibleNotifications.some((item) => item.id === id && !item.isRead)) markFamilyRead([id]);
-      return;
-    }
-    if (facilityOwner) {
-      if (visibleNotifications.some((item) => item.id === id && !item.isRead)) markFacilityRead([id]);
-      return;
-    }
-    if (doctorOwner) {
-      if (visibleNotifications.some((item) => item.id === id && !item.isRead)) markDoctorRead([id]);
-      return;
-    }
-    if (useRealAdminFeed) {
-      if (visibleNotifications.some((item) => item.id === id && !item.isRead)) markAdminRead([id]);
-      return;
-    }
-    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+    if (visibleNotifications.some((item) => item.id === id && !item.isRead)) markRead([id]);
   };
+
+  const emptyMessage = !role
+    ? 'Không có thông báo mới.'
+    : role.feed.error && !role.feed.data
+      ? role.feed.error
+      : !role.feed.data
+        ? 'Đang tải thông báo…'
+        : 'Không có thông báo mới.';
 
   return (
     <div className="relative" ref={menuRef}>
       <button
         type="button"
         onClick={() => {
-          if (familyOwner && !isOpen) familyNotifications.reload();
-          if (facilityOwner && !isOpen) facilityNotifications.reload();
-          if (doctorOwner && !isOpen) doctorNotifications.reload();
-          if (adminOwner && !isOpen) adminNotifications.reload();
+          if (role && !isOpen) role.feed.reload();
           setIsOpen(!isOpen);
         }}
         aria-label={
@@ -290,7 +253,9 @@ export function DashboardTopbarNotifications() {
         title="Thông báo hệ thống"
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        className="relative flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-primary outline-hidden focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+        className={`relative flex items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-primary outline-hidden focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
+          compact ? 'h-10 w-10' : 'h-9 w-9'
+        }`}
       >
         <span className="material-symbols-outlined text-[20px]">notifications</span>
         {mounted && unreadCount > 0 && (
@@ -307,25 +272,20 @@ export function DashboardTopbarNotifications() {
         <div
           role="menu"
           aria-label="Danh sách thông báo"
-          className="absolute right-0 z-50 mt-2 w-[min(21rem,calc(100vw-4.5rem))] overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xl shadow-slate-900/10 sm:w-96"
+          // Điện thoại: neo cố định cách đều 2 mép (chuông nằm gần mép phải nên `absolute` sẽ tràn trái).
+          className="fixed inset-x-3 top-16 z-50 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xl shadow-slate-900/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96"
         >
           {/* Header */}
-          <div className="p-3.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
-            <div className="flex items-center gap-2">
+          <div className="p-3.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <span className="material-symbols-outlined text-[18px] text-[#0046c0]">
-                {isAdmin ? 'admin_panel_settings' : 'notifications'}
+                {adminOwner ? 'admin_panel_settings' : 'notifications'}
               </span>
-              <span className="text-xs sm:text-sm font-bold text-slate-900">
-                {isAdmin
-                  ? 'Thông báo Quản trị viên'
-                  : facilityOwner
-                    ? 'Thông báo Cơ sở Y tế'
-                    : doctorOwner
-                      ? 'Thông báo Bác sĩ'
-                      : 'Thông báo hệ thống'}
+              <span className="truncate text-xs sm:text-sm font-bold text-slate-900">
+                {role?.title ?? 'Thông báo hệ thống'}
               </span>
               {unreadCount > 0 && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 tabular-nums">
+                <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 tabular-nums">
                   {unreadCount} mới
                 </span>
               )}
@@ -335,15 +295,14 @@ export function DashboardTopbarNotifications() {
               <button
                 type="button"
                 onClick={markAllAsRead}
-                className="text-[11px] font-semibold text-slate-500 hover:text-[#0046c0] transition-colors cursor-pointer"
+                className="shrink-0 text-[11px] font-semibold text-slate-500 hover:text-[#0046c0] transition-colors cursor-pointer"
               >
-                {familyOwner || facilityOwner || doctorOwner || useRealAdminFeed ? 'Đọc các tin này' : 'Đọc tất cả'}
+                Đọc các tin này
               </button>
             )}
           </div>
 
-          {/* Subtitle mô tả phạm vi tiếp nhận cho Admin */}
-          {isAdmin && (
+          {adminOwner && (
             <div className="px-3.5 py-2 bg-blue-50/60 border-b border-blue-100 text-[11px] text-slate-600 leading-tight">
               Tiếp nhận: <strong>Sự cố bác sĩ</strong>, <strong>hợp đồng</strong>,{' '}
               <strong>đối soát thanh toán</strong> &amp; <strong>khiếu nại tranh chấp</strong>.
@@ -351,25 +310,9 @@ export function DashboardTopbarNotifications() {
           )}
 
           {/* Danh sách thông báo */}
-          <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
+          <div className="divide-y divide-slate-100 max-h-[min(24rem,60dvh)] overflow-y-auto">
             {visibleNotifications.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-400">
-                {familyOwner && familyNotifications.error
-                  ? familyNotifications.error
-                  : familyOwner && !familyNotifications.data
-                    ? 'Đang tải thông báo…'
-                    : facilityOwner && facilityNotifications.error
-                      ? facilityNotifications.error
-                      : facilityOwner && !facilityNotifications.data
-                        ? 'Đang tải thông báo…'
-                        : doctorOwner && doctorNotifications.error
-                          ? doctorNotifications.error
-                          : doctorOwner && !doctorNotifications.data
-                            ? 'Đang tải thông báo…'
-                            : useRealAdminFeed && !adminNotifications.data
-                              ? 'Đang tải thông báo…'
-                              : 'Không có thông báo mới.'}
-              </div>
+              <div className="p-6 text-center text-xs text-slate-400">{emptyMessage}</div>
             ) : (
               visibleNotifications.map((item) => (
                 <div
@@ -382,51 +325,82 @@ export function DashboardTopbarNotifications() {
                     <div
                       className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border mt-0.5 ${item.badgeClass}`}
                     >
-                      <span className="material-symbols-outlined text-[16px]">
-                        {item.icon}
-                      </span>
+                      <span className="material-symbols-outlined text-[16px]">{item.icon}</span>
                     </div>
 
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center justify-between gap-1">
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${item.badgeClass}`}
+                          className={`truncate text-[10px] font-bold px-2 py-0.5 rounded-full border ${item.badgeClass}`}
                         >
                           {item.typeLabel}
                         </span>
-                        <span className="text-[10px] text-slate-400 tabular-nums">
+                        <span className="shrink-0 text-[10px] text-slate-400 tabular-nums">
                           {item.timestamp}
                         </span>
                       </div>
 
-                      <p className="text-xs font-semibold text-slate-900 leading-snug">
-                        {item.title}
-                      </p>
+                      <p className="text-xs font-semibold text-slate-900 leading-snug">{item.title}</p>
 
-                      <p className="text-[11px] text-slate-600 leading-relaxed line-clamp-2">
+                      <p
+                        className={`text-[11px] text-slate-600 leading-relaxed whitespace-pre-line break-words ${
+                          expandedId === item.id ? '' : 'line-clamp-2'
+                        }`}
+                      >
                         {item.message}
                       </p>
 
-                      <div className="pt-1.5 flex items-center justify-between">
-                        <Link
-                          href={item.actionHref}
-                          onClick={() => {
-                            markItemAsRead(item.id);
-                            setIsOpen(false);
-                          }}
-                          className="inline-flex items-center gap-1 text-xs font-bold text-[#0046c0] hover:text-[#0037c1] hover:underline"
-                        >
-                          <span>{item.actionLabel}</span>
-                          <span className="material-symbols-outlined text-[14px]">
-                            arrow_forward
-                          </span>
-                        </Link>
+                      <div className="pt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                        {item.detailHref ? (
+                          <Link
+                            href={item.detailHref}
+                            onClick={() => {
+                              markItemAsRead(item.id);
+                              setIsOpen(false);
+                            }}
+                            aria-label={`Xem chi tiết: ${item.title}`}
+                            className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#0046c0] px-2.5 text-[11px] font-bold text-white shadow-2xs transition-colors hover:bg-[#0037c1] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#0046c0]/40"
+                          >
+                            <span>Xem chi tiết</span>
+                            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                              arrow_forward
+                            </span>
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-expanded={expandedId === item.id}
+                            onClick={() => {
+                              markItemAsRead(item.id);
+                              setExpandedId(expandedId === item.id ? null : item.id);
+                            }}
+                            className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#0046c0]/30 bg-white px-2.5 text-[11px] font-bold text-[#0046c0] transition-colors hover:bg-blue-50 cursor-pointer"
+                          >
+                            <span>{expandedId === item.id ? 'Thu gọn' : 'Xem chi tiết'}</span>
+                            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                              {expandedId === item.id ? 'expand_less' : 'expand_more'}
+                            </span>
+                          </button>
+                        )}
+
+                        {item.secondaryHref && (
+                          <Link
+                            href={item.secondaryHref}
+                            onClick={() => {
+                              markItemAsRead(item.id);
+                              setIsOpen(false);
+                            }}
+                            className="text-[11px] font-semibold text-[#0046c0] hover:text-[#0037c1] hover:underline"
+                          >
+                            {item.actionLabel}
+                          </Link>
+                        )}
 
                         {!item.isRead && (
                           <button
                             type="button"
                             onClick={() => markItemAsRead(item.id)}
-                            className="text-[10px] text-slate-400 hover:text-slate-600 cursor-pointer"
+                            className="ml-auto text-[10px] text-slate-400 hover:text-slate-600 cursor-pointer"
                           >
                             Đã đọc
                           </button>

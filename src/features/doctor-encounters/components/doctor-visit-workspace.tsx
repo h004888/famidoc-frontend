@@ -305,15 +305,6 @@ export function DoctorVisitWorkspace({
         </div>
       </Card>
 
-      {isLocked && (
-        <div
-          role="alert"
-          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900"
-        >
-          Ca khám đang bị khóa — chỉ xem.
-        </div>
-      )}
-
       {beforeStartMessage && (
         <div
           role="alert"
@@ -436,6 +427,8 @@ export function DoctorVisitWorkspace({
                   {activeVisitDetail.isFinalized || isLocked ? (
                     <MemberVisitRecordView
                       detail={activeVisitDetail}
+                      familyId={familyId}
+                      member={activeMember}
                       onBackToOverview={() =>
                         setViewMode(
                           encounter.doctorCompletedAt ||

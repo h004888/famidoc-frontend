@@ -7,6 +7,14 @@ import { adminApi } from '@/lib/api/admin.api';
 import { DualLaneReconciliationTable } from '@/features/admin-disputes/components/dual-lane-reconciliation-table';
 import { AdminDisputesView } from '@/features/admin-disputes/components/admin-disputes-view';
 
+const mockSearchParams = { current: new URLSearchParams() };
+const mockReplace = vi.fn();
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => mockSearchParams.current,
+  useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
+  usePathname: () => '/admin/disputes',
+}));
+
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
@@ -142,5 +150,27 @@ describe('DualLaneReconciliationTable (O1) & AdminDisputesView integration', () 
     await waitFor(() => {
       expect(screen.getByText(/Hộ Phạm D/i)).toBeInTheDocument();
     });
+  });
+  it('A1: hiện lỗi và cho thử lại khi không tải được bảng điều phối, thay vì báo 0 ca', async () => {
+    const user = userEvent.setup();
+    vi.mocked(encountersApi.getFacilityScheduleBoard)
+      .mockRejectedValueOnce(new Error('Máy chủ đang bận, vui lòng thử lại.'))
+      .mockResolvedValueOnce({
+        facilityId: null,
+        encounters: sampleEncounters,
+        pendingRescheduleRequests: [],
+      });
+
+    render(<DualLaneReconciliationTable />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Máy chủ đang bận, vui lòng thử lại.');
+    expect(screen.queryByText(/Không có ca khám nào/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }));
+    await waitFor(() => {
+      expect(screen.getByText(/Hộ Phạm D/i)).toBeInTheDocument();
+    });
+    expect(encountersApi.getFacilityScheduleBoard).toHaveBeenCalledTimes(2);
   });
 });

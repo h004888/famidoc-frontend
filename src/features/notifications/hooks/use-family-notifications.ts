@@ -56,6 +56,28 @@ export function getNotificationAction(item: FamilyNotification) {
       type: 'Thay thế bác sĩ',
     };
   }
+  // Lời dặn sau buổi Tư vấn Video (bác sĩ gửi ngay / hoàn tất ca).
+  if (
+    item.type === 'TELEHEALTH_CONSULT_NOTE_SHARED' ||
+    item.type === 'TELEHEALTH_ENCOUNTER_COMPLETED'
+  ) {
+    return {
+      href: '/family/doctor-notes',
+      label: 'Xem lời dặn của bác sĩ',
+      icon: 'medication',
+      type: 'Lời dặn bác sĩ',
+    };
+  }
+  if (item.type === 'REFERRAL_ORDER_ISSUED') {
+    return {
+      href: item.referenceId
+        ? `/family/medical-book?encounterId=${encodeURIComponent(item.referenceId)}`
+        : '/family/medical-book',
+      label: 'Xem phiếu chỉ định',
+      icon: 'assignment',
+      type: 'Chỉ định khám',
+    };
+  }
   // Xếp lịch tự động sau thanh toán chưa xong: referenceId là mã hợp đồng.
   if (
     item.type === 'ENCOUNTER_MANUAL_SCHEDULE_REQUIRED' ||
@@ -79,7 +101,8 @@ export function getNotificationAction(item: FamilyNotification) {
   }
   if (
     item.type.startsWith('ENCOUNTER_') ||
-    item.type.startsWith('RESCHEDULE_')
+    item.type.startsWith('RESCHEDULE_') ||
+    item.type === 'HOME_VISIT'
   ) {
     return {
       href: '/family/appointments',
@@ -88,7 +111,11 @@ export function getNotificationAction(item: FamilyNotification) {
       type: 'Lịch khám',
     };
   }
-  if (item.type === 'CONTRACT_EXPIRY_15D') {
+  if (
+    item.type === 'CONTRACT' ||
+    item.type.startsWith('CONTRACT_') ||
+    item.type.startsWith('ADDENDUM_')
+  ) {
     return {
       href: item.referenceId
         ? `/family/subscription/${encodeURIComponent(item.referenceId)}`

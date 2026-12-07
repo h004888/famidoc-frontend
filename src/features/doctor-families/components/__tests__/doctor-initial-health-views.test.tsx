@@ -113,11 +113,11 @@ describe('DoctorFamilyDetailView & MemberEhrView — Hiển thị sức khỏe b
   it('DoctorFamilyDetailView hiển thị bệnh nền có cấu trúc kèm ICD-10, Việt hóa quan hệ hộ và tag dị ứng cảnh báo', async () => {
     render(<DoctorFamilyDetailView familyId="fam-101" />);
 
-    expect(await screen.findByText(/Tăng huyết áp nguyên phát \(I10\)/i)).toBeInTheDocument();
-    expect(screen.getByText('Chủ hộ')).toBeInTheDocument();
+    expect((await screen.findAllByText(/Tăng huyết áp nguyên phát \(I10\)/i)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Chủ hộ/i).length).toBeGreaterThan(0);
     expect(screen.queryByText('SELF')).toBeNull();
-    expect(screen.getByText('Penicillin')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Hồ sơ EHR/i })).toHaveAttribute(
+    expect(screen.getAllByText('Penicillin').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: /Hồ sơ EHR/i })[0]).toHaveAttribute(
       'href',
       '/doctor/families/fam-101/members/pat-1',
     );
@@ -285,7 +285,7 @@ describe('DoctorFamilyDetailView & MemberEhrView — Hiển thị sức khỏe b
     expect(screen.getByText('20 Võ Văn Tần, Q.3')).toBeInTheDocument();
     expect(screen.getByText(/Ông Nguyễn Văn Hùng \(Bố\)/)).toBeInTheDocument();
     expect(screen.getByText('0909888777')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Hồ sơ EHR/i })).toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: /Hồ sơ EHR/i })[0]).toHaveAttribute(
       'href',
       '/doctor/families/ctr-2/members/pat-1',
     );

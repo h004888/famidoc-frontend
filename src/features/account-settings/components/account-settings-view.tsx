@@ -631,7 +631,7 @@ export function AccountSettingsView() {
               )}
 
               {activeTab === 'security' && (
-                <form onSubmit={handlePasswordSubmit} className="space-y-4">
+                <form method="post" onSubmit={handlePasswordSubmit} className="space-y-4">
                   <div>
                     <h3 className="text-base font-bold text-slate-900">
                       Đổi Mật khẩu &amp; Bảo mật Tài khoản

@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TodayBooksView } from '../today-books-view';
 import { DoctorEncountersView } from '../doctor-encounters-view';
 import { encountersApi, type EncounterItem } from '@/lib/api/encounters.api';
@@ -42,10 +42,23 @@ const MOCK_FAMILIES: BookFamily[] = [
   {
     id: 'fam-1',
     representativeName: 'Nguyễn Văn An',
+    homeAddress: '123 Nguyễn Trãi, Q.1',
     members: [
       { id: 'p1', fullName: 'Nguyễn Văn An', dateOfBirth: '1980-01-01', relationshipToHead: 'SELF' },
       { id: 'p2', fullName: 'Nguyễn Thị Bình', dateOfBirth: '1985-05-05', relationshipToHead: 'SPOUSE' },
     ],
+    contract: {
+      id: 'con-1',
+      contractNumber: 'MC-261204-TEST01',
+      packageName: 'Đồng Hành',
+      contractStatus: 'ACTIVE',
+      startDate: '2026-12-04',
+      endDate: '2027-03-04',
+      remainingHomeVisits: 2,
+      remainingTelehealth: 4,
+      totalHomeVisits: 3,
+      totalTelehealth: 4,
+    },
   },
 ];
 
@@ -89,7 +102,7 @@ const TOMORROW_ENCOUNTER: EncounterItem = {
   },
 };
 
-describe('TodayBooksView & DoctorEncountersView (Task 9)', () => {
+describe('TodayBooksView & DoctorEncountersView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(medicalBooksApi.families).mockResolvedValue({
@@ -98,7 +111,7 @@ describe('TodayBooksView & DoctorEncountersView (Task 9)', () => {
     });
   });
 
-  it('lọc đúng 1 ca HOME_VISIT hôm nay vào bảng Sổ cần mở hôm nay, nhóm Ca sáng, nút Mở sổ dẫn tới encounterId=enc-1&step=start', async () => {
+  it('hiển thị bảng Tất cả gia đình với đúng 6 cột và không còn mục Sổ cần mở hôm nay', async () => {
     vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValue({
       data: [TODAY_ENCOUNTER, TOMORROW_ENCOUNTER],
       pagination: { page: 1, pageSize: 50, totalItems: 2, totalPages: 1 },
@@ -107,21 +120,20 @@ describe('TodayBooksView & DoctorEncountersView (Task 9)', () => {
     render(<TodayBooksView />);
 
     await waitFor(() => {
-      expect(screen.getByText('Sổ cần mở hôm nay')).toBeInTheDocument();
+      expect(screen.getByText('Tất cả gia đình')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Ca sáng')).toBeInTheDocument();
-    expect(screen.getByText('Gia đình Nguyễn Văn An')).toBeInTheDocument();
-    expect(screen.queryByText('Gia đình Trần Văn Cường')).not.toBeInTheDocument();
-
-    const openLink = screen.getByRole('link', { name: 'Mở sổ' });
-    expect(openLink.getAttribute('href')).toBe('/doctor/encounters?encounterId=enc-1');
-    expect(openLink.getAttribute('href')).not.toContain('step=start');
-
-    expect(screen.getByText('Tất cả gia đình')).toBeInTheDocument();
-    expect(screen.queryByText(/Mô phỏng đơn ngoại trú/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Online$/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Tại nhà$/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('Sổ cần mở hôm nay')).not.toBeInTheDocument();
+    expect(screen.getByText('Hộ gia đình')).toBeInTheDocument();
+    expect(screen.getByText('Địa chỉ')).toBeInTheDocument();
+    expect(screen.getByText('123 Nguyễn Trãi, Q.1')).toBeInTheDocument();
+    expect(screen.getByText('Gói dịch vụ')).toBeInTheDocument();
+    expect(screen.queryByText('Thời gian gói hoạt động')).not.toBeInTheDocument();
+    expect(screen.getByText('Trạng thái của gói')).toBeInTheDocument();
+    expect(screen.getByText('Số lượt khám')).toBeInTheDocument();
+    expect(screen.getAllByText('Đồng Hành').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('04/12/2026 – 04/03/2027')).toBeInTheDocument();
+    expect(screen.getAllByText('Đang hoạt động').length).toBeGreaterThanOrEqual(1);
   });
 
   it('tách ca bác sĩ đã hoàn tất sang nhóm "Đã hoàn tất hôm nay" với nút Xem tổng kết', async () => {
@@ -150,28 +162,10 @@ describe('TodayBooksView & DoctorEncountersView (Task 9)', () => {
     await waitFor(() => {
       expect(screen.getByText('Đã hoàn tất hôm nay')).toBeInTheDocument();
     });
-    expect(screen.getByText('Sổ cần mở hôm nay')).toBeInTheDocument();
-
-    const openLinks = screen.getAllByRole('link', { name: 'Mở sổ' });
-    expect(openLinks).toHaveLength(1);
-    expect(openLinks[0].getAttribute('href')).toBe('/doctor/encounters?encounterId=enc-1');
 
     const summaryLink = screen.getByRole('link', { name: 'Xem tổng kết' });
     expect(summaryLink.getAttribute('href')).toBe('/doctor/encounters?encounterId=enc-done');
     expect(screen.getByText('Gia đình Đã Khám Xong')).toBeInTheDocument();
-  });
-
-  it('hiển thị thông báo khi hôm nay không có lịch khám tại nhà', async () => {
-    vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValue({
-      data: [TOMORROW_ENCOUNTER],
-      pagination: { page: 1, pageSize: 50, totalItems: 1, totalPages: 1 },
-    });
-
-    render(<TodayBooksView />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Hôm nay không có lịch khám tại nhà.')).toBeInTheDocument();
-    });
   });
 
   it('DoctorEncountersView không có encounterId sẽ render TodayBooksView', async () => {
@@ -183,70 +177,107 @@ describe('TodayBooksView & DoctorEncountersView (Task 9)', () => {
     render(<DoctorEncountersView />);
 
     await waitFor(() => {
-      expect(screen.getByText('Sổ cần mở hôm nay')).toBeInTheDocument();
-      expect(screen.getByText('Hôm nay không có lịch khám tại nhà.')).toBeInTheDocument();
+      expect(screen.getByText('Tất cả gia đình')).toBeInTheDocument();
     });
   });
 
-  it('hiển thị tên người đại diện gia đình từ representativeUser.fullName khi thiếu familyName', async () => {
-    vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValue({
-      data: [
-        {
-          id: 'enc-rep',
-          contractId: 'con-rep',
-          doctorId: 'doc-1',
-          encounterType: 'HOME_VISIT',
-          category: 'PERIODIC_ROUTINE',
-          encounterStatus: 'CONFIRMED',
-          scheduledDate: TODAY_VN,
-          scheduledTime: '09:00:00',
-          contract: {
-            id: 'con-rep',
-            familyUnit: {
-              id: 'fam-rep',
-              homeAddress: '45 Phố Huế',
-              representativeUser: { id: 'u-rep', fullName: 'Nguyễn Hoàng Nam' },
-            },
-          },
+  it('cho phép bác sĩ bấm Chi tiết để chuyển sang tab Quản lý & Lịch sử khám lọc đúng gia đình', async () => {
+    const YESTERDAY_VN = getVnDateOffset(-1);
+    const PAST_COMPLETED: EncounterItem = {
+      ...TODAY_ENCOUNTER,
+      id: 'enc-past-done',
+      scheduledDate: YESTERDAY_VN,
+      scheduledTime: '09:00:00',
+      encounterStatus: 'COMPLETED',
+      doctorCompletedAt: '2026-12-03T04:00:00Z',
+      contract: {
+        ...TODAY_ENCOUNTER.contract!,
+        familyUnit: {
+          ...TODAY_ENCOUNTER.contract!.familyUnit!,
+          id: 'fam-1',
+          familyName: 'Gia đình Khám Hôm Qua',
         },
-      ],
-      pagination: { page: 1, pageSize: 50, totalItems: 1, totalPages: 1 },
-    });
+      },
+    };
 
-    render(<TodayBooksView />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Ca sáng')).toBeInTheDocument();
-    });
-    expect(screen.getAllByText('Nguyễn Hoàng Nam').length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('R7: hiển thị nhãn Đang khóa • Chờ gia đình xác nhận cho ca HOME_VISIT chưa xác nhận đến và ẩn khi đã xác nhận', async () => {
     vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValue({
-      data: [
-        { ...TODAY_ENCOUNTER, id: 'enc-unconfirmed', familyConfirmedArrivalAt: null },
-        {
-          ...TODAY_ENCOUNTER,
-          id: 'enc-confirmed',
-          encounterStatus: 'PENDING_RECORD',
-          familyConfirmedArrivalAt: '2026-11-30T01:30:00.000Z',
-          contract: {
-            ...TODAY_ENCOUNTER.contract!,
-            familyUnit: {
-              ...TODAY_ENCOUNTER.contract!.familyUnit!,
-              familyName: 'Gia đình Đã Xác Nhận',
-            },
-          },
-        },
-      ],
+      data: [PAST_COMPLETED, TOMORROW_ENCOUNTER],
       pagination: { page: 1, pageSize: 50, totalItems: 2, totalPages: 1 },
     });
 
     render(<TodayBooksView />);
 
     await waitFor(() => {
-      expect(screen.getByText('Gia đình Đã Xác Nhận')).toBeInTheDocument();
+      expect(screen.getAllByText('Đồng Hành').length).toBeGreaterThanOrEqual(1);
     });
-    expect(screen.getAllByText('Đang khóa • Chờ gia đình xác nhận')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chi tiết' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Gia đình Khám Hôm Qua')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Gia đình Trần Văn Cường')).not.toBeInTheDocument();
+
+    const viewLink = screen.getByRole('link', { name: 'Xem hồ sơ' });
+    expect(viewLink.getAttribute('href')).toBe('/doctor/encounters?encounterId=enc-past-done');
+
+    fireEvent.change(screen.getByLabelText('Lọc theo gia đình'), {
+      target: { value: 'ALL' },
+    });
+    expect(screen.getByText('Gia đình Trần Văn Cường')).toBeInTheDocument();
+  });
+
+  it('hỗ trợ lọc theo tên/gói/trạng thái và phân trang 8 hộ gia đình mỗi trang', async () => {
+    const tenFamilies: BookFamily[] = Array.from({ length: 10 }, (_, idx) => ({
+      id: `fam-${idx + 1}`,
+      representativeName: `Chủ hộ ${idx + 1}`,
+      members: [],
+      contract: {
+        id: `con-${idx + 1}`,
+        contractNumber: `MC-${idx + 1}`,
+        packageName: idx < 5 ? 'Đồng Hành' : 'Toàn Diện',
+        contractStatus: idx % 2 === 0 ? 'ACTIVE' : 'EXPIRED',
+        startDate: '2026-12-01',
+        endDate: '2027-03-01',
+        remainingHomeVisits: 2,
+        remainingTelehealth: 2,
+        totalHomeVisits: 3,
+        totalTelehealth: 4,
+      },
+    }));
+
+    vi.mocked(medicalBooksApi.families).mockResolvedValue({
+      items: tenFamilies,
+      hasNextPage: false,
+    });
+    vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValue({
+      data: [],
+      pagination: { page: 1, pageSize: 50, totalItems: 0, totalPages: 0 },
+    });
+
+    render(<TodayBooksView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Trang 1 / 2')).toBeInTheDocument();
+    });
+
+    // Trang 1 chỉ hiển thị 8 hộ (Chủ hộ 1..8), chưa hiện Chủ hộ 9
+    expect(screen.getByText('Chủ hộ 1')).toBeInTheDocument();
+    expect(screen.getByText('Chủ hộ 8')).toBeInTheDocument();
+    expect(screen.queryByText('Chủ hộ 9')).not.toBeInTheDocument();
+
+    // Sang trang 2 -> thấy Chủ hộ 9 và 10
+    fireEvent.click(screen.getByRole('button', { name: /Trang sau/i }));
+    expect(screen.getByText('Trang 2 / 2')).toBeInTheDocument();
+    expect(screen.getByText('Chủ hộ 9')).toBeInTheDocument();
+    expect(screen.getByText('Chủ hộ 10')).toBeInTheDocument();
+
+    // Lọc theo gói Toàn Diện -> còn 5 hộ (về trang 1, ẩn phân trang)
+    fireEvent.change(screen.getByLabelText('Lọc theo gói dịch vụ'), {
+      target: { value: 'Toàn Diện' },
+    });
+    expect(screen.getByText('Chủ hộ 6')).toBeInTheDocument();
+    expect(screen.queryByText('Chủ hộ 1')).not.toBeInTheDocument();
+    expect(screen.queryByText('Trang 1 / 2')).not.toBeInTheDocument();
   });
 });

@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card';
 import { LandingHeader, LandingFooter } from '@/features/landing';
 import { publicApi, type PublicDoctorDetailDto } from '@/lib/api';
 import { DoctorPackageSelector } from './doctor-package-selector';
+import { DoctorTierBadges } from './doctor-tier-badges';
 import type { Facility, FacilityFeaturedDoctor } from './doctor-directory-view';
 
 
@@ -100,6 +101,11 @@ function DoctorDetailViewInner({
                             </span>
                           </span>
                         </div>
+                        <DoctorTierBadges
+                          facilityTier={doctor.facilityTier}
+                          doctorGroup={doctor.doctorGroup}
+                          className="mt-2 !justify-start"
+                        />
                       </div>
 
                       <span

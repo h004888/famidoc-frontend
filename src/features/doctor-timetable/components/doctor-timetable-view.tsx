@@ -268,7 +268,7 @@ export function DoctorTimetableView() {
   ) => {
     setActionId(encounterId);
     try {
-      await (encountersApi.confirmEncounter as any)(encounterId, confirmed, confirmedTime);
+      await encountersApi.confirmEncounter(encounterId, { confirmed, confirmedTime });
       toast.success(
         confirmed
           ? `Đã nhận lịch Tư vấn Video${confirmedTime ? ` lúc ${confirmedTime}` : ''}. Hệ thống đã đồng bộ với gia đình.`
@@ -435,8 +435,8 @@ export function DoctorTimetableView() {
                         {isHome ? slotLabel : timeStr}
                         {enc.contract?.contractNumber ? ` · #${enc.contract.contractNumber}` : ''}
                       </div>
-                      {addr && <div className="text-slate-500 truncate">{addr}</div>}
-                      {onSitePhone && (
+                      {isHome && addr && <div className="text-slate-500 truncate">{addr}</div>}
+                      {isHome && onSitePhone && (
                         <div className="text-slate-600 truncate">
                           Đầu mối: {enc.contract?.onSiteContactName ? `${enc.contract.onSiteContactName} · ` : ''}
                           {onSitePhone}
@@ -444,9 +444,15 @@ export function DoctorTimetableView() {
                       )}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <Button asChild size="sm" className="h-8 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs">
-                        <Link href={`/doctor/encounters?encounterId=${enc.id}`}>Mở ca</Link>
-                      </Button>
+                      {isHome ? (
+                        <Button asChild size="sm" className="h-8 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs">
+                          <Link href={`/doctor/encounters?encounterId=${enc.id}`}>Mở ca</Link>
+                        </Button>
+                      ) : (
+                        <Button asChild size="sm" className="h-8 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs">
+                          <Link href={`/doctor/telemedicine?encounterId=${enc.id}`}>Vào phòng Video</Link>
+                        </Button>
+                      )}
                       <Button
                         type="button"
                         size="sm"

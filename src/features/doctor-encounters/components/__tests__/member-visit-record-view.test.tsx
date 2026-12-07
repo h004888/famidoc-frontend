@@ -1,8 +1,11 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { MemberVisitRecordView } from '../member-visit-record-view';
-import type { BookVisitDetail } from '@/lib/api/medical-books.api';
+import {
+  medicalBooksApi,
+  type BookVisitDetail,
+} from '@/lib/api/medical-books.api';
 
 const fullDetail: BookVisitDetail = {
   id: 'enc-1',
@@ -102,5 +105,78 @@ describe('MemberVisitRecordView (Task 8)', () => {
     expect(screen.getByText(/V\. Xử trí & Đơn thuốc/i)).toBeInTheDocument();
     expect(screen.queryByText(/Hẹn tái khám/i)).not.toBeInTheDocument();
     expect(screen.getByTestId('bach-mai-prescription-sheet')).toBeInTheDocument();
+  });
+
+  it('hiển thị mục VI. Chỉ định khám thêm / Chuyển tuyến, tài liệu kết quả, nút đối chiếu và phản hồi tuân thủ gia đình', async () => {
+    const reviewSpy = vi
+      .spyOn(medicalBooksApi, 'reviewReferralOrder')
+      .mockResolvedValue({
+        id: 'ref-1',
+        referralCode: 'REF-F183CA02',
+        targetFacilityName: 'Khoa tim mạch',
+        reasonForReferral: 'siêu âm tim',
+        clinicalSummary: 'Đau ngực khi gắng sức',
+        status: 'REVIEWED',
+        patientProgress: 'COMPLETED',
+        patientNote: 'Đã siêu âm xong',
+        issuedAt: '2026-12-04T16:58:00.000Z',
+        submittedAt: '2026-12-04T17:05:00.000Z',
+        reviewedAt: '2026-12-04T17:20:00.000Z',
+        documents: [],
+      });
+
+    render(
+      <MemberVisitRecordView
+        detail={{
+          ...fullDetail,
+          patientAdherenceStatus: 'PARTIAL',
+          patientAdherenceNote: 'Quên uống 1 buổi tối',
+          patientAdherenceUpdatedAt: '2026-12-04T17:10:00.000Z',
+          referralOrder: {
+            id: 'ref-1',
+            referralCode: 'REF-F183CA02',
+            targetFacilityName: 'Khoa tim mạch',
+            reasonForReferral: 'siêu âm tim',
+            clinicalSummary: 'Đau ngực khi gắng sức',
+            transportationMethod: 'Người nhà đưa đi',
+            status: 'RESULT_SUBMITTED',
+            patientProgress: 'COMPLETED',
+            patientNote: 'Đã siêu âm xong',
+            issuedAt: '2026-12-04T16:58:00.000Z',
+            submittedAt: '2026-12-04T17:05:00.000Z',
+            reviewedAt: null,
+            documents: [
+              {
+                id: 'doc-1',
+                documentName: 'Kết quả siêu âm tim.pdf',
+                documentType: 'IMAGING_XRAY_CT',
+                fileUrl: null,
+                downloadAvailable: true,
+                recordedDate: '2026-12-04',
+              },
+            ],
+          },
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText(/VI\. Chỉ định khám thêm \/ Chuyển tuyến/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/REF-F183CA02/)).toBeInTheDocument();
+    expect(screen.getByText('Khoa tim mạch')).toBeInTheDocument();
+    expect(screen.getByText('siêu âm tim')).toBeInTheDocument();
+    expect(screen.getByText('Kết quả siêu âm tim.pdf')).toBeInTheDocument();
+    expect(screen.getByText('Tuân thủ một phần')).toBeInTheDocument();
+    expect(screen.getByText(/Quên uống 1 buổi tối/)).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Đánh dấu đã đối chiếu' }),
+    );
+
+    await waitFor(() => {
+      expect(reviewSpy).toHaveBeenCalledWith('ref-1');
+      expect(screen.getByText('Đã đối chiếu')).toBeInTheDocument();
+    });
   });
 });
