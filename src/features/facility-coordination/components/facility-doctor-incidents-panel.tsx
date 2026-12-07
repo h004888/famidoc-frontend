@@ -425,10 +425,18 @@ export function FacilityDoctorIncidentsPanel({
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-bold text-sm text-slate-900">
+                        {incident.contract?.careGroupName
+                          ? `${incident.contract.careGroupName} · `
+                          : ''}
                         Hộ gia đình{' '}
                         {incident.contract?.familyUnit?.representativeUser
                           ?.fullName ?? 'chưa cập nhật'}
                       </span>
+                      {incident.contract?.contractNumber && (
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-slate-600">
+                          #{incident.contract.contractNumber}
+                        </span>
+                      )}
                       {incident.contract?.servicePackage?.packageName && (
                         <span className="text-xs text-slate-500">
                           · {incident.contract.servicePackage.packageName}
@@ -460,6 +468,25 @@ export function FacilityDoctorIncidentsPanel({
                         </span>
                       )}
                     </div>
+                    {(incident.contract?.homeVisitAddress ||
+                      incident.contract?.onSiteContactPhone) && (
+                      <p className="text-xs text-slate-600">
+                        {incident.contract.homeVisitAddress
+                          ? `Điểm khám: ${incident.contract.homeVisitAddress}`
+                          : ''}
+                        {incident.contract.homeVisitAddress &&
+                        incident.contract.onSiteContactPhone
+                          ? ' · '
+                          : ''}
+                        {incident.contract.onSiteContactPhone
+                          ? `Đầu mối: ${
+                              incident.contract.onSiteContactName
+                                ? `${incident.contract.onSiteContactName} - `
+                                : ''
+                            }${incident.contract.onSiteContactPhone}`
+                          : ''}
+                      </p>
+                    )}
                     <p className="text-xs text-slate-700">
                       Bác sĩ gặp sự cố:{' '}
                       <strong>{incident.originalDoctor?.doctorName ?? '—'}</strong>

@@ -10,12 +10,12 @@ export const metadata: Metadata = {
 };
 
 interface MemberEhrPageProps {
-  params: Promise<{ familyId: string; memberId: string }>;
+  params: Promise<{ contractId: string; memberId: string }>;
 }
 
 async function MemberEhrContent({ params }: MemberEhrPageProps) {
-  const { familyId, memberId } = await params;
-  return <MemberEhrView familyId={familyId} memberId={memberId} />;
+  const { contractId, memberId } = await params;
+  return <MemberEhrView contractId={contractId} memberId={memberId} />;
 }
 
 export default function MemberEhrPage({ params }: MemberEhrPageProps) {

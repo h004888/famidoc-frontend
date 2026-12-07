@@ -138,13 +138,17 @@ function mapMedicalRow(contract: FourPartyContract): UnifiedAdminContractRow {
   }
 
   const facilityPart = contract.facilityName ? ` · ${contract.facilityName}` : '';
+  const repName = contract.familyRepresentativeName || 'Đại diện Hộ gia đình';
+  const partnerName = contract.careGroupName
+    ? `${contract.careGroupName} (${repName})`
+    : repName;
 
   return {
     id: contract.id,
     kind: 'FOUR_PARTY',
     contractNumber: contract.contractNumber,
-    partnerName: contract.familyRepresentativeName || 'Đại diện Hộ gia đình',
-    partnerSub: `${contract.membersCount ?? 1} thành viên${facilityPart}`,
+    partnerName,
+    partnerSub: `${contract.membersCount ?? 1} thành viên${facilityPart}${contract.homeVisitAddress ? ` · ${contract.homeVisitAddress}` : ''}`,
     contentTitle: contract.packageName,
     contentSub: formatCurrencyVnd(contract.packagePrice),
     sortPrice: contract.packagePrice,

@@ -11,6 +11,11 @@ import {
   useLandingFamilyGate,
 } from '@/features/landing/hooks/use-landing-family-gate';
 import { useAuth, getDefaultPathForRole } from '@/features/auth/context/auth-context';
+import {
+  buildPendingContractHref,
+  getGatePendingContracts,
+  hasAnyActiveFamilyContract,
+} from '@/components/layout/family-subscription-gate';
 import type { FamilyGateStatusDto } from '@/lib/api/contracts.api';
 
 export interface ActivationStep {
@@ -136,9 +141,13 @@ export function PreActivationFamilyHub({
   const familyGate = useLandingFamilyGate({ enabled: providedGateStatus === undefined });
 
   const gateStatus = providedGateStatus !== undefined ? providedGateStatus : familyGate.gateStatus;
-  const effectiveHasActiveContract = Boolean(gateStatus?.hasActiveContract);
+  const effectiveHasActiveContract = hasAnyActiveFamilyContract(gateStatus);
   const isFamily = familyGate.isFamily;
-  const pendingContract = gateStatus?.pendingContract ?? null;
+  const pendingContracts = getGatePendingContracts(gateStatus);
+  const pendingContract =
+    pendingContracts.find((c) => c.contractStatus === 'PENDING_PAYMENT') ??
+    pendingContracts[0] ??
+    null;
 
   // Điều hướng theo tính hợp lệ của người xem trang `/onboarding`.
   useEffect(() => {
@@ -355,17 +364,40 @@ export function PreActivationFamilyHub({
                 </Link>
               </div>
 
-              {pendingContract?.id && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] sm:text-xs text-amber-900">
-                  Hợp đồng <strong>{pendingContract.contractNumber}</strong> ·{' '}
-                  {pendingContract.contractStatus === 'PENDING_PAYMENT'
-                    ? 'chờ thanh toán'
-                    : pendingContract.contractStatus === 'PENDING_DOCTOR_REVIEW'
-                      ? 'đang chờ bác sĩ thẩm định sức khỏe ban đầu'
-                      : 'đang chờ ký 4 bên'}
-                  {typeof pendingContract.memberCount === 'number'
-                    ? ` · ${pendingContract.memberCount} thành viên`
-                    : ''}
+              {pendingContracts.length > 0 && (
+                <div
+                  data-testid="preactivation-pending-contracts-list"
+                  className="space-y-2"
+                >
+                  {pendingContracts.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] sm:text-xs text-amber-900"
+                    >
+                      <div>
+                        Hợp đồng <strong>{item.contractNumber}</strong>
+                        {item.careGroupName ? ` (${item.careGroupName})` : ''} ·{' '}
+                        {item.contractStatus === 'PENDING_PAYMENT'
+                          ? 'chờ thanh toán'
+                          : item.contractStatus === 'PENDING_DOCTOR_REVIEW'
+                            ? 'đang chờ bác sĩ thẩm định sức khỏe ban đầu'
+                            : 'đang chờ ký 4 bên'}
+                        {typeof item.memberCount === 'number'
+                          ? ` · ${item.memberCount} thành viên`
+                          : ''}
+                      </div>
+                      {pendingContracts.length > 1 && (
+                        <Link
+                          href={buildPendingContractHref(item)}
+                          className="shrink-0 font-semibold text-primary hover:underline"
+                        >
+                          {item.contractStatus === 'PENDING_PAYMENT'
+                            ? 'Thanh toán →'
+                            : 'Theo dõi →'}
+                        </Link>
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
 

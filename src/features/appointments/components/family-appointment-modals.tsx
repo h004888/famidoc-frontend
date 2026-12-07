@@ -74,6 +74,12 @@ export function AppointmentDetailDialog({
                     {appointment.doctorName} ({appointment.hospital})
                   </strong>
                 </div>
+                {appointment.type === 'home' && appointment.address && (
+                  <div>
+                    <span className="text-slate-500">Địa chỉ khám: </span>
+                    <strong className="text-slate-900">{appointment.address}</strong>
+                  </div>
+                )}
                 <div>
                   <span className="text-slate-500">Nội dung: </span>
                   <span className="text-slate-800">

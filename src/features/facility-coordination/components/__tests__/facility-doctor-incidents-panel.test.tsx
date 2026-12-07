@@ -111,7 +111,7 @@ describe('FacilityDoctorIncidentsPanel (Task 4.3)', () => {
     render(<FacilityDoctorIncidentsPanel />);
 
     expect(await screen.findByText(/Hộ gia đình Chị Lan/i)).toBeInTheDocument();
-    expect(screen.queryByText(/#HD-FAC-001/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/#HD-FAC-001/i)).toBeInTheDocument();
     expect(screen.queryByText(/INC-FAC-001/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('btn-open-propose-inc-fac-1'));
 

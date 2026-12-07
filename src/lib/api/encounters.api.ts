@@ -58,6 +58,12 @@ export interface EncounterRescheduleRequestItem {
     contract?: {
       id: string;
       contractNumber?: string;
+      careGroupName?: string | null;
+      isProxyRegistration?: boolean;
+      homeVisitAddress?: string | null;
+      onSiteContactName?: string | null;
+      onSiteContactPhone?: string | null;
+      onSiteContactRelation?: string | null;
       familyUnit?: {
         id: string;
         homeAddress?: string;
@@ -87,6 +93,12 @@ export interface EncounterPatient {
 export interface EncounterContract {
   id: string;
   contractNumber?: string;
+  careGroupName?: string | null;
+  isProxyRegistration?: boolean;
+  homeVisitAddress?: string | null;
+  onSiteContactName?: string | null;
+  onSiteContactPhone?: string | null;
+  onSiteContactRelation?: string | null;
   familyRepresentativeName?: string;
   familyRepresentativePhone?: string;
   familyUnit?: {

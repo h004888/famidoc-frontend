@@ -6,6 +6,8 @@ import { formatVnDate } from '@/lib/calendar-dates';
 
 export interface Appointment {
   id: string;
+  contractId?: string;
+  careGroupName?: string | null;
   type: 'home' | 'telehealth';
   category: 'PERIODIC_ROUTINE' | 'AD_HOC_ON_DEMAND' | string;
   patientId?: string;
@@ -81,6 +83,7 @@ export function formatTimelineDayHeading(
 }
 
 export function mapEncounterToAppointment(item: EncounterItem): Appointment {
+  const careGroupName = item.contract?.careGroupName?.trim() || null;
   const repName =
     item.contract?.familyUnit?.representativeUser?.fullName ||
     item.contract?.familyUnit?.representativeUser?.name;
@@ -88,11 +91,10 @@ export function mapEncounterToAppointment(item: EncounterItem): Appointment {
     item.visitScope === 'FAMILY' ||
     (item.participants && item.participants.length > 1);
   const participantNames = isFamilyVisit
-    ? repName
-      ? `Hộ ${repName}`
-      : 'Toàn bộ gia đình'
+    ? careGroupName || (repName ? `Hộ ${repName}` : 'Toàn bộ gia đình')
     : item.participants?.[0]?.patient?.fullName ||
       item.patient?.fullName ||
+      careGroupName ||
       (repName ? `Hộ ${repName}` : 'Thành viên gia đình');
   const patientId = item.patientId || item.participants?.[0]?.patientId;
   const dateStr = item.scheduledDate ? item.scheduledDate.slice(0, 10) : '';
@@ -117,7 +119,8 @@ export function mapEncounterToAppointment(item: EncounterItem): Appointment {
   const isHome =
     item.encounterType !== 'TELEHEALTH' && item.encounterType !== 'TELEMEDICINE';
   const resolvedAddress = isHome
-    ? item.contract?.familyUnit?.homeAddress ||
+    ? item.contract?.homeVisitAddress ||
+      item.contract?.familyUnit?.homeAddress ||
       item.contract?.familyUnit?.address ||
       item.patient?.address ||
       undefined
@@ -127,6 +130,8 @@ export function mapEncounterToAppointment(item: EncounterItem): Appointment {
 
   return {
     id: item.id,
+    contractId: item.contractId || item.contract?.id,
+    careGroupName,
     type: isHome ? 'home' : 'telehealth',
     category: item.category || 'PERIODIC_ROUTINE',
     patientId,

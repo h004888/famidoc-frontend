@@ -158,9 +158,14 @@ export default function DoctorReschedulePage() {
   };
 
   const familyName =
+    encounter?.contract?.careGroupName ||
     encounter?.contract?.familyUnit?.representativeUser?.fullName ||
     encounter?.patient?.fullName ||
     'Hộ gia đình';
+  const visitAddress =
+    encounter?.contract?.homeVisitAddress ||
+    encounter?.contract?.familyUnit?.homeAddress ||
+    '';
 
   return (
     <div className="min-h-screen bg-[#f5f6f8] py-6 px-4 sm:px-6 lg:px-8">
@@ -177,8 +182,14 @@ export default function DoctorReschedulePage() {
           </h1>
           {encounter && (
             <p className="text-xs text-slate-500 mt-1">
-              Gia đình: <strong>{familyName}</strong> · Lịch hiện tại:{' '}
+              Nhóm chăm sóc: <strong>{familyName}</strong>
+              {encounter.contract?.contractNumber ? ` · #${encounter.contract.contractNumber}` : ''}
+              {' · Lịch hiện tại: '}
               {encounter.scheduledDate?.slice(0, 10).split('-').reverse().join('/')}
+              {visitAddress ? ` · Địa chỉ: ${visitAddress}` : ''}
+              {encounter.contract?.onSiteContactPhone
+                ? ` · Đầu mối: ${encounter.contract.onSiteContactName ? `${encounter.contract.onSiteContactName} - ` : ''}${encounter.contract.onSiteContactPhone}`
+                : ''}
             </p>
           )}
         </div>

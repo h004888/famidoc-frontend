@@ -100,6 +100,12 @@ export interface DoctorContinuityIncidentDto {
     id: string;
     contractNumber: string;
     contractStatus: string;
+    careGroupName?: string | null;
+    isProxyRegistration?: boolean;
+    homeVisitAddress?: string | null;
+    onSiteContactName?: string | null;
+    onSiteContactPhone?: string | null;
+    onSiteContactRelation?: string | null;
     startDate: string;
     endDate: string;
     memberCount: number;

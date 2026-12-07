@@ -106,16 +106,26 @@ export function DoctorTelemedicineView() {
     );
   }
 
-  const patientName = encounter.patient?.fullName ?? 'Đại diện gia đình';
+  const careGroupName = encounter.contract?.careGroupName?.trim() || null;
+  const patientName =
+    encounter.patient?.fullName ??
+    careGroupName ??
+    'Đại diện gia đình';
 
   return (
     <div className="grid grid-cols-1 gap-6 p-4 lg:grid-cols-12 lg:p-6">
       <div className="space-y-4 lg:col-span-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-xl font-bold tracking-tight">Phòng Khám Bác Sĩ (Telehealth)</h1>
+            <h1 className="text-xl font-bold tracking-tight">
+              Phòng Khám Bác Sĩ (Telehealth)
+              {careGroupName ? ` · ${careGroupName}` : ''}
+            </h1>
             <p className="text-xs text-muted-foreground">
-              Bệnh nhân: {patientName} • Mã ca: {encounter.id}
+              Bệnh nhân: {patientName}
+              {encounter.contract?.contractNumber ? ` • HĐ #${encounter.contract.contractNumber}` : ''}
+              {' • Mã ca: '}
+              {encounter.id}
             </p>
           </div>
           <Button variant="destructive" size="sm" onClick={() => void handleEndCall()}>

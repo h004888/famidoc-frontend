@@ -1132,7 +1132,7 @@ describe('BookingPaymentStep', () => {
     expect(screen.getByTestId('booking-payment-first-encounter')).toHaveTextContent('Khung Sáng (08:00 - 11:30)');
     expect(screen.getByRole('link', { name: /Xem lịch khám/i })).toHaveAttribute(
       'href',
-      '/family/appointments'
+      '/family/appointments?contractId=ctr-1'
     );
     timetableSpy.mockRestore();
   });
@@ -1492,7 +1492,7 @@ describe('BookingPaymentStep', () => {
     expect(callout).toHaveTextContent(/BS\. CKI Lê Quang Minh/i);
     expect(screen.getByRole('link', { name: /Đặt lịch Tư vấn Video/i })).toHaveAttribute(
       'href',
-      '/family/appointments/book-video',
+      '/family/appointments/book-video?contractId=ctr-1',
     );
     timetableSpy.mockRestore();
   });

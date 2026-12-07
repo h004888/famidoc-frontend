@@ -395,6 +395,46 @@ export function FacilityFourPartyDetailView({
           )}
         </div>
 
+        {/* Tóm tắt nhóm chăm sóc & địa điểm khám */}
+        {(detail.careGroupName ||
+          detail.homeVisitAddress ||
+          detail.onSiteContactName ||
+          detail.onSiteContactPhone) && (
+          <Card className="rounded-xl border-slate-200 bg-white p-4 shadow-xs">
+            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+              <div>
+                <p className="text-slate-500 font-semibold">Nhóm chăm sóc / Hợp đồng</p>
+                <p className="mt-0.5 font-bold text-slate-900">
+                  {detail.careGroupName || detail.servicePackage?.packageName || 'Gói chăm sóc'}
+                  {detail.contractNumber ? ` (#${detail.contractNumber})` : ''}
+                </p>
+              </div>
+              <div>
+                <p className="text-slate-500 font-semibold">Địa chỉ khám tại nhà</p>
+                <p className="mt-0.5 text-slate-800">
+                  {detail.homeVisitAddress || detail.familyUnit?.homeAddress || 'Chưa cập nhật'}
+                </p>
+              </div>
+              <div>
+                <p className="text-slate-500 font-semibold">Đầu mối đón tiếp tại điểm khám</p>
+                <p className="mt-0.5 text-slate-800">
+                  {detail.onSiteContactName || detail.onSiteContactPhone
+                    ? [
+                        detail.onSiteContactName,
+                        detail.onSiteContactRelation
+                          ? `(${detail.onSiteContactRelation})`
+                          : null,
+                        detail.onSiteContactPhone,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : 'Chính người đại diện hộ gia đình'}
+                </p>
+              </div>
+            </div>
+          </Card>
+        )}
+
         {/* Trạng thái 0: Chờ BS thẩm định hoặc hợp đồng đã đóng -> KHÔNG mount Documenso */}
         {isPendingClinicalReview && (
           <Card

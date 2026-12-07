@@ -24,7 +24,14 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
+export function DoctorFamilyDetailView({
+  contractId,
+  familyId,
+}: {
+  contractId?: string;
+  familyId?: string;
+}) {
+  const targetId = contractId ?? familyId ?? '';
   const [family, setFamily] = useState<DoctorFamilyDetailDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -34,7 +41,7 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
     let active = true;
     setIsLoading(true);
     doctorsApi
-      .getMyFamilyDetail(familyId)
+      .getMyFamilyDetail(targetId)
       .then((data) => {
         if (!active) return;
         setFamily(data);
@@ -52,9 +59,13 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
     return () => {
       active = false;
     };
-  }, [familyId, reloadTick]);
+  }, [targetId, reloadTick]);
 
   const contract = family?.contract ?? null;
+  const repName = family?.representative?.fullName || family?.representativeName || '—';
+  const repPhone = family?.representative?.phone || family?.representativePhone || '—';
+  const visitAddress = family?.homeVisitAddress || family?.homeAddress || '—';
+  const onSiteContact = family?.onSiteContact ?? null;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 antialiased">
@@ -89,10 +100,27 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
             <section className="rounded-xl border border-slate-900/10 bg-white p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs text-slate-500">Hộ gia đình</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs text-slate-500">
+                      {family.careGroupName ? 'Nhóm chăm sóc' : 'Hộ gia đình'}
+                    </p>
+                    {family.isProxyRegistration && (
+                      <Badge
+                        variant="outline"
+                        className="rounded-full border-blue-200 bg-blue-50 px-2 py-0 text-[11px] font-semibold text-blue-800"
+                      >
+                        Đăng ký hộ
+                      </Badge>
+                    )}
+                  </div>
                   <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
-                    {family.representativeName}
+                    {family.careGroupName || repName}
                   </h1>
+                  {family.careGroupName && (
+                    <p className="mt-0.5 text-sm text-slate-600">
+                      Người đại diện hợp đồng: <span className="font-medium text-slate-800">{repName}</span>
+                    </p>
+                  )}
                 </div>
                 {contract && (
                   <div className="text-right">
@@ -107,11 +135,29 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
               </div>
 
               <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-4 border-t border-slate-900/10 pt-6 sm:grid-cols-2 lg:grid-cols-4">
-                <Fact label="Số điện thoại chủ hộ">
-                  <span className="tabular-nums">{family.representativePhone}</span>
+                <Fact label="Người đại diện (ký hợp đồng)">
+                  <span className="font-medium">{repName}</span>
+                  <span className="block tabular-nums text-xs text-slate-600">{repPhone}</span>
                 </Fact>
-                <Fact label="Số điện thoại khẩn cấp">
-                  <span className="tabular-nums">{family.emergencyPhone || '—'}</span>
+                <Fact label="Đầu mối tại điểm khám">
+                  {onSiteContact?.name || onSiteContact?.phone ? (
+                    <>
+                      <span className="font-medium">
+                        {onSiteContact.name || 'Người đón tiếp'}
+                        {onSiteContact.relation ? ` (${onSiteContact.relation})` : ''}
+                      </span>
+                      {onSiteContact.phone && (
+                        <span className="block tabular-nums text-xs text-slate-600">
+                          {onSiteContact.phone}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-slate-600">
+                      Chính người đại diện
+                      {family.emergencyPhone ? ` · Khẩn cấp: ${family.emergencyPhone}` : ''}
+                    </span>
+                  )}
                 </Fact>
                 <Fact label="Gói chăm sóc">{contract?.packageName ?? '—'}</Fact>
                 <Fact label="Thời hạn hợp đồng">
@@ -122,16 +168,22 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                   </span>
                 </Fact>
                 <div className="sm:col-span-2 lg:col-span-4">
-                  <Fact label="Địa chỉ">{family.homeAddress}</Fact>
+                  <Fact label="Địa chỉ khám tại nhà">{visitAddress}</Fact>
                 </div>
               </dl>
             </section>
 
             <section className="overflow-hidden rounded-xl border border-slate-900/10 bg-white">
               <div className="flex items-baseline justify-between gap-4 px-4 py-4">
-                <h2 className="text-base font-semibold text-slate-900">Thành viên</h2>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Thành viên thuộc hợp đồng
+                </h2>
                 <p className="text-sm tabular-nums text-slate-500">
-                  {family.members.length} người
+                  {family.members.length}
+                  {typeof family.memberCount === 'number' && family.memberCount > 0
+                    ? ` / ${family.memberCount}`
+                    : ''}{' '}
+                  người
                 </p>
               </div>
 
@@ -260,7 +312,7 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                                 size="sm"
                                 className="h-8 whitespace-nowrap rounded-lg px-3 text-sm font-medium"
                               >
-                                <Link href={`/doctor/families/${familyId}/members/${member.id}`}>
+                                <Link href={`/doctor/families/${encodeURIComponent(targetId)}/members/${member.id}`}>
                                   <FileHeart className="size-4 text-[#2E37A4]" aria-hidden />
                                   Hồ sơ EHR
                                 </Link>

@@ -283,11 +283,19 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
         }
         setAttendanceMap(initialAttendance);
         setVisitAddress(
-          detail.contract?.familyUnit?.homeAddress || detail.contract?.familyUnit?.address || '',
+          detail.contract?.homeVisitAddress ||
+            detail.contract?.familyUnit?.homeAddress ||
+            detail.contract?.familyUnit?.address ||
+            '',
         );
         const formattedTime = formatEncounterTime(detail.scheduledTime);
         setArrivalTime(formattedTime === '—' ? '' : formattedTime);
-        hydrateInformant(detail.contract?.familyRepresentativeName || '', membersList);
+        hydrateInformant(
+          detail.contract?.onSiteContactName ||
+            detail.contract?.familyRepresentativeName ||
+            '',
+          membersList,
+        );
 
         if (homeEnv) {
           applyEnvironment(homeEnv, membersList);

@@ -44,7 +44,13 @@ export interface AdminComplaint {
   contractId: string;
   facilityReviewedAt?: string | null;
   complainantUser?: { fullName: string };
-  contract?: { contractNumber: string; facility?: { facilityName: string } };
+  contract?: {
+    id?: string;
+    contractNumber: string;
+    careGroupName?: string | null;
+    homeVisitAddress?: string | null;
+    facility?: { facilityName: string };
+  };
 }
 
 export interface AdminComplaintDetail extends AdminComplaint {

@@ -1037,4 +1037,74 @@ describe('DoctorContractInitiationPanel', () => {
     );
     expect(screen.queryByTestId('slot-conflict-alert')).toBeNull();
   });
+
+  it('tự động chuyển sang Đăng ký hộ khi SELF đang thuộc gói khác và gửi kèm careGroupName + đầu mối tại điểm khám', async () => {
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
+    vi.spyOn(patientsApi, 'getFamilyMembers').mockResolvedValueOnce([
+      {
+        ...readyMembersFixture[0],
+        membershipStatus: 'LOCKED_ACTIVE',
+        lockedContract: {
+          id: 'ctr-existing-1',
+          contractNumber: 'FD-2026-001',
+          careGroupName: 'Gia đình nhỏ Q.7',
+          status: 'ACTIVE',
+          doctorName: 'BS. A',
+        },
+      },
+      { ...readyMembersFixture[1], membershipStatus: 'AVAILABLE', lockedContract: null },
+      { ...readyMembersFixture[2], membershipStatus: 'AVAILABLE', lockedContract: null },
+      { ...readyMembersFixture[3], membershipStatus: 'AVAILABLE', lockedContract: null },
+    ] as never);
+
+    const initiateSpy = vi
+      .spyOn(contractsApi, 'initiateFourPartyContract')
+      .mockResolvedValueOnce({
+        id: 'ctr-proxy-2',
+        contractStatus: 'PENDING_DOCTOR_REVIEW',
+      } as never);
+
+    render(
+      <DoctorContractInitiationPanel
+        packageId="pkg-3m"
+        doctorId="doc-1"
+        requestedMembers={3}
+      />
+    );
+
+    expect(await screen.findByTestId('self-locked-proxy-notice')).toHaveTextContent(
+      /Gia đình nhỏ Q\.7/i
+    );
+    expect(screen.getByTestId('registration-mode-self')).toBeDisabled();
+
+    fireEvent.change(screen.getByTestId('care-group-name-input'), {
+      target: { value: 'Bố mẹ Q.3' },
+    });
+    fireEvent.click(screen.getByTestId('onsite-contact-mode-other'));
+    fireEvent.change(screen.getByTestId('onsite-contact-name-input'), {
+      target: { value: 'Nguyễn Thị D' },
+    });
+    fireEvent.change(screen.getByTestId('onsite-contact-phone-input'), {
+      target: { value: '0909888777' },
+    });
+    fireEvent.change(screen.getByTestId('onsite-contact-relation-input'), {
+      target: { value: 'Mẹ' },
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i })
+    );
+
+    await waitFor(() => {
+      expect(initiateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          careGroupName: 'Bố mẹ Q.3',
+          onSiteContactName: 'Nguyễn Thị D',
+          onSiteContactPhone: '0909888777',
+          onSiteContactRelation: 'Mẹ',
+          patientIds: ['pat-2', 'pat-3', 'pat-4'],
+        })
+      );
+    });
+  });
 });

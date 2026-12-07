@@ -10,12 +10,12 @@ export const metadata: Metadata = {
 };
 
 interface DoctorFamilyDetailPageProps {
-  params: Promise<{ familyId: string }>;
+  params: Promise<{ contractId: string }>;
 }
 
 async function DoctorFamilyDetailContent({ params }: DoctorFamilyDetailPageProps) {
-  const { familyId } = await params;
-  return <DoctorFamilyDetailView familyId={familyId} />;
+  const { contractId } = await params;
+  return <DoctorFamilyDetailView contractId={contractId} />;
 }
 
 export default function DoctorFamilyDetailPage({ params }: DoctorFamilyDetailPageProps) {

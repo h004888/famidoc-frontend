@@ -33,6 +33,7 @@ interface FacilityScheduleItem {
   rawDate: string;
   rawTime: string;
   address: string;
+  onSiteContact?: string | null;
   rawStatus: string;
   pendingReschedule: EncounterRescheduleRequestItem | null;
 }
@@ -197,18 +198,21 @@ export function FacilityCoordinationView() {
           const rawTime = enc.scheduledTime?.includes('T')
             ? enc.scheduledTime.slice(11, 16)
             : enc.scheduledTime?.slice(0, 5) || '';
+          const careGroup = enc.contract?.careGroupName?.trim() || null;
           const repName =
             enc.contract?.familyUnit?.representativeUser?.fullName ||
             enc.contract?.familyUnit?.representativeUser?.name;
           const isFamilyVisit =
             enc.visitScope === 'FAMILY' || (enc.participants && enc.participants.length > 1);
-          const patientName = isFamilyVisit
-            ? repName
-              ? `Hộ ${repName}`
-              : 'Toàn bộ gia đình'
-            : enc.participants?.[0]?.patient?.fullName ||
-              enc.patient?.fullName ||
-              (repName ? `Hộ ${repName}` : 'Cả gia đình');
+          const patientName = careGroup
+            ? careGroup
+            : isFamilyVisit
+              ? repName
+                ? `Hộ ${repName}`
+                : 'Toàn bộ gia đình'
+              : enc.participants?.[0]?.patient?.fullName ||
+                enc.patient?.fullName ||
+                (repName ? `Hộ ${repName}` : 'Cả gia đình');
           return {
             id: enc.id,
             encounterType: enc.encounterType,
@@ -218,9 +222,16 @@ export function FacilityCoordinationView() {
             rawDate: enc.scheduledDate?.slice(0, 10) ?? '',
             rawTime,
             address:
+              enc.contract?.homeVisitAddress ||
               enc.contract?.familyUnit?.homeAddress ||
               enc.contract?.familyUnit?.address ||
               'Chưa cập nhật địa chỉ',
+            onSiteContact:
+              enc.contract?.onSiteContactName || enc.contract?.onSiteContactPhone
+                ? [enc.contract.onSiteContactName, enc.contract.onSiteContactPhone]
+                    .filter(Boolean)
+                    .join(' · ')
+                : null,
             rawStatus: String(enc.encounterStatus || 'CONFIRMED'),
             pendingReschedule:
               (enc.rescheduleRequests ?? []).find((r) => r.status === 'PENDING') ?? null,
@@ -756,6 +767,11 @@ export function FacilityCoordinationView() {
                                 {apt.address}
                               </span>
                             </div>
+                            {apt.onSiteContact && (
+                              <div className="text-[11px] text-slate-500">
+                                Đầu mối: {apt.onSiteContact}
+                              </div>
+                            )}
                           </div>
 
                           {/* Column 4: Status & Action */}

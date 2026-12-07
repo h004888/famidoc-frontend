@@ -3,7 +3,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { contractsApi } from '@/lib/api/contracts.api';
+import {
+  contractsApi,
+  type FamilyGateActiveContractDto,
+} from '@/lib/api/contracts.api';
+import { getGateActiveContracts } from '@/components/layout/family-subscription-gate';
 import {
   encountersApi,
   type EncounterItem,
@@ -90,6 +94,12 @@ export function FamilyAppointmentsView() {
   const todayIso = getVnTodayIso();
   const [calendarAnchorIso, setCalendarAnchorIso] = useState(todayIso);
   const [mobileSelectedDate, setMobileSelectedDate] = useState(todayIso);
+  const [activeContracts, setActiveContracts] = useState<FamilyGateActiveContractDto[]>([]);
+  const [selectedContractFilter, setSelectedContractFilter] = useState<string>(() => {
+    if (typeof window === 'undefined') return 'ALL';
+    const param = new URLSearchParams(window.location.search).get('contractId')?.trim();
+    return param || 'ALL';
+  });
   const [activeContractId, setActiveContractId] = useState('');
 
   const loadTimetable = useCallback(async () => {
@@ -124,34 +134,58 @@ export function FamilyAppointmentsView() {
     }
   }, []);
 
+  const loadContractQuotas = useCallback(async (targetContractId: string) => {
+    if (!targetContractId) return;
+    try {
+      const detail = await contractsApi.getMedicalContractDetail(targetContractId);
+      setQuotas({
+        home: detail?.remainingHomeVisits ?? 0,
+        totalHome: detail?.servicePackage?.periodicVisitsQuota ?? 0,
+        telehealth: detail?.remainingTelehealth ?? 0,
+        totalTelehealth: detail?.servicePackage?.telehealthQuota ?? 0,
+        videoPolicy: detail?.servicePackage?.videoQuotaPolicy ?? 'FIXED',
+        quotaPeriod: detail?.servicePackage?.quotaPeriod ?? 'PER_TERM',
+        packageName:
+          detail?.careGroupName || detail?.servicePackage?.packageName || '',
+        endDate: detail?.endDate ? detail.endDate.slice(0, 10) : '',
+        doctorName:
+          detail?.doctor?.doctorName || detail?.doctor?.user?.fullName || '',
+      });
+    } catch {
+      // Keep default quotas if detail fetch fails
+    }
+  }, []);
+
+  const initialFilterRef = React.useRef(selectedContractFilter);
   useEffect(() => {
     void loadTimetable();
     contractsApi
       .getFamilyGateStatus()
       .then(async (gate) => {
-        if (gate?.activeContract) {
-          setActiveContractId(gate.activeContract.id);
-          try {
-            const detail = await contractsApi.getMedicalContractDetail(gate.activeContract.id);
-            setQuotas({
-              home: detail?.remainingHomeVisits ?? 0,
-              totalHome: detail?.servicePackage?.periodicVisitsQuota ?? 0,
-              telehealth: detail?.remainingTelehealth ?? 0,
-              totalTelehealth: detail?.servicePackage?.telehealthQuota ?? 0,
-              videoPolicy: detail?.servicePackage?.videoQuotaPolicy ?? 'FIXED',
-              quotaPeriod: detail?.servicePackage?.quotaPeriod ?? 'PER_TERM',
-              packageName: detail?.servicePackage?.packageName ?? '',
-              endDate: detail?.endDate ? detail.endDate.slice(0, 10) : '',
-              doctorName:
-                detail?.doctor?.doctorName || detail?.doctor?.user?.fullName || '',
-            });
-          } catch {
-            // Keep default quotas if detail fetch fails
-          }
+        const list = getGateActiveContracts(gate);
+        setActiveContracts(list);
+        const preferred = initialFilterRef.current;
+        const queryTarget =
+          preferred !== 'ALL' && list.some((c) => c.id === preferred)
+            ? preferred
+            : list[0]?.id ?? '';
+        if (queryTarget) {
+          setActiveContractId(queryTarget);
+          await loadContractQuotas(queryTarget);
         }
       })
       .catch(() => {});
-  }, [loadTimetable]);
+  }, [loadTimetable, loadContractQuotas]);
+
+  const handleSelectContractFilter = (nextFilter: string) => {
+    setSelectedContractFilter(nextFilter);
+    const targetId =
+      nextFilter !== 'ALL' ? nextFilter : activeContracts[0]?.id ?? '';
+    if (targetId && targetId !== activeContractId) {
+      setActiveContractId(targetId);
+      void loadContractQuotas(targetId);
+    }
+  };
 
   const handleDecideReschedule = async (
     encounterId: string,
@@ -201,7 +235,27 @@ export function FamilyAppointmentsView() {
     s === 'in_progress' ||
     s === 'pending_record';
 
-  const filteredAppointments = [...appointments].sort((a, b) =>
+  const visibleAppointments =
+    selectedContractFilter === 'ALL'
+      ? appointments
+      : appointments.filter((a) => a.contractId === selectedContractFilter);
+
+  const visibleRawEncounters =
+    selectedContractFilter === 'ALL'
+      ? rawEncounters
+      : rawEncounters.filter((e) => e.contractId === selectedContractFilter);
+
+  const visibleEncounterIds = new Set(visibleRawEncounters.map((e) => e.id));
+  const visibleOutgoingReschedules =
+    selectedContractFilter === 'ALL'
+      ? outgoingReschedules
+      : outgoingReschedules.filter((r) => visibleEncounterIds.has(r.encounterId));
+  const visiblePendingReschedules =
+    selectedContractFilter === 'ALL'
+      ? pendingReschedules
+      : pendingReschedules.filter((r) => visibleEncounterIds.has(r.encounterId));
+
+  const filteredAppointments = [...visibleAppointments].sort((a, b) =>
     `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`),
   );
 
@@ -217,11 +271,14 @@ export function FamilyAppointmentsView() {
     !CLOSED_ENCOUNTER_STATUSES.has(String(enc.encounterStatus || '').toUpperCase()) &&
     !hasPendingReschedule(enc);
 
-  const arrivedEncounters = appointments.filter((a) => a.status === 'arrived');
-  const onTheWayEncounters = appointments.filter((a) => a.status === 'on_the_way');
-  const hasActiveTelehealthEncounter = appointments.some(
+  const arrivedEncounters = visibleAppointments.filter((a) => a.status === 'arrived');
+  const onTheWayEncounters = visibleAppointments.filter((a) => a.status === 'on_the_way');
+  const hasActiveTelehealthEncounter = visibleAppointments.some(
     (a) => a.type === 'telehealth' && isActiveVisitStatus(a.status),
   );
+  const bookVideoHref = activeContractId
+    ? `/family/appointments/book-video?contractId=${encodeURIComponent(activeContractId)}`
+    : '/family/appointments/book-video';
 
   return (
     <div className="min-h-screen bg-[#f5f6f8] text-slate-900 font-sans antialiased">
@@ -244,7 +301,7 @@ export function FamilyAppointmentsView() {
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
             {canBookTelehealth ? (
               <Button asChild size="sm" className="rounded-xl text-xs font-semibold gap-1.5">
-                <Link href="/family/appointments/book-video">
+                <Link href={bookVideoHref}>
                   <span className="material-symbols-outlined text-[16px]">video_call</span>
                   <span>+ Đặt Tư vấn Video</span>
                 </Link>
@@ -263,13 +320,53 @@ export function FamilyAppointmentsView() {
             )}
 
             <Button asChild variant="outline" size="sm" className="rounded-xl text-xs font-semibold gap-1.5">
-              <Link href="/family/telemedicine">
+              <Link
+                href={
+                  activeContractId
+                    ? `/family/telemedicine?contractId=${encodeURIComponent(activeContractId)}`
+                    : '/family/telemedicine'
+                }
+              >
                 <span className="material-symbols-outlined text-[16px] text-sky-600">videocam</span>
                 <span>Phòng khám Video</span>
               </Link>
             </Button>
           </div>
         </header>
+
+        {activeContracts.length > 1 && (
+          <div
+            data-testid="appointments-contract-filter"
+            className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs"
+          >
+            <span className="font-semibold text-slate-500">Nhóm chăm sóc:</span>
+            <button
+              type="button"
+              onClick={() => handleSelectContractFilter('ALL')}
+              className={`rounded-full px-3 py-1 font-semibold transition-colors cursor-pointer ${
+                selectedContractFilter === 'ALL'
+                  ? 'bg-primary text-white'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              Tất cả ({activeContracts.length})
+            </button>
+            {activeContracts.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => handleSelectContractFilter(c.id)}
+                className={`rounded-full px-3 py-1 font-semibold transition-colors cursor-pointer ${
+                  selectedContractFilter === c.id
+                    ? 'bg-primary text-white'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                {c.careGroupName || c.packageName || c.contractNumber}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* 2. COMPACT QUOTA STRIP */}
         <section
@@ -319,6 +416,7 @@ export function FamilyAppointmentsView() {
 
         {!hasActiveTelehealthEncounter && canBookTelehealth && (
           <TelehealthQuotaCallout
+            contractId={activeContractId}
             videoPolicy={quotas.videoPolicy}
             remainingTelehealth={quotas.telehealth}
             totalTelehealth={quotas.totalTelehealth}
@@ -329,7 +427,7 @@ export function FamilyAppointmentsView() {
 
         {/* 3. PRIORITY ACTION BANNERS (Needs Reschedule + 1-Tap Arrival Confirmation + Tripartite Reschedule Decisions) */}
         {(() => {
-          const needsRescheduleEncounters = rawEncounters.filter(isActionableNeedsReschedule);
+          const needsRescheduleEncounters = visibleRawEncounters.filter(isActionableNeedsReschedule);
           if (needsRescheduleEncounters.length === 0) return null;
           return (
             <section
@@ -379,10 +477,10 @@ export function FamilyAppointmentsView() {
 
         {(arrivedEncounters.length > 0 ||
           onTheWayEncounters.length > 0 ||
-          pendingReschedules.length > 0 ||
-          outgoingReschedules.length > 0) && (
+          visiblePendingReschedules.length > 0 ||
+          visibleOutgoingReschedules.length > 0) && (
           <section aria-label="Việc cần xác nhận ngay" className="space-y-3">
-            {outgoingReschedules.map((req) => {
+            {visibleOutgoingReschedules.map((req) => {
               const newDate = formatVnDate(req.proposedDate.slice(0, 10));
               const newTime = req.proposedTime.includes('T')
                 ? req.proposedTime.slice(11, 16)
@@ -424,7 +522,7 @@ export function FamilyAppointmentsView() {
                 </div>
               );
             })}
-            {pendingReschedules.map((req) => {
+            {visiblePendingReschedules.map((req) => {
               const initiatorLabel =
                 req.requestedByRole === 'HEALTHCARE_FACILITY'
                   ? 'Cơ sở y tế'
@@ -486,7 +584,7 @@ export function FamilyAppointmentsView() {
         {/* 3B. DANH SÁCH CA KHÁM 2 LÀN (3 TAB RÕ VIỆC CẦN LÀM) */}
         {(() => {
           const now = new Date();
-          const enriched = rawEncounters.map((enc) => ({
+          const enriched = visibleRawEncounters.map((enc) => ({
             enc,
             lane: deriveDualLaneState(enc, now),
             canConfirm: canFamilyConfirmAttendance(enc, now),
@@ -547,7 +645,29 @@ export function FamilyAppointmentsView() {
                     </Link>
                   </div>
                 )}
-                <p className="text-sm text-slate-700">Bác sĩ: {doctorName}</p>
+                <div className="space-y-1 text-sm text-slate-700">
+                  <p>
+                    Bác sĩ: <strong className="font-semibold text-slate-900">{doctorName}</strong>
+                    {enc.contract?.careGroupName && (
+                      <span className="ml-2 inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-800 border border-indigo-200/70">
+                        {enc.contract.careGroupName}
+                      </span>
+                    )}
+                  </p>
+                  {isHome && (enc.contract?.homeVisitAddress || enc.contract?.familyUnit?.homeAddress) && (
+                    <p className="text-xs text-slate-600 flex items-start gap-1">
+                      <span className="material-symbols-outlined text-[15px] text-slate-400 shrink-0 mt-0.5">
+                        location_on
+                      </span>
+                      <span>
+                        Địa chỉ khám:{' '}
+                        <strong className="font-medium text-slate-800">
+                          {enc.contract?.homeVisitAddress || enc.contract?.familyUnit?.homeAddress}
+                        </strong>
+                      </span>
+                    </p>
+                  )}
+                </div>
                 <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700 space-y-1">
                   <div>
                     <span className="font-semibold">Phía Gia đình:</span>{' '}

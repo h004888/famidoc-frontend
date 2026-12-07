@@ -22,6 +22,12 @@ import type {
 export interface TrackedContract {
   id: string;
   contractNumber?: string;
+  careGroupName?: string | null;
+  isProxyRegistration?: boolean;
+  homeVisitAddress?: string | null;
+  onSiteContactName?: string | null;
+  onSiteContactPhone?: string | null;
+  onSiteContactRelation?: string | null;
   packageName?: string;
   packagePrice?: string;
   facilityName?: string;
@@ -95,6 +101,12 @@ const mapContractDetail = (dto: MedicalContractDetailDto): TrackedContract => {
   return {
     id: dto.id,
     contractNumber: dto.contractNumber,
+    careGroupName: dto.careGroupName ?? null,
+    isProxyRegistration: dto.isProxyRegistration ?? false,
+    homeVisitAddress: dto.homeVisitAddress ?? null,
+    onSiteContactName: dto.onSiteContactName ?? null,
+    onSiteContactPhone: dto.onSiteContactPhone ?? null,
+    onSiteContactRelation: dto.onSiteContactRelation ?? null,
     packageName:
       dto.billingSnapshot?.package?.name ?? dto.servicePackage?.packageName,
     packagePrice: formatAmount(
@@ -555,8 +567,13 @@ export function ContractSigningTrackerView({
           <div className="space-y-1">
             <span className="text-slate-400 font-medium block">Gói chăm sóc</span>
             <p className="font-bold text-slate-800 text-sm">
-              {currentContract.packageName || 'Gói Chăm Sóc Gia Đình'}
+              {currentContract.careGroupName ||
+                currentContract.packageName ||
+                'Gói Chăm Sóc Gia Đình'}
             </p>
+            {currentContract.careGroupName && currentContract.packageName && (
+              <p className="text-[11px] text-slate-500">{currentContract.packageName}</p>
+            )}
           </div>
 
           <div className="space-y-1">
@@ -579,6 +596,37 @@ export function ContractSigningTrackerView({
               {currentContract.doctorName || 'Chờ phân công bác sĩ'}
             </p>
           </div>
+
+          {(currentContract.homeVisitAddress ||
+            currentContract.onSiteContactName ||
+            currentContract.onSiteContactPhone) && (
+            <div className="sm:col-span-2 lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100">
+              {currentContract.homeVisitAddress && (
+                <div className="space-y-0.5">
+                  <span className="text-slate-400 font-medium block">Địa chỉ khám tại nhà</span>
+                  <p className="font-medium text-slate-700">{currentContract.homeVisitAddress}</p>
+                </div>
+              )}
+              {(currentContract.onSiteContactName || currentContract.onSiteContactPhone) && (
+                <div className="space-y-0.5">
+                  <span className="text-slate-400 font-medium block">
+                    Đầu mối đón tiếp tại điểm khám
+                  </span>
+                  <p className="font-medium text-slate-700">
+                    {[
+                      currentContract.onSiteContactName,
+                      currentContract.onSiteContactRelation
+                        ? `(${currentContract.onSiteContactRelation})`
+                        : null,
+                      currentContract.onSiteContactPhone,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </Card>
 

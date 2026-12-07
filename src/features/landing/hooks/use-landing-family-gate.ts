@@ -4,7 +4,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/features/auth/context/auth-context';
 import { contractsApi, type FamilyGateStatusDto } from '@/lib/api/contracts.api';
 import {
+  buildPendingContractHref,
   FAMILY_GATE_REFRESH_EVENT,
+  getGateActiveContracts,
+  getGatePendingContracts,
+  hasAnyActiveFamilyContract,
   isFamilyRole,
 } from '@/components/layout/family-subscription-gate';
 
@@ -93,14 +97,18 @@ export function resolveLandingFamilyGateState(
   gateStatus: FamilyGateStatusDto | null,
   options?: { isLoading?: boolean; hasError?: boolean }
 ): LandingFamilyGateState {
-  if (gateStatus?.hasActiveContract) return 'active';
+  if (hasAnyActiveFamilyContract(gateStatus)) return 'active';
 
-  const pendingContract = gateStatus?.pendingContract;
-  if (pendingContract?.id) {
-    if (pendingContract.contractStatus === 'PENDING_PAYMENT') {
+  const pendingContracts = getGatePendingContracts(gateStatus);
+  const prioritizedPending =
+    pendingContracts.find((c) => c.contractStatus === 'PENDING_PAYMENT') ??
+    pendingContracts[0] ??
+    null;
+  if (prioritizedPending?.id) {
+    if (prioritizedPending.contractStatus === 'PENDING_PAYMENT') {
       return 'pending_payment';
     }
-    if (pendingContract.contractStatus === 'PENDING_DOCTOR_REVIEW') {
+    if (prioritizedPending.contractStatus === 'PENDING_DOCTOR_REVIEW') {
       return 'pending_doctor_review';
     }
     return 'pending_signature';
@@ -116,24 +124,42 @@ export function buildLandingFamilyGateActions(
   state: LandingFamilyGateState,
   gateStatus: FamilyGateStatusDto | null
 ): { primaryAction: LandingFamilyGateAction; secondaryActions: LandingFamilyGateAction[] } {
-  const pendingContract = gateStatus?.pendingContract;
+  const pendingContracts = getGatePendingContracts(gateStatus);
+  const pendingContract =
+    pendingContracts.find((c) => c.contractStatus === 'PENDING_PAYMENT') ??
+    pendingContracts[0] ??
+    null;
   const contractQuery = pendingContract?.id
     ? `?contractId=${encodedContractId(pendingContract.id)}`
     : '';
 
   switch (state) {
-    case 'active':
+    case 'active': {
+      const secondaryActions: LandingFamilyGateAction[] = [
+        { href: '/family/appointments', label: 'Lịch hẹn khám tại nhà', icon: 'event_available' },
+        { href: '/family/members', label: 'Quản lý thành viên', icon: 'group' },
+      ];
+      for (const pending of pendingContracts) {
+        const labelPrefix =
+          pending.contractStatus === 'PENDING_PAYMENT'
+            ? 'Thanh toán gói chờ'
+            : 'Theo dõi gói chờ';
+        const suffix = pending.careGroupName || pending.contractNumber;
+        secondaryActions.push({
+          href: buildPendingContractHref(pending),
+          label: suffix ? `${labelPrefix}: ${suffix}` : labelPrefix,
+          icon: pending.contractStatus === 'PENDING_PAYMENT' ? 'qr_code_2' : 'timeline',
+        });
+      }
       return {
         primaryAction: {
           href: '/family',
           label: 'Bảng Sức khỏe Gia đình',
           icon: 'family_restroom',
         },
-        secondaryActions: [
-          { href: '/family/appointments', label: 'Lịch hẹn khám tại nhà', icon: 'event_available' },
-          { href: '/family/members', label: 'Quản lý thành viên', icon: 'group' },
-        ],
+        secondaryActions,
       };
+    }
     case 'pending_payment':
       return {
         primaryAction: {
@@ -267,6 +293,11 @@ export function useLandingFamilyGate(options?: { enabled?: boolean }): LandingFa
 
   const state = resolveLandingFamilyGateState(gateStatus, { isLoading, hasError });
   const { primaryAction, secondaryActions } = buildLandingFamilyGateActions(state, gateStatus);
+  const activeCount = getGateActiveContracts(gateStatus).length;
+  const statusLabel =
+    state === 'active' && activeCount > 1
+      ? `${activeCount} gói đang hoạt động`
+      : STATUS_LABELS[state];
 
   return {
     isFamily,
@@ -274,7 +305,7 @@ export function useLandingFamilyGate(options?: { enabled?: boolean }): LandingFa
     gateStatus,
     isLoading,
     hasError,
-    statusLabel: STATUS_LABELS[state],
+    statusLabel,
     isResolved: state !== 'loading' && state !== 'error',
     primaryAction,
     secondaryActions,

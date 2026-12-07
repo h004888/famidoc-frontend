@@ -375,6 +375,16 @@ export function FacilityDoctorAssignView({
             </div>
 
             <div className="space-y-3 text-sm">
+              {currentContract.careGroupName && (
+                <div>
+                  <span className="text-xs text-slate-500 block">Nhóm chăm sóc</span>
+                  <span className="font-semibold text-slate-900">
+                    {currentContract.careGroupName}
+                    {currentContract.isProxyRegistration ? ' (Đăng ký hộ)' : ''}
+                  </span>
+                </div>
+              )}
+
               <div>
                 <span className="text-xs text-slate-500 block">Đại diện hộ gia đình</span>
                 <span className="font-medium text-slate-900">
@@ -400,9 +410,30 @@ export function FacilityDoctorAssignView({
               <div>
                 <span className="text-xs text-slate-500 block">Địa chỉ chăm sóc tại nhà</span>
                 <span className="text-slate-700">
-                  {currentContract.familyAddress || 'Chưa cập nhật'}
+                  {currentContract.homeVisitAddress ||
+                    currentContract.familyAddress ||
+                    'Chưa cập nhật'}
                 </span>
               </div>
+
+              {(currentContract.onSiteContactName || currentContract.onSiteContactPhone) && (
+                <div>
+                  <span className="text-xs text-slate-500 block">
+                    Đầu mối đón tiếp tại điểm khám
+                  </span>
+                  <span className="text-slate-700">
+                    {[
+                      currentContract.onSiteContactName,
+                      currentContract.onSiteContactRelation
+                        ? `(${currentContract.onSiteContactRelation})`
+                        : null,
+                      currentContract.onSiteContactPhone,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </div>
+              )}
 
               <div className="pt-2 border-t border-slate-100">
                 <span className="text-xs text-slate-500 block">Gói chăm sóc</span>

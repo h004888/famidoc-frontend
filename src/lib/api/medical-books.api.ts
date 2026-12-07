@@ -19,6 +19,8 @@ export interface BookMember {
 
 export interface BookFamily {
   id: string;
+  contractId?: string;
+  careGroupName?: string | null;
   representativeName: string;
   members: BookMember[];
 }
@@ -113,6 +115,12 @@ export interface SaveHomeEnvironmentBody {
 }
 
 export interface BookVisitDetail extends Omit<BookVisit, 'diagnosis'> {
+  contractId?: string;
+  careGroupName?: string | null;
+  homeVisitAddress?: string | null;
+  onSiteContactName?: string | null;
+  onSiteContactPhone?: string | null;
+  onSiteContactRelation?: string | null;
   visitScope?: 'FAMILY' | 'INDIVIDUAL';
   participants?: Array<{ id: string; fullName: string }>;
   patient: BookMember & { familyId: string; gender?: string };

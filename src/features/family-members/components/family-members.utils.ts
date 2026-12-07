@@ -5,6 +5,8 @@ import type {
   PatientChronicConditionDto,
   PatientDto,
   PatientGender,
+  PatientLockedContractDto,
+  PatientMembershipStatus,
   PatientRelationship,
 } from '@/lib/api';
 
@@ -30,6 +32,8 @@ export interface MemberProfile {
   chronicDiseases: string[];
   emergencyContact: { name: string; phone: string; relation: string };
   isHouseholdHead?: boolean;
+  membershipStatus?: PatientMembershipStatus;
+  lockedContract?: PatientLockedContractDto | null;
 }
 
 export interface DraftAllergyItem {
@@ -307,6 +311,8 @@ export function mapPatientDtoToMemberProfile(
       relation: 'Đại diện hộ gia đình',
     },
     isHouseholdHead: relKey === 'SELF',
+    membershipStatus: p.membershipStatus,
+    lockedContract: p.lockedContract ?? null,
   };
 }
 

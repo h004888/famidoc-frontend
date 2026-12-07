@@ -351,7 +351,9 @@ export function FacilityContractInboundView({
       const matchesSearch =
         !q ||
         c.contractNumber.toLowerCase().includes(q) ||
+        (c.careGroupName && c.careGroupName.toLowerCase().includes(q)) ||
         c.familyRepresentativeName.toLowerCase().includes(q) ||
+        (c.homeVisitAddress && c.homeVisitAddress.toLowerCase().includes(q)) ||
         (c.familyRepresentativePhone &&
           c.familyRepresentativePhone.includes(q)) ||
         (c.doctorName && c.doctorName.toLowerCase().includes(q)) ||
@@ -675,19 +677,39 @@ export function FacilityContractInboundView({
                         </TableCell>
 
                         <TableCell className="border-r border-slate-200 px-4 py-3 text-left">
-                          <div className="font-semibold text-[#20283d]">
-                            {contract.familyRepresentativeName}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-[#20283d]">
+                              {contract.careGroupName || contract.familyRepresentativeName}
+                            </span>
+                            {contract.isProxyRegistration && (
+                              <span className="rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-800 border border-blue-200/80">
+                                Đăng ký hộ
+                              </span>
+                            )}
                           </div>
+                          {contract.careGroupName && (
+                            <div className="text-xs text-[#4a4f63]">
+                              Đại diện: {contract.familyRepresentativeName}
+                            </div>
+                          )}
                           <div className="text-xs text-[#4a4f63] tabular-nums">
                             {contract.familyRepresentativePhone} •{' '}
                             {contract.membersCount || 1} thành viên
                           </div>
-                          {contract.familyAddress && (
+                          {(contract.onSiteContactName || contract.onSiteContactPhone) && (
+                            <div className="text-xs text-[#4a4f63]">
+                              Đầu mối:{' '}
+                              {[contract.onSiteContactName, contract.onSiteContactPhone]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </div>
+                          )}
+                          {(contract.homeVisitAddress || contract.familyAddress) && (
                             <div
                               className="max-w-[220px] truncate text-xs text-[#747686]"
-                              title={contract.familyAddress}
+                              title={contract.homeVisitAddress || contract.familyAddress}
                             >
-                              {contract.familyAddress}
+                              {contract.homeVisitAddress || contract.familyAddress}
                             </div>
                           )}
                         </TableCell>

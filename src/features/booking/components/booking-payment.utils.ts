@@ -86,7 +86,12 @@ export async function isPaidContractActive(
   if (payment.activation) return payment.activation.activated;
 
   const gate = await contractsApi.getFamilyGateStatus().catch(() => null);
-  if (gate?.activeContract?.id === contractId) return true;
+  if (
+    gate?.activeContracts?.some((c) => c.id === contractId) ||
+    gate?.activeContract?.id === contractId
+  ) {
+    return true;
+  }
 
   const detail = await contractsApi
     .getMedicalContractDetail(contractId)

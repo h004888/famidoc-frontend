@@ -251,6 +251,23 @@ export function SubscriptionContractDetailView({
               >
                 #{detail.contractNumber}
               </Badge>
+              {detail.careGroupName && (
+                <Badge
+                  variant="outline"
+                  data-testid="contract-detail-care-group-name"
+                  className="rounded-full border-slate-300 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-800"
+                >
+                  {detail.careGroupName}
+                </Badge>
+              )}
+              {detail.isProxyRegistration && (
+                <Badge
+                  variant="outline"
+                  className="rounded-full border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800"
+                >
+                  Đăng ký hộ
+                </Badge>
+              )}
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${statusInfo.className}`}
               >
@@ -305,10 +322,58 @@ export function SubscriptionContractDetailView({
               variant="outline"
               className="rounded-xl text-xs sm:text-sm font-semibold"
             >
-              <Link href="/family/billing">Xem biên lai</Link>
+              <Link href={`/family/billing?contractId=${encodeURIComponent(detail.id)}`}>
+                Xem biên lai
+              </Link>
             </Button>
           </div>
         </header>
+
+        {(detail.homeVisitAddress ||
+          detail.onSiteContactName ||
+          detail.onSiteContactPhone ||
+          (detail.members && detail.members.length > 0)) && (
+          <section
+            data-testid="contract-detail-care-group-info"
+            className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:grid-cols-3 text-xs"
+          >
+            <div className="space-y-1">
+              <p className="font-semibold text-slate-500">Địa chỉ khám tại nhà</p>
+              <p className="font-medium text-slate-900">
+                {detail.homeVisitAddress || detail.familyUnit?.homeAddress || 'Chưa cập nhật'}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="font-semibold text-slate-500">Đầu mối đón tiếp tại điểm khám</p>
+              <p className="font-medium text-slate-900">
+                {detail.onSiteContactName || detail.onSiteContactPhone
+                  ? [
+                      detail.onSiteContactName,
+                      detail.onSiteContactRelation
+                        ? `(${detail.onSiteContactRelation})`
+                        : null,
+                      detail.onSiteContactPhone,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : 'Chính người đại diện hộ gia đình'}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="font-semibold text-slate-500">
+                Thành viên thuộc gói ({detail.members?.length ?? detail.memberCount ?? 0})
+              </p>
+              <p className="font-medium text-slate-900">
+                {detail.members && detail.members.length > 0
+                  ? detail.members
+                      .map((m) => m.patient?.fullName)
+                      .filter(Boolean)
+                      .join(', ')
+                  : `${detail.memberCount ?? 1} thành viên`}
+              </p>
+            </div>
+          </section>
+        )}
 
         <FamilyDoctorReplacementCard
           contractId={contractId}
@@ -358,6 +423,7 @@ export function SubscriptionContractDetailView({
                   : `Đã dùng: ${teleUsed} / ${teleTotal} lượt theo gói`}
               </p>
               <TelehealthQuotaCallout
+                contractId={detail.id}
                 variant="inline"
                 videoPolicy={detail.servicePackage?.videoQuotaPolicy ?? (isUnlimitedTele ? 'UNLIMITED' : 'FIXED')}
                 remainingTelehealth={teleRemaining}

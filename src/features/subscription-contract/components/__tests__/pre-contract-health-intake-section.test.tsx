@@ -123,4 +123,60 @@ describe('PreContractHealthIntakeSection (inline validation, bloodType clear, ed
       );
     });
   });
+
+  it('tách thành viên đang thuộc gói khác vào mục thu gọn bị khóa và không tự chọn SELF ở chế độ đăng ký hộ (PROXY)', async () => {
+    const onChange = vi.fn();
+    vi.mocked(patientsApi.getFamilyMembers).mockResolvedValueOnce([
+      {
+        ...existingMember,
+        id: 'pat-self-1',
+        fullName: 'Nguyễn Văn An',
+        relationshipToHead: 'SELF',
+        membershipStatus: 'LOCKED_ACTIVE',
+        lockedContract: {
+          id: 'ctr-1',
+          contractNumber: 'FD-001',
+          careGroupName: 'Gia đình nhỏ Q.7',
+          status: 'ACTIVE',
+          doctorName: 'BS. A',
+        },
+      },
+      {
+        ...existingMember,
+        id: 'pat-parent-1',
+        fullName: 'Ông Nguyễn Văn Hùng',
+        relationshipToHead: 'PARENT',
+        chronicDiseases: 'Tăng huyết áp',
+        allergies: [{ id: 'al-1', allergenName: 'Không', allergenType: 'DRUG', severity: 'MILD' }],
+        membershipStatus: 'AVAILABLE',
+        lockedContract: null,
+      },
+    ] as never);
+
+    render(
+      <PreContractHealthIntakeSection
+        requiredMemberCount={1}
+        registrationMode="PROXY"
+        onChange={onChange}
+      />
+    );
+
+    await screen.findByText('Ông Nguyễn Văn Hùng');
+    expect(screen.getByTestId('intake-locked-members-section')).toBeInTheDocument();
+
+    const lastCall = onChange.mock.calls[onChange.mock.calls.length - 1]?.[0];
+    expect(lastCall.selectedPatientIds).toEqual(['pat-parent-1']);
+    expect(lastCall.selfLockedByOtherContract).toEqual(
+      expect.objectContaining({
+        contractId: 'ctr-1',
+        careGroupName: 'Gia đình nhỏ Q.7',
+      })
+    );
+
+    // Mở rộng danh sách thành viên bị khóa
+    fireEvent.click(screen.getByRole('button', { name: /Đang thuộc gói chăm sóc khác/i }));
+    const lockedCard = screen.getByTestId('intake-locked-member-card-pat-self-1');
+    expect(lockedCard).toHaveTextContent('Gia đình nhỏ Q.7');
+    expect(lockedCard.querySelector('input[type="checkbox"]')).toBeDisabled();
+  });
 });

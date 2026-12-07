@@ -318,7 +318,20 @@ export function AdminDoctorIncidentsPanel({
                     </div>
                     <div className="text-slate-500">
                       #{inc.contract?.contractNumber ?? inc.contractId}
+                      {inc.contract?.careGroupName ? ` · ${inc.contract.careGroupName}` : ''}
                     </div>
+                    {(inc.contract?.homeVisitAddress || inc.contract?.onSiteContactPhone) && (
+                      <div className="mt-0.5 text-[11px] text-slate-500 line-clamp-1">
+                        {[
+                          inc.contract.homeVisitAddress,
+                          inc.contract.onSiteContactPhone
+                            ? `Đầu mối: ${inc.contract.onSiteContactPhone}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
+                    )}
                   </td>
                   <td className="py-3 px-3">
                     <div className="font-semibold text-slate-900">

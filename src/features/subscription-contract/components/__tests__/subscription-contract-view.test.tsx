@@ -95,5 +95,61 @@ describe('SubscriptionContractView (/family/subscription) — FamilyDoctorReplac
     expect(screen.getByText(/BS Trần Mới/i)).toBeInTheDocument();
     expect(screen.queryByText(/Mã hợp đồng/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/#HD-ACTIVE-001/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId('open-contracts-quota-badge')).toHaveTextContent('1 / 3 gói đang mở');
+    expect(screen.getByTestId('add-care-group-contract-btn')).toHaveAttribute('href', '/doctors');
+  });
+
+  it('hiển thị tên nhóm chăm sóc, chỉ báo 3 / 3 gói đang mở và khóa nút đăng ký thêm gói khi chạm trần', async () => {
+    mockGetMedicalContracts.mockResolvedValue([
+      {
+        id: 'ctr-1',
+        contractNumber: 'HD-001',
+        careGroupName: 'Gia đình nhỏ Q.7',
+        status: 'ACTIVE',
+        contractStatus: 'ACTIVE',
+        packageName: 'Gói Đồng hành',
+        packagePrice: 3000000,
+        doctorName: 'BS A',
+        facilityName: 'PK A',
+        membersCount: 2,
+      },
+      {
+        id: 'ctr-2',
+        contractNumber: 'HD-002',
+        careGroupName: 'Bố mẹ Q.3',
+        isProxyRegistration: true,
+        homeVisitAddress: '20 Võ Văn Tần, Q.3',
+        onSiteContactName: 'Ông Hùng',
+        onSiteContactPhone: '0909888777',
+        status: 'ACTIVE',
+        contractStatus: 'ACTIVE',
+        packageName: 'Gói Cao tuổi',
+        packagePrice: 4000000,
+        doctorName: 'BS B',
+        facilityName: 'PK B',
+        membersCount: 2,
+      },
+      {
+        id: 'ctr-3',
+        contractNumber: 'HD-003',
+        careGroupName: 'Ông bà ngoại',
+        status: 'PENDING_DOCTOR_REVIEW',
+        contractStatus: 'PENDING_DOCTOR_REVIEW',
+        packageName: 'Gói Cơ bản',
+        packagePrice: 2000000,
+        doctorName: 'BS C',
+        facilityName: 'PK C',
+        membersCount: 2,
+      },
+    ]);
+    mockListIncidents.mockResolvedValue({ items: [], total: 0, page: 1, limit: 5, totalPages: 1 });
+
+    render(<SubscriptionContractView />);
+
+    expect(await screen.findByText('Bố mẹ Q.3')).toBeInTheDocument();
+    expect(screen.getByText(/Điểm khám: 20 Võ Văn Tần, Q\.3/i)).toBeInTheDocument();
+    expect(screen.getByText(/Đầu mối: Ông Hùng · 0909888777/i)).toBeInTheDocument();
+    expect(screen.getByTestId('open-contracts-quota-badge')).toHaveTextContent('3 / 3 gói đang mở');
+    expect(screen.getByTestId('add-care-group-contract-btn')).toBeDisabled();
   });
 });

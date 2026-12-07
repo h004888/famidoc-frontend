@@ -102,6 +102,7 @@ export function CreateComplaintModal({
                   <option value="">Chọn hợp đồng của gia đình</option>
                   {eligibleContracts.map((item) => (
                     <option key={item.id} value={item.id}>
+                      {item.careGroupName ? `${item.careGroupName} · ` : ''}
                       {item.contractNumber} · {item.packageName}
                       {item.assignedDoctorName || item.doctorName
                         ? ` · ${item.assignedDoctorName || item.doctorName}`

@@ -142,7 +142,11 @@ export function ComplaintDialog({
             {getComplaintCategoryLabel(item.complaintCategory)}
           </DialogTitle>
           <DialogDescription className="text-xs text-blue-100/90">
-            Hợp đồng: {data?.contract?.contractNumber ?? item.contract?.contractNumber ?? item.contractId} • CSYT:{' '}
+            Hợp đồng: {data?.contract?.contractNumber ?? item.contract?.contractNumber ?? item.contractId}
+            {(data?.contract?.careGroupName ?? item.contract?.careGroupName)
+              ? ` (${data?.contract?.careGroupName ?? item.contract?.careGroupName})`
+              : ''}{' '}
+            • CSYT:{' '}
             {data?.contract?.facility?.facilityName || item.contract?.facility?.facilityName || 'Cơ sở Y tế'}
           </DialogDescription>
         </DialogHeader>

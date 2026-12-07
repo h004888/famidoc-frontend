@@ -42,6 +42,12 @@ export interface TelehealthEncounterItem {
   rescheduleReason?: string | null;
   contract?: {
     contractNumber?: string;
+    careGroupName?: string | null;
+    isProxyRegistration?: boolean;
+    homeVisitAddress?: string | null;
+    onSiteContactName?: string | null;
+    onSiteContactPhone?: string | null;
+    onSiteContactRelation?: string | null;
     familyUnit?: {
       representativeUser?: {
         fullName?: string;

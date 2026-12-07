@@ -969,7 +969,7 @@ export function BookingContractTrackingPanel({
                   <span>Quản lý thành viên</span>
                 </Link>
                 <Link
-                  href="/family/subscription/contract"
+                  href={`/family/subscription/contract?contractId=${encodeURIComponent(contract.id)}`}
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-white px-4 text-sm font-semibold text-emerald-900 transition-colors hover:bg-emerald-100"
                 >
                   <span className="material-symbols-outlined text-[18px]">description</span>
@@ -1012,7 +1012,21 @@ export function BookingContractTrackingPanel({
             shouldBalanceColumns ? 'flex flex-col gap-4' : 'space-y-4 lg:sticky lg:top-6'
           )}
         >
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
+            {(contract.careGroupName || contract.isProxyRegistration) && (
+              <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-2.5">
+                {contract.careGroupName && (
+                  <p className="text-sm font-bold text-slate-900">
+                    {contract.careGroupName}
+                  </p>
+                )}
+                {contract.isProxyRegistration && (
+                  <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800">
+                    Đăng ký hộ
+                  </span>
+                )}
+              </div>
+            )}
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
               <div>
                 <dt className="text-slate-500">Gói chăm sóc</dt>
@@ -1039,6 +1053,30 @@ export function BookingContractTrackingPanel({
                   {createdAt ?? 'Đang cập nhật'}
                 </dd>
               </div>
+              {contract.homeVisitAddress && (
+                <div className="col-span-2">
+                  <dt className="text-slate-500">Địa chỉ khám tại nhà</dt>
+                  <dd className="mt-0.5 text-xs font-medium text-slate-900">
+                    {contract.homeVisitAddress}
+                  </dd>
+                </div>
+              )}
+              {(contract.onSiteContactName || contract.onSiteContactPhone) && (
+                <div className="col-span-2">
+                  <dt className="text-slate-500">Đầu mối đón tiếp tại điểm khám</dt>
+                  <dd className="mt-0.5 text-xs font-medium text-slate-900">
+                    {[
+                      contract.onSiteContactName,
+                      contract.onSiteContactRelation
+                        ? `(${contract.onSiteContactRelation})`
+                        : null,
+                      contract.onSiteContactPhone,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </dd>
+                </div>
+              )}
             </dl>
           </section>
 

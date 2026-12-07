@@ -62,8 +62,11 @@ export function getNotificationAction(item: FamilyNotification) {
     item.type === 'ENCOUNTER_AUTO_SCHEDULE_FAILED' ||
     item.type === 'ENCOUNTER_AUTO_SCHEDULE_MISSING_DATA'
   ) {
+    const contractQuery = item.referenceId
+      ? `?contractId=${encodeURIComponent(item.referenceId)}`
+      : '';
     return {
-      href: '/family/appointments',
+      href: `/family/appointments${contractQuery}`,
       label: 'Xem lịch hẹn',
       icon: 'event_busy',
       type:
@@ -87,7 +90,9 @@ export function getNotificationAction(item: FamilyNotification) {
   }
   if (item.type === 'CONTRACT_EXPIRY_15D') {
     return {
-      href: '/family/subscription',
+      href: item.referenceId
+        ? `/family/subscription/${encodeURIComponent(item.referenceId)}`
+        : '/family/subscription',
       label: 'Xem hợp đồng',
       icon: 'event_note',
       type: 'Hợp đồng',

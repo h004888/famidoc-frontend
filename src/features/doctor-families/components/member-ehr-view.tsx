@@ -475,14 +475,18 @@ function InitialHealthBaselineCard({
 }
 
 export function MemberEhrView({
+  contractId,
   familyId,
   memberId,
 }: {
-  familyId: string;
+  contractId?: string;
+  familyId?: string;
   memberId: string;
 }) {
+  const targetId = contractId ?? familyId ?? '';
   const patientId = memberId;
   const [family, setFamily] = useState<DoctorFamilyDetailDto | null>(null);
+  const [familyLoaded, setFamilyLoaded] = useState(false);
   const [familyError, setFamilyError] = useState<string>('');
   const [familyReloadTick, setFamilyReloadTick] = useState(0);
   const [items, setItems] = useState<TimelineEvent[]>([]);
@@ -498,7 +502,7 @@ export function MemberEhrView({
     let active = true;
     setFamilyError('');
     doctorsApi
-      .getMyFamilyDetail(familyId)
+      .getMyFamilyDetail(targetId)
       .then((data) => {
         if (!active) return;
         setFamily(data);
@@ -511,15 +515,20 @@ export function MemberEhrView({
             ? err.message
             : 'Không thể tải thông tin tình trạng sức khỏe ban đầu của thành viên.',
         );
+      })
+      .finally(() => {
+        if (active) setFamilyLoaded(true);
       });
     return () => {
       active = false;
     };
-  }, [familyId, familyReloadTick]);
+  }, [targetId, familyReloadTick]);
 
+  const resolvedFamilyUnitId = family?.familyId || family?.id || targetId;
   const member = family?.members.find((m) => m.id === memberId) ?? null;
 
   useEffect(() => {
+    if (!familyLoaded) return;
     const controller = new AbortController();
     setLoading(true);
     setError('');
@@ -527,7 +536,7 @@ export function MemberEhrView({
     setItems([]);
     setNextCursor(null);
     medicalBooksApi
-      .timeline(familyId, patientId, null, controller.signal)
+      .timeline(resolvedFamilyUnitId, patientId, null, controller.signal)
       .then((page) => {
         if (controller.signal.aborted) return;
         setItems(page.items);
@@ -541,7 +550,7 @@ export function MemberEhrView({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [familyId, patientId, reloadTick]);
+  }, [familyLoaded, resolvedFamilyUnitId, patientId, reloadTick]);
 
   async function loadMore() {
     if (!patientId || !nextCursor || loadingMore) return;
@@ -549,7 +558,7 @@ export function MemberEhrView({
     setError('');
     try {
       const page = await medicalBooksApi.timeline(
-        familyId,
+        resolvedFamilyUnitId,
         patientId,
         nextCursor,
         new AbortController().signal,
@@ -576,14 +585,14 @@ export function MemberEhrView({
   }
 
   function download(id: string, name: string) {
-    void runAction(id, () => downloadBookDocument(familyId, patientId, id, name));
+    void runAction(id, () => downloadBookDocument(resolvedFamilyUnitId, patientId, id, name));
   }
 
   function downloadAll(event: TimelineEvent) {
     const files = event.attachments.filter((a) => a.downloadAvailable);
     void runAction(`all-${event.id}`, async () => {
       for (const file of files) {
-        await downloadBookDocument(familyId, patientId, file.id, file.name);
+        await downloadBookDocument(resolvedFamilyUnitId, patientId, file.id, file.name);
       }
     });
   }
@@ -596,7 +605,7 @@ export function MemberEhrView({
       try {
         await Promise.all(
           images.map(async (image, index) => {
-            const blob = await medicalBooksApi.downloadDocument(familyId, patientId, image.id);
+            const blob = await medicalBooksApi.downloadDocument(resolvedFamilyUnitId, patientId, image.id);
             const url = URL.createObjectURL(blob);
             const tab = tabs[index];
             if (tab) tab.location.href = url;
@@ -640,7 +649,7 @@ export function MemberEhrView({
     <div className="min-h-screen bg-slate-50 text-slate-900 antialiased">
       <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         <Link
-          href={`/doctor/families/${familyId}`}
+          href={`/doctor/families/${encodeURIComponent(targetId)}`}
           className="inline-flex items-center gap-1 text-sm text-slate-600 transition-colors hover:text-slate-900"
         >
           <ChevronLeft className="size-4" aria-hidden />

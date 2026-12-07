@@ -74,6 +74,19 @@ export interface ProfileCompletenessDto {
   missing: Array<'dateOfBirth' | 'gender'>;
 }
 
+export type PatientMembershipStatus =
+  | 'AVAILABLE'
+  | 'LOCKED_ACTIVE'
+  | 'LOCKED_PENDING';
+
+export interface PatientLockedContractDto {
+  id: string;
+  contractNumber: string;
+  careGroupName: string | null;
+  doctorName: string | null;
+  status: string;
+}
+
 export interface PatientDto {
   id: string;
   familyId: string;
@@ -92,6 +105,8 @@ export interface PatientDto {
   allergies?: PatientAllergyDto[];
   documents?: PatientDocumentDto[];
   profileCompleteness?: ProfileCompletenessDto;
+  membershipStatus?: PatientMembershipStatus;
+  lockedContract?: PatientLockedContractDto | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -177,6 +192,17 @@ export const patientsApi = {
   detachFamilyMember: async (id: string): Promise<PatientDto> => {
     const payload = await httpClient.delete<unknown>(`/api/v1/patients/${id}`);
     return unwrapApiEnvelope<PatientDto>(payload);
+  },
+
+  attachToContract: async (
+    patientId: string,
+    contractId: string
+  ): Promise<{ patientId: string; contractId: string }> => {
+    const payload = await httpClient.post<unknown>(
+      `/api/v1/patients/${patientId}/attach-contract`,
+      { contractId }
+    );
+    return unwrapApiEnvelope<{ patientId: string; contractId: string }>(payload);
   },
 
   addMemberAllergy: async (patientId: string, dto: PatientAllergyDto): Promise<PatientAllergyDto> => {

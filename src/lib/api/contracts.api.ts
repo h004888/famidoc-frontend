@@ -18,6 +18,12 @@ export interface MedicalContractListItem {
   doctorAvatarUrl?: string | null;
   familyId: string;
   familyHeadName?: string;
+  careGroupName?: string | null;
+  isProxyRegistration?: boolean;
+  homeVisitAddress?: string | null;
+  onSiteContactName?: string | null;
+  onSiteContactPhone?: string | null;
+  onSiteContactRelation?: string | null;
   memberCount: number;
   totalAmountVnd: number;
   signaturesCount: number;
@@ -46,6 +52,12 @@ export interface CareNeedsSummaryDto {
   contractNumber: string;
   familyId?: string;
   packageName: string;
+  careGroupName?: string | null;
+  isProxyRegistration?: boolean;
+  homeVisitAddress?: string | null;
+  onSiteContactName?: string | null;
+  onSiteContactPhone?: string | null;
+  onSiteContactRelation?: string | null;
   facilityName?: string;
   familyAddress?: string;
   contractStatus?: BackendContractStatus | string;
@@ -157,6 +169,11 @@ export interface MedicalContractDetailDto {
   remainingTelehealth?: number;
   additionalTerms?: string | null;
   homeVisitAddress?: string | null;
+  careGroupName?: string | null;
+  isProxyRegistration?: boolean;
+  onSiteContactName?: string | null;
+  onSiteContactPhone?: string | null;
+  onSiteContactRelation?: string | null;
   documensoEnvelopeId?: string | null;
   documensoItemId?: string | null;
   signedPdfUrl?: string | null;
@@ -402,25 +419,48 @@ export interface FamilyGateDoctorSummaryDto {
   experienceYears: number;
 }
 
+export interface FamilyGateActiveContractDto {
+  id: string;
+  contractNumber: string;
+  contractStatus?: BackendContractStatus;
+  careGroupName?: string | null;
+  isProxyRegistration?: boolean;
+  homeVisitAddress?: string | null;
+  onSiteContactName?: string | null;
+  onSiteContactPhone?: string | null;
+  onSiteContactRelation?: string | null;
+  memberCount: number;
+  enrolledMemberCount?: number;
+  memberIds?: string[];
+  endDate: string;
+  packageName?: string | null;
+  packageDescription?: string | null;
+  doctor?: FamilyGateDoctorSummaryDto | null;
+}
+
+export interface FamilyGatePendingContractDto {
+  id: string;
+  contractNumber: string;
+  contractStatus: BackendContractStatus;
+  careGroupName?: string | null;
+  isProxyRegistration?: boolean;
+  homeVisitAddress?: string | null;
+  memberCount?: number;
+  approvalDeadlineAt?: string | null;
+  upgradedFromId?: string | null;
+  packageName?: string | null;
+  doctorName?: string | null;
+}
+
 export interface FamilyGateStatusDto {
   hasActiveContract: boolean;
   hasHistoricalContracts?: boolean;
-  activeContract: {
-    id: string;
-    contractNumber: string;
-    contractStatus?: BackendContractStatus;
-    memberCount: number;
-    endDate: string;
-    packageName?: string | null;
-    packageDescription?: string | null;
-    doctor?: FamilyGateDoctorSummaryDto | null;
-  } | null;
-  pendingContract: {
-    id: string;
-    contractNumber: string;
-    contractStatus: BackendContractStatus;
-    memberCount?: number;
-  } | null;
+  activeContract: FamilyGateActiveContractDto | null;
+  activeContracts?: FamilyGateActiveContractDto[];
+  pendingContract: FamilyGatePendingContractDto | null;
+  pendingContracts?: FamilyGatePendingContractDto[];
+  openContractCount?: number;
+  maxOpenContracts?: number;
   familyUnit?: {
     id: string;
     homeAddress: string;
@@ -459,6 +499,10 @@ export interface CreateFourPartyContractPayload {
   extraHomeVisits?: number;
   additionalTerms?: string;
   homeVisitAddress?: string;
+  careGroupName?: string;
+  onSiteContactName?: string;
+  onSiteContactPhone?: string;
+  onSiteContactRelation?: string;
   /** ID hợp đồng nháp chưa thanh toán cần hủy nguyên tử trước khi tạo hợp đồng mới. */
   replaceContractId?: string;
   /** ID phiên gợi ý bác sĩ tự động (Track B) đã khớp thành công. */
@@ -831,7 +875,15 @@ export function mapMedicalContractToFourParty(
       '—',
     familyRepresentativeEmail:
       dto.familyUnit?.representativeUser?.email || '',
-    familyAddress: dto.familyUnit?.homeAddress || undefined,
+    familyAddress:
+      dto.homeVisitAddress?.trim() || dto.familyUnit?.homeAddress || undefined,
+    careGroupName: dto.careGroupName ?? null,
+    isProxyRegistration: Boolean(dto.isProxyRegistration),
+    homeVisitAddress:
+      dto.homeVisitAddress?.trim() || dto.familyUnit?.homeAddress || null,
+    onSiteContactName: dto.onSiteContactName ?? null,
+    onSiteContactPhone: dto.onSiteContactPhone ?? null,
+    onSiteContactRelation: dto.onSiteContactRelation ?? null,
     membersCount: dto.memberCount ?? 1,
     facilityId: dto.facility?.id,
     facilityName: dto.facility?.facilityName,

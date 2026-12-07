@@ -81,7 +81,7 @@ describe('SubscriptionContractDetailView (X-case 8)', () => {
     expect(screen.getByText(/· BS\. CKI Lê Quang Minh/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Đặt lịch Tư vấn Video/i })).toHaveAttribute(
       'href',
-      '/family/appointments/book-video',
+      '/family/appointments/book-video?contractId=ctr-1',
     );
   });
 

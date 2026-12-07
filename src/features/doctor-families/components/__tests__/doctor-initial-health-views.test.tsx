@@ -1,8 +1,13 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { DoctorFamiliesView } from '../doctor-families-view';
 import { DoctorFamilyDetailView } from '../doctor-family-detail-view';
 import { MemberEhrView } from '../member-ehr-view';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
 import { doctorsApi, type DoctorFamilyDetailDto } from '@/lib/api/doctors.api';
 import { medicalBooksApi } from '@/lib/api/medical-books.api';
 import { patientsApi } from '@/lib/api/patients.api';
@@ -191,5 +196,98 @@ describe('DoctorFamilyDetailView & MemberEhrView — Hiển thị sức khỏe b
 
     expect(await screen.findByTestId('member-initial-health-baseline')).toBeInTheDocument();
     expect(await screen.findByText('Khám định kỳ tăng huyết áp tại nhà')).toBeInTheDocument();
+  });
+
+  it('DoctorFamiliesView hiển thị tách biệt 2 hợp đồng của cùng 1 tài khoản theo contractId và hiện rõ careGroupName, homeVisitAddress, onSiteContact', async () => {
+    vi.spyOn(doctorsApi, 'getMyFamilies').mockResolvedValueOnce([
+      {
+        id: 'ctr-1',
+        contractId: 'ctr-1',
+        familyId: 'fam-101',
+        careGroupName: 'Gia đình nhỏ Q.7',
+        isProxyRegistration: false,
+        homeAddress: '10 Nguyễn Lương Bằng, Q.7',
+        homeVisitAddress: '10 Nguyễn Lương Bằng, Q.7',
+        representativeName: 'Nguyễn Văn An',
+        representativePhone: '0901111111',
+        representative: { fullName: 'Nguyễn Văn An', phone: '0901111111' },
+        onSiteContact: null,
+        familyStatus: 'ACTIVE',
+        memberCount: 2,
+        contract: {
+          id: 'ctr-1',
+          contractNumber: 'MC-001',
+          status: 'ACTIVE',
+          packageName: 'Gói Đồng hành',
+          startDate: '2026-11-01T00:00:00.000Z',
+          endDate: '2027-02-01T00:00:00.000Z',
+        },
+      },
+      {
+        id: 'ctr-2',
+        contractId: 'ctr-2',
+        familyId: 'fam-101',
+        careGroupName: 'Bố mẹ Q.3',
+        isProxyRegistration: true,
+        homeAddress: '10 Nguyễn Lương Bằng, Q.7',
+        homeVisitAddress: '20 Võ Văn Tần, Q.3',
+        representativeName: 'Nguyễn Văn An',
+        representativePhone: '0901111111',
+        representative: { fullName: 'Nguyễn Văn An', phone: '0901111111' },
+        onSiteContact: { name: 'Ông Nguyễn Văn Hùng', phone: '0909888777', relation: 'Bố' },
+        familyStatus: 'ACTIVE',
+        memberCount: 2,
+        contract: {
+          id: 'ctr-2',
+          contractNumber: 'MC-002',
+          status: 'ACTIVE',
+          packageName: 'Gói Cao tuổi',
+          startDate: '2026-11-01T00:00:00.000Z',
+          endDate: '2027-02-01T00:00:00.000Z',
+        },
+      },
+    ]);
+
+    render(<DoctorFamiliesView />);
+
+    const row1 = await screen.findByTestId('doctor-family-row-ctr-1');
+    const row2 = screen.getByTestId('doctor-family-row-ctr-2');
+    expect(row1).toHaveTextContent('Gia đình nhỏ Q.7');
+    expect(row1).toHaveTextContent('10 Nguyễn Lương Bằng, Q.7');
+    expect(row2).toHaveTextContent('Bố mẹ Q.3');
+    expect(row2).toHaveTextContent('Đăng ký hộ');
+    expect(row2).toHaveTextContent('20 Võ Văn Tần, Q.3');
+    expect(row2).toHaveTextContent('Ông Nguyễn Văn Hùng');
+    expect(row2).toHaveTextContent('0909888777');
+    expect(screen.getAllByRole('link', { name: /Xem chi tiết/i })[1]).toHaveAttribute(
+      'href',
+      '/doctor/families/ctr-2',
+    );
+  });
+
+  it('DoctorFamilyDetailView nhận contractId và hiển thị cả Người đại diện lẫn Đầu mối tại điểm khám', async () => {
+    vi.spyOn(doctorsApi, 'getMyFamilyDetail').mockResolvedValueOnce({
+      ...familyDetailFixture,
+      id: 'ctr-2',
+      contractId: 'ctr-2',
+      familyId: 'fam-101',
+      careGroupName: 'Bố mẹ Q.3',
+      isProxyRegistration: true,
+      homeVisitAddress: '20 Võ Văn Tần, Q.3',
+      representative: { fullName: 'Nguyễn Văn An', phone: '0901111111' },
+      onSiteContact: { name: 'Ông Nguyễn Văn Hùng', phone: '0909888777', relation: 'Bố' },
+      memberCount: 2,
+    });
+
+    render(<DoctorFamilyDetailView contractId="ctr-2" />);
+
+    expect(await screen.findByRole('heading', { name: 'Bố mẹ Q.3' })).toBeInTheDocument();
+    expect(screen.getByText('20 Võ Văn Tần, Q.3')).toBeInTheDocument();
+    expect(screen.getByText(/Ông Nguyễn Văn Hùng \(Bố\)/)).toBeInTheDocument();
+    expect(screen.getByText('0909888777')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Hồ sơ EHR/i })).toHaveAttribute(
+      'href',
+      '/doctor/families/ctr-2/members/pat-1',
+    );
   });
 });

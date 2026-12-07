@@ -313,4 +313,45 @@ describe('PreActivationFamilyHub (/onboarding)', () => {
     expect(screen.getByText(/Trạng thái hiện tại: Chưa kích hoạt gói/i)).toBeInTheDocument();
     expect(mockGetFamilyGateStatus).not.toHaveBeenCalled();
   });
+
+  it('hiển thị đầy đủ danh sách nhiều hợp đồng đang chờ kèm liên kết ?contractId= tương ứng', () => {
+    render(
+      <PreActivationFamilyHub
+        disableRedirect
+        gateStatus={gateStatus({
+          pendingContract: {
+            id: 'mc-p-1',
+            contractNumber: 'HD-4P-2026-0001',
+            careGroupName: 'Gia đình nhỏ Q.7',
+            contractStatus: 'PENDING_DOCTOR_REVIEW',
+            memberCount: 2,
+          },
+          pendingContracts: [
+            {
+              id: 'mc-p-1',
+              contractNumber: 'HD-4P-2026-0001',
+              careGroupName: 'Gia đình nhỏ Q.7',
+              contractStatus: 'PENDING_DOCTOR_REVIEW',
+              memberCount: 2,
+            },
+            {
+              id: 'mc-p-2',
+              contractNumber: 'HD-4P-2026-0002',
+              careGroupName: 'Bố mẹ Q.3',
+              contractStatus: 'PENDING_PAYMENT',
+              memberCount: 2,
+            },
+          ],
+        })}
+      />
+    );
+
+    const list = screen.getByTestId('preactivation-pending-contracts-list');
+    expect(list).toHaveTextContent('Gia đình nhỏ Q.7');
+    expect(list).toHaveTextContent('Bố mẹ Q.3');
+    expect(screen.getByRole('link', { name: /Thanh toán kích hoạt gói/i })).toHaveAttribute(
+      'href',
+      '/booking/payment?contractId=mc-p-2'
+    );
+  });
 });

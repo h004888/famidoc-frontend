@@ -6,6 +6,7 @@ import { Video } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface TelehealthQuotaCalloutProps {
+  contractId?: string | null;
   videoPolicy?: string | null;
   remainingTelehealth?: number | null;
   totalTelehealth?: number | null;
@@ -37,6 +38,7 @@ export function formatDoctorDisplayName(doctorName?: string | null): string {
 }
 
 export function TelehealthQuotaCallout({
+  contractId,
   videoPolicy = 'FIXED',
   remainingTelehealth = 0,
   totalTelehealth = 0,
@@ -45,6 +47,9 @@ export function TelehealthQuotaCallout({
   variant = 'card',
   className,
 }: TelehealthQuotaCalloutProps) {
+  const bookVideoHref = contractId
+    ? `/family/appointments/book-video?contractId=${encodeURIComponent(contractId)}`
+    : '/family/appointments/book-video';
   const normalizedPolicy = String(videoPolicy ?? 'FIXED').toUpperCase();
   const remaining = Math.max(0, Number(remainingTelehealth ?? 0));
   const total = Math.max(0, Number(totalTelehealth ?? 0));
@@ -78,7 +83,7 @@ export function TelehealthQuotaCallout({
         </p>
         {canBook && hasQuota ? (
           <Link
-            href="/family/appointments/book-video"
+            href={bookVideoHref}
             className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-sky-800"
           >
             <Video className="h-3.5 w-3.5" aria-hidden="true" />
@@ -118,7 +123,7 @@ export function TelehealthQuotaCallout({
       {canBook && hasQuota ? (
         <div>
           <Link
-            href="/family/appointments/book-video"
+            href={bookVideoHref}
             className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-sky-800"
           >
             <Video className="h-3.5 w-3.5" aria-hidden="true" />

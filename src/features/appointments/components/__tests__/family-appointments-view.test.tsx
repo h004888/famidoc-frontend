@@ -289,7 +289,7 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     expect(callout).toHaveTextContent(/Không tự xếp lịch sẵn/i);
     expect(
       screen.getByRole('link', { name: /Đặt lịch Tư vấn Video/i }),
-    ).toHaveAttribute('href', '/family/appointments/book-video');
+    ).toHaveAttribute('href', '/family/appointments/book-video?contractId=c-1');
 
     firstRender.unmount();
 

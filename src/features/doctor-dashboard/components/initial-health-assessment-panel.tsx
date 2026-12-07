@@ -298,6 +298,22 @@ export function InitialHealthAssessmentPanel({
               <h2 className="text-sm font-bold text-slate-900 sm:text-base">
                 Hồ sơ sức khỏe ban đầu &amp; Tiền sử bệnh gia đình
               </h2>
+              {summary?.careGroupName && (
+                <Badge
+                  variant="outline"
+                  className="rounded-full border-primary/25 bg-primary/5 px-2.5 py-0.5 text-[11px] font-semibold text-primary"
+                >
+                  {summary.careGroupName}
+                </Badge>
+              )}
+              {summary?.isProxyRegistration && (
+                <Badge
+                  variant="outline"
+                  className="rounded-full border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-800"
+                >
+                  Đăng ký hộ
+                </Badge>
+              )}
               {summary && (
                 <Badge
                   variant="outline"
@@ -369,6 +385,46 @@ export function InitialHealthAssessmentPanel({
             </div>
           ) : !summary ? null : (
             <>
+              {(summary.homeVisitAddress ||
+                summary.familyAddress ||
+                summary.onSiteContactName ||
+                summary.onSiteContactPhone ||
+                summary.contractNumber) && (
+                <div
+                  data-testid="initial-assessment-care-group-meta"
+                  className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs sm:grid-cols-3"
+                >
+                  <div>
+                    <p className="font-semibold text-slate-500">Hợp đồng / Nhóm chăm sóc</p>
+                    <p className="mt-0.5 font-semibold text-slate-900">
+                      {summary.careGroupName || summary.packageName}
+                      {summary.contractNumber ? ` (#${summary.contractNumber})` : ''}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-slate-500">Địa chỉ khám tại nhà</p>
+                    <p className="mt-0.5 font-medium text-slate-800">
+                      {summary.homeVisitAddress || summary.familyAddress || 'Chưa cập nhật'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-slate-500">Đầu mối đón tiếp tại điểm khám</p>
+                    <p className="mt-0.5 font-medium text-slate-800">
+                      {summary.onSiteContactName || summary.onSiteContactPhone
+                        ? [
+                            summary.onSiteContactName,
+                            summary.onSiteContactRelation
+                              ? `(${summary.onSiteContactRelation})`
+                              : null,
+                            summary.onSiteContactPhone,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        : 'Chính người đại diện hộ gia đình'}
+                    </p>
+                  </div>
+                </div>
+              )}
               {/* Clinical Red Alerts */}
               {clinicalAlerts.length > 0 && (
                 <div

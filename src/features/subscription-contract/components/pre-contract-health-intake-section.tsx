@@ -20,6 +20,18 @@ import { FAMILY_GATE_REFRESH_EVENT } from '@/components/layout/family-subscripti
 export interface PreContractHealthIntakeState {
   isReady: boolean;
   selectedPatientIds: string[];
+  selectedMembers?: Array<{
+    id: string;
+    fullName: string;
+    relationshipToHead: string;
+  }>;
+  selfLockedByOtherContract?: {
+    contractId: string;
+    contractNumber?: string;
+    careGroupName?: string | null;
+    doctorName?: string | null;
+  } | null;
+  availableMemberCount?: number;
   memberHealthDeclarations: MemberHealthDeclarationPayload[];
   householdHealthScreening: HouseholdHealthScreeningPayload;
   blockingMessage: string | null;
@@ -27,12 +39,28 @@ export interface PreContractHealthIntakeState {
 
 export interface PreContractHealthIntakeSectionProps {
   requiredMemberCount: number;
+  initialPatientIds?: string[];
+  registrationMode?: 'SELF_INCLUDED' | 'PROXY';
+  replaceContractId?: string | null;
   initialScreeningPrefill?: {
     careGoals?: string | null;
+    additionalNotes?: string | null;
     ageGroups?: string[];
     careCategories?: string[];
   } | null;
   onChange: (state: PreContractHealthIntakeState) => void;
+}
+
+function isMemberLockedByOtherContract(
+  member: PatientDto,
+  replaceContractId?: string | null
+): boolean {
+  const status = member.membershipStatus;
+  if (!status || status === 'AVAILABLE') return false;
+  if (replaceContractId && member.lockedContract?.id === replaceContractId) {
+    return false;
+  }
+  return true;
 }
 
 const RELATIONSHIP_OPTIONS = [
@@ -306,13 +334,13 @@ interface MemberEditorDraft {
   noKnownAllergies: boolean;
 }
 
-function emptyCreateDraft(): MemberEditorDraft {
+function emptyCreateDraft(defaultRelationship = 'SPOUSE'): MemberEditorDraft {
   return {
     mode: 'create',
     fullName: '',
     dateOfBirth: '',
     gender: '',
-    relationshipToHead: 'SPOUSE',
+    relationshipToHead: defaultRelationship,
     bloodType: '',
     heightCm: '',
     weightKg: '',
@@ -377,6 +405,9 @@ function draftFromMember(
 
 export function PreContractHealthIntakeSection({
   requiredMemberCount,
+  initialPatientIds,
+  registrationMode = 'SELF_INCLUDED',
+  replaceContractId = null,
   initialScreeningPrefill,
   onChange,
 }: PreContractHealthIntakeSectionProps) {
@@ -387,6 +418,9 @@ export function PreContractHealthIntakeSection({
   const [declarations, setDeclarations] = useState<MemberDeclarationsMap>(() =>
     readStoredDeclarations()
   );
+  const [showLockedMembers, setShowLockedMembers] = useState(false);
+  const appliedInitialIdsKeyRef = useRef<string>('');
+  const prevRegistrationModeRef = useRef<'SELF_INCLUDED' | 'PROXY'>(registrationMode);
 
   // Inline member editor
   const [editorDraft, setEditorDraft] = useState<MemberEditorDraft | null>(null);
@@ -407,7 +441,12 @@ export function PreContractHealthIntakeSection({
   const appliedPrefillCareGoalsRef = useRef<string | null>(
     initialScreeningPrefill?.careGoals ?? null
   );
-  const [additionalNotes, setAdditionalNotes] = useState<string>('');
+  const [additionalNotes, setAdditionalNotes] = useState<string>(
+    initialScreeningPrefill?.additionalNotes ?? ''
+  );
+  const appliedPrefillNotesRef = useRef<string | null>(
+    initialScreeningPrefill?.additionalNotes ?? null
+  );
 
   useEffect(() => {
     const incoming = initialScreeningPrefill?.careGoals ?? null;
@@ -417,8 +456,58 @@ export function PreContractHealthIntakeSection({
   }, [initialScreeningPrefill?.careGoals]);
 
   useEffect(() => {
+    const incomingNotes = initialScreeningPrefill?.additionalNotes ?? null;
+    if (!incomingNotes || appliedPrefillNotesRef.current === incomingNotes) return;
+    appliedPrefillNotesRef.current = incomingNotes;
+    setAdditionalNotes((prev) => (prev.trim() ? prev : incomingNotes));
+  }, [initialScreeningPrefill?.additionalNotes]);
+
+  useEffect(() => {
     writeStoredDeclarations(declarations);
   }, [declarations]);
+
+  const availableMembers = useMemo(
+    () => members.filter((m) => !isMemberLockedByOtherContract(m, replaceContractId)),
+    [members, replaceContractId]
+  );
+
+  const lockedMembers = useMemo(
+    () => members.filter((m) => isMemberLockedByOtherContract(m, replaceContractId)),
+    [members, replaceContractId]
+  );
+
+  const selfLockedByOtherContract = useMemo(() => {
+    const selfLocked = lockedMembers.find(
+      (m) => (m.relationshipToHead || '').trim().toUpperCase() === 'SELF'
+    );
+    if (!selfLocked) return null;
+    return {
+      contractId: selfLocked.lockedContract?.id ?? '',
+      contractNumber: selfLocked.lockedContract?.contractNumber,
+      careGroupName: selfLocked.lockedContract?.careGroupName ?? null,
+      doctorName: selfLocked.lockedContract?.doctorName ?? null,
+    };
+  }, [lockedMembers]);
+
+  const initialPatientIdsKey = useMemo(
+    () => (initialPatientIds && initialPatientIds.length > 0 ? initialPatientIds.join(',') : ''),
+    [initialPatientIds]
+  );
+
+  const loadContextRef = useRef({
+    initialPatientIds,
+    initialPatientIdsKey,
+    registrationMode,
+    replaceContractId,
+    requiredMemberCount,
+  });
+  loadContextRef.current = {
+    initialPatientIds,
+    initialPatientIdsKey,
+    registrationMode,
+    replaceContractId,
+    requiredMemberCount,
+  };
 
   const loadMembers = useCallback(async () => {
     setIsLoading(true);
@@ -429,19 +518,49 @@ export function PreContractHealthIntakeSection({
         (m) => m.status !== 'INACTIVE'
       );
       const ordered = [
-        ...activeList.filter((m) => m.relationshipToHead === 'SELF'),
-        ...activeList.filter((m) => m.relationshipToHead !== 'SELF'),
+        ...activeList.filter((m) => (m.relationshipToHead || '').trim().toUpperCase() === 'SELF'),
+        ...activeList.filter((m) => (m.relationshipToHead || '').trim().toUpperCase() !== 'SELF'),
       ];
       setMembers(ordered);
+
+      const ctx = loadContextRef.current;
+      const avail = ordered.filter(
+        (m) => !isMemberLockedByOtherContract(m, ctx.replaceContractId)
+      );
+      const availSet = new Set(avail.map((m) => m.id));
+      const pool =
+        ctx.registrationMode === 'PROXY'
+          ? avail.filter(
+              (m) => (m.relationshipToHead || '').trim().toUpperCase() !== 'SELF'
+            )
+          : avail;
+
+      if (ctx.initialPatientIdsKey && appliedInitialIdsKeyRef.current !== ctx.initialPatientIdsKey) {
+        appliedInitialIdsKeyRef.current = ctx.initialPatientIdsKey;
+        const restored = (ctx.initialPatientIds ?? []).filter((id) => availSet.has(id));
+        if (restored.length > 0) {
+          setSelectedIds(restored.slice(0, ctx.requiredMemberCount));
+          return;
+        }
+      }
+
       setSelectedIds((prev) => {
-        const stillValid = prev.filter((id) => ordered.some((m) => m.id === id));
-        if (stillValid.length === requiredMemberCount) return stillValid;
-        const merged = [...stillValid];
-        for (const m of ordered) {
-          if (merged.length >= requiredMemberCount) break;
+        let valid = prev.filter((id) => availSet.has(id));
+        if (ctx.registrationMode === 'PROXY') {
+          valid = valid.filter((id) => {
+            const item = avail.find((m) => m.id === id);
+            return (item?.relationshipToHead || '').trim().toUpperCase() !== 'SELF';
+          });
+        }
+        if (valid.length >= ctx.requiredMemberCount) {
+          return valid.slice(0, ctx.requiredMemberCount);
+        }
+        const merged = [...valid];
+        for (const m of pool) {
+          if (merged.length >= ctx.requiredMemberCount) break;
           if (!merged.includes(m.id)) merged.push(m.id);
         }
-        return merged.slice(0, requiredMemberCount);
+        return merged.slice(0, ctx.requiredMemberCount);
       });
     } catch (err) {
       setLoadError(
@@ -452,22 +571,51 @@ export function PreContractHealthIntakeSection({
     } finally {
       setIsLoading(false);
     }
-  }, [requiredMemberCount]);
+  }, []);
 
   useEffect(() => {
     void loadMembers();
   }, [loadMembers]);
 
-  // Đồng bộ số lượng chọn khi requiredMemberCount thay đổi
+  // Đồng bộ danh sách chọn khi availableMembers, requiredMemberCount, registrationMode hoặc initialPatientIds thay đổi
   useEffect(() => {
+    if (members.length === 0) return;
+
+    const availableIdSet = new Set(availableMembers.map((m) => m.id));
+    const autoPool =
+      registrationMode === 'PROXY'
+        ? availableMembers.filter(
+            (m) => (m.relationshipToHead || '').trim().toUpperCase() !== 'SELF'
+          )
+        : availableMembers;
+    const modeChangedToProxy =
+      prevRegistrationModeRef.current !== 'PROXY' && registrationMode === 'PROXY';
+    prevRegistrationModeRef.current = registrationMode;
+
+    // Ưu tiên khôi phục đúng danh sách thành viên của hợp đồng nháp (nếu có)
+    if (initialPatientIdsKey && appliedInitialIdsKeyRef.current !== initialPatientIdsKey) {
+      appliedInitialIdsKeyRef.current = initialPatientIdsKey;
+      const restored = (initialPatientIds ?? []).filter((id) => availableIdSet.has(id));
+      if (restored.length > 0) {
+        setSelectedIds(restored.slice(0, requiredMemberCount));
+        return;
+      }
+    }
+
     setSelectedIds((prev) => {
-      const valid = prev.filter((id) => members.some((m) => m.id === id));
+      let valid = prev.filter((id) => availableIdSet.has(id));
+      if (modeChangedToProxy || registrationMode === 'PROXY') {
+        valid = valid.filter((id) => {
+          const item = availableMembers.find((m) => m.id === id);
+          return (item?.relationshipToHead || '').trim().toUpperCase() !== 'SELF';
+        });
+      }
       if (valid.length > requiredMemberCount) {
         return valid.slice(0, requiredMemberCount);
       }
       if (valid.length < requiredMemberCount) {
         const next = [...valid];
-        for (const m of members) {
+        for (const m of autoPool) {
           if (next.length >= requiredMemberCount) break;
           if (!next.includes(m.id)) next.push(m.id);
         }
@@ -475,9 +623,18 @@ export function PreContractHealthIntakeSection({
       }
       return valid;
     });
-  }, [members, requiredMemberCount]);
+  }, [
+    availableMembers,
+    initialPatientIds,
+    initialPatientIdsKey,
+    members.length,
+    registrationMode,
+    requiredMemberCount,
+  ]);
 
   const toggleSelectMember = (memberId: string) => {
+    const target = availableMembers.find((m) => m.id === memberId);
+    if (!target) return;
     setSelectedIds((prev) => {
       if (prev.includes(memberId)) {
         return prev.filter((id) => id !== memberId);
@@ -710,7 +867,7 @@ export function PreContractHealthIntakeSection({
 
   const intakeState = useMemo<PreContractHealthIntakeState>(() => {
     const selectedMembers = selectedIds
-      .map((id) => members.find((m) => m.id === id))
+      .map((id) => availableMembers.find((m) => m.id === id))
       .filter((m): m is PatientDto => Boolean(m));
 
     const incompleteDetails: string[] = [];
@@ -743,6 +900,13 @@ export function PreContractHealthIntakeSection({
     return {
       isReady: blockingMessage === null,
       selectedPatientIds: selectedMembers.map((m) => m.id),
+      selectedMembers: selectedMembers.map((m) => ({
+        id: m.id,
+        fullName: m.fullName,
+        relationshipToHead: m.relationshipToHead,
+      })),
+      selfLockedByOtherContract,
+      availableMemberCount: availableMembers.length,
       memberHealthDeclarations,
       householdHealthScreening: {
         specialConditions: [],
@@ -755,13 +919,14 @@ export function PreContractHealthIntakeSection({
     };
   }, [
     additionalNotes,
+    availableMembers,
     careGoals,
     declarations,
     initialScreeningPrefill?.ageGroups,
     initialScreeningPrefill?.careCategories,
-    members,
     requiredMemberCount,
     selectedIds,
+    selfLockedByOtherContract,
   ]);
 
   useEffect(() => {
@@ -770,10 +935,10 @@ export function PreContractHealthIntakeSection({
 
   const readySelectedCount = useMemo(() => {
     return selectedIds.filter((id) => {
-      const m = members.find((item) => item.id === id);
+      const m = availableMembers.find((item) => item.id === id);
       return m ? missingFieldsOfMember(m, declarations[id]).length === 0 : false;
     }).length;
-  }, [declarations, members, selectedIds]);
+  }, [availableMembers, declarations, selectedIds]);
 
   return (
     <section
@@ -800,7 +965,9 @@ export function PreContractHealthIntakeSection({
           data-testid="add-intake-member-btn"
           onClick={() => {
             setEditorError(null);
-            setEditorDraft(emptyCreateDraft());
+            setEditorDraft(
+              emptyCreateDraft(registrationMode === 'PROXY' ? 'PARENT' : 'SPOUSE')
+            );
           }}
           className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 cursor-pointer"
         >
@@ -833,7 +1000,18 @@ export function PreContractHealthIntakeSection({
         </p>
       ) : (
         <div className="space-y-3">
-          {members.map((member) => {
+          {lockedMembers.length > 0 && (
+            <div className="flex items-center justify-between text-xs">
+              <p className="font-semibold text-slate-700">
+                Hồ sơ khả dụng để gắn vào gói này ({availableMembers.length})
+              </p>
+              <span className="text-[11px] text-slate-500">
+                Mỗi thành viên chỉ thuộc tối đa 1 gói đang mở
+              </span>
+            </div>
+          )}
+
+          {availableMembers.map((member) => {
             const isSelected = selectedIds.includes(member.id);
             const decl = declarations[member.id];
             const missing = missingFieldsOfMember(member, decl);
@@ -856,7 +1034,9 @@ export function PreContractHealthIntakeSection({
                     : 'border-slate-200 bg-slate-50/50'
                 }`}
               >
-                {!isHouseholdHead && (
+                {!isHouseholdHead &&
+                  member.membershipStatus !== 'LOCKED_ACTIVE' &&
+                  member.membershipStatus !== 'LOCKED_PENDING' && (
                   <button
                     type="button"
                     data-testid={`remove-intake-member-${member.id}`}
@@ -886,13 +1066,20 @@ export function PreContractHealthIntakeSection({
                     !isHouseholdHead ? 'pr-9' : ''
                   }`}
                 >
-                  <label className="flex items-start gap-2.5 cursor-pointer">
+                  <label
+                    className={`flex items-start gap-2.5 ${
+                      registrationMode === 'PROXY' && isHouseholdHead
+                        ? 'cursor-not-allowed opacity-60'
+                        : 'cursor-pointer'
+                    }`}
+                  >
                     <input
                       type="checkbox"
                       checked={isSelected}
+                      disabled={registrationMode === 'PROXY' && isHouseholdHead}
                       onChange={() => toggleSelectMember(member.id)}
                       aria-label={`Chọn ${member.fullName} tham gia gói`}
-                      className="mt-1 h-4 w-4 rounded border-slate-300 text-primary"
+                      className="mt-1 h-4 w-4 rounded border-slate-300 text-primary disabled:cursor-not-allowed"
                     />
                     <div className="space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1070,11 +1257,90 @@ export function PreContractHealthIntakeSection({
             );
           })}
 
-          {members.length < requiredMemberCount && (
+          {availableMembers.length < requiredMemberCount && (
             <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50/50 p-3.5 text-xs text-amber-900">
               Bạn đang đăng ký gói cho <strong>{requiredMemberCount}</strong> thành viên nhưng hiện mới có{' '}
-              <strong>{members.length}</strong> hồ sơ thành viên. Vui lòng bấm{' '}
+              <strong>{availableMembers.length}</strong> hồ sơ thành viên khả dụng. Vui lòng bấm{' '}
               <strong>&quot;Thêm thành viên&quot;</strong> để khai báo đủ trước khi gửi bác sĩ thẩm định.
+            </div>
+          )}
+
+          {lockedMembers.length > 0 && (
+            <div
+              data-testid="intake-locked-members-section"
+              className="rounded-xl border border-slate-200 bg-slate-50/70"
+            >
+              <button
+                type="button"
+                onClick={() => setShowLockedMembers((prev) => !prev)}
+                aria-expanded={showLockedMembers}
+                className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100/70 rounded-xl cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[16px] text-slate-500">
+                    lock
+                  </span>
+                  <span>
+                    Đang thuộc gói chăm sóc khác ({lockedMembers.length})
+                  </span>
+                </span>
+                <span className="material-symbols-outlined text-[18px] text-slate-400">
+                  {showLockedMembers ? 'expand_less' : 'expand_more'}
+                </span>
+              </button>
+
+              {showLockedMembers && (
+                <div className="space-y-2 border-t border-slate-200 p-3">
+                  {lockedMembers.map((member) => {
+                    const lockedLabel =
+                      member.lockedContract?.careGroupName ||
+                      (member.lockedContract?.contractNumber
+                        ? `HĐ #${member.lockedContract.contractNumber}`
+                        : 'Gói chăm sóc khác');
+                    const statusBadge =
+                      member.membershipStatus === 'LOCKED_ACTIVE'
+                        ? 'Đang hiệu lực'
+                        : 'Đang chờ xử lý';
+                    return (
+                      <div
+                        key={member.id}
+                        data-testid={`intake-locked-member-card-${member.id}`}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white/80 px-3 py-2.5 opacity-80"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={false}
+                            disabled
+                            aria-label={`${member.fullName} đang thuộc gói khác`}
+                            className="mt-1 h-4 w-4 rounded border-slate-300 text-slate-400 cursor-not-allowed"
+                          />
+                          <div className="space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-bold text-slate-700">
+                                {member.fullName}
+                              </span>
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                                {RELATIONSHIP_LABEL[member.relationshipToHead] ||
+                                  member.relationshipToHead}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500">
+                              Đang thuộc gói: <strong>{lockedLabel}</strong>
+                              {member.lockedContract?.doctorName
+                                ? ` · BS ${member.lockedContract.doctorName}`
+                                : ''}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                          {statusBadge}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>

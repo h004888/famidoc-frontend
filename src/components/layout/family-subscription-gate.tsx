@@ -4,7 +4,50 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/features/auth/context/auth-context';
-import { contractsApi, type FamilyGateStatusDto } from '@/lib/api/contracts.api';
+import {
+  contractsApi,
+  type FamilyGateActiveContractDto,
+  type FamilyGatePendingContractDto,
+  type FamilyGateStatusDto,
+} from '@/lib/api/contracts.api';
+
+export function getGateActiveContracts(
+  gateStatus: FamilyGateStatusDto | null | undefined,
+): FamilyGateActiveContractDto[] {
+  if (!gateStatus) return [];
+  if (Array.isArray(gateStatus.activeContracts) && gateStatus.activeContracts.length > 0) {
+    return gateStatus.activeContracts;
+  }
+  return gateStatus.activeContract ? [gateStatus.activeContract] : [];
+}
+
+export function getGatePendingContracts(
+  gateStatus: FamilyGateStatusDto | null | undefined,
+): FamilyGatePendingContractDto[] {
+  if (!gateStatus) return [];
+  if (Array.isArray(gateStatus.pendingContracts) && gateStatus.pendingContracts.length > 0) {
+    return gateStatus.pendingContracts;
+  }
+  return gateStatus.pendingContract ? [gateStatus.pendingContract] : [];
+}
+
+export function hasAnyActiveFamilyContract(
+  gateStatus: FamilyGateStatusDto | null | undefined,
+): boolean {
+  if (!gateStatus) return false;
+  return Boolean(gateStatus.hasActiveContract) || getGateActiveContracts(gateStatus).length > 0;
+}
+
+export function buildPendingContractHref(contract: {
+  id: string;
+  contractStatus?: string;
+}): string {
+  const encodedContractId = encodeURIComponent(contract.id);
+  if (contract.contractStatus === 'PENDING_PAYMENT') {
+    return `/booking/payment?contractId=${encodedContractId}`;
+  }
+  return `/booking/tracking?contractId=${encodedContractId}`;
+}
 import { ApiError } from '@/lib/http/errors';
 
 export const FAMILY_GATE_REFRESH_EVENT = 'famidoc:family-gate-refresh';
@@ -143,13 +186,13 @@ export function resolveBlockedFamilyRedirect(
     }
   }
 
-  const pendingContract = gateStatus?.pendingContract;
-  if (pendingContract?.id) {
-    const encodedContractId = encodeURIComponent(pendingContract.id);
-    if (pendingContract.contractStatus === 'PENDING_PAYMENT') {
-      return `/booking/payment?contractId=${encodedContractId}`;
-    }
-    return `/booking/tracking?contractId=${encodedContractId}`;
+  const pendingContracts = getGatePendingContracts(gateStatus);
+  const prioritizedPending =
+    pendingContracts.find((c) => c.contractStatus === 'PENDING_PAYMENT') ??
+    pendingContracts[0] ??
+    null;
+  if (prioritizedPending?.id) {
+    return buildPendingContractHref(prioritizedPending);
   }
 
   return '/doctors';
@@ -158,6 +201,10 @@ export function resolveBlockedFamilyRedirect(
 export interface FamilySubscriptionGateContextValue {
   hasProvider: boolean;
   gateStatus: FamilyGateStatusDto | null;
+  activeContracts: FamilyGateActiveContractDto[];
+  pendingContracts: FamilyGatePendingContractDto[];
+  openContractCount: number;
+  maxOpenContracts: number;
   isLoadingGate: boolean;
   gateError: string | null;
   isPermissionDenied: boolean;
@@ -169,6 +216,10 @@ export interface FamilySubscriptionGateContextValue {
 const DEFAULT_GATE_CONTEXT: FamilySubscriptionGateContextValue = {
   hasProvider: false,
   gateStatus: null,
+  activeContracts: [],
+  pendingContracts: [],
+  openContractCount: 0,
+  maxOpenContracts: 3,
   isLoadingGate: false,
   gateError: null,
   isPermissionDenied: false,
@@ -280,12 +331,27 @@ function useFamilySubscriptionGateInternal(enabled: boolean): FamilySubscription
   const effectiveGateStatus = enabled && isFamily ? gateStatus : null;
   const effectiveGateError = enabled && isFamily ? gateError : null;
   const effectivePermissionDenied = enabled && isFamily ? isPermissionDenied : false;
+  const activeContracts = getGateActiveContracts(effectiveGateStatus);
+  const pendingContracts = getGatePendingContracts(effectiveGateStatus);
+  const openContractCount =
+    effectiveGateStatus?.openContractCount ??
+    activeContracts.length + pendingContracts.length;
+  const maxOpenContracts = effectiveGateStatus?.maxOpenContracts ?? 3;
   const isFamilyLocked =
-    enabled && isFamily && !authLoading && !isLoadingGate && effectiveGateStatus !== null && !effectiveGateStatus.hasActiveContract;
+    enabled &&
+    isFamily &&
+    !authLoading &&
+    !isLoadingGate &&
+    effectiveGateStatus !== null &&
+    !hasAnyActiveFamilyContract(effectiveGateStatus);
 
   return {
     hasProvider: enabled,
     gateStatus: effectiveGateStatus,
+    activeContracts,
+    pendingContracts,
+    openContractCount,
+    maxOpenContracts,
     isLoadingGate: enabled && isFamily ? authLoading || isLoadingGate : false,
     gateError: effectiveGateError,
     isPermissionDenied: effectivePermissionDenied,
@@ -357,7 +423,7 @@ export function FamilySubscriptionGateGuard({ children }: { children: React.Reac
     !authLoading &&
     !isLoadingGate &&
     gateStatus !== null &&
-    !gateStatus.hasActiveContract &&
+    !hasAnyActiveFamilyContract(gateStatus) &&
     !canAccessFamilyBillingHistory(pathname, gateStatus) &&
     !canAccessFamilyRenewalPages(pathname, gateStatus);
   const redirectTarget = resolveBlockedFamilyRedirect(gateStatus, {
@@ -468,7 +534,7 @@ export function FamilySubscriptionGateGuard({ children }: { children: React.Reac
             href={redirectTarget}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
           >
-            {gateStatus?.pendingContract ? 'Theo dõi & kích hoạt hợp đồng' : 'Tìm bác sĩ & đăng ký gói'}
+            {getGatePendingContracts(gateStatus).length > 0 ? 'Theo dõi & kích hoạt hợp đồng' : 'Tìm bác sĩ & đăng ký gói'}
           </Link>
         </div>
       </div>

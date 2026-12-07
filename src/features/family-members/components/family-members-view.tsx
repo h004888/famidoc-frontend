@@ -12,7 +12,11 @@ import {
   type FamilyGateStatusDto,
   type PatientAllergyDto,
 } from '@/lib/api';
-import { FAMILY_GATE_REFRESH_EVENT } from '@/components/layout/family-subscription-gate';
+import {
+  FAMILY_GATE_REFRESH_EVENT,
+  getGateActiveContracts,
+  getGatePendingContracts,
+} from '@/components/layout/family-subscription-gate';
 import { AddMemberModal } from './add-member-modal';
 import { DeleteMemberModal } from './delete-member-modal';
 import { EditMemberModal } from './edit-member-modal';
@@ -51,6 +55,7 @@ export function FamilyMembersView() {
   const [deletingMember, setDeletingMember] = useState<MemberProfile | null>(null);
   const [isSubmittingDelete, setIsSubmittingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [attachingMemberId, setAttachingMemberId] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const loadRequestIdRef = useRef(0);
@@ -134,16 +139,51 @@ export function FamilyMembersView() {
     };
   }, [loadFamilyMembersData]);
 
-  const activeContract = gateStatus?.activeContract ?? null;
+  const activeContracts = getGateActiveContracts(gateStatus);
+  const pendingContracts = getGatePendingContracts(gateStatus);
+  const openContracts = [
+    ...activeContracts.map((c) => ({ ...c, groupKind: 'ACTIVE' as const })),
+    ...pendingContracts.map((c) => ({
+      ...c,
+      packageName: undefined,
+      doctor: null,
+      groupKind: 'PENDING' as const,
+    })),
+  ];
+  const activeContract = activeContracts[0] ?? gateStatus?.activeContract ?? null;
   const familyUnit = gateStatus?.familyUnit ?? null;
   const assignedDoctor = activeContract?.doctor ?? null;
-  const memberLimit = activeContract?.memberCount ?? null;
-  const remainingSlots = memberLimit !== null ? Math.max(0, memberLimit - membersList.length) : null;
-  const isQuotaReached = memberLimit !== null && membersList.length >= memberLimit;
+  const memberLimit =
+    activeContracts.length === 1 && pendingContracts.length === 0
+      ? (activeContract?.memberCount ?? null)
+      : null;
+  const remainingSlots =
+    memberLimit !== null ? Math.max(0, memberLimit - membersList.length) : null;
 
   const repName = familyUnit?.representativeName || 'Đại diện hộ gia đình';
   const repPhone = familyUnit?.emergencyPhone || 'Chưa cập nhật';
-  const packageName = activeContract?.packageName || 'Gói chăm sóc gia đình đang kích hoạt';
+  const packageName =
+    activeContracts.length > 1
+      ? `${activeContracts.length} gói chăm sóc đang hiệu lực`
+      : activeContract?.packageName || 'Gói chăm sóc gia đình đang kích hoạt';
+
+  const handleAttachToContract = async (member: MemberProfile, contractId: string) => {
+    setAttachingMemberId(member.id);
+    try {
+      await patientsApi.attachToContract(member.id, contractId);
+      showToast(`Đã gắn "${member.name}" vào gói chăm sóc thành công!`);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event(FAMILY_GATE_REFRESH_EVENT));
+      }
+      await loadFamilyMembersData();
+    } catch (err) {
+      toast.error(
+        extractErrorMessage(err, 'Không thể gắn thành viên vào gói chăm sóc này.'),
+      );
+    } finally {
+      setAttachingMemberId(null);
+    }
+  };
 
   const resetAddForm = () => {
     setNewName('');
@@ -420,11 +460,21 @@ export function FamilyMembersView() {
       }
 
       const finalAllergies = [...unchangedDtos, ...createdDtos];
-      const updatedProfile = mapPatientDtoToMemberProfile(
+      const mappedProfile = mapPatientDtoToMemberProfile(
         updated,
         { name: repName, phone: repPhone },
         finalAllergies,
       );
+      // Giữ nguyên trạng thái gắn hợp đồng nếu phản hồi cập nhật chưa kèm lockedContract
+      const updatedProfile = {
+        ...mappedProfile,
+        membershipStatus:
+          updated.membershipStatus ?? editingMember.membershipStatus,
+        lockedContract:
+          updated.lockedContract !== undefined
+            ? updated.lockedContract
+            : editingMember.lockedContract,
+      };
 
       setMembersList((prev) =>
         prev.map((m) => (m.id === editingMember.id ? updatedProfile : m)),
@@ -486,6 +536,91 @@ export function FamilyMembersView() {
     a.isHouseholdHead === b.isHouseholdHead ? 0 : a.isHouseholdHead ? -1 : 1,
   );
 
+  // Phân nhóm thành viên theo từng hợp đồng mở + nhóm "Chưa gắn gói"
+  const hasMembershipGrouping =
+    openContracts.length > 1 ||
+    membersList.some(
+      (m) =>
+        m.membershipStatus === 'LOCKED_ACTIVE' ||
+        m.membershipStatus === 'LOCKED_PENDING' ||
+        Boolean(m.lockedContract?.id),
+    );
+
+  const contractGroups = (() => {
+    if (!hasMembershipGrouping) return [];
+    const groupMap = new Map<
+      string,
+      {
+        contractId: string;
+        title: string;
+        contractNumber?: string;
+        doctorName?: string | null;
+        statusKind: 'ACTIVE' | 'PENDING';
+        memberLimit: number | null;
+        members: MemberProfile[];
+      }
+    >();
+
+    for (const c of openContracts) {
+      groupMap.set(c.id, {
+        contractId: c.id,
+        title: c.careGroupName || c.packageName || c.contractNumber || 'Gói chăm sóc',
+        contractNumber: c.contractNumber,
+        doctorName: c.doctor?.fullName ?? null,
+        statusKind: c.groupKind,
+        memberLimit: typeof c.memberCount === 'number' ? c.memberCount : null,
+        members: [],
+      });
+    }
+
+    for (const m of sortedMembers) {
+      const cid = m.lockedContract?.id;
+      if (cid) {
+        if (!groupMap.has(cid)) {
+          groupMap.set(cid, {
+            contractId: cid,
+            title:
+              m.lockedContract?.careGroupName ||
+              m.lockedContract?.contractNumber ||
+              'Gói chăm sóc',
+            contractNumber: m.lockedContract?.contractNumber,
+            doctorName: m.lockedContract?.doctorName ?? null,
+            statusKind:
+              m.membershipStatus === 'LOCKED_ACTIVE' ? 'ACTIVE' : 'PENDING',
+            memberLimit: null,
+            members: [],
+          });
+        }
+        groupMap.get(cid)!.members.push(m);
+      }
+    }
+
+    return Array.from(groupMap.values());
+  })();
+
+  const unassignedMembers = hasMembershipGrouping
+    ? sortedMembers.filter((m) => !m.lockedContract?.id)
+    : [];
+
+  const attachableContracts = contractGroups
+    .filter((g) => {
+      if (g.statusKind !== 'ACTIVE' || g.memberLimit === null) return false;
+      const totalInGroup = membersList.filter(
+        (m) => m.lockedContract?.id === g.contractId,
+      ).length;
+      return totalInGroup < g.memberLimit;
+    })
+    .map((g) => {
+      const totalInGroup = membersList.filter(
+        (m) => m.lockedContract?.id === g.contractId,
+      ).length;
+      return {
+        id: g.contractId,
+        label: g.title,
+        remainingSlots: Math.max(0, (g.memberLimit ?? 0) - totalInGroup),
+      };
+    });
+
   return (
     <div className="min-h-screen bg-[#f5f6f8] text-slate-900 font-sans antialiased">
       <main className="w-full max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-24 lg:pb-8 space-y-6">
@@ -497,26 +632,18 @@ export function FamilyMembersView() {
               </h1>
               <span
                 data-testid="member-quota-badge"
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums border ${
-                  isQuotaReached
-                    ? 'bg-amber-50 text-amber-800 border-amber-200/70'
-                    : 'bg-emerald-50 text-emerald-800 border-emerald-200/60'
-                }`}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums border bg-emerald-50 text-emerald-800 border-emerald-200/60"
               >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                    isQuotaReached ? 'bg-amber-500' : 'bg-emerald-500'
-                  }`}
-                />
+                <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500" />
                 <span>
-                  {memberLimit !== null
+                  {memberLimit !== null && membersList.length <= memberLimit
                     ? `${membersList.length} / ${memberLimit} thành viên`
-                    : `${membersList.length} thành viên y tế`}
+                    : `${membersList.length} hồ sơ thành viên`}
                 </span>
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-500">
-              Quản lý thông tin sức khỏe, bệnh nền và dị ứng của từng người thân trong gói {packageName}.
+              Quản lý hồ sơ sức khỏe dùng chung của gia đình (gói {packageName}). Bạn có thể tạo sẵn hồ sơ thành viên bất kỳ lúc nào để gắn vào gói hoặc mua thêm nhóm chăm sóc mới.
             </p>
           </div>
 
@@ -558,48 +685,19 @@ export function FamilyMembersView() {
 
             <Button
               type="button"
-              variant={isQuotaReached ? 'outline' : 'default'}
-              disabled={isLoading || isQuotaReached}
+              variant="default"
+              disabled={isLoading}
               onClick={openAddModal}
-              title={
-                isQuotaReached
-                  ? `Đã đạt giới hạn ${memberLimit}/${memberLimit} thành viên của gói hiện tại`
-                  : 'Thêm thành viên mới'
-              }
-              className={`w-full sm:w-auto min-h-11 rounded-xl text-xs sm:text-sm font-semibold shrink-0 gap-1.5 ${
-                isQuotaReached ? 'bg-slate-100 text-slate-400 border-slate-200 opacity-100' : ''
-              }`}
+              title="Thêm hồ sơ thành viên mới vào sổ gia đình"
+              className="w-full sm:w-auto min-h-11 rounded-xl text-xs sm:text-sm font-semibold shrink-0 gap-1.5"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                {isQuotaReached ? 'lock' : 'add'}
+                add
               </span>
-              <span>{isQuotaReached ? 'Đã đủ suất gói' : 'Thêm thành viên'}</span>
+              <span>Thêm thành viên</span>
             </Button>
           </div>
         </header>
-
-        {isQuotaReached && (
-          <div
-            data-testid="member-quota-reached-banner"
-            className="px-4 py-3 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-950 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          >
-            <div className="flex items-center gap-2.5">
-              <span className="material-symbols-outlined text-[18px] text-amber-600 shrink-0" aria-hidden="true">
-                info
-              </span>
-              <span>
-                Gia đình bạn đã sử dụng hết <strong>{membersList.length}/{memberLimit}</strong> suất của gói {packageName}.
-              </span>
-            </div>
-            <Link
-              href="/family/billing"
-              className="inline-flex items-center justify-center gap-1 px-3.5 py-2 rounded-lg bg-white border border-amber-300/80 text-xs font-semibold text-primary hover:bg-primary hover:text-primary-foreground hover:border-primary transition-colors shrink-0"
-            >
-              <span>Nâng cấp gói hoặc mua thêm suất</span>
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
-            </Link>
-          </div>
-        )}
 
         {!isLoading && !loadError && (
           <ProfileReminderBanner
@@ -676,7 +774,6 @@ export function FamilyMembersView() {
               </p>
               <Button
                 type="button"
-                disabled={isQuotaReached}
                 onClick={openAddModal}
                 className="min-h-11 rounded-xl text-xs sm:text-sm font-semibold gap-1.5"
               >
@@ -701,18 +798,142 @@ export function FamilyMembersView() {
                   Tìm thấy {filteredMembers.length} thành viên phù hợp
                 </p>
               )}
-              <MemberDirectoryList
-                sortedMembers={sortedMembers}
-                remainingSlots={remainingSlots}
-                memberLimit={memberLimit}
-                hasSearchQuery={Boolean(searchQuery.trim())}
-                onOpenAdd={openAddModal}
-                onOpenEdit={openEditModal}
-                onOpenDelete={(m) => {
-                  setDeleteError(null);
-                  setDeletingMember(m);
-                }}
-              />
+              {hasMembershipGrouping ? (
+                <div className="space-y-6">
+                  {contractGroups.map((group) => {
+                    const enrolledCount = membersList.filter(
+                      (m) => m.lockedContract?.id === group.contractId,
+                    ).length;
+                    const groupRemaining =
+                      group.memberLimit !== null
+                        ? Math.max(0, group.memberLimit - enrolledCount)
+                        : null;
+                    const isGroupFull =
+                      group.memberLimit !== null && enrolledCount >= group.memberLimit;
+
+                    return (
+                      <div
+                        key={group.contractId}
+                        data-testid={`contract-members-group-${group.contractId}`}
+                        className="space-y-2.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="text-sm font-bold text-slate-900">
+                              {group.title}
+                            </h2>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
+                                group.statusKind === 'ACTIVE'
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                              }`}
+                            >
+                              {group.statusKind === 'ACTIVE'
+                                ? 'Đang hiệu lực'
+                                : 'Đang chờ xử lý'}
+                            </span>
+                            {group.doctorName && (
+                              <span className="text-xs text-slate-500">
+                                · BS {group.doctorName}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {group.memberLimit !== null && (
+                              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-700">
+                                {enrolledCount}/{group.memberLimit} suất
+                              </span>
+                            )}
+                            {isGroupFull && group.statusKind === 'ACTIVE' && (
+                              <Link
+                                href={`/family/subscription?contractId=${encodeURIComponent(group.contractId)}`}
+                                className="text-xs font-semibold text-primary hover:underline"
+                              >
+                                Mua thêm suất →
+                              </Link>
+                            )}
+                          </div>
+                        </div>
+                        {group.members.length > 0 ? (
+                          <MemberDirectoryList
+                            sortedMembers={group.members}
+                            remainingSlots={groupRemaining}
+                            memberLimit={group.memberLimit}
+                            hasSearchQuery={Boolean(searchQuery.trim())}
+                            onOpenAdd={openAddModal}
+                            onOpenEdit={openEditModal}
+                            onOpenDelete={(m) => {
+                              setDeleteError(null);
+                              setDeletingMember(m);
+                            }}
+                          />
+                        ) : (
+                          <div className="rounded-xl border border-dashed border-slate-200 bg-white/70 px-4 py-3 text-xs text-slate-500">
+                            Chưa có thành viên nào khớp từ khóa trong nhóm chăm sóc này.
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  <div
+                    data-testid="unassigned-members-group"
+                    className="space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3">
+                      <div className="space-y-0.5">
+                        <h2 className="text-sm font-bold text-slate-800">
+                          Chưa gắn gói chăm sóc ({unassignedMembers.length})
+                        </h2>
+                        <p className="text-xs text-slate-500">
+                          Hồ sơ khả dụng trong sổ gia đình — có thể gắn vào gói còn suất trống hoặc chọn khi mua thêm gói mới.
+                        </p>
+                      </div>
+                      <Link
+                        href="/doctors"
+                        className="text-xs font-semibold text-primary hover:underline"
+                      >
+                        + Đăng ký gói mới cho thành viên →
+                      </Link>
+                    </div>
+                    {unassignedMembers.length > 0 ? (
+                      <MemberDirectoryList
+                        sortedMembers={unassignedMembers}
+                        remainingSlots={null}
+                        memberLimit={null}
+                        hasSearchQuery={Boolean(searchQuery.trim())}
+                        attachableContracts={attachableContracts}
+                        attachingMemberId={attachingMemberId}
+                        onAttachToContract={handleAttachToContract}
+                        onOpenAdd={openAddModal}
+                        onOpenEdit={openEditModal}
+                        onOpenDelete={(m) => {
+                          setDeleteError(null);
+                          setDeletingMember(m);
+                        }}
+                      />
+                    ) : (
+                      <div className="rounded-xl border border-slate-200/70 bg-white px-4 py-3 text-xs text-slate-500">
+                        Tất cả hồ sơ hiện đã được gắn vào gói chăm sóc. Bạn vẫn có thể bấm &quot;Thêm thành viên&quot; để tạo sẵn hồ sơ cho gói mới.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <MemberDirectoryList
+                  sortedMembers={sortedMembers}
+                  remainingSlots={remainingSlots}
+                  memberLimit={memberLimit}
+                  hasSearchQuery={Boolean(searchQuery.trim())}
+                  onOpenAdd={openAddModal}
+                  onOpenEdit={openEditModal}
+                  onOpenDelete={(m) => {
+                    setDeleteError(null);
+                    setDeletingMember(m);
+                  }}
+                />
+              )}
             </>
           )}
         </section>

@@ -90,10 +90,42 @@ export function BookingPaymentActivated({
         <h1 className="text-lg sm:text-xl font-bold text-slate-900">
           Chúc mừng! Gói chăm sóc gia đình đã được kích hoạt
         </h1>
+        {activatedContractDetail?.careGroupName && (
+          <p className="text-sm font-semibold text-primary">
+            Nhóm chăm sóc: {activatedContractDetail.careGroupName}
+            {activatedContractDetail.isProxyRegistration ? ' (Đăng ký hộ)' : ''}
+          </p>
+        )}
         <p className="mx-auto max-w-lg text-xs sm:text-sm text-slate-600 leading-relaxed">
           Hợp đồng 4 bên đã có hiệu lực. Bạn có thể quản lý hồ sơ thành viên và
           bắt đầu sử dụng toàn bộ tính năng chăm sóc sức khỏe gia đình.
         </p>
+        {(activatedContractDetail?.homeVisitAddress ||
+          activatedContractDetail?.onSiteContactPhone) && (
+          <div className="mx-auto max-w-lg rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-left text-xs text-slate-700 space-y-1">
+            {activatedContractDetail.homeVisitAddress && (
+              <p>
+                <span className="font-semibold text-slate-800">Địa chỉ khám tại nhà: </span>
+                {activatedContractDetail.homeVisitAddress}
+              </p>
+            )}
+            {(activatedContractDetail.onSiteContactName ||
+              activatedContractDetail.onSiteContactPhone) && (
+              <p>
+                <span className="font-semibold text-slate-800">Đầu mối đón tiếp: </span>
+                {[
+                  activatedContractDetail.onSiteContactName,
+                  activatedContractDetail.onSiteContactRelation
+                    ? `(${activatedContractDetail.onSiteContactRelation})`
+                    : null,
+                  activatedContractDetail.onSiteContactPhone,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            )}
+          </div>
+        )}
       </div>
       {firstEncounter && (
         <div
@@ -153,6 +185,7 @@ export function BookingPaymentActivated({
       {activatedContractDetail && (
         <div className="mx-auto max-w-lg">
           <TelehealthQuotaCallout
+            contractId={activatedContractDetail.id}
             videoPolicy={
               activatedContractDetail.servicePackage?.videoQuotaPolicy ?? 'FIXED'
             }
@@ -182,7 +215,11 @@ export function BookingPaymentActivated({
       )}
       <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
         <Link
-          href="/family/appointments"
+          href={
+            activatedContractDetail?.id
+              ? `/family/appointments?contractId=${encodeURIComponent(activatedContractDetail.id)}`
+              : '/family/appointments'
+          }
           className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs sm:text-sm font-bold text-white transition-colors hover:bg-emerald-800"
         >
           <span className="material-symbols-outlined text-[18px]">

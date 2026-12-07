@@ -794,14 +794,37 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
               <CardContent className="space-y-3.5 pt-4 text-xs">
                 <div className="flex items-start gap-2.5">
                   <Users className="mt-0.5 size-4 shrink-0 text-primary" />
-                  <div>
+                  <div className="space-y-0.5">
                     <p className="text-[11px] text-muted-foreground">Bên A · Đại diện Hộ gia đình</p>
+                    {medicalDetail?.careGroupName && (
+                      <p className="font-bold text-primary">
+                        {medicalDetail.careGroupName}
+                        {medicalDetail.isProxyRegistration ? ' (Đăng ký hộ)' : ''}
+                      </p>
+                    )}
                     <p className="font-semibold text-foreground">
                       {medicalDetail?.familyUnit?.representativeUser?.fullName || 'Đại diện Hộ gia đình'}
                     </p>
                     <p className="text-[11px] text-muted-foreground">
-                      {medicalDetail?.familyUnit?.homeAddress || 'Chưa cập nhật địa chỉ'}
+                      Địa chỉ khám:{' '}
+                      {medicalDetail?.homeVisitAddress ||
+                        medicalDetail?.familyUnit?.homeAddress ||
+                        'Chưa cập nhật địa chỉ'}
                     </p>
+                    {(medicalDetail?.onSiteContactName || medicalDetail?.onSiteContactPhone) && (
+                      <p className="text-[11px] text-muted-foreground">
+                        Đầu mối điểm khám:{' '}
+                        {[
+                          medicalDetail.onSiteContactName,
+                          medicalDetail.onSiteContactRelation
+                            ? `(${medicalDetail.onSiteContactRelation})`
+                            : null,
+                          medicalDetail.onSiteContactPhone,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    )}
                   </div>
                 </div>
 

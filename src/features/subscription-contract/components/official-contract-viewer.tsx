@@ -2,13 +2,27 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { contractsApi } from '@/lib/api/contracts.api';
+import {
+  contractsApi,
+  mapMedicalContractToFourParty,
+  type MedicalContractDetailDto,
+} from '@/lib/api/contracts.api';
 import {
   ContractDocumentSheet,
   type FourPartyContract,
 } from '@/features/four-party-contract';
+
+function normalizeToFourParty(
+  raw: MedicalContractDetailDto | FourPartyContract,
+): FourPartyContract {
+  const candidate = raw as Partial<FourPartyContract> & Partial<MedicalContractDetailDto>;
+  if (candidate.contractStatus && !candidate.familyAddress) {
+    return mapMedicalContractToFourParty(raw as MedicalContractDetailDto);
+  }
+  return raw as FourPartyContract;
+}
 
 export interface OfficialContractViewerProps {
   contract?: FourPartyContract;
@@ -24,6 +38,8 @@ export function OfficialContractViewer({
   onBack,
 }: OfficialContractViewerProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const contractIdParam = searchParams?.get('contractId')?.trim() || null;
   const [zoomScale, setZoomScale] = useState(100);
   const [fetchedContract, setFetchedContract] = useState<FourPartyContract | null>(null);
   const [isLoading, setIsLoading] = useState(!propContract);
@@ -35,20 +51,28 @@ export function OfficialContractViewer({
       return;
     }
     let mounted = true;
-    contractsApi
-      .getMedicalContracts()
-      .then((list) => {
-        if (!mounted) return;
-        const arr = Array.isArray(list) ? list : [];
-        const active = arr.find((c: any) => c.contractStatus === 'ACTIVE') || arr[0];
-        if (!active?.id) {
-          setFetchedContract(null);
-          return;
-        }
-        return contractsApi.getMedicalContractDetail(active.id).then((detail) => {
-          if (mounted) setFetchedContract(detail as unknown as FourPartyContract);
+    const loadPromise = contractIdParam
+      ? contractsApi.getMedicalContractDetail(contractIdParam).then((detail) => {
+          if (mounted) setFetchedContract(normalizeToFourParty(detail));
+        })
+      : contractsApi.getMedicalContracts().then((list) => {
+          if (!mounted) return;
+          const arr = Array.isArray(list) ? list : [];
+          const active =
+            arr.find(
+              (c: FourPartyContract & { contractStatus?: string }) =>
+                c.contractStatus === 'ACTIVE' || c.rawContractStatus === 'ACTIVE' || c.status === 'ACTIVE',
+            ) || arr[0];
+          if (!active?.id) {
+            setFetchedContract(null);
+            return;
+          }
+          return contractsApi.getMedicalContractDetail(active.id).then((detail) => {
+            if (mounted) setFetchedContract(normalizeToFourParty(detail));
+          });
         });
-      })
+
+    loadPromise
       .catch(() => {
         if (mounted) setLoadError('Không thể tải văn bản hợp đồng điện tử.');
       })
@@ -58,7 +82,7 @@ export function OfficialContractViewer({
     return () => {
       mounted = false;
     };
-  }, [propContract]);
+  }, [propContract, contractIdParam]);
 
   const contract = propContract ?? fetchedContract;
 
@@ -153,7 +177,8 @@ export function OfficialContractViewer({
                 Bản sao Hợp đồng điện tử chính thức
               </h1>
               <p className="text-[11px] text-slate-500 truncate tabular-nums">
-                Mã số: {contract.contractNumber} • Trạng thái: Đang hiệu lực
+                Mã số: {contract.contractNumber}
+                {contract.careGroupName ? ` • ${contract.careGroupName}` : ''} • Trạng thái: Đang hiệu lực
               </p>
             </div>
           </div>

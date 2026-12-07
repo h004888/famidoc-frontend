@@ -266,7 +266,7 @@ describe('FamilyMembersView full real API integration', () => {
     });
   });
 
-  it('khóa nút Thêm thành viên và hiện banner hết suất khi đạt 2/2, đồng thời hỗ trợ sửa & tách thành viên', async () => {
+  it('không khóa nút Thêm thành viên khi đủ 2/2 ở sổ dùng chung, đồng thời hỗ trợ sửa & tách thành viên', async () => {
     vi.spyOn(patientsApi, 'getFamilyMembers').mockResolvedValueOnce([
       {
         id: 'pt-1',
@@ -331,8 +331,8 @@ describe('FamilyMembersView full real API integration', () => {
     render(<FamilyMembersView />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('member-quota-reached-banner')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Đã đủ suất gói/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /Thêm thành viên/i })).toBeEnabled();
+      expect(screen.queryByTestId('member-quota-reached-banner')).not.toBeInTheDocument();
     });
 
     await userEvent.click(screen.getAllByRole('button', { name: 'Sửa thông tin của Nguyễn Minh Bé' })[0]);
@@ -365,6 +365,132 @@ describe('FamilyMembersView full real API integration', () => {
       );
       expect(screen.getAllByText('Không có bệnh nền').length).toBeGreaterThan(0);
     });
+  });
+
+  it('phân nhóm thành viên theo từng gói chăm sóc + nhóm Chưa gắn gói và khóa nút gỡ với thành viên thuộc gói đang mở', async () => {
+    vi.spyOn(contractsApi, 'getFamilyGateStatus').mockResolvedValueOnce({
+      hasActiveContract: true,
+      activeContract: {
+        id: 'ctr-1',
+        contractNumber: 'MC-001',
+        careGroupName: 'Gia đình nhỏ Q.7',
+        memberCount: 2,
+        endDate: '2027-01-01T00:00:00.000Z',
+        packageName: 'Gói Đồng hành',
+        doctor: {
+          id: 'doc-1',
+          fullName: 'BS. A',
+          title: 'BS.CKI',
+          hospitalName: 'PK A',
+          avatarUrl: null,
+          phone: '0901111111',
+          experienceYears: 5,
+        },
+      },
+      activeContracts: [
+        {
+          id: 'ctr-1',
+          contractNumber: 'MC-001',
+          careGroupName: 'Gia đình nhỏ Q.7',
+          memberCount: 2,
+          endDate: '2027-01-01T00:00:00.000Z',
+          packageName: 'Gói Đồng hành',
+          doctor: {
+            id: 'doc-1',
+            fullName: 'BS. A',
+            title: 'BS.CKI',
+            hospitalName: 'PK A',
+            avatarUrl: null,
+            phone: '0901111111',
+            experienceYears: 5,
+          },
+        },
+        {
+          id: 'ctr-2',
+          contractNumber: 'MC-002',
+          careGroupName: 'Bố mẹ Q.3',
+          memberCount: 2,
+          endDate: '2027-01-01T00:00:00.000Z',
+          packageName: 'Gói Cao tuổi',
+          doctor: {
+            id: 'doc-2',
+            fullName: 'BS. B',
+            title: 'BS.CKII',
+            hospitalName: 'PK B',
+            avatarUrl: null,
+            phone: '0902222222',
+            experienceYears: 10,
+          },
+        },
+      ],
+      pendingContract: null,
+      pendingContracts: [],
+      openContractCount: 2,
+      maxOpenContracts: 3,
+      patientCount: 3,
+    });
+
+    vi.spyOn(patientsApi, 'getFamilyMembers').mockResolvedValueOnce([
+      {
+        id: 'pt-1',
+        familyId: 'fam-1',
+        fullName: 'Nguyễn Minh An',
+        dateOfBirth: '1990-01-01',
+        gender: 'MALE',
+        relationshipToHead: 'SELF',
+        status: 'ACTIVE',
+        membershipStatus: 'LOCKED_ACTIVE',
+        lockedContract: {
+          id: 'ctr-1',
+          contractNumber: 'MC-001',
+          careGroupName: 'Gia đình nhỏ Q.7',
+          status: 'ACTIVE',
+          doctorName: 'BS. A',
+        },
+        createdAt: '2026-11-14T00:00:00.000Z',
+        updatedAt: '2026-11-14T00:00:00.000Z',
+      },
+      {
+        id: 'pt-2',
+        familyId: 'fam-1',
+        fullName: 'Ông Nguyễn Văn Hùng',
+        dateOfBirth: '1955-05-05',
+        gender: 'MALE',
+        relationshipToHead: 'PARENT',
+        status: 'ACTIVE',
+        membershipStatus: 'LOCKED_ACTIVE',
+        lockedContract: {
+          id: 'ctr-2',
+          contractNumber: 'MC-002',
+          careGroupName: 'Bố mẹ Q.3',
+          status: 'ACTIVE',
+          doctorName: 'BS. B',
+        },
+        createdAt: '2026-11-14T00:00:00.000Z',
+        updatedAt: '2026-11-14T00:00:00.000Z',
+      },
+      {
+        id: 'pt-3',
+        familyId: 'fam-1',
+        fullName: 'Bà Trần Thị Lan',
+        dateOfBirth: '1958-06-06',
+        gender: 'FEMALE',
+        relationshipToHead: 'PARENT',
+        status: 'ACTIVE',
+        membershipStatus: 'AVAILABLE',
+        lockedContract: null,
+        createdAt: '2026-11-14T00:00:00.000Z',
+        updatedAt: '2026-11-14T00:00:00.000Z',
+      },
+    ]);
+
+    render(<FamilyMembersView />);
+
+    expect(await screen.findByTestId('contract-members-group-ctr-1')).toHaveTextContent('Gia đình nhỏ Q.7');
+    expect(screen.getByTestId('contract-members-group-ctr-2')).toHaveTextContent('Bố mẹ Q.3');
+    expect(screen.getByTestId('unassigned-members-group')).toHaveTextContent('Bà Trần Thị Lan');
+    expect(screen.getAllByRole('button', { name: 'Gỡ Ông Nguyễn Văn Hùng khỏi danh sách' })[0]).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: 'Gỡ Bà Trần Thị Lan khỏi danh sách' })[0]).toBeEnabled();
   });
 
   it('hiển thị lỗi kèm nút Tải lại danh sách (không chồng Empty State) và khôi phục khi retry thành công', async () => {

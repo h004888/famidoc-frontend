@@ -69,16 +69,17 @@ function canRequestRescheduleByDeadline(isoDate: string): boolean {
 }
 
 function getPatientLabel(enc: EncounterItem): string {
+  const careGroup = enc.contract?.careGroupName?.trim();
   const repName =
     enc.contract?.familyUnit?.representativeUser?.fullName ||
     enc.contract?.familyUnit?.representativeUser?.name;
   if (enc.visitScope === 'FAMILY' || (enc.participants && enc.participants.length > 1)) {
-    return repName ? `Hộ ${repName}` : 'Toàn bộ gia đình';
+    return careGroup || (repName ? `Hộ ${repName}` : 'Toàn bộ gia đình');
   }
   const singleParticipant = enc.participants?.[0]?.patient?.fullName;
-  if (singleParticipant) return singleParticipant;
-  if (enc.patient?.fullName) return enc.patient.fullName;
-  return repName ? `Hộ ${repName}` : 'Thành viên gia đình';
+  if (singleParticipant) return careGroup ? `${singleParticipant} (${careGroup})` : singleParticipant;
+  if (enc.patient?.fullName) return careGroup ? `${enc.patient.fullName} (${careGroup})` : enc.patient.fullName;
+  return careGroup || (repName ? `Hộ ${repName}` : 'Thành viên gia đình');
 }
 
 function getStatusInfo(rawStatus: string) {
@@ -414,7 +415,10 @@ export function DoctorTimetableView() {
                     ? 'Khung Sáng (08:00 - 11:30)'
                     : 'Khung Chiều (13:30 - 17:30)';
                 const addr =
-                  enc.contract?.familyUnit?.homeAddress || enc.contract?.familyUnit?.address;
+                  enc.contract?.homeVisitAddress ||
+                  enc.contract?.familyUnit?.homeAddress ||
+                  enc.contract?.familyUnit?.address;
+                const onSitePhone = enc.contract?.onSiteContactPhone;
                 return (
                   <div
                     key={`today-${enc.id}`}
@@ -429,8 +433,15 @@ export function DoctorTimetableView() {
                       </div>
                       <div className="text-[#2E37A4] font-semibold">
                         {isHome ? slotLabel : timeStr}
+                        {enc.contract?.contractNumber ? ` · #${enc.contract.contractNumber}` : ''}
                       </div>
                       {addr && <div className="text-slate-500 truncate">{addr}</div>}
+                      {onSitePhone && (
+                        <div className="text-slate-600 truncate">
+                          Đầu mối: {enc.contract?.onSiteContactName ? `${enc.contract.onSiteContactName} · ` : ''}
+                          {onSitePhone}
+                        </div>
+                      )}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <Button asChild size="sm" className="h-8 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs">

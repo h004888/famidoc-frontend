@@ -221,10 +221,26 @@ export type DoctorFamilyContractStatus =
   | 'TERMINATED'
   | 'CANCELLED';
 
+export interface DoctorFamilyOnSiteContactDto {
+  name: string;
+  phone: string;
+  relation: string | null;
+}
+
 export interface DoctorFamilyItemDto {
   id: string;
+  contractId?: string;
+  familyId?: string;
+  careGroupName?: string | null;
+  isProxyRegistration?: boolean;
   representativeName: string;
   representativePhone: string;
+  representative?: {
+    fullName: string;
+    phone: string;
+  };
+  onSiteContact?: DoctorFamilyOnSiteContactDto | null;
+  homeVisitAddress?: string;
   homeAddress: string;
   familyStatus: string;
   memberCount: number;
@@ -232,6 +248,12 @@ export interface DoctorFamilyItemDto {
     id: string;
     contractNumber: string;
     status: DoctorFamilyContractStatus;
+    careGroupName?: string | null;
+    isProxyRegistration?: boolean;
+    homeVisitAddress?: string | null;
+    onSiteContactName?: string | null;
+    onSiteContactPhone?: string | null;
+    onSiteContactRelation?: string | null;
     packageName: string;
     startDate: string;
     endDate: string;
@@ -289,6 +311,7 @@ export interface DoctorFamilyMemberDto {
 
 export interface DoctorFamilyDetailDto
   extends Omit<DoctorFamilyItemDto, 'memberCount'> {
+  memberCount?: number;
   emergencyPhone: string;
   members: DoctorFamilyMemberDto[];
 }
@@ -299,10 +322,10 @@ export const doctorsApi = {
       await httpClient.get<unknown>('/api/v1/doctors/me/families'),
     ),
 
-  getMyFamilyDetail: async (familyId: string): Promise<DoctorFamilyDetailDto> =>
+  getMyFamilyDetail: async (contractId: string): Promise<DoctorFamilyDetailDto> =>
     unwrapApiEnvelope<DoctorFamilyDetailDto>(
       await httpClient.get<unknown>(
-        `/api/v1/doctors/me/families/${encodeURIComponent(familyId)}`,
+        `/api/v1/doctors/me/families/${encodeURIComponent(contractId)}`,
       ),
     ),
 

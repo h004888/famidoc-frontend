@@ -404,7 +404,10 @@ function ComplaintList({
                           <span>CSYT: {item.contract.facility.facilityName}</span>
                         )}
                         {item.contract?.contractNumber && (
-                          <span className="tabular-nums text-slate-400">HĐ: {item.contract.contractNumber}</span>
+                          <span className="tabular-nums text-slate-400">
+                            HĐ: {item.contract.contractNumber}
+                            {item.contract.careGroupName ? ` (${item.contract.careGroupName})` : ''}
+                          </span>
                         )}
                         <time dateTime={item.createdAt} className="tabular-nums text-slate-400">
                           {dateFormat.format(new Date(item.createdAt))}
