@@ -50,18 +50,20 @@ function getFamilyId(item: EncounterItem): string | null {
 }
 
 function getFamilyTitle(item: EncounterItem): string {
-  return (
+  const careGroup = item.contract?.careGroupName?.trim();
+  const baseName =
     item.contract?.familyUnit?.familyName ||
     item.contract?.familyRepresentativeName ||
     item.contract?.familyUnit?.representativeUser?.fullName ||
     item.contract?.familyUnit?.representativeUser?.name ||
     item.patient?.fullName ||
-    'Gia đình'
-  );
+    'Gia đình';
+  return careGroup ? `${careGroup} (${baseName})` : baseName;
 }
 
 function getFamilyAddress(item: EncounterItem): string {
   return (
+    item.contract?.homeVisitAddress ||
     item.contract?.familyUnit?.homeAddress ||
     item.contract?.familyUnit?.address ||
     item.patient?.address ||
@@ -496,7 +498,17 @@ export function TodayBooksView() {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-slate-700">{getFamilyAddress(item)}</td>
+                    <td className="px-4 py-3 text-slate-700">
+                      <div>{getFamilyAddress(item)}</div>
+                      {(item.contract?.onSiteContactName || item.contract?.onSiteContactPhone) && (
+                        <div className="mt-0.5 text-xs text-slate-500">
+                          Đầu mối:{' '}
+                          {[item.contract.onSiteContactName, item.contract.onSiteContactPhone]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-right">
                       <Link
                         href={`/doctor/encounters?encounterId=${encodeURIComponent(item.id)}`}
@@ -918,8 +930,10 @@ export function TodayBooksView() {
             >
               <option value="ALL">Tất cả gia đình</option>
               {families.map((family) => (
-                <option key={family.id} value={family.id}>
-                  {family.representativeName}
+                <option key={family.contractId || family.id} value={family.contractId || family.id}>
+                  {family.careGroupName
+                    ? `${family.careGroupName} (${family.representativeName})`
+                    : family.representativeName}
                 </option>
               ))}
             </select>

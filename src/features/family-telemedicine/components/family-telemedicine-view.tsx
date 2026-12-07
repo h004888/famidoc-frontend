@@ -21,6 +21,7 @@ import {
 export function FamilyTelemedicineView() {
   const searchParams = useSearchParams();
   const encounterIdParam = searchParams.get('encounterId');
+  const contractIdParam = searchParams.get('contractId');
 
   const [encounter, setEncounter] = useState<EncounterItem | null>(null);
   const [vitals, setVitals] = useState<VitalSignDto[]>([]);
@@ -44,6 +45,7 @@ export function FamilyTelemedicineView() {
         } else {
           const res = await encountersApi.getFamilyTimetable({
             encounterType: 'TELEHEALTH',
+            ...(contractIdParam ? { contractId: contractIdParam } : {}),
           });
           const list: EncounterItem[] = Array.isArray(res)
             ? res
@@ -76,7 +78,7 @@ export function FamilyTelemedicineView() {
     return () => {
       cancelled = true;
     };
-  }, [encounterIdParam, reloadNonce]);
+  }, [encounterIdParam, contractIdParam, reloadNonce]);
 
   const activeEncounterId = encounter?.id ?? null;
   const isJoinable =
@@ -161,7 +163,13 @@ export function FamilyTelemedicineView() {
           </p>
           <div className="flex flex-wrap gap-2">
             <Button asChild>
-              <Link href="/family/appointments">
+              <Link
+                href={
+                  contractIdParam
+                    ? `/family/appointments?contractId=${encodeURIComponent(contractIdParam)}`
+                    : '/family/appointments'
+                }
+              >
                 <Calendar className="mr-2 h-4 w-4" />
                 Đặt lịch tư vấn Video
               </Link>
@@ -177,7 +185,10 @@ export function FamilyTelemedicineView() {
       <div className="min-w-0 space-y-4 xl:col-span-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <h1 className="text-lg font-bold tracking-tight sm:text-xl">Phòng Khám Telehealth</h1>
+            <h1 className="text-lg font-bold tracking-tight sm:text-xl">
+              Phòng Khám Telehealth
+              {encounter.contract?.careGroupName ? ` · ${encounter.contract.careGroupName}` : ''}
+            </h1>
             <p className="text-xs text-muted-foreground">
               <span className="hidden break-all sm:inline">Mã buổi khám: {encounter.id} • </span>
               {encounter.scheduledDate

@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  AlertTriangle,
+  Check,
   CheckCircle2,
   Clock,
   Download,
@@ -10,6 +12,7 @@ import {
   FileText,
   Lock,
   RefreshCw,
+  XCircle,
 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +26,14 @@ import {
 import { contractsApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { TOTAL_PARTIES, formatSignedDateTime, countSignedParties } from '@/features/four-party-contract/lib/contract-display';
+import { InitialHealthAssessmentPanel } from './initial-health-assessment-panel';
+
+const QUICK_REJECTION_REASONS = [
+  'Bệnh lý phức tạp vượt phạm vi chăm sóc y học gia đình ngoại trú',
+  'Thành viên cần theo dõi chuyên khoa sâu / điều trị nội trú tại bệnh viện',
+  'Gia đình cần thiết bị y tế hỗ trợ chuyên biệt vượt khả năng hiện tại',
+  'Lịch thăm khám tại nhà khu vực này hiện chưa thể đáp ứng an toàn',
+];
 
 export interface DoctorContractReviewViewProps {
   contract?: FourPartyContract;
@@ -50,6 +61,19 @@ export function DoctorContractReviewView({
   const [isLoadingPdf, setIsLoadingPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [pdfReloadTick, setPdfReloadTick] = useState(0);
+  const [reviewNote, setReviewNote] = useState('');
+  const [isAcceptingReview, setIsAcceptingReview] = useState(false);
+  const [isRejectDialogOpen, setIsRejectDialogOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejectFormError, setRejectFormError] = useState<string | null>(null);
+  const [isRejectingReview, setIsRejectingReview] = useState(false);
+  const [reviewActionError, setReviewActionError] = useState<string | null>(null);
+  const [reviewActionSuccess, setReviewActionSuccess] = useState<string | null>(null);
+  const hasLoadedContractRef = useRef<boolean>(Boolean(contract));
+
+  useEffect(() => {
+    hasLoadedContractRef.current = Boolean(currentContract);
+  }, [currentContract]);
 
   const loadContractDetail = useCallback(
     async (options?: { showSpinner?: boolean }) => {
@@ -62,7 +86,7 @@ export function DoctorContractReviewView({
         setCurrentContract(data);
         setLoadError(null);
       } catch (err) {
-        if (!currentContract) {
+        if (!hasLoadedContractRef.current) {
           setLoadError(
             err instanceof Error
               ? err.message
@@ -74,7 +98,7 @@ export function DoctorContractReviewView({
         setIsRefreshing(false);
       }
     },
-    [contractId, currentContract]
+    [contractId]
   );
 
   useEffect(() => {
@@ -103,18 +127,43 @@ export function DoctorContractReviewView({
     };
   }, [contract, contractId]);
 
+  const isPendingClinicalReview =
+    currentContract?.rawContractStatus === 'PENDING_DOCTOR_REVIEW';
+  const isReviewRejected =
+    currentContract?.rawContractStatus === 'APPROVAL_REJECTED';
+  const isReviewExpired =
+    currentContract?.rawContractStatus === 'APPROVAL_EXPIRED';
+  const isRejectedOrExpired = isReviewRejected || isReviewExpired;
+  const isCancelledOrTerminated = Boolean(
+    !isRejectedOrExpired &&
+      (currentContract?.rawContractStatus === 'TERMINATED' ||
+        currentContract?.rawContractStatus === 'CANCELLED' ||
+        currentContract?.status === 'CANCELLED')
+  );
+
   const signedCount = currentContract ? countSignedParties(currentContract) : 0;
   const hasDoctorSigned = Boolean(
-    currentContract?.signatures?.doctor ||
-      currentContract?.status === 'DOCTOR_ACCEPTED' ||
-      currentContract?.status === 'ACTIVE'
+    !isPendingClinicalReview &&
+      !isRejectedOrExpired &&
+      !isCancelledOrTerminated &&
+      (currentContract?.signatures?.doctor ||
+        currentContract?.status === 'DOCTOR_ACCEPTED' ||
+        currentContract?.status === 'ACTIVE')
   );
   const isAllFourSigned = Boolean(
-    currentContract &&
+    !isPendingClinicalReview &&
+      !isRejectedOrExpired &&
+      !isCancelledOrTerminated &&
+      currentContract &&
       (signedCount >= TOTAL_PARTIES || currentContract.status === 'ACTIVE')
   );
   const isWaitingOthersAfterDoctorSigned =
-    Boolean(currentContract) && hasDoctorSigned && !isAllFourSigned;
+    !isPendingClinicalReview &&
+    !isRejectedOrExpired &&
+    !isCancelledOrTerminated &&
+    Boolean(currentContract) &&
+    hasDoctorSigned &&
+    !isAllFourSigned;
 
   // Tự động kiểm tra tiến độ mỗi 10s khi bác sĩ đã ký và đang chờ các bên còn lại.
   useEffect(() => {
@@ -223,10 +272,100 @@ export function DoctorContractReviewView({
     link.remove();
   };
 
+  const handleAcceptClinicalReview = async () => {
+    if (!currentContract) return;
+    const trimmedNote = reviewNote.trim();
+    if (trimmedNote.length > 1000) {
+      setReviewActionError('Ghi chú chuyên môn không được vượt quá 1000 ký tự.');
+      return;
+    }
+    setIsAcceptingReview(true);
+    setReviewActionError(null);
+    setReviewActionSuccess(null);
+    try {
+      const res = await contractsApi.acceptClinicalReview(
+        currentContract.id,
+        trimmedNote || undefined
+      );
+      const updated: FourPartyContract = {
+        ...currentContract,
+        status: 'DRAFT',
+        rawContractStatus: res.contractStatus || 'PENDING_APPROVAL',
+        documensoEnvelopeId:
+          res.documensoEnvelopeId ?? currentContract.documensoEnvelopeId,
+        doctorReviewedAt: new Date().toISOString(),
+        doctorReviewNote: trimmedNote || currentContract.doctorReviewNote,
+      };
+      setCurrentContract(updated);
+      setReviewActionSuccess(
+        'Đã chấp nhận tiếp nhận hồ sơ sức khỏe ban đầu và mở phiên ký hợp đồng 4 bên trên Documenso.'
+      );
+      onSignSuccess?.(updated);
+      if (contractId) {
+        void loadContractDetail();
+      }
+    } catch (err) {
+      setReviewActionError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể chấp nhận thẩm định hồ sơ. Vui lòng thử lại.'
+      );
+    } finally {
+      setIsAcceptingReview(false);
+    }
+  };
+
+  const handleRejectClinicalReview = async () => {
+    if (!currentContract) return;
+    const trimmed = rejectReason.trim();
+    if (!trimmed) {
+      setRejectFormError(
+        'Vui lòng nhập lý do chuyên môn trước khi xác nhận từ chối tiếp nhận.'
+      );
+      return;
+    }
+    if (trimmed.length < 5) {
+      setRejectFormError('Lý do từ chối cần tối thiểu 5 ký tự.');
+      return;
+    }
+    if (trimmed.length > 1000) {
+      setRejectFormError('Lý do từ chối tiếp nhận không được vượt quá 1000 ký tự.');
+      return;
+    }
+    setIsRejectingReview(true);
+    setRejectFormError(null);
+    setReviewActionError(null);
+    try {
+      const res = await contractsApi.rejectContract(currentContract.id, trimmed);
+      const updated: FourPartyContract = {
+        ...currentContract,
+        status: 'CANCELLED',
+        rawContractStatus: res.contractStatus || 'APPROVAL_REJECTED',
+        rejectionReason: res.rejectionReason || trimmed,
+      };
+      setCurrentContract(updated);
+      setIsRejectDialogOpen(false);
+      setRejectReason('');
+      setRejectFormError(null);
+      onSignSuccess?.(updated);
+      if (contractId) {
+        void loadContractDetail();
+      }
+    } catch (err) {
+      setRejectFormError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể từ chối tiếp nhận hồ sơ. Vui lòng thử lại.'
+      );
+    } finally {
+      setIsRejectingReview(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50/50 p-6 text-xs text-slate-500">
-        Đang tải hợp đồng và phiên ký Documenso...
+        Đang tải chi tiết hợp đồng và hồ sơ sức khỏe...
       </div>
     );
   }
@@ -305,6 +444,15 @@ export function DoctorContractReviewView({
             </Button>
           )}
 
+          {isPendingClinicalReview && (
+            <Badge
+              variant="outline"
+              className="rounded-full border-violet-200 bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-800"
+            >
+              Chờ bác sĩ thẩm định sức khỏe ban đầu
+            </Badge>
+          )}
+
           {isAllFourSigned && (
             <Badge
               variant="outline"
@@ -318,8 +466,279 @@ export function DoctorContractReviewView({
           )}
         </div>
 
+        {/* Hồ sơ sức khỏe ban đầu & tiền sử bệnh hộ gia đình */}
+        <InitialHealthAssessmentPanel
+          contractId={currentContract.id}
+          defaultExpanded={isPendingClinicalReview}
+          isPendingClinicalReview={isPendingClinicalReview}
+          contractStatus={currentContract.rawContractStatus}
+        />
+
+        {reviewActionSuccess && (
+          <Alert className="rounded-xl border-emerald-200 bg-emerald-50 text-emerald-900">
+            <CheckCircle2 className="size-4 text-emerald-600" />
+            <AlertDescription className="text-xs font-medium">
+              {reviewActionSuccess}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {/* Ghi chú thẩm định chuyên môn sau khi bác sĩ đã chấp nhận */}
+        {!isPendingClinicalReview &&
+          !isRejectedOrExpired &&
+          !isCancelledOrTerminated &&
+          (currentContract.doctorReviewNote || currentContract.doctorReviewedAt) && (
+            <Card
+              data-testid="doctor-clinical-review-note-summary"
+              className="gap-0 space-y-1.5 rounded-2xl border-emerald-200 bg-emerald-50/50 p-4 shadow-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-950">
+                  <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
+                  <span>Ghi chú thẩm định chuyên môn của bác sĩ</span>
+                </p>
+                {currentContract.doctorReviewedAt && (
+                  <span className="text-[11px] font-medium tabular-nums text-emerald-800">
+                    Thẩm định lúc{' '}
+                    {formatSignedDateTime(currentContract.doctorReviewedAt) ||
+                      currentContract.doctorReviewedAt}
+                  </span>
+                )}
+              </div>
+              {currentContract.doctorReviewNote && (
+                <p className="whitespace-pre-line text-xs leading-relaxed text-emerald-900">
+                  {currentContract.doctorReviewNote}
+                </p>
+              )}
+            </Card>
+          )}
+
+        {/* Trạng thái 0: Chờ bác sĩ thẩm định sức khỏe ban đầu trước khi ký */}
+        {isPendingClinicalReview && (
+          <Card
+            data-testid="doctor-clinical-review-actions"
+            className="gap-0 space-y-4 rounded-2xl border-violet-200 bg-white p-5 shadow-xs sm:p-6"
+          >
+            <div className="space-y-1">
+              <h2 className="text-sm font-bold text-slate-900 sm:text-base">
+                Quyết định tiếp nhận hộ gia đình 
+              </h2>
+              <p className="text-xs leading-relaxed text-slate-600">
+                Nếu đồng ý tiếp nhận, hệ thống sẽ tự động kết xuất hợp đồng 4 bên trên Documenso và mời đại diện gia đình ký trước. Nếu từ chối, slot giữ chỗ sẽ được giải phóng ngay và gia đình nhận được lý do chuyên môn để chọn bác sĩ phù hợp hơn.
+              </p>
+              {currentContract.approvalDeadlineAt && (
+                <p className="text-xs font-semibold text-violet-800">
+                  Hạn phản hồi thẩm định:{' '}
+                  {formatSignedDateTime(currentContract.approvalDeadlineAt) ||
+                    currentContract.approvalDeadlineAt}
+                </p>
+              )}
+            </div>
+
+            {reviewActionError && (
+              <Alert
+                role="alert"
+                variant="destructive"
+                className="rounded-xl border-rose-200 bg-rose-50 text-xs text-rose-800"
+              >
+                <AlertDescription>{reviewActionError}</AlertDescription>
+              </Alert>
+            )}
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="doctor-review-note"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                Ghi chú chuyên môn khi tiếp nhận (tùy chọn)
+              </label>
+              <textarea
+                id="doctor-review-note"
+                rows={2}
+                maxLength={1000}
+                value={reviewNote}
+                onChange={(e) => {
+                  setReviewNote(e.target.value);
+                  setReviewActionError(null);
+                }}
+                placeholder="Ví dụ: Đủ điều kiện quản lý ngoại trú định kỳ, lưu ý lịch tái khám tim mạch cho người cao tuổi..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-primary focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Button
+                type="button"
+                disabled={isAcceptingReview || isRejectingReview}
+                onClick={() => void handleAcceptClinicalReview()}
+                className="h-10 rounded-xl px-4 text-xs font-semibold"
+              >
+                <Check className="mr-1.5 size-4" />
+                {isAcceptingReview
+                  ? 'Đang mở phiên ký Documenso...'
+                  : 'Chấp nhận tiếp nhận & Mở ký hợp đồng'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isAcceptingReview || isRejectingReview}
+                onClick={() => {
+                  setReviewActionError(null);
+                  setRejectFormError(null);
+                  setIsRejectDialogOpen((prev) => {
+                    if (prev) {
+                      setRejectReason('');
+                    }
+                    return !prev;
+                  });
+                }}
+                className="h-10 rounded-xl border-rose-200 bg-white px-4 text-xs font-semibold text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+              >
+                <XCircle className="mr-1.5 size-4" />
+                Từ chối tiếp nhận
+              </Button>
+            </div>
+
+            {isRejectDialogOpen && (
+              <div
+                data-testid="doctor-reject-dialog"
+                role="region"
+                aria-label="Xác nhận từ chối tiếp nhận hồ sơ"
+                className="space-y-3 rounded-xl border border-rose-200 bg-rose-50/60 p-4"
+              >
+                <div className="flex items-start gap-2 text-rose-900">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" />
+                  <div>
+                    <p className="text-xs font-bold">
+                      Nhập lý do chuyên môn từ chối tiếp nhận (bắt buộc)
+                    </p>
+                    <p className="text-[11px] text-rose-800">
+                      Lý do này sẽ được gửi trực tiếp tới gia đình và cơ sở y tế để hỗ trợ chuyển hướng sang bác sĩ phù hợp hơn.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_REJECTION_REASONS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setRejectReason(preset);
+                        setRejectFormError(null);
+                      }}
+                      className="rounded-full border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-medium text-rose-800 transition-colors hover:bg-rose-100 cursor-pointer"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+
+                <textarea
+                  id="doctor-rejection-reason"
+                  aria-label="Lý do chuyên môn từ chối tiếp nhận"
+                  rows={3}
+                  maxLength={1000}
+                  value={rejectReason}
+                  onChange={(e) => {
+                    setRejectReason(e.target.value);
+                    setRejectFormError(null);
+                  }}
+                  placeholder="Mô tả rõ lý do chuyên môn (ví dụ: ca bệnh cần quản lý chuyên khoa sâu tại bệnh viện)..."
+                  className="w-full rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-rose-400 focus:outline-none"
+                />
+
+                {rejectFormError && (
+                  <p role="alert" className="text-xs font-medium text-rose-700">
+                    {rejectFormError}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={isRejectingReview}
+                    onClick={() => void handleRejectClinicalReview()}
+                    className="h-9 rounded-lg px-3.5 text-xs font-semibold"
+                  >
+                    {isRejectingReview
+                      ? 'Đang gửi từ chối...'
+                      : 'Xác nhận từ chối tiếp nhận'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isRejectingReview}
+                    onClick={() => {
+                      setIsRejectDialogOpen(false);
+                      setRejectReason('');
+                      setRejectFormError(null);
+                      setReviewActionError(null);
+                    }}
+                    className="h-9 rounded-lg bg-white px-3.5 text-xs font-semibold"
+                  >
+                    Hủy
+                  </Button>
+                </div>
+              </div>
+            )}
+          </Card>
+        )}
+
+        {/* Trạng thái 0B: Đã từ chối hoặc quá hạn thẩm định */}
+        {isRejectedOrExpired && (
+          <Card
+            data-testid="doctor-contract-rejected-banner"
+            className="gap-0 space-y-2 rounded-2xl border-rose-200 bg-rose-50/70 p-5 shadow-xs"
+          >
+            <div className="flex items-start gap-2.5 text-rose-950">
+              <XCircle className="mt-0.5 size-5 shrink-0 text-rose-600" />
+              <div className="space-y-1">
+                <h2 className="text-sm font-bold">
+                  {isReviewExpired
+                    ? 'Hợp đồng đã quá thời hạn thẩm định 24 giờ'
+                    : 'Đã từ chối tiếp nhận hồ sơ này'}
+                </h2>
+                <p className="text-xs leading-relaxed text-rose-900">
+                  {isReviewExpired
+                    ? 'Hệ thống đã tự động hủy yêu cầu và giải phóng slot giữ chỗ do quá 24 giờ chưa phản hồi.'
+                    : currentContract.rejectionReason ||
+                      'Yêu cầu hợp đồng đã bị từ chối ở bước thẩm định sức khỏe ban đầu.'}
+                </p>
+              </div>
+            </div>
+          </Card>
+        )}
+
+        {/* Trạng thái 0C: Hợp đồng đã bị hủy hoặc chấm dứt */}
+        {isCancelledOrTerminated && (
+          <Card
+            data-testid="doctor-contract-cancelled-banner"
+            className="gap-0 space-y-2 rounded-2xl border-slate-200 bg-slate-100/80 p-5 shadow-xs"
+          >
+            <div className="flex items-start gap-2.5 text-slate-900">
+              <XCircle className="mt-0.5 size-5 shrink-0 text-slate-500" />
+              <div className="space-y-1">
+                <h2 className="text-sm font-bold">
+                  Hợp đồng đã kết thúc hoặc bị hủy
+                </h2>
+                <p className="text-xs leading-relaxed text-slate-600">
+                  {currentContract.rejectionReason ||
+                    'Yêu cầu hợp đồng này đã được hủy bởi gia đình hoặc hệ thống nên không còn hiệu lực ký kết.'}
+                </p>
+              </div>
+            </div>
+          </Card>
+        )}
+
         {/* Trạng thái 1: Chưa ký -> Khung đọc & ký Documenso */}
-        {!hasDoctorSigned && (
+        {!isPendingClinicalReview &&
+          !isRejectedOrExpired &&
+          !isCancelledOrTerminated &&
+          !hasDoctorSigned && (
           <div data-testid="doctor-Documenso-signing-section">
             <DocumensoSigningEmbed
               contractId={currentContract.id}

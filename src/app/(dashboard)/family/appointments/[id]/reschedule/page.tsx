@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -14,13 +14,24 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
+function getVnCurrentMonth(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  })
+    .format(new Date())
+    .slice(0, 7);
+}
+
 export default function FamilyReschedulePage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const encounterId = params?.id || '';
 
   const [encounter, setEncounter] = useState<EncounterItem | null>(null);
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(() => getVnCurrentMonth());
   const [days, setDays] = useState<MonthlyAvailabilityDay[]>([]);
   const [loadingCal, setLoadingCal] = useState(true);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
@@ -42,34 +53,82 @@ export default function FamilyReschedulePage() {
       .catch(() => toast.error('Không thể tải thông tin buổi khám.'));
   }, [encounterId]);
 
-  const reloadAvailability = () => {
-    if (!encounter?.doctorId) return;
+  const doctorId = encounter?.doctorId;
+  const contractId = encounter?.contractId;
+
+  const reloadAvailability = useCallback(() => {
+    if (!doctorId) return;
     setLoadingCal(true);
     encountersApi
-      .getDoctorMonthlyAvailability(encounter.doctorId, month, encounter.contractId, encounterId)
+      .getDoctorMonthlyAvailability(doctorId, month, contractId, encounterId)
       .then((res) => setDays(res.days ?? []))
       .catch(() => setDays([]))
       .finally(() => setLoadingCal(false));
-  };
+  }, [doctorId, contractId, encounterId, month]);
 
   useEffect(() => {
     reloadAvailability();
-  }, [encounter?.doctorId, encounter?.contractId, month]);
+  }, [reloadAvailability]);
+
+  const rawStatus = String(encounter?.encounterStatus || '').toUpperCase();
+  const hasPendingReschedule = Boolean(
+    encounter?.rescheduleRequests?.some((r) => r.status === 'PENDING'),
+  );
+  const isEligibleStatus =
+    !rawStatus ||
+    rawStatus === 'CONFIRMED' ||
+    (rawStatus === 'REQUESTED' && Boolean(encounter?.needsReschedule));
+  const ineligibleReason = encounter
+    ? hasPendingReschedule
+      ? 'Buổi khám này đang có yêu cầu đổi lịch chờ phản hồi. Vui lòng xử lý hoặc thu hồi yêu cầu hiện tại trước khi gửi đề xuất mới.'
+      : !isEligibleStatus
+        ? 'Chỉ có thể đề xuất đổi lịch cho ca khám đã xác nhận hoặc ca khám cần dời lịch do trùng lịch.'
+        : null
+    : null;
+
+  const isSelectedSlotAvailable = selectedDay
+    ? slotWindow === 'MORNING'
+      ? Boolean(selectedDay.morning?.available)
+      : Boolean(selectedDay.afternoon?.available)
+    : false;
 
   const handleSelectSlot = (day: MonthlyAvailabilityDay, win: 'MORNING' | 'AFTERNOON') => {
     setAlertMessage(null);
     setSelectedDay(day);
-    setSlotWindow(win);
+    if (win === 'MORNING' && !day.morning?.available && day.afternoon?.available) {
+      setSlotWindow('AFTERNOON');
+    } else if (win === 'AFTERNOON' && !day.afternoon?.available && day.morning?.available) {
+      setSlotWindow('MORNING');
+    } else {
+      setSlotWindow(win);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (ineligibleReason) {
+      setAlertMessage(ineligibleReason);
+      return;
+    }
     if (!selectedDay) {
       setAlertMessage('Vui lòng chọn một ngày còn trống trên lịch.');
       return;
     }
-    if (!reason.trim()) {
+    if (!isSelectedSlotAvailable) {
+      setAlertMessage('Khung giờ đã chọn không còn trống. Vui lòng chọn khung giờ khác.');
+      return;
+    }
+    const trimmedReason = reason.trim();
+    if (!trimmedReason) {
       setAlertMessage('Vui lòng nhập lý do đổi lịch để gửi tới bác sĩ.');
+      return;
+    }
+    if (trimmedReason.length < 5) {
+      setAlertMessage('Vui lòng nhập lý do đổi lịch tối thiểu 5 ký tự để gửi tới bác sĩ.');
+      return;
+    }
+    if (trimmedReason.length > 500) {
+      setAlertMessage('Lý do đổi lịch tối đa 500 ký tự.');
       return;
     }
     setSubmitting(true);
@@ -78,7 +137,7 @@ export default function FamilyReschedulePage() {
       await encountersApi.requestReschedule(encounterId, {
         proposedDate: selectedDay.date,
         proposedTime: slotWindow === 'MORNING' ? '08:00' : '13:30',
-        rescheduleReason: reason.trim(),
+        rescheduleReason: trimmedReason,
       });
       toast.success('Đã gửi đề xuất đổi lịch thành công.');
       router.push('/family/appointments');
@@ -128,6 +187,15 @@ export default function FamilyReschedulePage() {
             )}
           </div>
         </div>
+
+        {ineligibleReason && (
+          <div
+            role="alert"
+            className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs sm:text-sm font-medium text-amber-900"
+          >
+            {ineligibleReason}
+          </div>
+        )}
 
         {alertMessage && (
           <div
@@ -236,8 +304,12 @@ export default function FamilyReschedulePage() {
               <Label className="font-semibold text-slate-700">Lý do đổi lịch (*)</Label>
               <Textarea
                 rows={3}
+                maxLength={500}
                 value={reason}
-                onChange={(e) => setReason(e.target.value)}
+                onChange={(e) => {
+                  setReason(e.target.value);
+                  if (alertMessage) setAlertMessage(null);
+                }}
                 placeholder="VD: Sáng thứ 5 gia đình có việc bận, xin đổi sang thứ 7..."
                 className="rounded-xl text-xs"
               />
@@ -245,7 +317,7 @@ export default function FamilyReschedulePage() {
 
             <Button
               type="submit"
-              disabled={!selectedDay || submitting}
+              disabled={Boolean(ineligibleReason) || !selectedDay || !isSelectedSlotAvailable || submitting}
               className="w-full rounded-xl font-semibold"
             >
               {submitting ? 'Đang gửi...' : 'Gửi đề xuất tới Bác sĩ'}

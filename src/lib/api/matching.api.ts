@@ -126,6 +126,9 @@ export interface MatchingSessionDetailDto {
   id: string;
   status: 'MATCHED' | 'QUEUED' | 'CONFIRMED' | 'EXPIRED';
   memberCount: number;
+  ageGroups?: string[];
+  careCategories?: string[];
+  sanitizedDescription?: string | null;
   rationale: string | null;
   jevModelVersion: string | null;
   jevFitScore: number | null;

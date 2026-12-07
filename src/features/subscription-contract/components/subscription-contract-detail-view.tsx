@@ -17,6 +17,7 @@ import {
   openSignedPdf,
 } from '@/features/four-party-contract/lib/open-signed-pdf';
 import { ContractRenewalDialog } from './contract-renewal-dialog';
+import { FamilyDoctorReplacementCard } from './family-doctor-replacement-card';
 import {
   formatDoctorDisplayName,
   TelehealthQuotaCallout,
@@ -43,8 +44,24 @@ function formatContractDate(value?: string | null): string {
 
 const STATUS_LABEL_MAP: Record<string, { label: string; className: string }> = {
   ACTIVE: {
-    label: 'Đang hiệu lực (ACTIVE)',
+    label: 'Đang hiệu lực',
     className: 'bg-emerald-50 text-emerald-800 border-emerald-200/80',
+  },
+  PENDING_DOCTOR_REVIEW: {
+    label: 'Chờ BS thẩm định',
+    className: 'bg-violet-50 text-violet-800 border-violet-200',
+  },
+  APPROVAL_REJECTED: {
+    label: 'BS từ chối tiếp nhận',
+    className: 'bg-rose-50 text-rose-800 border-rose-200',
+  },
+  APPROVAL_EXPIRED: {
+    label: 'Quá hạn thẩm định',
+    className: 'bg-rose-50 text-rose-800 border-rose-200',
+  },
+  PAID_PENDING_APPROVAL: {
+    label: 'Đã thanh toán – chờ duyệt',
+    className: 'bg-sky-50 text-sky-800 border-sky-200',
   },
   EXPIRED: {
     label: 'Đã hết hạn',
@@ -69,6 +86,10 @@ const STATUS_LABEL_MAP: Record<string, { label: string; className: string }> = {
   PENDING_APPROVAL: {
     label: 'Chờ ký 4 bên',
     className: 'bg-amber-50 text-amber-800 border-amber-200',
+  },
+  DRAFT: {
+    label: 'Bản nháp',
+    className: 'bg-slate-100 text-slate-700 border-slate-200',
   },
 };
 
@@ -194,7 +215,7 @@ export function SubscriptionContractDetailView({
     detail.totalAmount ?? detail.billingSnapshot?.pricing?.totalPriceVnd ?? 0,
   );
   const statusInfo = STATUS_LABEL_MAP[detail.contractStatus] ?? {
-    label: detail.contractStatus,
+    label: 'Đang xử lý',
     className: 'bg-slate-100 text-slate-700 border-slate-200',
   };
 
@@ -230,6 +251,23 @@ export function SubscriptionContractDetailView({
               >
                 #{detail.contractNumber}
               </Badge>
+              {detail.careGroupName && (
+                <Badge
+                  variant="outline"
+                  data-testid="contract-detail-care-group-name"
+                  className="rounded-full border-slate-300 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-800"
+                >
+                  {detail.careGroupName}
+                </Badge>
+              )}
+              {detail.isProxyRegistration && (
+                <Badge
+                  variant="outline"
+                  className="rounded-full border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800"
+                >
+                  Đăng ký hộ
+                </Badge>
+              )}
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${statusInfo.className}`}
               >
@@ -284,10 +322,68 @@ export function SubscriptionContractDetailView({
               variant="outline"
               className="rounded-xl text-xs sm:text-sm font-semibold"
             >
-              <Link href="/family/billing">Xem biên lai</Link>
+              <Link href={`/family/billing?contractId=${encodeURIComponent(detail.id)}`}>
+                Xem biên lai
+              </Link>
             </Button>
           </div>
         </header>
+
+        {(detail.homeVisitAddress ||
+          detail.onSiteContactName ||
+          detail.onSiteContactPhone ||
+          (detail.members && detail.members.length > 0)) && (
+          <section
+            data-testid="contract-detail-care-group-info"
+            className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:grid-cols-3 text-xs"
+          >
+            <div className="space-y-1">
+              <p className="font-semibold text-slate-500">Địa chỉ khám tại nhà</p>
+              <p className="font-medium text-slate-900">
+                {detail.homeVisitAddress || detail.familyUnit?.homeAddress || 'Chưa cập nhật'}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="font-semibold text-slate-500">Đầu mối đón tiếp tại điểm khám</p>
+              <p className="font-medium text-slate-900">
+                {detail.onSiteContactName || detail.onSiteContactPhone
+                  ? [
+                      detail.onSiteContactName,
+                      detail.onSiteContactRelation
+                        ? `(${detail.onSiteContactRelation})`
+                        : null,
+                      detail.onSiteContactPhone,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : 'Chính người đại diện hộ gia đình'}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="font-semibold text-slate-500">
+                Thành viên thuộc gói ({detail.members?.length ?? detail.memberCount ?? 0})
+              </p>
+              <p className="font-medium text-slate-900">
+                {detail.members && detail.members.length > 0
+                  ? detail.members
+                      .map((m) => m.patient?.fullName)
+                      .filter(Boolean)
+                      .join(', ')
+                  : `${detail.memberCount ?? 1} thành viên`}
+              </p>
+            </div>
+          </section>
+        )}
+
+        <FamilyDoctorReplacementCard
+          contractId={contractId}
+          onReplaced={() => {
+            contractsApi
+              .getMedicalContractDetail(contractId)
+              .then((res) => setDetail(res))
+              .catch(() => undefined);
+          }}
+        />
 
         {/* Hạn mức quyền lợi */}
         <section className="space-y-3">
@@ -327,6 +423,7 @@ export function SubscriptionContractDetailView({
                   : `Đã dùng: ${teleUsed} / ${teleTotal} lượt theo gói`}
               </p>
               <TelehealthQuotaCallout
+                contractId={detail.id}
                 variant="inline"
                 videoPolicy={detail.servicePackage?.videoQuotaPolicy ?? (isUnlimitedTele ? 'UNLIMITED' : 'FIXED')}
                 remainingTelehealth={teleRemaining}

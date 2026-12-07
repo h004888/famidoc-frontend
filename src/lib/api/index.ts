@@ -1,6 +1,7 @@
 export * from './http-client';
 export * from './patients.api';
 export * from './contracts.api';
+export * from './doctor-continuity.api';
 export * from './auth.api';
 export * from './public.api';
 export * from './payments.api';

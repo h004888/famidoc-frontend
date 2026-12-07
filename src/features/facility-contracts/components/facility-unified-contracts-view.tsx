@@ -20,6 +20,7 @@ import {
 } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { formatCurrencyVnd, formatShortDate } from '@/features/four-party-contract/lib/contract-display';
+import { FacilityDoctorIncidentsPanel } from '@/features/facility-coordination/components/facility-doctor-incidents-panel';
 
 type ContractKind = 'FOUR_PARTY' | 'B2B';
 type TypeFilter = 'ALL' | ContractKind;
@@ -58,28 +59,65 @@ const PAGE_SIZE = 8;
 
 function mapFourPartyRow(contract: FourPartyContract): UnifiedFacilityContractRow {
   const isRenewal = Boolean(contract.upgradedFromId);
-  const isPendingActivation = contract.rawContractStatus === 'PENDING_ACTIVATION';
-  const isAllComplete = contract.status === 'ACTIVE';
+  const rawStatus = contract.rawContractStatus;
+  const isPendingDoctorReview = rawStatus === 'PENDING_DOCTOR_REVIEW';
+  const isApprovalRejected = rawStatus === 'APPROVAL_REJECTED';
+  const isApprovalExpired = rawStatus === 'APPROVAL_EXPIRED';
+  const isPaidPendingApproval = rawStatus === 'PAID_PENDING_APPROVAL';
+  const isPendingActivation = rawStatus === 'PENDING_ACTIVATION';
+  const isCancelled =
+    contract.status === 'CANCELLED' ||
+    isApprovalRejected ||
+    isApprovalExpired ||
+    rawStatus === 'TERMINATED' ||
+    rawStatus === 'CANCELLED' ||
+    rawStatus === 'EXPIRED';
+  const isAllComplete =
+    contract.status === 'ACTIVE' &&
+    !isPendingActivation &&
+    !isPendingDoctorReview &&
+    !isCancelled;
   const familySigned =
     Boolean(contract.signatures?.family) || isAllComplete;
   const facilitySigned =
     Boolean(contract.signatures?.facility) || isAllComplete || isRenewal;
-  const isCancelled = contract.status === 'CANCELLED';
-  const isActionRequired = !isRenewal && !isCancelled && familySigned && !facilitySigned;
+  const isActionRequired =
+    !isRenewal &&
+    !isPendingDoctorReview &&
+    !isPendingActivation &&
+    !isCancelled &&
+    familySigned &&
+    !facilitySigned;
 
   let statusKey: UnifiedFacilityContractRow['statusKey'] = 'WAITING_OTHERS';
   let statusLabel = 'Chờ gia đình ký';
   let statusClassName = 'border-slate-200 bg-slate-100 text-slate-700';
 
-  if (isCancelled) {
+  if (isPendingDoctorReview) {
+    statusKey = 'WAITING_OTHERS';
+    statusLabel = 'Chờ BS thẩm định';
+    statusClassName = 'border-violet-200 bg-violet-50 text-violet-800';
+  } else if (isApprovalRejected) {
+    statusKey = 'CANCELLED';
+    statusLabel = 'BS từ chối tiếp nhận';
+    statusClassName = 'border-rose-200 bg-rose-50 text-rose-700';
+  } else if (isApprovalExpired) {
+    statusKey = 'CANCELLED';
+    statusLabel = 'Quá hạn thẩm định';
+    statusClassName = 'border-rose-200 bg-rose-50 text-rose-700';
+  } else if (isCancelled) {
     statusKey = 'CANCELLED';
     statusLabel = 'Đã hủy';
     statusClassName = 'border-rose-200 bg-rose-50 text-rose-700';
   } else if (isPendingActivation) {
-    statusKey = 'ACTIVE';
+    statusKey = 'WAITING_OTHERS';
     statusLabel = 'Đã thanh toán – chờ hiệu lực';
     statusClassName = 'border-sky-200 bg-sky-50 text-sky-700';
-  } else if (contract.status === 'ACTIVE') {
+  } else if (isPaidPendingApproval) {
+    statusKey = 'WAITING_OTHERS';
+    statusLabel = 'Đã thanh toán – chờ duyệt';
+    statusClassName = 'border-sky-200 bg-sky-50 text-sky-700';
+  } else if (isAllComplete) {
     statusKey = 'ACTIVE';
     statusLabel = 'Đang hiệu lực';
     statusClassName = 'border-emerald-200 bg-emerald-50 text-emerald-700';
@@ -616,6 +654,12 @@ export function FacilityUnifiedContractsView({
             </div>
           )}
         </Card>
+
+        <div className="mt-6">
+          <FacilityDoctorIncidentsPanel
+            onUpdated={() => setReloadTick((t) => t + 1)}
+          />
+        </div>
       </main>
     </div>
   );

@@ -75,6 +75,19 @@ export interface ProfileCompletenessDto {
   missing: Array<'dateOfBirth' | 'gender'>;
 }
 
+export type PatientMembershipStatus =
+  | 'AVAILABLE'
+  | 'LOCKED_ACTIVE'
+  | 'LOCKED_PENDING';
+
+export interface PatientLockedContractDto {
+  id: string;
+  contractNumber: string;
+  careGroupName: string | null;
+  doctorName: string | null;
+  status: string;
+}
+
 export interface PatientDto {
   id: string;
   familyId: string;
@@ -86,6 +99,8 @@ export interface PatientDto {
   heightCm?: number | null;
   weightKg?: number | null;
   chronicDiseases?: string | null;
+  currentMedications?: string | null;
+  surgicalAndHospitalHistory?: string | null;
   chronicConditions?: PatientChronicConditionDto[];
   status?: PatientStatus;
   verificationStatus?: PatientVerificationStatus;
@@ -94,6 +109,8 @@ export interface PatientDto {
   allergies?: PatientAllergyDto[];
   documents?: PatientDocumentDto[];
   profileCompleteness?: ProfileCompletenessDto;
+  membershipStatus?: PatientMembershipStatus;
+  lockedContract?: PatientLockedContractDto | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -108,6 +125,8 @@ export interface CreatePatientDto {
   heightCm?: number | null;
   weightKg?: number | null;
   chronicDiseases?: string;
+  currentMedications?: string;
+  surgicalAndHospitalHistory?: string;
   chronicConditions?: CreateChronicConditionDto[];
   familyId?: string;
 }
@@ -177,6 +196,17 @@ export const patientsApi = {
   detachFamilyMember: async (id: string): Promise<PatientDto> => {
     const payload = await httpClient.delete<unknown>(`/api/v1/patients/${id}`);
     return unwrapApiEnvelope<PatientDto>(payload);
+  },
+
+  attachToContract: async (
+    patientId: string,
+    contractId: string
+  ): Promise<{ patientId: string; contractId: string }> => {
+    const payload = await httpClient.post<unknown>(
+      `/api/v1/patients/${patientId}/attach-contract`,
+      { contractId }
+    );
+    return unwrapApiEnvelope<{ patientId: string; contractId: string }>(payload);
   },
 
   verifyMember: async (
@@ -279,6 +309,10 @@ export const patientsApi = {
   },
 
   fetchMemberDocumentBlob: async (patientId: string, documentId: string): Promise<Blob> => {
+    return httpClient.getBlob(`/api/v1/patients/${patientId}/documents/${documentId}/file`);
+  },
+
+  downloadDocumentFile: async (patientId: string, documentId: string): Promise<Blob> => {
     return httpClient.getBlob(`/api/v1/patients/${patientId}/documents/${documentId}/file`);
   },
 

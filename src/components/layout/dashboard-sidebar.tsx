@@ -17,8 +17,10 @@ import {
   useDoctorVerificationGateState,
 } from './doctor-verification-gate';
 import {
+  buildPendingContractHref,
   canAccessFamilyBillingHistory,
   canAccessFamilyRenewalPages,
+  getGatePendingContracts,
   isRestrictedFamilyPath,
   useFamilySubscriptionGateState,
 } from './family-subscription-gate';
@@ -295,7 +297,10 @@ export const getRoleFromPathname = (path: string): LoginRole | null => {
 function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
   const pathname = usePathname() || '/family';
   const { role, isAuthenticated, logout } = useAuth();
-  const { isFamilyLocked, unlockTargetHref, gateStatus } = useFamilySubscriptionGateState();
+  const { isFamilyLocked, unlockTargetHref, gateStatus, pendingContracts } =
+    useFamilySubscriptionGateState();
+  const effectivePendingContracts =
+    pendingContracts.length > 0 ? pendingContracts : getGatePendingContracts(gateStatus);
   const { facilityProfile, isFacilityLocked } = useFacilityVerificationGateState();
   const { doctorProfile, isDoctorLocked } = useDoctorVerificationGateState();
   const sidebar = useOptionalSidebar();
@@ -563,13 +568,13 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
               Cần kích hoạt gói chăm sóc &amp; hợp đồng ACTIVE để mở khóa các mục quản lý gia đình.
             </p>
             <Link
-              href={gateStatus?.pendingContract ? unlockTargetHref : '/onboarding'}
+              href={effectivePendingContracts.length > 0 ? unlockTargetHref : '/onboarding'}
               onClick={() => setMobileMenuOpen(false)}
               className="inline-flex w-full items-center justify-center rounded-lg bg-primary px-3 py-1.5 font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
             >
-              {gateStatus?.pendingContract ? 'Theo dõi tiến trình hợp đồng' : 'Chọn bác sĩ & gói ngay'}
+              {effectivePendingContracts.length > 0 ? 'Theo dõi tiến trình hợp đồng' : 'Chọn bác sĩ & gói ngay'}
             </Link>
-            {gateStatus?.pendingContract && (
+            {effectivePendingContracts.length > 0 && (
               <Link
                 href="/onboarding"
                 onClick={() => setMobileMenuOpen(false)}
@@ -581,6 +586,42 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
             )}
           </div>
         )}
+
+        {!isCollapsedState &&
+          !isFamilyLocked &&
+          (effectiveRole === 'FAMILY' || effectiveRole === 'PATIENT') &&
+          effectivePendingContracts.length > 0 && (
+            <div
+              className="space-y-2 rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-xs"
+              data-testid="sidebar-pending-contracts-notice"
+            >
+              <div className="flex items-center justify-between gap-2 font-semibold text-blue-950">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[15px] text-primary">
+                    pending_actions
+                  </span>
+                  <span>Gói đang xử lý ({effectivePendingContracts.length})</span>
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                {effectivePendingContracts.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={buildPendingContractHref(item)}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-blue-200/80 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 hover:border-primary hover:text-primary transition-colors"
+                  >
+                    <span className="truncate">
+                      {item.careGroupName || item.contractNumber || 'Hợp đồng mới'}
+                    </span>
+                    <span className="shrink-0 text-[10px] font-bold text-primary">
+                      {item.contractStatus === 'PENDING_PAYMENT' ? 'Thanh toán' : 'Theo dõi'} →
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
 
         {/* Global Settings */}
         <div className="space-y-1 border-t border-slate-100 pt-2">

@@ -3,20 +3,55 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ChevronRight, History, RefreshCw } from 'lucide-react';
+import { ChevronRight, History, Plus, RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { contractsApi, type FourPartyContract } from '@/lib/api';
+import {
+  contractsApi,
+  type FamilyGateStatusDto,
+  type FourPartyContract,
+} from '@/lib/api';
 import { DoctorContractInitiationPanel } from './doctor-contract-initiation-panel';
+import { FamilyDoctorReplacementCard } from './family-doctor-replacement-card';
+
+const OPEN_CONTRACT_STATUS_SET = new Set([
+  'ACTIVE',
+  'PENDING_DOCTOR_REVIEW',
+  'PENDING_APPROVAL',
+  'PENDING_PAYMENT',
+  'PAID_PENDING_APPROVAL',
+  'PENDING_ACTIVATION',
+  'DRAFT',
+  'FAMILY_SIGNED',
+  'FACILITY_ASSIGNED',
+  'DOCTOR_ACCEPTED',
+  'PLATFORM_SIGNED',
+]);
 
 const STATUS_BADGE_MAP: Record<string, { label: string; className: string }> = {
   ACTIVE: {
     label: 'Đang hiệu lực',
     className: 'border-emerald-300 bg-emerald-50 text-emerald-900',
   },
+  PENDING_DOCTOR_REVIEW: {
+    label: 'Chờ BS thẩm định',
+    className: 'border-violet-300 bg-violet-50 text-violet-900',
+  },
+  APPROVAL_REJECTED: {
+    label: 'BS từ chối tiếp nhận',
+    className: 'border-rose-200 bg-rose-50 text-rose-800',
+  },
+  APPROVAL_EXPIRED: {
+    label: 'Quá hạn thẩm định',
+    className: 'border-rose-200 bg-rose-50 text-rose-800',
+  },
   PENDING_PAYMENT: {
     label: 'Chờ thanh toán',
     className: 'border-amber-300 bg-amber-50 text-amber-900',
+  },
+  PAID_PENDING_APPROVAL: {
+    label: 'Đã thanh toán – chờ duyệt',
+    className: 'border-sky-300 bg-sky-50 text-sky-900',
   },
   PENDING_ACTIVATION: {
     label: 'Đã thanh toán – chờ hiệu lực',
@@ -24,6 +59,26 @@ const STATUS_BADGE_MAP: Record<string, { label: string; className: string }> = {
   },
   PENDING_APPROVAL: {
     label: 'Chờ ký 4 bên',
+    className: 'border-amber-300 bg-amber-50 text-amber-900',
+  },
+  DRAFT: {
+    label: 'Chờ ký 4 bên',
+    className: 'border-amber-300 bg-amber-50 text-amber-900',
+  },
+  FAMILY_SIGNED: {
+    label: 'Đang ký 4 bên',
+    className: 'border-amber-300 bg-amber-50 text-amber-900',
+  },
+  FACILITY_ASSIGNED: {
+    label: 'Đang ký 4 bên',
+    className: 'border-amber-300 bg-amber-50 text-amber-900',
+  },
+  DOCTOR_ACCEPTED: {
+    label: 'Đang ký 4 bên',
+    className: 'border-amber-300 bg-amber-50 text-amber-900',
+  },
+  PLATFORM_SIGNED: {
+    label: 'Đang ký 4 bên',
     className: 'border-amber-300 bg-amber-50 text-amber-900',
   },
   EXPIRED: {
@@ -74,16 +129,22 @@ export function SubscriptionContractView() {
   );
 
   const [contracts, setContracts] = useState<FourPartyContract[]>([]);
+  const [gateStatus, setGateStatus] = useState<FamilyGateStatusDto | null>(null);
   const [loading, setLoading] = useState(!hasDoctorBookingContext);
   const [error, setError] = useState('');
 
   const loadContracts = () => {
     setLoading(true);
     setError('');
-    contractsApi
-      .getMedicalContracts()
-      .then((list) => {
+    Promise.all([
+      contractsApi.getMedicalContracts(),
+      typeof contractsApi.getFamilyGateStatus === 'function'
+        ? contractsApi.getFamilyGateStatus().catch(() => null)
+        : Promise.resolve(null),
+    ])
+      .then(([list, gate]) => {
         setContracts(Array.isArray(list) ? list : []);
+        if (gate) setGateStatus(gate);
       })
       .catch(() => {
         setError('Chưa tải được danh sách gói dịch vụ và hợp đồng.');
@@ -115,34 +176,104 @@ export function SubscriptionContractView() {
     );
   }
 
+  const activeContracts = contracts.filter((item) => {
+    const raw = item as FourPartyContract & { contractStatus?: string };
+    const effectiveStatus = String(
+      raw.rawContractStatus || raw.contractStatus || raw.status || '',
+    ).toUpperCase();
+    return effectiveStatus === 'ACTIVE';
+  });
+
+  const computedOpenCount = contracts.filter((item) => {
+    const raw = item as FourPartyContract & { contractStatus?: string };
+    const effectiveStatus = String(
+      raw.rawContractStatus || raw.contractStatus || raw.status || '',
+    ).toUpperCase();
+    return OPEN_CONTRACT_STATUS_SET.has(effectiveStatus);
+  }).length;
+
+  const openContractCount = gateStatus?.openContractCount ?? computedOpenCount;
+  const maxOpenContracts = gateStatus?.maxOpenContracts ?? 3;
+  const isContractCapReached = openContractCount >= maxOpenContracts;
+
   return (
     <div className="min-h-screen bg-[#f5f6f8] text-slate-900 font-sans antialiased">
       <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        {!loading &&
+          activeContracts.map((activeContract) => (
+            <FamilyDoctorReplacementCard
+              key={activeContract.id}
+              contractId={activeContract.id}
+              showResolvedCard={false}
+              onReplaced={loadContracts}
+            />
+          ))}
+
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
             <div className="space-y-0.5">
-              <h1 className="flex items-center gap-2 text-lg sm:text-xl font-bold text-slate-900">
-                <History className="size-4 text-primary shrink-0" aria-hidden="true" />
-                <span>Gói Chăm Sóc &amp; Hợp Đồng Gia Đình</span>
-              </h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="flex items-center gap-2 text-lg sm:text-xl font-bold text-slate-900">
+                  <History className="size-4 text-primary shrink-0" aria-hidden="true" />
+                  <span>Gói Chăm Sóc &amp; Hợp Đồng Gia Đình</span>
+                </h1>
+                <Badge
+                  data-testid="open-contracts-quota-badge"
+                  variant="outline"
+                  className={`text-[11px] font-semibold tabular-nums ${
+                    isContractCapReached
+                      ? 'border-amber-300 bg-amber-50 text-amber-900'
+                      : 'border-primary/25 bg-primary/5 text-primary'
+                  }`}
+                >
+                  {openContractCount} / {maxOpenContracts} gói đang mở
+                </Badge>
+              </div>
               <p className="text-xs text-slate-600">
-                Chọn một gói dịch vụ bên dưới để xem hạn mức quyền lợi và bản hợp đồng PDF.
+                Chọn một gói dịch vụ bên dưới để xem hạn mức quyền lợi và bản hợp đồng PDF. Tài khoản có thể quản lý tối đa {maxOpenContracts} nhóm chăm sóc song song.
               </p>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={loading}
-              onClick={loadContracts}
-              className="rounded-xl text-xs font-semibold cursor-pointer"
-            >
-              <RefreshCw
-                className={`mr-1.5 size-3.5 ${loading ? 'animate-spin' : ''}`}
-                aria-hidden="true"
-              />
-              Làm mới
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {isContractCapReached ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled
+                  data-testid="add-care-group-contract-btn"
+                  title={`Tài khoản đã đạt giới hạn tối đa ${maxOpenContracts} gói chăm sóc đang mở`}
+                  className="rounded-xl text-xs font-semibold"
+                >
+                  <Plus className="mr-1 size-3.5" aria-hidden="true" />
+                  Đăng ký thêm gói chăm sóc
+                </Button>
+              ) : (
+                <Button
+                  asChild
+                  size="sm"
+                  data-testid="add-care-group-contract-btn"
+                  className="rounded-xl text-xs font-semibold"
+                >
+                  <Link href="/doctors">
+                    <Plus className="mr-1 size-3.5" aria-hidden="true" />
+                    Đăng ký thêm gói chăm sóc
+                  </Link>
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={loading}
+                onClick={loadContracts}
+                className="rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                <RefreshCw
+                  className={`mr-1.5 size-3.5 ${loading ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                Làm mới
+              </Button>
+            </div>
           </div>
 
           {error && (
@@ -181,7 +312,6 @@ export function SubscriptionContractView() {
                 <thead className="bg-slate-50/90 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   <tr className="border-b border-slate-200">
                     <th className="px-4 py-3">Gói dịch vụ</th>
-                    <th className="px-4 py-3">Mã hợp đồng</th>
                     <th className="px-4 py-3">Bác sĩ / CSYT</th>
                     <th className="px-4 py-3">Hiệu lực</th>
                     <th className="px-4 py-3">Trạng thái</th>
@@ -197,9 +327,11 @@ export function SubscriptionContractView() {
                       totalAmountVnd?: number;
                       memberCount?: number;
                     };
-                    const statusKey = String(raw.contractStatus || raw.status || '');
+                    const statusKey = String(
+                      raw.rawContractStatus || raw.contractStatus || raw.status || '',
+                    );
                     const statusBadge = STATUS_BADGE_MAP[statusKey] ?? {
-                      label: statusKey || 'Đang xử lý',
+                      label: 'Đang xử lý',
                       className: 'border-slate-200 bg-slate-50 text-slate-700',
                     };
                     const price = Number(
@@ -229,15 +361,39 @@ export function SubscriptionContractView() {
                         className="cursor-pointer transition-colors hover:bg-slate-50/90 focus-visible:bg-slate-50 focus-visible:outline-none"
                       >
                         <td className="px-4 py-3.5 align-top">
-                          <div className="font-bold text-slate-900">
-                            {item.packageName || 'Gói Chăm Sóc Sức Khỏe Gia Đình'}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-bold text-slate-900">
+                              {item.careGroupName ||
+                                item.packageName ||
+                                'Gói Chăm Sóc Sức Khỏe Gia Đình'}
+                            </span>
+                            {item.isProxyRegistration && (
+                              <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-800 border border-blue-200/80">
+                                Đăng ký hộ
+                              </span>
+                            )}
                           </div>
+                          {item.careGroupName && item.packageName && (
+                            <div className="mt-0.5 text-xs font-medium text-slate-700">
+                              {item.packageName}
+                            </div>
+                          )}
                           <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
                             {price.toLocaleString('vi-VN')} đ · {members} thành viên
                           </div>
-                        </td>
-                        <td className="px-4 py-3.5 align-top font-semibold text-slate-700 tabular-nums">
-                          #{item.contractNumber}
+                          {item.homeVisitAddress && (
+                            <div className="mt-0.5 text-[11px] text-slate-500 line-clamp-1">
+                              Điểm khám: {item.homeVisitAddress}
+                            </div>
+                          )}
+                          {(item.onSiteContactName || item.onSiteContactPhone) && (
+                            <div className="mt-0.5 text-[11px] text-slate-500">
+                              Đầu mối:{' '}
+                              {[item.onSiteContactName, item.onSiteContactPhone]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3.5 align-top">
                           <div className="font-medium text-slate-900">

@@ -175,6 +175,7 @@ export function DualLaneReconciliationTable({
                 enc.visitScope === 'FAMILY' ||
                 (enc.participants && enc.participants.length > 1);
               const familyTitle =
+                enc.contract?.careGroupName ||
                 enc.contract?.familyUnit?.familyName ||
                 (isFamilyVisit
                   ? repName
@@ -198,7 +199,14 @@ export function DualLaneReconciliationTable({
               return (
                 <TableRow key={enc.id}>
                   <TableCell className="space-y-0.5 px-4 py-2.5 text-xs sm:pl-5">
-                    <div className="font-bold text-slate-900">{familyTitle}</div>
+                    <div className="font-bold text-slate-900">
+                      {familyTitle}
+                      {enc.contract?.contractNumber && (
+                        <span className="ml-1.5 font-normal tabular-nums text-slate-500">
+                          #{enc.contract.contractNumber}
+                        </span>
+                      )}
+                    </div>
                     <div className="text-slate-600 tabular-nums">
                       <span>Bác sĩ: {doctorName}</span>
                       {dateStr && (

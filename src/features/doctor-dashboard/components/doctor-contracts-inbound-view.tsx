@@ -14,7 +14,13 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import type { FourPartyContract } from '@/features/four-party-contract';
-import { contractsApi, publicApi, type PublicPackageItemDto } from '@/lib/api';
+import { DoctorContinuityPanel } from '@/features/doctor-contracts/components/doctor-continuity-panel';
+import {
+  contractsApi,
+  doctorsApi,
+  publicApi,
+  type PublicPackageItemDto,
+} from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { formatCurrencyVnd, formatShortDate, countSignedParties } from '@/features/four-party-contract/lib/contract-display';
 
@@ -22,12 +28,23 @@ export interface DoctorContractsInboundViewProps {
   initialContracts?: FourPartyContract[];
 }
 
-type StatusFilter = 'all' | 'pending' | 'payment' | 'active' | 'other';
+type StatusFilter = 'all' | 'review' | 'pending' | 'payment' | 'active' | 'other';
 type SortOption = 'newest' | 'oldest' | 'price_desc';
 
 const PAGE_SIZE = 8;
 
+function isContractPendingDoctorReview(c: FourPartyContract): boolean {
+  return c.rawContractStatus === 'PENDING_DOCTOR_REVIEW';
+}
+
 function isContractPendingForDoctor(c: FourPartyContract): boolean {
+  if (isContractPendingDoctorReview(c)) return false;
+  if (
+    c.rawContractStatus === 'APPROVAL_REJECTED' ||
+    c.rawContractStatus === 'APPROVAL_EXPIRED'
+  ) {
+    return false;
+  }
   const familySigned = Boolean(c.signatures?.family) || c.status !== 'DRAFT';
   return (
     familySigned &&
@@ -51,13 +68,39 @@ function resolveContractBadge(contract: FourPartyContract): {
   label: string;
   className: string;
   isPendingReview: boolean;
+  isPendingClinicalReview: boolean;
 } {
+  if (isContractPendingDoctorReview(contract)) {
+    return {
+      label: 'Chờ thẩm định sức khỏe',
+      className: 'bg-violet-50 text-violet-800 border-violet-200',
+      isPendingReview: false,
+      isPendingClinicalReview: true,
+    };
+  }
+  if (contract.rawContractStatus === 'APPROVAL_REJECTED') {
+    return {
+      label: 'Đã từ chối tiếp nhận',
+      className: 'bg-rose-50 text-rose-700 border-rose-200',
+      isPendingReview: false,
+      isPendingClinicalReview: false,
+    };
+  }
+  if (contract.rawContractStatus === 'APPROVAL_EXPIRED') {
+    return {
+      label: 'Quá hạn thẩm định',
+      className: 'bg-slate-100 text-slate-600 border-slate-200',
+      isPendingReview: false,
+      isPendingClinicalReview: false,
+    };
+  }
   if (contract.status === 'CANCELLED') {
     const isExpired = contract.rawContractStatus === 'EXPIRED';
     return {
       label: isExpired ? 'Đã hết hạn' : 'Đã hủy',
       className: 'bg-rose-50 text-rose-700 border-rose-200',
       isPendingReview: false,
+      isPendingClinicalReview: false,
     };
   }
   if (contract.rawContractStatus === 'PENDING_ACTIVATION') {
@@ -65,6 +108,7 @@ function resolveContractBadge(contract: FourPartyContract): {
       label: 'Đã thanh toán – chờ hiệu lực',
       className: 'bg-sky-50 text-sky-700 border-sky-200',
       isPendingReview: false,
+      isPendingClinicalReview: false,
     };
   }
   if (contract.status === 'ACTIVE' || contract.status === 'DOCTOR_ACCEPTED') {
@@ -72,6 +116,7 @@ function resolveContractBadge(contract: FourPartyContract): {
       label: 'Đang phụ trách',
       className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
       isPendingReview: false,
+      isPendingClinicalReview: false,
     };
   }
   if (contract.status === 'PENDING_PAYMENT') {
@@ -79,6 +124,7 @@ function resolveContractBadge(contract: FourPartyContract): {
       label: 'Chờ thanh toán',
       className: 'bg-primary/10 text-primary border-primary/20',
       isPendingReview: false,
+      isPendingClinicalReview: false,
     };
   }
 
@@ -89,6 +135,7 @@ function resolveContractBadge(contract: FourPartyContract): {
       label: 'Chờ gia đình ký',
       className: 'bg-slate-100 text-slate-700 border-slate-200',
       isPendingReview: false,
+      isPendingClinicalReview: false,
     };
   }
 
@@ -97,6 +144,7 @@ function resolveContractBadge(contract: FourPartyContract): {
       label: 'Chờ bác sĩ ký',
       className: 'bg-amber-50 text-amber-800 border-amber-200',
       isPendingReview: true,
+      isPendingClinicalReview: false,
     };
   }
 
@@ -105,6 +153,7 @@ function resolveContractBadge(contract: FourPartyContract): {
     label: `Chờ các bên còn lại ký (${signedCount}/4)`,
     className: 'bg-sky-50 text-sky-700 border-sky-200',
     isPendingReview: false,
+    isPendingClinicalReview: false,
   };
 }
 
@@ -124,6 +173,27 @@ export function DoctorContractsInboundView({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [reloadTick, setReloadTick] = useState(0);
+  const [currentDoctorId, setCurrentDoctorId] = useState<string | null>(
+    initialContracts?.[0]?.assignedDoctorId ?? null
+  );
+
+  useEffect(() => {
+    if (isControlledByProps) return;
+    let active = true;
+    doctorsApi
+      .getDoctorMe()
+      .then((profile) => {
+        if (active && profile?.id) {
+          setCurrentDoctorId(profile.id);
+        }
+      })
+      .catch(() => {
+        // Fallback đối chiếu qua userId trong DoctorContinuityPanel
+      });
+    return () => {
+      active = false;
+    };
+  }, [isControlledByProps]);
 
   const triggerReload = () => {
     if (isControlledByProps) return;
@@ -182,6 +252,7 @@ export function DoctorContractsInboundView({
 
   const stats = useMemo(() => {
     const total = contracts.length;
+    const reviewCount = contracts.filter(isContractPendingDoctorReview).length;
     const pendingList = contracts.filter(isContractPendingForDoctor);
     const paymentCount = contracts.filter(
       (c) => c.status === 'PENDING_PAYMENT'
@@ -189,6 +260,7 @@ export function DoctorContractsInboundView({
     const activeOrAcceptedCount = contracts.filter(isContractActive).length;
     const otherCount = contracts.filter(
       (c) =>
+        !isContractPendingDoctorReview(c) &&
         !isContractPendingForDoctor(c) &&
         c.status !== 'PENDING_PAYMENT' &&
         !isContractActive(c)
@@ -206,6 +278,7 @@ export function DoctorContractsInboundView({
 
     return {
       total,
+      reviewCount,
       pendingCount: pendingList.length,
       paymentCount,
       activeOrAcceptedCount,
@@ -217,6 +290,9 @@ export function DoctorContractsInboundView({
   const filteredContracts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const matched = contracts.filter((c) => {
+      if (statusFilter === 'review' && !isContractPendingDoctorReview(c)) {
+        return false;
+      }
       if (statusFilter === 'pending' && !isContractPendingForDoctor(c)) {
         return false;
       }
@@ -228,7 +304,8 @@ export function DoctorContractsInboundView({
       }
       if (
         statusFilter === 'other' &&
-        (isContractPendingForDoctor(c) ||
+        (isContractPendingDoctorReview(c) ||
+          isContractPendingForDoctor(c) ||
           c.status === 'PENDING_PAYMENT' ||
           isContractActive(c))
       ) {
@@ -301,6 +378,23 @@ export function DoctorContractsInboundView({
     setCurrentPage(1);
   };
 
+  const activeContractsForContinuity = useMemo(
+    () =>
+      contracts
+        .filter((c) =>
+          c.rawContractStatus
+            ? c.rawContractStatus === 'ACTIVE'
+            : c.status === 'ACTIVE'
+        )
+        .map((c) => ({
+          id: c.id,
+          contractNumber: c.contractNumber,
+          familyRepresentativeName: c.familyRepresentativeName,
+          packageName: c.packageName,
+        })),
+    [contracts]
+  );
+
   return (
     <div className="min-h-screen bg-[#f8fafc] font-sans text-slate-900 antialiased">
       <main className="mx-auto w-full max-w-7xl space-y-4 px-4 py-5 sm:px-6 lg:px-8">
@@ -310,10 +404,16 @@ export function DoctorContractsInboundView({
           </h1>
         </header>
 
-        {/* Compact KPI Filter Strip (3 cards) */}
+        <DoctorContinuityPanel
+          currentDoctorId={currentDoctorId}
+          activeContracts={activeContractsForContinuity}
+          onUpdated={triggerReload}
+        />
+
+        {/* Compact KPI Filter Strip (4 cards) */}
         <section
           aria-label="Thống kê hợp đồng phụ trách"
-          className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
         >
           <button
             type="button"
@@ -330,6 +430,24 @@ export function DoctorContractsInboundView({
             </span>
             <span className="text-lg font-bold tabular-nums text-slate-900">
               {stats.total}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleStatusChange('review')}
+            className={cn(
+              'flex items-center justify-between rounded-xl border bg-white px-4 py-2.5 text-left transition-all hover:border-violet-300',
+              statusFilter === 'review'
+                ? 'border-violet-400 ring-1 ring-violet-200'
+                : 'border-slate-200'
+            )}
+          >
+            <span className="text-xs font-medium text-slate-600">
+              Chờ thẩm định sức khỏe
+            </span>
+            <span className="text-lg font-bold tabular-nums text-violet-700">
+              {stats.reviewCount}
             </span>
           </button>
 
@@ -521,7 +639,17 @@ export function DoctorContractsInboundView({
                           </Badge>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right">
-                          {badge.isPendingReview ? (
+                          {badge.isPendingClinicalReview ? (
+                            <Button
+                              asChild
+                              size="sm"
+                              className="h-8 rounded-lg bg-violet-700 px-3 text-xs font-semibold text-white hover:bg-violet-800"
+                            >
+                              <Link href={`/doctor/contracts/${contract.id}`}>
+                                Thẩm định hồ sơ
+                              </Link>
+                            </Button>
+                          ) : badge.isPendingReview ? (
                             <Button
                               asChild
                               size="sm"

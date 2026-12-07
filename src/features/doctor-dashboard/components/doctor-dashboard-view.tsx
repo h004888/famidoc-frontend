@@ -39,6 +39,7 @@ const PENDING_ENCOUNTER_STATUSES = new Set([
 ]);
 
 const PENDING_CONTRACT_STATUSES = new Set([
+  'PENDING_DOCTOR_REVIEW',
   'PENDING_APPROVAL',
   'PENDING_DOCTOR_SIGN',
   'DRAFT',
@@ -56,10 +57,11 @@ function normalizeContract(raw: FourPartyContract | MedicalContractListItem): {
   return {
     id: item.id,
     contractNumber: item.contractNumber || item.id,
-    status: String(item.contractStatus ?? item.status ?? 'DRAFT'),
+    status: String(item.rawContractStatus ?? item.contractStatus ?? item.status ?? 'DRAFT'),
     familyName:
-      item.familyHeadName ??
-      item.familyRepresentativeName ??
+      item.careGroupName ||
+      item.familyHeadName ||
+      item.familyRepresentativeName ||
       `Hợp đồng #${item.contractNumber || item.id.slice(0, 6)}`,
   };
 }
@@ -116,6 +118,8 @@ function getPrimaryPatientName(encounter: EncounterItem): string {
       ? `${firstParticipant.patient.fullName} (+${extraCount} người thân)`
       : firstParticipant.patient.fullName;
   }
+  const careGroup = encounter.contract?.careGroupName?.trim();
+  if (careGroup) return careGroup;
   const repName =
     encounter.contract?.familyRepresentativeName ||
     encounter.contract?.familyUnit?.representativeUser?.fullName ||
@@ -452,10 +456,21 @@ export function DoctorDashboardView() {
     selectedEncounter?.patient ?? selectedEncounter?.participants?.[0]?.patient ?? null;
   const selectedAge = calculateAge(selectedPrimaryPatient?.dateOfBirth ?? undefined);
   const selectedAddress =
+    selectedEncounter?.contract?.homeVisitAddress ||
     selectedEncounter?.contract?.familyUnit?.homeAddress ||
     selectedEncounter?.contract?.familyUnit?.address ||
     selectedPrimaryPatient?.address ||
     null;
+  const selectedOnSiteContact =
+    selectedEncounter?.contract?.onSiteContactName ||
+    selectedEncounter?.contract?.onSiteContactPhone
+      ? [
+          selectedEncounter.contract.onSiteContactName,
+          selectedEncounter.contract.onSiteContactPhone,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : null;
 
   return (
     <div className="min-h-full bg-[#f5f6f8] font-sans text-slate-900 antialiased">
@@ -965,12 +980,26 @@ export function DoctorDashboardView() {
                             </span>
                             {' · '}
                             {selectedIsTelehealth ? 'Khám Video trực tuyến' : 'Khám tại nhà'}
+                            {selectedEncounter.contract?.careGroupName && (
+                              <>
+                                {' · '}
+                                <span className="font-semibold text-primary">
+                                  {selectedEncounter.contract.careGroupName}
+                                </span>
+                              </>
+                            )}
                             {selectedEncounter.contract?.contractNumber && (
                               <>
                                 {' · '}
                                 <span className="tabular-nums">
                                   HĐ #{selectedEncounter.contract.contractNumber}
                                 </span>
+                              </>
+                            )}
+                            {selectedOnSiteContact && (
+                              <>
+                                {' · '}
+                                <span>Đầu mối: {selectedOnSiteContact}</span>
                               </>
                             )}
                           </p>

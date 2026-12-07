@@ -69,6 +69,12 @@ export const contractSchema = z.object({
   familyRepresentativePhone: z.string().min(1, 'Số điện thoại không được để trống'),
   familyRepresentativeEmail: z.string().email('Email không đúng định dạng').optional().or(z.literal('')),
   familyAddress: z.string().optional(),
+  careGroupName: z.string().nullable().optional(),
+  isProxyRegistration: z.boolean().optional(),
+  homeVisitAddress: z.string().nullable().optional(),
+  onSiteContactName: z.string().nullable().optional(),
+  onSiteContactPhone: z.string().nullable().optional(),
+  onSiteContactRelation: z.string().nullable().optional(),
   membersCount: z.number().int().positive().optional(),
   members: z.array(contractMemberSchema).optional(),
   facilityId: z.string().optional(),
@@ -89,6 +95,10 @@ export const contractSchema = z.object({
   documensoEnvelopeId: z.string().nullable().optional(),
   upgradedFromId: z.string().nullable().optional(),
   holdExpiresAt: z.string().nullable().optional(),
+  approvalDeadlineAt: z.string().nullable().optional(),
+  doctorReviewedAt: z.string().nullable().optional(),
+  doctorReviewNote: z.string().nullable().optional(),
+  rejectionReason: z.string().nullable().optional(),
   rawContractStatus: z.string().optional(),
   signatures: z
     .object({

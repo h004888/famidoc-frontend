@@ -20,9 +20,33 @@ export function getAdminNotificationTime(item: AdminNotification) {
 export function getAdminNotificationAction(item: AdminNotification) {
   const type = (item.type || '').toUpperCase();
 
-  if (type.startsWith('COMPLAINT') || type.startsWith('DISPUTE') || type === 'SUPPORT_CASE_COMPLAINT') {
-    return { href: '/admin/disputes', label: 'Thụ lý khiếu nại', icon: 'gavel', type: 'Khiếu nại' };
+  if (
+    type.startsWith('DOCTOR_INCIDENT_') ||
+    type.startsWith('DOCTOR_REPLACEMENT_')
+  ) {
+    return {
+      href: '/admin/contracts',
+      label: 'Xử lý sự cố bác sĩ',
+      icon: 'swap_horiz',
+      type: 'Sự cố bác sĩ',
+      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    };
   }
+
+  if (
+    type.startsWith('COMPLAINT') ||
+    type.startsWith('DISPUTE') ||
+    type === 'SUPPORT_CASE_COMPLAINT'
+  ) {
+    return {
+      href: '/admin/disputes',
+      label: 'Thụ lý khiếu nại',
+      icon: 'gavel',
+      type: 'Khiếu nại tranh chấp',
+      badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
+    };
+  }
+
   if (
     type.startsWith('PAYMENT') ||
     type.startsWith('SETTLEMENT') ||
@@ -35,24 +59,53 @@ export function getAdminNotificationAction(item: AdminNotification) {
       href: '/admin/reconciliation',
       label: 'Xử lý đối soát',
       icon: 'receipt_long',
-      type: 'Thanh toán / Đối soát',
+      type: 'Đối soát thanh toán',
+      badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
     };
   }
+
   if (type.startsWith('DOCTOR_')) {
-    return { href: '/admin/doctors', label: 'Danh sách bác sĩ', icon: 'stethoscope', type: 'Bác sĩ' };
+    return {
+      href: '/admin/doctors',
+      label: 'Danh sách bác sĩ',
+      icon: 'stethoscope',
+      type: 'Bác sĩ',
+      badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+    };
   }
+
   if (type.startsWith('FACILITY_')) {
-    return { href: '/admin/facilities', label: 'Danh sách CSYT', icon: 'local_hospital', type: 'Cơ sở y tế' };
+    return {
+      href: '/admin/facilities',
+      label: 'Danh sách CSYT',
+      icon: 'local_hospital',
+      type: 'Cơ sở y tế',
+      badgeClass: 'bg-teal-50 text-teal-700 border-teal-200',
+    };
   }
+
   if (
     type === 'CONTRACT' ||
     type.startsWith('CONTRACT_') ||
     type.startsWith('STAFFING_CONTRACT_') ||
     type.startsWith('ADDENDUM_')
   ) {
-    return { href: '/admin/contracts', label: 'Danh sách hợp đồng', icon: 'contract', type: 'Hợp đồng' };
+    return {
+      href: '/admin/contracts',
+      label: 'Danh sách hợp đồng',
+      icon: 'contract_edit',
+      type: 'Hợp đồng',
+      badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+    };
   }
-  return { href: '/notifications', label: 'Xem thông báo', icon: 'notifications', type: 'Hệ thống' };
+
+  return {
+    href: '/notifications',
+    label: 'Xem thông báo',
+    icon: 'notifications',
+    type: 'Hệ thống',
+    badgeClass: 'bg-slate-50 text-slate-700 border-slate-200',
+  };
 }
 
 export function useAdminNotificationOwner() {
@@ -68,7 +121,7 @@ export function useAdminNotifications(
 ) {
   return useNotificationFeed<AdminNotification>({
     refreshEvent,
-    errorMessage: 'Chưa tải được thông báo quản trị.',
+    errorMessage: 'Chưa tải được thông báo quản trị viên.',
     userId,
     page,
     limit,

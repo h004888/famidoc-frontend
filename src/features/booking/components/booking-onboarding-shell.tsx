@@ -20,24 +20,30 @@ export interface BookingStepDefinition {
 export const BOOKING_STEPS: BookingStepDefinition[] = [
   {
     index: 1,
-    label: 'Xác nhận',
-    shortLabel: 'Xác nhận',
+    label: 'Hồ sơ & Gói',
+    shortLabel: 'Hồ sơ & Gói',
     href: '/booking',
   },
   {
     index: 2,
+    label: 'Bác sĩ thẩm định',
+    shortLabel: 'Thẩm định',
+    href: '/booking/tracking',
+  },
+  {
+    index: 3,
     label: 'Ký hợp đồng',
     shortLabel: 'Ký hợp đồng',
     href: '/booking/sign',
   },
   {
-    index: 3,
+    index: 4,
     label: 'Thanh toán',
     shortLabel: 'Thanh toán',
     href: '/booking/payment',
   },
   {
-    index: 4,
+    index: 5,
     label: 'Kích hoạt',
     shortLabel: 'Kích hoạt',
     href: '/booking/status',
@@ -45,23 +51,32 @@ export const BOOKING_STEPS: BookingStepDefinition[] = [
 ];
 
 /**
- * Xác định bước hiện tại (0-based) từ pathname của luồng đặt gói.
+ * Xác định bước hiện tại (0-based) từ pathname và trạng thái hợp đồng của luồng đặt gói.
  */
-export function resolveBookingStepIndex(pathname: string | null | undefined): number {
+export function resolveBookingStepIndex(
+  pathname: string | null | undefined,
+  contractStatus?: string
+): number {
   const normalized = (pathname ?? '').split('?')[0].replace(/\/+$/, '') || '/booking';
   if (normalized === '/booking/status' || normalized.startsWith('/booking/status/')) {
-    return 3;
+    return 4;
   }
   if (normalized === '/booking/payment' || normalized.startsWith('/booking/payment/')) {
+    return 3;
+  }
+  if (normalized === '/booking/sign' || normalized.startsWith('/booking/sign/')) {
     return 2;
   }
-  if (
-    normalized === '/booking/sign' ||
-    normalized.startsWith('/booking/sign/') ||
-    normalized === '/booking/tracking' ||
-    normalized.startsWith('/booking/tracking/')
-  ) {
-    return 1;
+  if (normalized === '/booking/tracking' || normalized.startsWith('/booking/tracking/')) {
+    if (
+      !contractStatus ||
+      contractStatus === 'PENDING_DOCTOR_REVIEW' ||
+      contractStatus === 'APPROVAL_REJECTED' ||
+      contractStatus === 'APPROVAL_EXPIRED'
+    ) {
+      return 1;
+    }
+    return 2;
   }
   return 0;
 }
@@ -85,13 +100,22 @@ export function BookingOnboardingShell({ children }: { children: React.ReactNode
 
 function BookingOnboardingFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const currentStepIndex = resolveBookingStepIndex(pathname);
   const { state } = useBookingNavigation();
   const { doctorId, contractId, contractStatus } = state;
+  const currentStepIndex = resolveBookingStepIndex(pathname, contractStatus);
   const isContractActive = contractStatus === 'ACTIVE';
+  const isReviewStopped =
+    contractStatus === 'APPROVAL_REJECTED' || contractStatus === 'APPROVAL_EXPIRED';
+  const isTerminalClosed =
+    isReviewStopped ||
+    contractStatus === 'TERMINATED' ||
+    contractStatus === 'CANCELLED' ||
+    contractStatus === 'EXPIRED';
 
   const stepTwoHref = withContractId('/booking/tracking', contractId);
-  const stepOneHref = withContractId('/booking', contractId);
+  const stepOneHref = isTerminalClosed
+    ? '/booking'
+    : withContractId('/booking', contractId);
 
   /** Đích quay lại của nút `Quay lại` theo bước hiện tại (null = bị khóa). */
   const backTarget: { href: string; label: string } | null = (() => {
@@ -101,23 +125,36 @@ function BookingOnboardingFrame({ children }: { children: React.ReactNode }) {
         label: doctorId ? 'Quay lại hồ sơ bác sĩ' : 'Quay lại danh mục bác sĩ',
       };
     }
-    if (currentStepIndex === 1) {
-      return isContractActive
-        ? null
-        : { href: stepOneHref, label: 'Quay lại bước xác nhận gói' };
+    if (currentStepIndex === 1 || currentStepIndex === 2) {
+      if (isContractActive) return null;
+      if (isTerminalClosed) {
+        return { href: '/doctors', label: 'Chọn bác sĩ khác' };
+      }
+      return { href: stepOneHref, label: 'Quay lại bước xác nhận gói' };
     }
-    if (currentStepIndex === 3) {
-      return isContractActive
-        ? null
-        : { href: stepTwoHref, label: 'Quay lại theo dõi ký hợp đồng' };
+    if (currentStepIndex === 4) {
+      if (isContractActive) return null;
+      if (isTerminalClosed) {
+        return { href: '/doctors', label: 'Chọn bác sĩ khác' };
+      }
+      return { href: stepTwoHref, label: 'Quay lại theo dõi ký hợp đồng' };
+    }
+    if (isTerminalClosed) {
+      return { href: '/doctors', label: 'Chọn bác sĩ khác' };
     }
     return { href: stepTwoHref, label: 'Quay lại theo dõi ký hợp đồng' };
   })();
 
   const resolveStepHref = (index: number): string | null => {
     if (index >= currentStepIndex) return null;
-    if (index === 0) return isContractActive ? null : stepOneHref;
-    if (index === 1) return stepTwoHref;
+    if (index === 0) {
+      if (isContractActive || isTerminalClosed) return null;
+      return stepOneHref;
+    }
+    if (index === 2) {
+      if (isTerminalClosed) return null;
+      return stepTwoHref;
+    }
     return null;
   };
 
@@ -166,24 +203,33 @@ function BookingOnboardingFrame({ children }: { children: React.ReactNode }) {
           </div>
 
           <nav aria-label="Tiến trình đặt gói" className="hidden md:block">
-            <ol className="grid grid-cols-4 gap-2">
+            <ol className="grid grid-cols-5 gap-2">
               {BOOKING_STEPS.map((step, index) => {
                 const isCurrent = index === currentStepIndex;
+                const isStoppedAtStep = isCurrent && isReviewStopped && index === 1;
                 const isDone = index < currentStepIndex;
                 const href = resolveStepHref(index);
-                const stateLabel = isDone ? 'done' : isCurrent ? 'current' : 'pending';
+                const stateLabel = isStoppedAtStep
+                  ? 'error'
+                  : isDone
+                    ? 'done'
+                    : isCurrent
+                      ? 'current'
+                      : 'pending';
                 const content = (
                   <>
                     <span
                       className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
-                        isDone
-                          ? 'bg-emerald-600 text-white'
-                          : isCurrent
-                            ? 'bg-primary text-white'
-                            : 'bg-slate-100 text-slate-500'
+                        isStoppedAtStep
+                          ? 'bg-rose-600 text-white'
+                          : isDone
+                            ? 'bg-emerald-600 text-white'
+                            : isCurrent
+                              ? 'bg-primary text-white'
+                              : 'bg-slate-100 text-slate-500'
                       }`}
                     >
-                      {isDone ? '✓' : step.index}
+                      {isStoppedAtStep ? '!' : isDone ? '✓' : step.index}
                     </span>
                     <span className="truncate">
                       <span className="hidden sm:inline">{step.index}. </span>
@@ -192,11 +238,13 @@ function BookingOnboardingFrame({ children }: { children: React.ReactNode }) {
                   </>
                 );
                 const itemClass = `flex items-center gap-2 px-2.5 py-2 text-xs ${
-                  isCurrent
-                    ? 'font-semibold text-primary'
-                    : isDone
-                      ? 'font-medium text-slate-600'
-                      : 'text-slate-500'
+                  isStoppedAtStep
+                    ? 'font-semibold text-rose-700'
+                    : isCurrent
+                      ? 'font-semibold text-primary'
+                      : isDone
+                        ? 'font-medium text-slate-600'
+                        : 'text-slate-500'
                 }`;
 
                 return (

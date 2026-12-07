@@ -218,10 +218,14 @@ export function MemberExamWizard({
     ...emptyPrescriptionContext,
     weightKg: initialVitalValue(initialVitals, 'weightKg'),
     address:
+      encounter.contract?.homeVisitAddress ||
       encounter.contract?.familyUnit?.homeAddress ||
       encounter.contract?.familyUnit?.address ||
       '',
-    phone: encounter.contract?.familyUnit?.representativeUser?.phone ?? '',
+    phone:
+      encounter.contract?.onSiteContactPhone ||
+      encounter.contract?.familyUnit?.representativeUser?.phone ||
+      '',
   }));
   const [allergyConfirmed, setAllergyConfirmed] = useState(false);
 

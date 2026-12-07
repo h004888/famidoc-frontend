@@ -249,14 +249,29 @@ export function HouseholdVisitOverview({
     }
   };
 
+  const careGroupName = encounter.contract?.careGroupName?.trim() || null;
   const familyName =
+    careGroupName ||
     encounter.contract?.familyUnit?.familyName ||
     encounter.contract?.familyRepresentativeName ||
     'Hộ gia đình';
   const homeAddress =
+    encounter.contract?.homeVisitAddress ||
     encounter.contract?.familyUnit?.homeAddress ||
     encounter.contract?.familyUnit?.address ||
     'Tại nhà bệnh nhân';
+  const onSiteContactLine =
+    encounter.contract?.onSiteContactName || encounter.contract?.onSiteContactPhone
+      ? [
+          encounter.contract.onSiteContactName,
+          encounter.contract.onSiteContactRelation
+            ? `(${encounter.contract.onSiteContactRelation})`
+            : null,
+          encounter.contract.onSiteContactPhone,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : null;
 
   return (
     <div className="space-y-4">
@@ -268,6 +283,11 @@ export function HouseholdVisitOverview({
                 <Home className="w-3.5 h-3.5 mr-1" />
                 Khám tại nhà
               </Badge>
+              {encounter.contract?.contractNumber && (
+                <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700 tabular-nums">
+                  #{encounter.contract.contractNumber}
+                </Badge>
+              )}
               {encounter.familyConfirmedArrivalAt ? (
                 <Badge className="bg-emerald-600 text-white">
                   Gia đình đã xác nhận có mặt
@@ -282,6 +302,7 @@ export function HouseholdVisitOverview({
             <h2 className="text-lg font-bold text-slate-900">{familyName}</h2>
             <p className="text-xs text-slate-600">
               {homeAddress} · Giờ hẹn: {formatEncounterTime(encounter.scheduledTime) || 'Trong ca'}
+              {onSiteContactLine ? ` · Đầu mối: ${onSiteContactLine}` : ''}
             </p>
           </div>
           <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 shrink-0">

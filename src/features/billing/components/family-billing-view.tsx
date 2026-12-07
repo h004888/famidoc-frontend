@@ -72,14 +72,52 @@ export function FamilyBillingView() {
   const requestedCaseId = search.get('supportCaseId')?.trim();
   const { gateStatus, gateError, isLoadingGate, refreshGateStatus } =
     useFamilySubscriptionGateState();
-  const pending = gateStatus?.pendingContract;
-  const gateActive = gateStatus?.activeContract ?? null;
-  const contractId =
-    search.get('contractId')?.trim() ||
-    (!requestedCaseId && pending?.contractStatus === 'PENDING_PAYMENT'
-      ? pending.id
-      : undefined);
+  const pendingContracts =
+    gateStatus?.pendingContracts && gateStatus.pendingContracts.length > 0
+      ? gateStatus.pendingContracts
+      : gateStatus?.pendingContract
+        ? [gateStatus.pendingContract]
+        : [];
+  const activeContracts =
+    gateStatus?.activeContracts && gateStatus.activeContracts.length > 0
+      ? gateStatus.activeContracts
+      : gateStatus?.activeContract
+        ? [gateStatus.activeContract]
+        : [];
+  const pending =
+    pendingContracts.find((c) => c.contractStatus === 'PENDING_PAYMENT') ??
+    gateStatus?.pendingContract;
+  const gateActive = activeContracts[0] ?? gateStatus?.activeContract ?? null;
+  const queryContractId = search.get('contractId')?.trim() || '';
   const addendumId = search.get('addendumId')?.trim() || undefined;
+  const isQueryContractAlreadyActive =
+    Boolean(queryContractId) &&
+    !addendumId &&
+    activeContracts.some((c) => c.id === queryContractId);
+  const isWaitingGateForQueryContract =
+    Boolean(queryContractId) && !addendumId && isLoadingGate && !gateStatus;
+  const contractId =
+    isQueryContractAlreadyActive || isWaitingGateForQueryContract
+      ? undefined
+      : queryContractId ||
+        (!requestedCaseId && pending?.contractStatus === 'PENDING_PAYMENT'
+          ? pending.id
+          : undefined);
+  const [selectedContractFilter, setSelectedContractFilter] = useState<string>(
+    () => (isQueryContractAlreadyActive ? queryContractId : 'ALL'),
+  );
+  useEffect(() => {
+    if (isQueryContractAlreadyActive && queryContractId) {
+      setSelectedContractFilter(queryContractId);
+    }
+  }, [isQueryContractAlreadyActive, queryContractId]);
+  const contractNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of [...activeContracts, ...pendingContracts]) {
+      if (c.careGroupName) map.set(c.id, c.careGroupName);
+    }
+    return map;
+  }, [activeContracts, pendingContracts]);
 
   const [requests, setRequests] = useState<FamilyPaymentRequestItem[]>([]);
   const [supportCases, setSupportCases] = useState<SupportCaseSummary[]>([]);
@@ -176,13 +214,32 @@ export function FamilyBillingView() {
     paidRequests.length > 0 && !hasAttentionArchivedItem;
 
   const visibleRequests = useMemo(() => {
+    const byContract =
+      selectedContractFilter === 'ALL'
+        ? requests
+        : requests.filter((item) => item.contractId === selectedContractFilter);
     if (!shouldCollapseArchived || showArchivedQrs) {
-      return requests;
+      return byContract;
     }
-    return requests.filter(
+    return byContract.filter(
       (item) => item.status !== 'EXPIRED' && item.status !== 'CANCELLED',
     );
-  }, [requests, shouldCollapseArchived, showArchivedQrs]);
+  }, [requests, selectedContractFilter, shouldCollapseArchived, showArchivedQrs]);
+
+  const distinctContractOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const r of requests) {
+      if (!r.contractId) continue;
+      if (!map.has(r.contractId)) {
+        const careGroup = contractNameById.get(r.contractId);
+        map.set(
+          r.contractId,
+          careGroup ? `${careGroup} (#${r.contractNumber})` : `#${r.contractNumber}`,
+        );
+      }
+    }
+    return Array.from(map.entries());
+  }, [contractNameById, requests]);
 
   const collapsedArchivedCount = shouldCollapseArchived
     ? archivedRequests.length
@@ -234,23 +291,41 @@ export function FamilyBillingView() {
               Bấm vào một dòng để xem chi tiết biên lai điện tử hoặc đối soát chuyển khoản.
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={historyLoading}
-            onClick={() => void loadBillingHistory()}
-            className="rounded-xl text-xs font-semibold cursor-pointer"
-          >
-            <RefreshCw
-              className={cn(
-                'size-3.5 mr-1.5',
-                historyLoading && 'animate-spin',
-              )}
-              aria-hidden="true"
-            />
-            Làm mới
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {distinctContractOptions.length > 1 && (
+              <select
+                aria-label="Lọc hóa đơn theo hợp đồng"
+                data-testid="billing-contract-filter"
+                value={selectedContractFilter}
+                onChange={(e) => setSelectedContractFilter(e.target.value)}
+                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700"
+              >
+                <option value="ALL">Tất cả hợp đồng ({distinctContractOptions.length})</option>
+                {distinctContractOptions.map(([cid, label]) => (
+                  <option key={cid} value={cid}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={historyLoading}
+              onClick={() => void loadBillingHistory()}
+              className="rounded-xl text-xs font-semibold cursor-pointer"
+            >
+              <RefreshCw
+                className={cn(
+                  'size-3.5 mr-1.5',
+                  historyLoading && 'animate-spin',
+                )}
+                aria-hidden="true"
+              />
+              Làm mới
+            </Button>
+          </div>
         </div>
 
         {historyError && (
@@ -351,7 +426,12 @@ export function FamilyBillingView() {
                           </div>
                         </td>
                         <td className="px-4 py-3.5 align-top font-semibold text-slate-700 tabular-nums">
-                          #{item.contractNumber}
+                          <div>#{item.contractNumber}</div>
+                          {contractNameById.get(item.contractId) && (
+                            <div className="mt-0.5 text-[11px] font-medium text-primary">
+                              {contractNameById.get(item.contractId)}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3.5 align-top text-right font-bold text-primary tabular-nums whitespace-nowrap">
                           {item.amountVnd.toLocaleString('vi-VN')} đ

@@ -40,16 +40,30 @@ const contractStatusLabels: Record<string, string> = {
   ACTIVE: 'Đang hiệu lực',
   EXPIRED: 'Đã hết hạn',
   TERMINATED: 'Đã chấm dứt',
+  CANCELLED: 'Đã hủy',
   PENDING_PAYMENT: 'Chờ thanh toán',
-  PENDING_APPROVAL: 'Chờ duyệt',
+  PENDING_APPROVAL: 'Chờ ký 4 bên',
+  PENDING_DOCTOR_REVIEW: 'Chờ BS thẩm định',
+  APPROVAL_REJECTED: 'BS từ chối tiếp nhận',
+  APPROVAL_EXPIRED: 'Quá hạn thẩm định',
+  PAID_PENDING_APPROVAL: 'Đã thanh toán – chờ duyệt',
+  PENDING_ACTIVATION: 'Đã thanh toán – chờ hiệu lực',
+  DRAFT: 'Bản nháp',
 };
 
 const contractStatusStyles: Record<string, string> = {
   ACTIVE: 'border-emerald-200 bg-emerald-50 text-emerald-800',
   EXPIRED: 'border-slate-200 bg-slate-100 text-slate-700',
   TERMINATED: 'border-red-200 bg-red-50 text-red-700',
+  CANCELLED: 'border-red-200 bg-red-50 text-red-700',
   PENDING_PAYMENT: 'border-amber-200 bg-amber-50 text-amber-800',
   PENDING_APPROVAL: 'border-blue-200 bg-blue-50 text-blue-800',
+  PENDING_DOCTOR_REVIEW: 'border-violet-200 bg-violet-50 text-violet-800',
+  APPROVAL_REJECTED: 'border-rose-200 bg-rose-50 text-rose-700',
+  APPROVAL_EXPIRED: 'border-rose-200 bg-rose-50 text-rose-700',
+  PAID_PENDING_APPROVAL: 'border-sky-200 bg-sky-50 text-sky-800',
+  PENDING_ACTIVATION: 'border-sky-200 bg-sky-50 text-sky-800',
+  DRAFT: 'border-slate-200 bg-slate-100 text-slate-700',
 };
 
 function formatDateVi(iso?: string | null) {

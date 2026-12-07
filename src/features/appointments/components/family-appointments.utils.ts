@@ -6,6 +6,8 @@ import { formatVnDate } from '@/lib/calendar-dates';
 
 export interface Appointment {
   id: string;
+  contractId?: string;
+  careGroupName?: string | null;
   type: 'home' | 'telehealth';
   category: 'PERIODIC_ROUTINE' | 'AD_HOC_ON_DEMAND' | string;
   patientId?: string;
@@ -28,12 +30,17 @@ export interface Appointment {
   rawStatus: string;
   chiefComplaint: string;
   address?: string;
+  needsReschedule?: boolean;
+  rescheduleNotice?: string | null;
   pendingReschedule?: EncounterRescheduleRequestItem | null;
 }
 
 export function getCalendarPillStyle(apt: Appointment): string {
-  if (apt.status === 'completed') {
+  if (apt.status === 'completed' || apt.status === 'cancelled') {
     return 'bg-slate-100 text-slate-600 border-slate-200/80 hover:bg-slate-200/70';
+  }
+  if (apt.needsReschedule && !apt.pendingReschedule) {
+    return 'bg-amber-100 text-amber-950 border-amber-300 hover:bg-amber-200/80';
   }
   if (apt.status === 'requested') {
     return 'bg-amber-50 text-amber-900 border-amber-200/80 hover:bg-amber-100/80';
@@ -76,6 +83,7 @@ export function formatTimelineDayHeading(
 }
 
 export function mapEncounterToAppointment(item: EncounterItem): Appointment {
+  const careGroupName = item.contract?.careGroupName?.trim() || null;
   const repName =
     item.contract?.familyUnit?.representativeUser?.fullName ||
     item.contract?.familyUnit?.representativeUser?.name;
@@ -83,18 +91,17 @@ export function mapEncounterToAppointment(item: EncounterItem): Appointment {
     item.visitScope === 'FAMILY' ||
     (item.participants && item.participants.length > 1);
   const participantNames = isFamilyVisit
-    ? repName
-      ? `Hộ ${repName}`
-      : 'Toàn bộ gia đình'
+    ? careGroupName || (repName ? `Hộ ${repName}` : 'Toàn bộ gia đình')
     : item.participants?.[0]?.patient?.fullName ||
       item.patient?.fullName ||
+      careGroupName ||
       (repName ? `Hộ ${repName}` : 'Thành viên gia đình');
   const patientId = item.patientId || item.participants?.[0]?.patientId;
   const dateStr = item.scheduledDate ? item.scheduledDate.slice(0, 10) : '';
   const timeStr = item.scheduledTime?.includes('T')
     ? item.scheduledTime.slice(11, 16)
     : item.scheduledTime?.slice(0, 5) || '';
-  const rawStatus = String(item.encounterStatus || 'CONFIRMED');
+  const rawStatus = String(item.encounterStatus || 'CONFIRMED').toUpperCase();
   const statusMap: Record<string, Appointment['status']> = {
     CONFIRMED: 'confirmed',
     REQUESTED: 'requested',
@@ -108,10 +115,12 @@ export function mapEncounterToAppointment(item: EncounterItem): Appointment {
     WRAP_UP: 'completed',
     NO_SHOW: 'cancelled',
   };
+  const isClosedStatus = ['COMPLETED', 'CANCELLED', 'NO_SHOW', 'WRAP_UP'].includes(rawStatus);
   const isHome =
     item.encounterType !== 'TELEHEALTH' && item.encounterType !== 'TELEMEDICINE';
   const resolvedAddress = isHome
-    ? item.contract?.familyUnit?.homeAddress ||
+    ? item.contract?.homeVisitAddress ||
+      item.contract?.familyUnit?.homeAddress ||
       item.contract?.familyUnit?.address ||
       item.patient?.address ||
       undefined
@@ -121,6 +130,8 @@ export function mapEncounterToAppointment(item: EncounterItem): Appointment {
 
   return {
     id: item.id,
+    contractId: item.contractId || item.contract?.id,
+    careGroupName,
     type: isHome ? 'home' : 'telehealth',
     category: item.category || 'PERIODIC_ROUTINE',
     patientId,
@@ -138,6 +149,8 @@ export function mapEncounterToAppointment(item: EncounterItem): Appointment {
         ? 'Khám định kỳ gia đình theo gói chăm sóc'
         : 'Khám theo nhu cầu gia đình'),
     address: resolvedAddress,
+    needsReschedule: Boolean(item.needsReschedule) && !isClosedStatus,
+    rescheduleNotice: item.rescheduleNotice ?? null,
     pendingReschedule,
   };
 }

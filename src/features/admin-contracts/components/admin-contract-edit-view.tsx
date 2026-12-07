@@ -60,6 +60,7 @@ interface DoctorOption {
 }
 
 const BACKEND_STATUS_LABELS: Record<BackendContractStatus, string> = {
+  PENDING_DOCTOR_REVIEW: 'Chờ bác sĩ thẩm định sức khỏe',
   PENDING_APPROVAL: 'Chờ thẩm định & ký duyệt',
   PENDING_PAYMENT: 'Chờ thanh toán VietQR',
   PAID_PENDING_APPROVAL: 'Đã tạm giữ — Chờ CSYT & BS duyệt',
@@ -132,7 +133,7 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
       const loadMedical = async () => {
         const [detail, docs] = await Promise.all([
           contractsApi.getMedicalContractDetail(contractId),
-          doctorsApi.getAdminDoctors({ limit: 50 }).catch(() => []),
+          doctorsApi.getAdminDoctors().catch(() => []),
         ]);
         return { detail, docs };
       };
@@ -226,13 +227,33 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
       return;
     }
 
-    if (medMemberCount < 1) {
-      setSaveError('Số thành viên tham gia phải tối thiểu là 1.');
+    if (
+      !Number.isFinite(medMemberCount) ||
+      !Number.isInteger(medMemberCount) ||
+      medMemberCount < 1 ||
+      medMemberCount > 20
+    ) {
+      setSaveError('Số thành viên tham gia phải là số nguyên từ 1 đến 20.');
       return;
     }
 
-    if (medTotalAmount < 0) {
-      setSaveError('Tổng giá trị hợp đồng không hợp lệ.');
+    if (
+      !Number.isFinite(medTotalAmount) ||
+      !Number.isInteger(medTotalAmount) ||
+      medTotalAmount < 0 ||
+      medTotalAmount > 10_000_000_000
+    ) {
+      setSaveError('Tổng giá trị hợp đồng phải là số nguyên hợp lệ từ 0 đến 10.000.000.000 VNĐ.');
+      return;
+    }
+
+    if (medAdditionalTerms.trim().length > 2000) {
+      setSaveError('Điều khoản bổ sung tối đa 2000 ký tự.');
+      return;
+    }
+
+    if (medAdminNote.trim().length > 1000) {
+      setSaveError('Ghi chú kiểm toán của Admin tối đa 1000 ký tự.');
       return;
     }
 
@@ -293,8 +314,18 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
       return;
     }
 
-    if (stFacilityShare < 50 || stFacilityShare > 95) {
-      setSaveError('Tỷ lệ doanh thu Cơ sở Y tế phải nằm trong khoảng 50% đến 95%.');
+    if (
+      !Number.isFinite(stFacilityShare) ||
+      !Number.isInteger(stFacilityShare) ||
+      stFacilityShare < 50 ||
+      stFacilityShare > 95
+    ) {
+      setSaveError('Tỷ lệ doanh thu Cơ sở Y tế phải là số nguyên trong khoảng 50% đến 95%.');
+      return;
+    }
+
+    if (stTerms.trim().length > 5000) {
+      setSaveError('Điều khoản bổ sung tối đa 5000 ký tự.');
       return;
     }
 
@@ -514,6 +545,7 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                   <Textarea
                     id="st-terms"
                     rows={5}
+                    maxLength={5000}
                     disabled={!isStaffingEditable}
                     value={stTerms}
                     onChange={(e) => setStTerms(e.target.value)}
@@ -659,6 +691,7 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                       id="med-amount"
                       type="number"
                       min={0}
+                      max={10000000000}
                       step={50000}
                       value={medTotalAmount}
                       onChange={(e) => setMedTotalAmount(Number(e.target.value))}
@@ -675,7 +708,14 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                     <Stethoscope className="size-3.5 text-primary" aria-hidden="true" />
                     <span>Bác sĩ Gia đình phụ trách (Bên B)</span>
                   </Label>
-                  <Select value={medDoctorId} onValueChange={setMedDoctorId}>
+                  <Select
+                    value={medDoctorId}
+                    onValueChange={setMedDoctorId}
+                    disabled={
+                      medicalDetail?.contractStatus === 'ACTIVE' &&
+                      initialMedDoctorId !== 'UNASSIGNED'
+                    }
+                  >
                     <SelectTrigger className="w-full">
                       <SelectValue placeholder="Chọn bác sĩ phụ trách..." />
                     </SelectTrigger>
@@ -689,9 +729,16 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-[11px] text-muted-foreground">
-                    Thay đổi bác sĩ tại đây sẽ đồng bộ phân công trên hợp đồng 4 bên.
-                  </p>
+                  {medicalDetail?.contractStatus === 'ACTIVE' &&
+                  initialMedDoctorId !== 'UNASSIGNED' ? (
+                    <p className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                      Hợp đồng đang hiệu lực (ACTIVE) không được đổi trực tiếp bác sĩ tại đây. Vui lòng sử dụng quy trình báo sự cố bất khả kháng &amp; thay thế bác sĩ có đồng thuận của Gia đình (Điều 5.2.a).
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      Thay đổi bác sĩ tại đây sẽ đồng bộ phân công trên hợp đồng 4 bên.
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
@@ -701,6 +748,7 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                   <Textarea
                     id="med-terms"
                     rows={4}
+                    maxLength={2000}
                     value={medAdditionalTerms}
                     onChange={(e) => setMedAdditionalTerms(e.target.value)}
                     placeholder="Nhập các điều khoản bổ sung hoặc ghi chú y tế đặc biệt của hộ gia đình..."
@@ -714,6 +762,7 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                   <Textarea
                     id="med-note"
                     rows={2}
+                    maxLength={1000}
                     value={medAdminNote}
                     onChange={(e) => setMedAdminNote(e.target.value)}
                     placeholder="Lý do điều chỉnh hợp đồng (VD: Gia hạn thời gian hiệu lực, điều chuyển bác sĩ theo yêu cầu CSYT)..."
@@ -745,14 +794,37 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
               <CardContent className="space-y-3.5 pt-4 text-xs">
                 <div className="flex items-start gap-2.5">
                   <Users className="mt-0.5 size-4 shrink-0 text-primary" />
-                  <div>
+                  <div className="space-y-0.5">
                     <p className="text-[11px] text-muted-foreground">Bên A · Đại diện Hộ gia đình</p>
+                    {medicalDetail?.careGroupName && (
+                      <p className="font-bold text-primary">
+                        {medicalDetail.careGroupName}
+                        {medicalDetail.isProxyRegistration ? ' (Đăng ký hộ)' : ''}
+                      </p>
+                    )}
                     <p className="font-semibold text-foreground">
                       {medicalDetail?.familyUnit?.representativeUser?.fullName || 'Đại diện Hộ gia đình'}
                     </p>
                     <p className="text-[11px] text-muted-foreground">
-                      {medicalDetail?.familyUnit?.homeAddress || 'Chưa cập nhật địa chỉ'}
+                      Địa chỉ khám:{' '}
+                      {medicalDetail?.homeVisitAddress ||
+                        medicalDetail?.familyUnit?.homeAddress ||
+                        'Chưa cập nhật địa chỉ'}
                     </p>
+                    {(medicalDetail?.onSiteContactName || medicalDetail?.onSiteContactPhone) && (
+                      <p className="text-[11px] text-muted-foreground">
+                        Đầu mối điểm khám:{' '}
+                        {[
+                          medicalDetail.onSiteContactName,
+                          medicalDetail.onSiteContactRelation
+                            ? `(${medicalDetail.onSiteContactRelation})`
+                            : null,
+                          medicalDetail.onSiteContactPhone,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    )}
                   </div>
                 </div>
 

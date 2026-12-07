@@ -45,6 +45,12 @@ export function FamilyAppointmentsCalendar({
   onSelectAppointment,
   onRetry,
 }: FamilyAppointmentsCalendarProps) {
+  const shouldHighlightNeedsReschedule = (apt: Appointment) =>
+    Boolean(apt.needsReschedule) &&
+    apt.status !== 'completed' &&
+    apt.status !== 'cancelled' &&
+    !apt.pendingReschedule;
+
   const renderMobileAgenda = (dateIso: string, items: Appointment[]) => (
     <div className="space-y-2 border-t border-slate-100 pt-3">
       <div className="flex items-center justify-between text-xs">
@@ -79,6 +85,11 @@ export function FamilyAppointmentsCalendar({
               <div className="text-xs font-medium mt-1">
                 {apt.doctorName} · {apt.patientName}
               </div>
+              {shouldHighlightNeedsReschedule(apt) && (
+                <div className="mt-1 inline-flex items-center rounded-md bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
+                  Cần dời lịch (trùng lịch BS thay thế)
+                </div>
+              )}
             </button>
           ))}
         </div>
@@ -354,6 +365,7 @@ export function FamilyAppointmentsCalendar({
                                 </span>
                                 <span> - </span>
                                 <span>
+                                  {shouldHighlightNeedsReschedule(apt) ? '⚠ Cần dời lịch · ' : ''}
                                   {apt.type === 'home' ? 'Tại nhà' : 'Video'} ·{' '}
                                   {apt.patientName}
                                 </span>
@@ -498,6 +510,11 @@ export function FamilyAppointmentsCalendar({
                                     <div className="truncate font-semibold text-[11px] mt-0.5">
                                       {apt.patientName}
                                     </div>
+                                    {shouldHighlightNeedsReschedule(apt) && (
+                                      <div className="mt-1 text-[10px] font-bold text-amber-900">
+                                        ⚠ Cần dời lịch
+                                      </div>
+                                    )}
                                   </button>
                                 ))}
                               </div>

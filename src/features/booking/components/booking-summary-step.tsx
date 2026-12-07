@@ -50,7 +50,7 @@ export function BookingSummaryStep({
             Chưa chọn bác sĩ và gói chăm sóc
           </h1>
           <p className="mx-auto max-w-md text-xs sm:text-sm text-slate-600 leading-relaxed">
-            Đường dẫn đặt gói cần có gói dịch vụ và bác sĩ (Track A), phiên gợi ý bác sĩ (Track B), hoặc yêu cầu hàng chờ đã được gán bác sĩ.
+            Vui lòng chọn gói dịch vụ và bác sĩ gia đình, sử dụng công cụ gợi ý bác sĩ phù hợp, hoặc mở từ yêu cầu hàng chờ đã được phân công bác sĩ.
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -66,7 +66,7 @@ export function BookingSummaryStep({
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-primary/30 bg-blue-50 px-4 py-2.5 text-xs sm:text-sm font-semibold text-primary transition-colors hover:bg-blue-100"
           >
             <span className="material-symbols-outlined text-[18px]">auto_awesome</span>
-            <span>Hệ thống gợi ý bác sĩ (Track B)</span>
+            <span>Gợi ý bác sĩ phù hợp</span>
           </Link>
         </div>
       </section>

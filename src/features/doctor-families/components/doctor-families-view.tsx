@@ -40,7 +40,20 @@ export function DoctorFamiliesView() {
     };
   }, [reloadTick]);
 
-  const detailHref = (id: string) => `/doctor/families/${id}`;
+  const detailHref = (contractId: string) =>
+    `/doctor/families/${encodeURIComponent(contractId)}`;
+
+  const resolveRowContractId = (family: DoctorFamilyItemDto) =>
+    family.contractId || family.contract?.id || family.id;
+
+  const resolveVisitAddress = (family: DoctorFamilyItemDto) =>
+    family.homeVisitAddress || family.homeAddress;
+
+  const resolveRepName = (family: DoctorFamilyItemDto) =>
+    family.representative?.fullName || family.representativeName;
+
+  const resolveRepPhone = (family: DoctorFamilyItemDto) =>
+    family.representative?.phone || family.representativePhone;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 antialiased">
@@ -51,7 +64,7 @@ export function DoctorFamiliesView() {
           </h1>
           {!isLoading && !loadError && (
             <p className="text-sm tabular-nums text-slate-500">
-              {families.length} hộ đang phụ trách
+              {families.length} nhóm chăm sóc đang phụ trách
             </p>
           )}
         </header>
@@ -89,26 +102,55 @@ export function DoctorFamiliesView() {
               <ul className="divide-y divide-slate-900/5 xl:hidden">
                 {families.map((family) => {
                   const contract = family.contract;
+                  const rowId = resolveRowContractId(family);
+                  const visitAddress = resolveVisitAddress(family);
+                  const repName = resolveRepName(family);
+                  const repPhone = resolveRepPhone(family);
                   return (
-                    <li key={family.id}>
+                    <li key={rowId}>
                       <Link
-                        href={detailHref(family.id)}
+                        href={detailHref(rowId)}
                         className="flex items-start gap-3 px-4 py-4 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none"
                       >
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex items-center justify-between gap-3">
-                            <p className="truncate font-medium text-slate-900">
-                              {family.representativeName}
-                            </p>
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <p className="truncate font-medium text-slate-900">
+                                {family.careGroupName || repName}
+                              </p>
+                              {family.isProxyRegistration && (
+                                <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-800 border border-blue-200/80">
+                                  Đăng ký hộ
+                                </span>
+                              )}
+                            </div>
                             <ContractStatus status={contract?.status} />
                           </div>
-                          <p className="text-sm tabular-nums text-slate-600">
-                            {family.representativePhone}
+                          <p className="text-xs text-slate-600">
+                            Đại diện: <span className="font-medium text-slate-800">{repName}</span>
+                            {' · '}
+                            <span className="tabular-nums">{repPhone}</span>
                             <span className="text-slate-400"> · </span>
                             {family.memberCount} thành viên
                           </p>
+                          {(family.onSiteContact?.name || family.onSiteContact?.phone) && (
+                            <p className="text-xs text-slate-600">
+                              Đầu mối điểm khám:{' '}
+                              <span className="font-medium text-slate-800">
+                                {[
+                                  family.onSiteContact.name,
+                                  family.onSiteContact.relation
+                                    ? `(${family.onSiteContact.relation})`
+                                    : null,
+                                  family.onSiteContact.phone,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </span>
+                            </p>
+                          )}
                           <p className="truncate text-sm text-slate-500">
-                            {family.homeAddress}
+                            {visitAddress}
                           </p>
                           {contract && (
                             <p className="text-sm text-slate-600">
@@ -138,7 +180,7 @@ export function DoctorFamiliesView() {
                 </colgroup>
                 <thead>
                   <tr className="border-b border-slate-900/10 text-xs font-medium text-slate-500">
-                    <th className="px-4 py-3 font-medium">Chủ hộ</th>
+                    <th className="px-4 py-3 font-medium">Nhóm chăm sóc &amp; Liên hệ</th>
                     <th className="px-4 py-3 text-center font-medium">Thành viên</th>
                     <th className="px-4 py-3 font-medium">Gói chăm sóc</th>
                     <th className="px-4 py-3 font-medium">Hợp đồng</th>
@@ -150,24 +192,54 @@ export function DoctorFamiliesView() {
                 <tbody className="divide-y divide-slate-900/5">
                   {families.map((family) => {
                     const contract = family.contract;
+                    const rowId = resolveRowContractId(family);
+                    const visitAddress = resolveVisitAddress(family);
+                    const repName = resolveRepName(family);
+                    const repPhone = resolveRepPhone(family);
                     return (
                       <tr
-                        key={family.id}
-                        onClick={() => router.push(detailHref(family.id))}
+                        key={rowId}
+                        data-testid={`doctor-family-row-${rowId}`}
+                        onClick={() => router.push(detailHref(rowId))}
                         className="cursor-pointer align-middle transition-colors hover:bg-slate-50"
                       >
                         <td className="px-4 py-3">
-                          <p className="truncate font-medium text-slate-900">
-                            {family.representativeName}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="truncate font-semibold text-slate-900">
+                              {family.careGroupName || repName}
+                            </p>
+                            {family.isProxyRegistration && (
+                              <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-800 border border-blue-200/80">
+                                Đăng ký hộ
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-xs text-slate-600">
+                            Đại diện: <span className="font-medium text-slate-800">{repName}</span>
+                            {' · '}
+                            <span className="tabular-nums">{repPhone}</span>
                           </p>
-                          <p className="mt-0.5 tabular-nums text-slate-600">
-                            {family.representativePhone}
-                          </p>
+                          {(family.onSiteContact?.name || family.onSiteContact?.phone) && (
+                            <p className="mt-0.5 text-xs text-slate-600">
+                              Đầu mối điểm khám:{' '}
+                              <span className="font-medium text-slate-800">
+                                {[
+                                  family.onSiteContact.name,
+                                  family.onSiteContact.relation
+                                    ? `(${family.onSiteContact.relation})`
+                                    : null,
+                                  family.onSiteContact.phone,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </span>
+                            </p>
+                          )}
                           <p
-                            title={family.homeAddress}
-                            className="mt-0.5 line-clamp-2 break-words text-slate-500"
+                            title={visitAddress}
+                            className="mt-0.5 line-clamp-2 break-words text-xs text-slate-500"
                           >
-                            {family.homeAddress}
+                            {visitAddress}
                           </p>
                         </td>
                         <td className="px-4 py-3 text-center tabular-nums text-slate-900">
@@ -203,7 +275,7 @@ export function DoctorFamiliesView() {
                             className="h-8 rounded-lg px-3 text-sm font-medium"
                           >
                             <Link
-                              href={detailHref(family.id)}
+                              href={detailHref(rowId)}
                               onClick={(e) => e.stopPropagation()}
                             >
                               Xem chi tiết

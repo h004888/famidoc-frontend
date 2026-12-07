@@ -1,13 +1,18 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import { contractsApi, encountersApi } from '@/lib/api';
+import {
+  contractsApi,
+  encountersApi,
+  type FamilyGateActiveContractDto,
+} from '@/lib/api';
+import { getGateActiveContracts } from '@/components/layout/family-subscription-gate';
 import { getMonthGridDays } from '@/lib/calendar-dates';
 
 type SlotWindow = 'MORNING' | 'AFTERNOON';
@@ -41,11 +46,18 @@ function shiftMonth(month: string, delta: number): string {
 
 export default function BookVideoConsultationPage() {
   const router = useRouter();
+  const [queryContractId] = useState(() =>
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('contractId')?.trim() || ''
+      : '',
+  );
   const [todayIso] = useState(vnTodayIso);
 
   const [step, setStep] = useState<1 | 2>(1);
   const [loading, setLoading] = useState(true);
+  const [activeContracts, setActiveContracts] = useState<FamilyGateActiveContractDto[]>([]);
   const [contractId, setContractId] = useState('');
+  const [careGroupName, setCareGroupName] = useState('');
   const [doctorId, setDoctorId] = useState('');
   const [doctorName, setDoctorName] = useState('Bác sĩ phụ trách');
   const [remainingText, setRemainingText] = useState('');
@@ -66,29 +78,44 @@ export default function BookVideoConsultationPage() {
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const loadContractDetail = useCallback(async (targetId: string) => {
+    const detail = await contractsApi.getMedicalContractDetail(targetId);
+    setContractId(targetId);
+    setCareGroupName(
+      detail?.careGroupName ||
+        detail?.servicePackage?.packageName ||
+        detail?.contractNumber ||
+        '',
+    );
+    setDoctorId(detail?.doctor?.id ?? '');
+    setDoctorName(detail?.doctor?.doctorName ?? 'Bác sĩ phụ trách');
+    const policy = detail?.servicePackage?.videoQuotaPolicy ?? 'FIXED';
+    setRemainingText(
+      policy === 'UNLIMITED'
+        ? 'Không giới hạn'
+        : policy === 'CONTRACT'
+          ? 'Theo hợp đồng'
+          : `Còn ${detail?.remainingTelehealth ?? 0} lượt`,
+    );
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const gate = await contractsApi.getFamilyGateStatus();
-        const active = gate?.activeContract;
-        if (!active) {
+        const list = getGateActiveContracts(gate);
+        if (cancelled) return;
+        setActiveContracts(list);
+        const initial =
+          (queryContractId && list.find((c) => c.id === queryContractId)) ||
+          list[0] ||
+          null;
+        if (!initial) {
           if (!cancelled) setLoading(false);
           return;
         }
-        const detail = await contractsApi.getMedicalContractDetail(active.id);
-        if (cancelled) return;
-        setContractId(active.id);
-        setDoctorId(detail?.doctor?.id ?? '');
-        setDoctorName(detail?.doctor?.doctorName ?? 'Bác sĩ phụ trách');
-        const policy = detail?.servicePackage?.videoQuotaPolicy ?? 'FIXED';
-        setRemainingText(
-          policy === 'UNLIMITED'
-            ? 'Không giới hạn'
-            : policy === 'CONTRACT'
-              ? 'Theo hợp đồng'
-              : `Còn ${detail?.remainingTelehealth ?? 0} lượt`,
-        );
+        await loadContractDetail(initial.id);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -96,7 +123,18 @@ export default function BookVideoConsultationPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadContractDetail, queryContractId]);
+
+  const handleSelectContract = async (nextContractId: string) => {
+    if (!nextContractId || nextContractId === contractId) return;
+    setStep(1);
+    setLoading(true);
+    try {
+      await loadContractDetail(nextContractId);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const reloadAvailability = React.useCallback(async () => {
     if (!doctorId || !contractId) return;
@@ -177,7 +215,16 @@ export default function BookVideoConsultationPage() {
             </Button>
             <h1 className="text-2xl font-bold tracking-tight">Đặt lịch Tư vấn Video</h1>
             <p className="text-xs text-slate-500">
-              Đối tượng: <strong>Cả hộ gia đình (mặc định)</strong> · {doctorName}
+              {careGroupName ? (
+                <>
+                  Nhóm chăm sóc: <strong>{careGroupName}</strong> ·{' '}
+                </>
+              ) : (
+                <>
+                  Đối tượng: <strong>Cả hộ gia đình (mặc định)</strong> ·{' '}
+                </>
+              )}
+              {doctorName}
               {remainingText ? ` · ${remainingText}` : ''}
             </p>
           </div>
@@ -189,6 +236,39 @@ export default function BookVideoConsultationPage() {
             <span className={step === 2 ? 'text-primary' : 'text-slate-400'}>2. Xác nhận</span>
           </div>
         </div>
+
+        {activeContracts.length > 1 && (
+          <Card
+            data-testid="book-video-contract-selector"
+            className="p-4 flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="space-y-0.5">
+              <p className="text-xs font-bold text-slate-800">
+                Chọn gói chăm sóc để đặt Tư vấn Video
+              </p>
+              <p className="text-[11px] text-slate-500">
+                Lượt Tư vấn Video sẽ được trừ trực tiếp từ gói và kết nối đúng bác sĩ phụ trách của gói đó.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {activeContracts.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => void handleSelectContract(c.id)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    contractId === c.id
+                      ? 'border-primary bg-primary text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-primary/40'
+                  }`}
+                >
+                  {c.careGroupName || c.packageName || c.contractNumber}
+                  {c.doctor?.fullName ? ` · ${c.doctor.fullName}` : ''}
+                </button>
+              ))}
+            </div>
+          </Card>
+        )}
 
         {loading ? (
           <Card className="p-10 text-center text-xs text-slate-500">
@@ -346,7 +426,7 @@ export default function BookVideoConsultationPage() {
             <h2 className="text-base font-bold">Xác nhận đặt Tư vấn Video</h2>
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs space-y-1">
               <div>
-                Đối tượng: <strong>Cả hộ gia đình (mặc định)</strong>
+                Nhóm chăm sóc: <strong>{careGroupName || 'Cả hộ gia đình (mặc định)'}</strong>
               </div>
               <div>
                 Thời gian: <strong>{selectedDate}</strong> ·{' '}

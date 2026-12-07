@@ -28,6 +28,7 @@ import { Card } from '@/components/ui/card';
 import { FamilyMemberAvatar } from '@/components/shared/family-member-avatar';
 import { MedicalDomainIcon } from '@/components/shared/medical-domain-icon';
 import { isEncounterActiveToday } from '@/lib/encounter-dual-lane';
+import { getGateActiveContracts } from '@/components/layout/family-subscription-gate';
 import { FamilyTodayVisitCard } from './family-today-visit-card';
 
 type FamilyMemberOverviewData = Omit<MemberHealthData, 'age'> & {
@@ -224,7 +225,13 @@ function normalizeToContractListItem(
   return {
     id: item.id,
     contractNumber: item.contractNumber,
-    contractStatus: item.contractStatus ?? item.status ?? 'DRAFT',
+    careGroupName: item.careGroupName ?? null,
+    isProxyRegistration: item.isProxyRegistration ?? false,
+    homeVisitAddress: item.homeVisitAddress ?? null,
+    onSiteContactName: item.onSiteContactName ?? null,
+    onSiteContactPhone: item.onSiteContactPhone ?? null,
+    onSiteContactRelation: item.onSiteContactRelation ?? null,
+    contractStatus: (item.rawContractStatus ?? item.contractStatus ?? item.status ?? 'DRAFT') as MedicalContractListItem['contractStatus'],
     packageId: item.packageId || 'pkg-default',
     packageName: item.packageName || 'Gói Chăm Sóc Sức Khỏe Gia Đình',
     facilityId: item.facilityId || '',
@@ -251,6 +258,8 @@ function normalizeToContractListItem(
 }
 
 export function FamilyDashboardView() {
+  const [activeContracts, setActiveContracts] = useState<MedicalContractListItem[]>([]);
+  const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
   const [activeContract, setActiveContract] = useState<MedicalContractListItem | null>(null);
   const [realPatients, setRealPatients] = useState<PatientDto[]>([]);
   const [nextEncounter, setNextEncounter] = useState<EncounterItem | null>(null);
@@ -318,12 +327,62 @@ export function FamilyDashboardView() {
           : [];
 
       const list: MedicalContractListItem[] = rawList.map(normalizeToContractListItem);
+      const gateActiveList =
+        gateRes.status === 'fulfilled' ? getGateActiveContracts(gateRes.value) : [];
       const gateActive =
-        gateRes.status === 'fulfilled' ? gateRes.value.activeContract : null;
+        gateActiveList[0] ??
+        (gateRes.status === 'fulfilled' ? gateRes.value.activeContract : null);
+
+      const mergedActiveMap = new Map<string, MedicalContractListItem>();
+      for (const item of list) {
+        if (item.contractStatus === 'ACTIVE') {
+          mergedActiveMap.set(item.id, item);
+        }
+      }
+      for (const ga of gateActiveList) {
+        const existing = mergedActiveMap.get(ga.id);
+        mergedActiveMap.set(ga.id, {
+          ...(existing ?? {
+            id: ga.id,
+            contractNumber: ga.contractNumber,
+            contractStatus: 'ACTIVE',
+            packageId: 'pkg-active',
+            packageName: ga.packageName || 'Gói Chăm Sóc Sức Khỏe Gia Đình',
+            facilityId: '',
+            facilityName: ga.doctor?.hospitalName || '',
+            familyId: '',
+            memberCount: ga.memberCount,
+            totalAmountVnd: 0,
+            signaturesCount: 4,
+            createdAt: new Date().toISOString(),
+          }),
+          careGroupName: ga.careGroupName ?? existing?.careGroupName ?? null,
+          isProxyRegistration: ga.isProxyRegistration ?? existing?.isProxyRegistration ?? false,
+          homeVisitAddress: ga.homeVisitAddress ?? existing?.homeVisitAddress ?? null,
+          onSiteContactName: ga.onSiteContactName ?? existing?.onSiteContactName ?? null,
+          onSiteContactPhone: ga.onSiteContactPhone ?? existing?.onSiteContactPhone ?? null,
+          contractStatus: 'ACTIVE',
+          memberCount: ga.memberCount ?? existing?.memberCount ?? 1,
+          endDate: ga.endDate ?? existing?.endDate,
+          packageName: ga.packageName ?? existing?.packageName ?? 'Gói Chăm Sóc Sức Khỏe Gia Đình',
+          doctorId: ga.doctor?.id ?? existing?.doctorId,
+          doctorName: ga.doctor?.fullName ?? existing?.doctorName,
+          doctorAvatarUrl: ga.doctor?.avatarUrl ?? existing?.doctorAvatarUrl ?? null,
+          doctorTitle: ga.doctor?.title ?? existing?.doctorTitle,
+          doctorPhone: ga.doctor?.phone ?? existing?.doctorPhone,
+          facilityName: ga.doctor?.hospitalName ?? existing?.facilityName ?? '',
+        });
+      }
+
+      const mergedActiveList = Array.from(mergedActiveMap.values());
+      setActiveContracts(mergedActiveList);
 
       let found =
-        list.find((c) => c.contractStatus === 'ACTIVE') || list[0] || null;
-      if (gateActive) {
+        mergedActiveList[0] ||
+        list.find((c) => c.contractStatus === 'ACTIVE') ||
+        list[0] ||
+        null;
+      if (gateActive && !mergedActiveList.length) {
         found = {
           ...(found ?? {
             id: gateActive.id,
@@ -339,6 +398,8 @@ export function FamilyDashboardView() {
             signaturesCount: 4,
             createdAt: new Date().toISOString(),
           }),
+          careGroupName: gateActive.careGroupName ?? found?.careGroupName ?? null,
+          homeVisitAddress: gateActive.homeVisitAddress ?? found?.homeVisitAddress ?? null,
           contractStatus: 'ACTIVE',
           memberCount: gateActive.memberCount ?? found?.memberCount ?? 1,
           endDate: gateActive.endDate ?? found?.endDate,
@@ -353,6 +414,7 @@ export function FamilyDashboardView() {
       }
 
       if (found) {
+        setSelectedContractId(found.id);
         setDoctorImgError(false);
         setActiveContract(found);
         if (!found.doctorAvatarUrl && found.doctorId) {
@@ -369,9 +431,13 @@ export function FamilyDashboardView() {
         }
         setRealPatients((currentPatients) => {
           if (currentPatients.length > 0) {
+            const scoped =
+              currentPatients.some((p) => p.lockedContract?.id === found.id)
+                ? currentPatients.filter((p) => p.lockedContract?.id === found.id)
+                : currentPatients;
             setMembersData(
               convertPatientsToMembersData(
-                currentPatients,
+                scoped,
                 found,
                 vitalsByMemberRef.current,
                 nextEncounterRef.current
@@ -409,9 +475,14 @@ export function FamilyDashboardView() {
           vitalsByMemberRef.current = nextVitalsMap;
           setRealPatients(effectiveList);
           setActiveContract((currentContract) => {
+            const scoped =
+              currentContract &&
+              effectiveList.some((p) => p.lockedContract?.id === currentContract.id)
+                ? effectiveList.filter((p) => p.lockedContract?.id === currentContract.id)
+                : effectiveList;
             setMembersData(
               convertPatientsToMembersData(
-                effectiveList,
+                scoped,
                 currentContract,
                 nextVitalsMap,
                 nextEncounterRef.current
@@ -438,8 +509,29 @@ export function FamilyDashboardView() {
     };
   }, [reloadNonce]);
 
+  const handleSwitchContract = (target: MedicalContractListItem) => {
+    setSelectedContractId(target.id);
+    setDoctorImgError(false);
+    setActiveContract(target);
+    if (realPatients.length > 0) {
+      const scopedPatients =
+        activeContracts.length > 1 &&
+        realPatients.some((p) => p.lockedContract?.id === target.id)
+          ? realPatients.filter((p) => p.lockedContract?.id === target.id)
+          : realPatients;
+      setMembersData(
+        convertPatientsToMembersData(
+          scopedPatients,
+          target,
+          vitalsByMemberRef.current,
+          nextEncounterRef.current
+        )
+      );
+    }
+  };
+
   const membersList = Object.values(membersData);
-  const totalMembers = realPatients.length > 0 ? realPatients.length : membersList.length;
+  const totalMembers = membersList.length > 0 ? membersList.length : realPatients.length;
   const warningMembers = membersList.filter((m) => m.status === 'warning');
   const warningMember = warningMembers.length > 0 ? warningMembers[0] : null;
   const unmeasuredMembers = membersList.filter((m) => !m.measuredToday);
@@ -549,6 +641,7 @@ export function FamilyDashboardView() {
             </h1>
             <p className="text-sm text-slate-600" suppressHydrationWarning>
               {todayLabel} · Theo dõi sức khỏe hằng ngày của cả nhà
+              {activeContract?.careGroupName ? ` · Nhóm: ${activeContract.careGroupName}` : ''}
             </p>
           </div>
 
@@ -594,8 +687,44 @@ export function FamilyDashboardView() {
           </div>
         </header>
 
-        {/* BANNER NHẮC THANH TOÁN VIETQR HỢP ĐỒNG (NẾU ĐANG CHỜ KÍCH HOẠT) */}
-        {activeContract && activeContract.contractStatus !== 'ACTIVE' && (
+        {activeContracts.length > 1 && (
+          <section
+            aria-label="Chuyển đổi nhóm chăm sóc"
+            data-testid="dashboard-contract-switcher"
+            className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs text-xs"
+          >
+            <span className="font-semibold text-slate-500">Nhóm chăm sóc đang xem:</span>
+            {activeContracts.map((contractItem) => {
+              const isSelected = selectedContractId === contractItem.id;
+              return (
+                <button
+                  key={contractItem.id}
+                  type="button"
+                  onClick={() => handleSwitchContract(contractItem)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-semibold transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'border-primary bg-primary text-white'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-primary/40 hover:bg-white'
+                  }`}
+                >
+                  <span>
+                    {contractItem.careGroupName ||
+                      contractItem.packageName ||
+                      `HĐ #${contractItem.contractNumber}`}
+                  </span>
+                  {contractItem.doctorName && (
+                    <span className={isSelected ? 'text-white/80' : 'text-slate-500'}>
+                      · {contractItem.doctorName}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </section>
+        )}
+
+        {/* BANNER NHẮC THANH TOÁN VIETQR HỢP ĐỒNG (CHỈ KHI CHỜ THANH TOÁN) */}
+        {activeContract && activeContract.contractStatus === 'PENDING_PAYMENT' && (
           <aside
             aria-label="Thanh toán kích hoạt hợp đồng"
             className="p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-emerald-700 via-emerald-800 to-teal-900 text-white flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-lg shadow-emerald-950/15"

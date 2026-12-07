@@ -56,6 +56,21 @@ const INVOICE_STATUS_LABELS: Record<string, string> = {
   CANCELLED: 'Đã hủy',
 };
 
+const CONTRACT_STATUS_LABELS: Record<string, string> = {
+  PENDING_DOCTOR_REVIEW: 'Chờ BS thẩm định',
+  PENDING_APPROVAL: 'Chờ ký 4 bên',
+  PENDING_PAYMENT: 'Chờ thanh toán',
+  PAID_PENDING_APPROVAL: 'Đã thanh toán – chờ duyệt',
+  PENDING_ACTIVATION: 'Đã thanh toán – chờ hiệu lực',
+  APPROVAL_REJECTED: 'BS từ chối tiếp nhận',
+  APPROVAL_EXPIRED: 'Quá hạn thẩm định',
+  ACTIVE: 'Đang hiệu lực',
+  EXPIRED: 'Đã hết hạn',
+  TERMINATED: 'Đã chấm dứt',
+  CANCELLED: 'Đã hủy',
+  DRAFT: 'Bản nháp',
+};
+
 const OUTCOME_BADGE: Record<string, { label: string; className: string }> = {
   MATCHED: {
     label: 'Khớp hóa đơn',
@@ -408,7 +423,9 @@ export function AdminPaymentIssuesView() {
                         <dt className="text-slate-500">Hợp đồng:</dt>
                         <dd className="font-semibold text-slate-900 tabular-nums text-right">
                           {caseDetail.contract.contractNumber} (
-                          {caseDetail.contract.contractStatus})
+                          {CONTRACT_STATUS_LABELS[caseDetail.contract.contractStatus] ||
+                            'Đang xử lý'}
+                          )
                         </dd>
                       </div>
                       <div className="flex justify-between gap-2">

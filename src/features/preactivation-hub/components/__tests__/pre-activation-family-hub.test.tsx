@@ -112,7 +112,7 @@ describe('PreActivationFamilyHub (/onboarding)', () => {
     );
 
     // Bước 1 đang là bước hiện tại
-    const currentStep = screen.getByText('Chọn Bác sĩ & Gói').closest('li');
+    const currentStep = screen.getByText('Chọn Bác sĩ & Khai báo sức khỏe').closest('li');
     expect(currentStep).toHaveAttribute('data-step-state', 'current');
   });
 
@@ -158,7 +158,7 @@ describe('PreActivationFamilyHub (/onboarding)', () => {
     render(<PreActivationFamilyHub disableRedirect />);
 
     expect(
-      screen.getByRole('heading', { name: /Sẽ được mở khóa sau khi hợp đồng ACTIVE/i })
+      screen.getByRole('heading', { name: /Sẽ được mở khóa sau khi hợp đồng có hiệu lực/i })
     ).toBeInTheDocument();
     expect(screen.getByText('Bảng Sức khỏe Gia đình')).toBeInTheDocument();
     expect(screen.getByText('Đặt lịch Home Visit & Telehealth')).toBeInTheDocument();
@@ -275,11 +275,36 @@ describe('PreActivationFamilyHub (/onboarding)', () => {
 
   it('maps gate state to the right activation step', () => {
     expect(resolveCurrentActivationStep('inactive')).toBe(0);
-    expect(resolveCurrentActivationStep('pending_signature')).toBe(1);
-    expect(resolveCurrentActivationStep('pending_payment')).toBe(2);
-    expect(resolveCurrentActivationStep('active')).toBe(3);
+    expect(resolveCurrentActivationStep('pending_doctor_review')).toBe(1);
+    expect(resolveCurrentActivationStep('pending_signature')).toBe(2);
+    expect(resolveCurrentActivationStep('pending_payment')).toBe(3);
+    expect(resolveCurrentActivationStep('active')).toBe(4);
     expect(resolveCurrentActivationStep('loading')).toBe(0);
     expect(resolveCurrentActivationStep('error')).toBe(0);
+  });
+
+  it('shows doctor clinical review tracking state when pendingContract is PENDING_DOCTOR_REVIEW', async () => {
+    mockGetFamilyGateStatus.mockResolvedValue(
+      gateStatus({
+        pendingContract: {
+          id: 'mc-review-88',
+          contractNumber: 'HD-4P-2026-0088',
+          contractStatus: 'PENDING_DOCTOR_REVIEW',
+          memberCount: 3,
+        },
+      })
+    );
+
+    render(<PreActivationFamilyHub disableRedirect />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('link', { name: /Theo dõi thẩm định hồ sơ/i })
+      ).toHaveAttribute('href', '/booking/tracking?contractId=mc-review-88');
+    });
+    expect(screen.getByText(/Trạng thái hiện tại: Chờ bác sĩ thẩm định sức khỏe/i)).toBeInTheDocument();
+    const currentStep = screen.getByText('Bác sĩ thẩm định hồ sơ').closest('li');
+    expect(currentStep).toHaveAttribute('data-step-state', 'current');
   });
 
   it('treats explicit gateStatus={null} as inactive without calling the gate API', () => {
@@ -287,5 +312,46 @@ describe('PreActivationFamilyHub (/onboarding)', () => {
 
     expect(screen.getByText(/Trạng thái hiện tại: Chưa kích hoạt gói/i)).toBeInTheDocument();
     expect(mockGetFamilyGateStatus).not.toHaveBeenCalled();
+  });
+
+  it('hiển thị đầy đủ danh sách nhiều hợp đồng đang chờ kèm liên kết ?contractId= tương ứng', () => {
+    render(
+      <PreActivationFamilyHub
+        disableRedirect
+        gateStatus={gateStatus({
+          pendingContract: {
+            id: 'mc-p-1',
+            contractNumber: 'HD-4P-2026-0001',
+            careGroupName: 'Gia đình nhỏ Q.7',
+            contractStatus: 'PENDING_DOCTOR_REVIEW',
+            memberCount: 2,
+          },
+          pendingContracts: [
+            {
+              id: 'mc-p-1',
+              contractNumber: 'HD-4P-2026-0001',
+              careGroupName: 'Gia đình nhỏ Q.7',
+              contractStatus: 'PENDING_DOCTOR_REVIEW',
+              memberCount: 2,
+            },
+            {
+              id: 'mc-p-2',
+              contractNumber: 'HD-4P-2026-0002',
+              careGroupName: 'Bố mẹ Q.3',
+              contractStatus: 'PENDING_PAYMENT',
+              memberCount: 2,
+            },
+          ],
+        })}
+      />
+    );
+
+    const list = screen.getByTestId('preactivation-pending-contracts-list');
+    expect(list).toHaveTextContent('Gia đình nhỏ Q.7');
+    expect(list).toHaveTextContent('Bố mẹ Q.3');
+    expect(screen.getByRole('link', { name: /Thanh toán kích hoạt gói/i })).toHaveAttribute(
+      'href',
+      '/booking/payment?contractId=mc-p-2'
+    );
   });
 });

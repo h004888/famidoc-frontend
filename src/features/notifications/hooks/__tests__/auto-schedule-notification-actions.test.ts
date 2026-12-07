@@ -45,7 +45,7 @@ describe('Thông báo xếp lịch tự động sau thanh toán (referenceId = m
     ['ENCOUNTER_AUTO_SCHEDULE_MISSING_DATA', 'Cần bổ sung thông tin'],
   ])('gia đình: %s có nhãn riêng và mở lịch hẹn', (type, label) => {
     const action = getNotificationAction({ ...base, type });
-    expect(action?.href).toBe('/family/appointments');
+    expect(action?.href).toBe('/family/appointments?contractId=contract-1');
     expect(action?.type).toBe(label);
   });
 });

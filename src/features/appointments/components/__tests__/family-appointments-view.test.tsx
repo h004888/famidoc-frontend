@@ -289,7 +289,7 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     expect(callout).toHaveTextContent(/Không tự xếp lịch sẵn/i);
     expect(
       screen.getByRole('link', { name: /Đặt lịch Tư vấn Video/i }),
-    ).toHaveAttribute('href', '/family/appointments/book-video');
+    ).toHaveAttribute('href', '/family/appointments/book-video?contractId=c-1');
 
     firstRender.unmount();
 
@@ -373,5 +373,95 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
         screen.getByRole('link', { name: /Xem hồ sơ sức khỏe thành viên/i }),
       ).toHaveAttribute('href', '/family/members/pat-1');
     });
+  });
+
+  it('hiển thị banner & badge Cần dời lịch (trùng lịch BS thay thế) và link đổi lịch cho ca needsReschedule=true', async () => {
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-conflict-1',
+          contractId: 'c-1',
+          doctorId: 'd-2',
+          scheduledDate: '2099-06-15',
+          scheduledTime: '14:00',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'REQUESTED',
+          needsReschedule: true,
+          rescheduleNotice:
+            'Lịch hẹn bị trùng khung giờ với bác sĩ thay thế, vui lòng chọn lại khung giờ phù hợp.',
+          clinicalEmrs: [],
+          doctor: { id: 'd-2', doctorName: 'BS. Trần Mới' },
+        },
+      ],
+      pagination: { page: 1, pageSize: 50, totalItems: 1, totalPages: 1 },
+    });
+
+    render(<FamilyAppointmentsView />);
+
+    const banner = await screen.findByTestId('family-needs-reschedule-banner');
+    expect(banner).toHaveTextContent(/Cần dời lịch \(trùng lịch BS thay thế\)/i);
+    expect(banner).toHaveTextContent(/trùng khung giờ với bác sĩ thay thế/i);
+    const rescheduleLinks = screen.getAllByRole('link', { name: /Đề xuất đổi lịch/i });
+    expect(rescheduleLinks[0]).toHaveAttribute(
+      'href',
+      '/family/appointments/enc-conflict-1/reschedule',
+    );
+  });
+
+  it('ẩn banner & badge Cần dời lịch khi ca đã COMPLETED hoặc đã có yêu cầu đổi lịch PENDING', async () => {
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-completed-conflict',
+          contractId: 'c-1',
+          doctorId: 'd-2',
+          scheduledDate: '2026-11-10',
+          scheduledTime: '09:00',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'COMPLETED',
+          needsReschedule: true,
+          clinicalEmrs: [],
+          doctor: { id: 'd-2', doctorName: 'BS. Trần Mới' },
+        },
+        {
+          id: 'enc-pending-req-conflict',
+          contractId: 'c-1',
+          doctorId: 'd-2',
+          scheduledDate: '2099-06-20',
+          scheduledTime: '14:00',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'CONFIRMED',
+          needsReschedule: true,
+          clinicalEmrs: [],
+          doctor: { id: 'd-2', doctorName: 'BS. Trần Mới' },
+        },
+      ],
+      pagination: { page: 1, pageSize: 50, totalItems: 2, totalPages: 1 },
+    });
+    vi.mocked(encountersApi.getPendingRescheduleRequests).mockResolvedValueOnce([
+      {
+        id: 'rr-1',
+        encounterId: 'enc-pending-req-conflict',
+        status: 'PENDING',
+        familyDecision: 'APPROVED',
+        doctorDecision: 'PENDING',
+        requestedByRole: 'FAMILY',
+        proposedDate: '2099-06-22',
+        proposedTime: '09:00',
+        reason: 'Xin dời sang thứ 3',
+      } as any,
+    ]);
+
+    render(<FamilyAppointmentsView />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Đang chờ Bác sĩ duyệt đề xuất đổi lịch/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('family-needs-reschedule-banner')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('family-needs-reschedule-badge-enc-completed-conflict')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('family-needs-reschedule-badge-enc-pending-req-conflict')).not.toBeInTheDocument();
   });
 });

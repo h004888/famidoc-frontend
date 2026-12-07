@@ -9,7 +9,10 @@ import { getCurrentBrowserHost, getSubdomainPortal } from '@/lib/portal-routing'
 import { ROLE_MENUS, getRoleFromPathname } from './dashboard-sidebar';
 import { DashboardTopbarNotifications } from './dashboard-topbar-notifications';
 import { DashboardTopbarUser } from './dashboard-topbar-user';
-import { useFamilySubscriptionGateState } from './family-subscription-gate';
+import {
+  getGatePendingContracts,
+  useFamilySubscriptionGateState,
+} from './family-subscription-gate';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -56,7 +59,8 @@ export function SiteHeader({ initialRole }: SiteHeaderProps = {}) {
    * gốc của vai trò trỏ về `/onboarding`. Nếu đang chờ ký/thanh toán thì trỏ
    * về đúng bước `/booking/...` để người dùng tiếp tục luồng nghiệp vụ.
    */
-  const familyGateHomePath = gateStatus?.pendingContract?.id ? unlockTargetHref : '/onboarding';
+  const familyGateHomePath =
+    getGatePendingContracts(gateStatus).length > 0 ? unlockTargetHref : '/onboarding';
   const isFamilyLockedAccount =
     isFamilyLocked && (effectiveRole === 'FAMILY' || effectiveRole === 'PATIENT');
   const roleHomePath = isFamilyLockedAccount

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { contractsApi, extractErrorMessage, patientsApi } from '@/lib/api';
+import { getGateActiveContracts } from '@/components/layout/family-subscription-gate';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,8 +33,18 @@ export function ChronicCareView() {
       ]);
       if (cancelled) return;
 
-      if (gateRes.status === 'fulfilled' && gateRes.value?.activeContract?.contractNumber) {
-        setContractLabel(`HĐ #${gateRes.value.activeContract.contractNumber}`);
+      const activeContracts =
+        gateRes.status === 'fulfilled' ? getGateActiveContracts(gateRes.value) : [];
+      if (activeContracts.length > 1) {
+        setContractLabel(
+          activeContracts
+            .map((c) => c.careGroupName || `HĐ #${c.contractNumber}`)
+            .join(' · ')
+        );
+      } else if (activeContracts[0]) {
+        setContractLabel(
+          activeContracts[0].careGroupName || `HĐ #${activeContracts[0].contractNumber}`
+        );
       }
 
       if (membersRes.status === 'fulfilled' && Array.isArray(membersRes.value) && membersRes.value.length > 0) {
@@ -44,12 +55,20 @@ export function ChronicCareView() {
         if (cancelled) return;
 
         const nextMap: Record<string, MemberVitalProfile> = {};
-        const doctorName =
-          gateRes.status === 'fulfilled' && gateRes.value?.activeContract?.doctor?.fullName
-            ? gateRes.value.activeContract.doctor.fullName
-            : 'Bác sĩ gia đình';
+        const fallbackDoctorName =
+          activeContracts[0]?.doctor?.fullName || 'Bác sĩ gia đình';
+        const doctorByContractId = new Map<string, string>();
+        for (const c of activeContracts) {
+          if (c.doctor?.fullName) doctorByContractId.set(c.id, c.doctor.fullName);
+        }
 
         members.forEach((m, idx) => {
+          const doctorName =
+            m.lockedContract?.doctorName ||
+            (m.lockedContract?.id
+              ? doctorByContractId.get(m.lockedContract.id)
+              : undefined) ||
+            fallbackDoctorName;
           const vRes = vitalsResults[idx];
           const vitals = vRes?.status === 'fulfilled' && Array.isArray(vRes.value) ? vRes.value : [];
           const records: VitalRecord[] = vitals.map((v) => {
@@ -241,7 +260,7 @@ export function ChronicCareView() {
             <div className="space-y-2 min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
                 <Badge variant="outline" className="px-3 py-1 rounded-full text-xs font-semibold tabular-nums text-primary bg-primary/10 border-primary/20">
-                  Hộ #FAM-88219
+                  {contractLabel || 'Gói chăm sóc gia đình'}
                 </Badge>
                 <Badge variant="outline" className="gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border-emerald-200/60">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 animate-pulse" />

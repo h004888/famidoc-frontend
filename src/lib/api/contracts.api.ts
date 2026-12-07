@@ -18,6 +18,12 @@ export interface MedicalContractListItem {
   doctorAvatarUrl?: string | null;
   familyId: string;
   familyHeadName?: string;
+  careGroupName?: string | null;
+  isProxyRegistration?: boolean;
+  homeVisitAddress?: string | null;
+  onSiteContactName?: string | null;
+  onSiteContactPhone?: string | null;
+  onSiteContactRelation?: string | null;
   memberCount: number;
   totalAmountVnd: number;
   signaturesCount: number;
@@ -33,13 +39,35 @@ export interface MedicalContractListItem {
   totalTelehealth?: number;
 }
 
+export interface HouseholdHealthScreeningSummaryDto {
+  specialConditions: string[];
+  careGoals?: string | null;
+  additionalNotes?: string | null;
+  ageGroups: string[];
+  careCategories: string[];
+}
+
 export interface CareNeedsSummaryDto {
   contractId: string;
   contractNumber: string;
   familyId?: string;
   packageName: string;
+  careGroupName?: string | null;
+  isProxyRegistration?: boolean;
+  homeVisitAddress?: string | null;
+  onSiteContactName?: string | null;
+  onSiteContactPhone?: string | null;
+  onSiteContactRelation?: string | null;
   facilityName?: string;
   familyAddress?: string;
+  contractStatus?: BackendContractStatus | string;
+  approvalDeadlineAt?: string | null;
+  doctorReviewedAt?: string | null;
+  doctorReviewNote?: string | null;
+  rejectionReason?: string | null;
+  householdScreening?: HouseholdHealthScreeningSummaryDto | null;
+  clinicalAlerts?: string[];
+  initialHealthSnapshot?: Record<string, unknown> | null;
   totalMembers?: number;
   members: {
     patientId: string;
@@ -49,6 +77,21 @@ export interface CareNeedsSummaryDto {
     ageGroup?: 'CHILD' | 'ADOLESCENT' | 'ADULT' | 'ELDERLY' | 'UNKNOWN';
     gender: string | null;
     relationshipToHead: string;
+    bloodType?: string | null;
+    heightCm?: number | null;
+    weightKg?: number | null;
+    chronicDiseases?: string | null;
+    currentMedications?: string | null;
+    surgicalAndHospitalHistory?: string | null;
+    noKnownChronicConditions?: boolean;
+    noKnownAllergies?: boolean;
+    chronicConditions?: {
+      id?: string;
+      conditionName: string;
+      icd10Code?: string | null;
+      clinicalStatus?: string;
+      notes?: string | null;
+    }[];
     allergies: {
       id?: string;
       allergen?: string;
@@ -62,6 +105,12 @@ export interface CareNeedsSummaryDto {
       title?: string;
       documentName?: string;
       documentType: string;
+      fileUrl?: string;
+      mimeType?: string | null;
+      notes?: string | null;
+      downloadPath?: string;
+      fileSizeKb?: number;
+      recordedDate?: string;
     }[];
   }[];
 }
@@ -84,6 +133,7 @@ export interface ContractDocumentDto {
  * Khác với ContractStatus của FSM phía giao diện: backend chỉ có 5 trạng thái.
  */
 export type BackendContractStatus =
+  | 'PENDING_DOCTOR_REVIEW'
   | 'PENDING_APPROVAL'
   | 'PENDING_PAYMENT'
   | 'PAID_PENDING_APPROVAL'
@@ -119,11 +169,21 @@ export interface MedicalContractDetailDto {
   remainingTelehealth?: number;
   additionalTerms?: string | null;
   homeVisitAddress?: string | null;
+  careGroupName?: string | null;
+  isProxyRegistration?: boolean;
+  onSiteContactName?: string | null;
+  onSiteContactPhone?: string | null;
+  onSiteContactRelation?: string | null;
   documensoEnvelopeId?: string | null;
   documensoItemId?: string | null;
   signedPdfUrl?: string | null;
   upgradedFromId?: string | null;
   holdExpiresAt?: string | null;
+  approvalDeadlineAt?: string | null;
+  doctorReviewedAt?: string | null;
+  doctorReviewNote?: string | null;
+  rejectionReason?: string | null;
+  initialHealthSnapshot?: Record<string, unknown> | null;
   upgradedFrom?: {
     id: string;
     contractNumber: string;
@@ -359,25 +419,48 @@ export interface FamilyGateDoctorSummaryDto {
   experienceYears: number;
 }
 
+export interface FamilyGateActiveContractDto {
+  id: string;
+  contractNumber: string;
+  contractStatus?: BackendContractStatus;
+  careGroupName?: string | null;
+  isProxyRegistration?: boolean;
+  homeVisitAddress?: string | null;
+  onSiteContactName?: string | null;
+  onSiteContactPhone?: string | null;
+  onSiteContactRelation?: string | null;
+  memberCount: number;
+  enrolledMemberCount?: number;
+  memberIds?: string[];
+  endDate: string;
+  packageName?: string | null;
+  packageDescription?: string | null;
+  doctor?: FamilyGateDoctorSummaryDto | null;
+}
+
+export interface FamilyGatePendingContractDto {
+  id: string;
+  contractNumber: string;
+  contractStatus: BackendContractStatus;
+  careGroupName?: string | null;
+  isProxyRegistration?: boolean;
+  homeVisitAddress?: string | null;
+  memberCount?: number;
+  approvalDeadlineAt?: string | null;
+  upgradedFromId?: string | null;
+  packageName?: string | null;
+  doctorName?: string | null;
+}
+
 export interface FamilyGateStatusDto {
   hasActiveContract: boolean;
   hasHistoricalContracts?: boolean;
-  activeContract: {
-    id: string;
-    contractNumber: string;
-    contractStatus?: BackendContractStatus;
-    memberCount: number;
-    endDate: string;
-    packageName?: string | null;
-    packageDescription?: string | null;
-    doctor?: FamilyGateDoctorSummaryDto | null;
-  } | null;
-  pendingContract: {
-    id: string;
-    contractNumber: string;
-    contractStatus: BackendContractStatus;
-    memberCount?: number;
-  } | null;
+  activeContract: FamilyGateActiveContractDto | null;
+  activeContracts?: FamilyGateActiveContractDto[];
+  pendingContract: FamilyGatePendingContractDto | null;
+  pendingContracts?: FamilyGatePendingContractDto[];
+  openContractCount?: number;
+  maxOpenContracts?: number;
   familyUnit?: {
     id: string;
     homeAddress: string;
@@ -389,17 +472,37 @@ export interface FamilyGateStatusDto {
 
 const unwrapEnvelope = unwrapApiEnvelope;
 
+export interface MemberHealthDeclarationPayload {
+  patientId: string;
+  noKnownChronicConditions?: boolean;
+  noKnownAllergies?: boolean;
+}
+
+export interface HouseholdHealthScreeningPayload {
+  specialConditions?: string[];
+  careGoals?: string;
+  additionalNotes?: string;
+  ageGroups?: string[];
+  careCategories?: string[];
+}
+
 export interface CreateFourPartyContractPayload {
   packageId: string;
   facilityId?: string;
   doctorId?: string;
   patientIds?: string[];
+  memberHealthDeclarations?: MemberHealthDeclarationPayload[];
+  householdHealthScreening?: HouseholdHealthScreeningPayload;
   familyId?: string;
   memberCount?: number;
   videoConsultations?: number;
   extraHomeVisits?: number;
   additionalTerms?: string;
   homeVisitAddress?: string;
+  careGroupName?: string;
+  onSiteContactName?: string;
+  onSiteContactPhone?: string;
+  onSiteContactRelation?: string;
   /** ID hợp đồng nháp chưa thanh toán cần hủy nguyên tử trước khi tạo hợp đồng mới. */
   replaceContractId?: string;
   /** ID phiên gợi ý bác sĩ tự động (Track B) đã khớp thành công. */
@@ -478,6 +581,11 @@ export interface StaffingContractItem {
   signedPdfUrl?: string | null;
   upgradedFromId?: string | null;
   holdExpiresAt?: string | null;
+  approvalDeadlineAt?: string | null;
+  doctorReviewedAt?: string | null;
+  doctorReviewNote?: string | null;
+  rejectionReason?: string | null;
+  initialHealthSnapshot?: Record<string, unknown> | null;
   upgradedFrom?: {
     id: string;
     contractNumber: string;
@@ -495,7 +603,6 @@ export interface StaffingContractItem {
     createdAt: string;
   }>;
   contractTerms?: string;
-  rejectionReason?: string;
   revisionReason?: string | null;
   terminationRequestStatus?: string | null;
   terminationRequestReason?: string | null;
@@ -665,7 +772,9 @@ export function mapMedicalContractToFourParty(
   } else if (
     dto.contractStatus === 'EXPIRED' ||
     dto.contractStatus === 'TERMINATED' ||
-    dto.contractStatus === 'CANCELLED'
+    dto.contractStatus === 'CANCELLED' ||
+    dto.contractStatus === 'APPROVAL_REJECTED' ||
+    dto.contractStatus === 'APPROVAL_EXPIRED'
   ) {
     status = 'CANCELLED';
   } else if (dto.contractStatus === 'PENDING_PAYMENT') {
@@ -766,7 +875,15 @@ export function mapMedicalContractToFourParty(
       '—',
     familyRepresentativeEmail:
       dto.familyUnit?.representativeUser?.email || '',
-    familyAddress: dto.familyUnit?.homeAddress || undefined,
+    familyAddress:
+      dto.homeVisitAddress?.trim() || dto.familyUnit?.homeAddress || undefined,
+    careGroupName: dto.careGroupName ?? null,
+    isProxyRegistration: Boolean(dto.isProxyRegistration),
+    homeVisitAddress:
+      dto.homeVisitAddress?.trim() || dto.familyUnit?.homeAddress || null,
+    onSiteContactName: dto.onSiteContactName ?? null,
+    onSiteContactPhone: dto.onSiteContactPhone ?? null,
+    onSiteContactRelation: dto.onSiteContactRelation ?? null,
     membersCount: dto.memberCount ?? 1,
     facilityId: dto.facility?.id,
     facilityName: dto.facility?.facilityName,
@@ -783,6 +900,10 @@ export function mapMedicalContractToFourParty(
     documensoEnvelopeId: dto.documensoEnvelopeId,
     upgradedFromId: dto.upgradedFromId ?? null,
     holdExpiresAt: dto.holdExpiresAt ?? null,
+    approvalDeadlineAt: dto.approvalDeadlineAt ?? null,
+    doctorReviewedAt: dto.doctorReviewedAt ?? null,
+    doctorReviewNote: dto.doctorReviewNote ?? null,
+    rejectionReason: dto.rejectionReason ?? null,
     rawContractStatus: dto.contractStatus,
     signatures: mappedSignatures,
     ...(mappedAddenda ? { addenda: mappedAddenda } : {}),
@@ -922,6 +1043,39 @@ export const contractsApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
+  },
+
+  /** Bác sĩ phụ trách chấp nhận thẩm định hồ sơ sức khỏe ban đầu để mở ký Documenso 4 bên. */
+  acceptClinicalReview: async (
+    contractId: string,
+    reviewNote?: string
+  ): Promise<
+    FourPartyContract & {
+      id: string;
+      contractStatus?: BackendContractStatus;
+      documensoEnvelopeId?: string | null;
+      documensoItemId?: string | null;
+      signingToken?: string | null;
+      signingUrl?: string | null;
+    }
+  > => {
+    const response = await httpClient.post<unknown>(
+      `/api/v1/contracts/four-party/${encodeURIComponent(contractId)}/accept-clinical-review`,
+      reviewNote?.trim() ? { reviewNote: reviewNote.trim() } : {}
+    );
+    return unwrapEnvelope(response);
+  },
+
+  /** Bác sĩ phụ trách / CSYT / Admin từ chối tiếp nhận hợp đồng đang chờ thẩm định. */
+  rejectContract: async (
+    contractId: string,
+    reason: string
+  ): Promise<{ id: string; contractStatus: BackendContractStatus; rejectionReason?: string }> => {
+    const response = await httpClient.post<unknown>(
+      `/api/v1/contracts/four-party/${encodeURIComponent(contractId)}/reject`,
+      { reason: reason.trim() }
+    );
+    return unwrapEnvelope(response);
   },
 
   /** Đổi bác sĩ thay thế & bảo lưu 100% tiền tạm giữ (credit transfer). */

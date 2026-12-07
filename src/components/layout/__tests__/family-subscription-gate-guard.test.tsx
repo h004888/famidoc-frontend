@@ -732,4 +732,66 @@ describe('FamilySubscriptionGateGuard & DashboardSidebar gate', () => {
     });
     expect(screen.queryByTestId('appointments-content')).toBeNull();
   });
+
+  it('mở khóa /family và hiển thị hộp Gói đang xử lý trên sidebar khi có song song 1 ACTIVE + 1 PENDING', async () => {
+    mockPathname = '/family';
+    vi.mocked(contractsApi.getFamilyGateStatus).mockResolvedValue({
+      hasActiveContract: true,
+      activeContract: {
+        id: 'mc-active-1',
+        contractNumber: 'HD-4P-2026-0001',
+        careGroupName: 'Gia đình nhỏ Q.7',
+        contractStatus: 'ACTIVE',
+        memberCount: 2,
+        endDate: '2027-01-01T00:00:00.000Z',
+      },
+      activeContracts: [
+        {
+          id: 'mc-active-1',
+          contractNumber: 'HD-4P-2026-0001',
+          careGroupName: 'Gia đình nhỏ Q.7',
+          contractStatus: 'ACTIVE',
+          memberCount: 2,
+          endDate: '2027-01-01T00:00:00.000Z',
+        },
+      ],
+      pendingContract: {
+        id: 'mc-pending-2',
+        contractNumber: 'HD-4P-2026-0002',
+        careGroupName: 'Bố mẹ Q.3',
+        contractStatus: 'PENDING_PAYMENT',
+        memberCount: 2,
+      },
+      pendingContracts: [
+        {
+          id: 'mc-pending-2',
+          contractNumber: 'HD-4P-2026-0002',
+          careGroupName: 'Bố mẹ Q.3',
+          contractStatus: 'PENDING_PAYMENT',
+          memberCount: 2,
+        },
+      ],
+      openContractCount: 2,
+      maxOpenContracts: 3,
+      patientCount: 4,
+    });
+
+    render(
+      <FamilySubscriptionGateProvider>
+        <DashboardSidebar />
+        <FamilySubscriptionGateGuard>
+          <div data-testid="family-dashboard-unlocked">Dashboard gia đình</div>
+        </FamilySubscriptionGateGuard>
+      </FamilySubscriptionGateProvider>,
+    );
+
+    expect(await screen.findByTestId('family-dashboard-unlocked')).toBeTruthy();
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    const pendingBox = await screen.findByTestId('sidebar-pending-contracts-notice');
+    expect(pendingBox).toHaveTextContent('Bố mẹ Q.3');
+    expect(
+      within(pendingBox).getByRole('link', { name: /Bố mẹ Q\.3/i })
+    ).toHaveAttribute('href', '/booking/payment?contractId=mc-pending-2');
+  });
 });

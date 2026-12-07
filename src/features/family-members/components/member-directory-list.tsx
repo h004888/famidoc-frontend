@@ -6,11 +6,20 @@ import {
   type MemberProfile,
 } from './family-members.utils';
 
+export interface AttachableContractOption {
+  id: string;
+  label: string;
+  remainingSlots: number;
+}
+
 interface MemberDirectoryListProps {
   sortedMembers: MemberProfile[];
   remainingSlots: number | null;
   memberLimit: number | null;
   hasSearchQuery: boolean;
+  attachableContracts?: AttachableContractOption[];
+  attachingMemberId?: string | null;
+  onAttachToContract?: (member: MemberProfile, contractId: string) => void;
   onOpenAdd: () => void;
   onOpenEdit: (member: MemberProfile) => void;
   onOpenDelete: (member: MemberProfile) => void;
@@ -21,6 +30,9 @@ export function MemberDirectoryList({
   remainingSlots,
   memberLimit,
   hasSearchQuery,
+  attachableContracts = [],
+  attachingMemberId = null,
+  onAttachToContract,
   onOpenAdd,
   onOpenEdit,
   onOpenDelete,
@@ -87,6 +99,28 @@ export function MemberDirectoryList({
                           >
                             {m.relationship}
                           </span>
+                          {m.membershipStatus === 'LOCKED_ACTIVE' && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
+                              <span className="material-symbols-outlined text-[12px]" aria-hidden="true">lock</span>
+                              <span>
+                                {m.lockedContract?.careGroupName ||
+                                  (m.lockedContract?.contractNumber
+                                    ? `HĐ #${m.lockedContract.contractNumber}`
+                                    : 'Đang thuộc gói')}
+                              </span>
+                            </span>
+                          )}
+                          {m.membershipStatus === 'LOCKED_PENDING' && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
+                              <span className="material-symbols-outlined text-[12px]" aria-hidden="true">hourglass_top</span>
+                              <span>
+                                {m.lockedContract?.careGroupName ||
+                                  (m.lockedContract?.contractNumber
+                                    ? `HĐ #${m.lockedContract.contractNumber}`
+                                    : 'Gói đang chờ')}
+                              </span>
+                            </span>
+                          )}
                           {m.verificationStatus === 'VERIFIED' ? (
                             <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                               Đã xác minh
@@ -193,21 +227,59 @@ export function MemberDirectoryList({
                           edit
                         </span>
                       </button>
-                      {!m.isHouseholdHead ? (
-                        <button
-                          type="button"
-                          onClick={() => onOpenDelete(m)}
-                          className="h-9 w-9 rounded-xl bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/90 hover:border-rose-200 flex items-center justify-center shrink-0 transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-400/50"
-                          title="Gỡ khỏi danh sách"
-                          aria-label={`Gỡ ${m.name} khỏi danh sách`}
-                        >
-                          <span
-                            className="material-symbols-outlined text-[18px]"
-                            aria-hidden="true"
+                      {(!m.membershipStatus || m.membershipStatus === 'AVAILABLE') &&
+                        attachableContracts.length > 0 &&
+                        onAttachToContract && (
+                          <select
+                            aria-label={`Gắn ${m.name} vào gói chăm sóc`}
+                            disabled={attachingMemberId === m.id}
+                            defaultValue=""
+                            onChange={(e) => {
+                              const cid = e.target.value;
+                              if (cid) {
+                                onAttachToContract(m, cid);
+                                e.target.value = '';
+                              }
+                            }}
+                            className="h-9 rounded-xl border border-primary/30 bg-primary/5 px-2.5 text-xs font-semibold text-primary cursor-pointer disabled:opacity-50"
                           >
-                            delete
-                          </span>
-                        </button>
+                            <option value="">
+                              {attachingMemberId === m.id ? 'Đang gắn...' : '+ Gắn vào gói'}
+                            </option>
+                            {attachableContracts.map((opt) => (
+                              <option key={opt.id} value={opt.id}>
+                                {opt.label} (còn {opt.remainingSlots} suất)
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      {!m.isHouseholdHead ? (
+                        (() => {
+                          const isLockedInContract =
+                            m.membershipStatus === 'LOCKED_ACTIVE' ||
+                            m.membershipStatus === 'LOCKED_PENDING';
+                          return (
+                            <button
+                              type="button"
+                              disabled={isLockedInContract}
+                              onClick={() => onOpenDelete(m)}
+                              className="h-9 w-9 rounded-xl bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/90 hover:border-rose-200 flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-white disabled:hover:text-slate-400 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-400/50"
+                              title={
+                                isLockedInContract
+                                  ? 'Thành viên đang thuộc gói chăm sóc đang mở, không thể gỡ'
+                                  : 'Gỡ khỏi danh sách'
+                              }
+                              aria-label={`Gỡ ${m.name} khỏi danh sách`}
+                            >
+                              <span
+                                className="material-symbols-outlined text-[18px]"
+                                aria-hidden="true"
+                              >
+                                {isLockedInContract ? 'lock' : 'delete'}
+                              </span>
+                            </button>
+                          );
+                        })()
                       ) : (
                         <span className="h-9 w-9 shrink-0" aria-hidden="true" />
                       )}
@@ -251,6 +323,13 @@ export function MemberDirectoryList({
             allergySummary,
             hasKnownBloodType,
           } = getMemberDisplaySummary(m);
+          const isLockedInContract =
+            m.membershipStatus === 'LOCKED_ACTIVE' ||
+            m.membershipStatus === 'LOCKED_PENDING';
+          const canAttachToContract =
+            !isLockedInContract &&
+            attachableContracts.length > 0 &&
+            typeof onAttachToContract === 'function';
 
           return (
             <div
@@ -302,6 +381,16 @@ export function MemberDirectoryList({
                       <span className="text-slate-500">
                         {m.gender} • {ageDisplay}
                       </span>
+                      {m.membershipStatus === 'LOCKED_ACTIVE' && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                          Đang tham gia gói
+                        </span>
+                      )}
+                      {m.membershipStatus === 'LOCKED_PENDING' && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/70">
+                          Chờ xử lý gói
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -324,9 +413,20 @@ export function MemberDirectoryList({
                   {!m.isHouseholdHead && (
                     <button
                       type="button"
-                      onClick={() => onOpenDelete(m)}
-                      className="h-11 w-11 rounded-xl bg-white text-slate-400 hover:text-rose-600 border border-slate-200 flex items-center justify-center focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-400/50"
-                      title="Gỡ khỏi danh sách"
+                      disabled={isLockedInContract}
+                      onClick={() => {
+                        if (!isLockedInContract) onOpenDelete(m);
+                      }}
+                      className={`h-11 w-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-400/50 ${
+                        isLockedInContract
+                          ? 'text-slate-300 cursor-not-allowed opacity-60'
+                          : 'text-slate-400 hover:text-rose-600'
+                      }`}
+                      title={
+                        isLockedInContract
+                          ? 'Không thể tách thành viên đang thuộc hợp đồng đang mở'
+                          : 'Gỡ khỏi danh sách'
+                      }
                       aria-label={`Gỡ ${m.name} khỏi danh sách`}
                     >
                       <span
@@ -366,6 +466,35 @@ export function MemberDirectoryList({
                   </div>
                 </div>
               </div>
+
+              {canAttachToContract && (
+                <div className="pt-1">
+                  <select
+                    aria-label={`Gắn ${m.name} vào gói chăm sóc`}
+                    disabled={attachingMemberId === m.id}
+                    defaultValue=""
+                    onChange={(e) => {
+                      const targetContractId = e.target.value;
+                      if (targetContractId) {
+                        void onAttachToContract(m, targetContractId);
+                        e.target.value = '';
+                      }
+                    }}
+                    className="w-full h-10 rounded-xl border border-primary/30 bg-primary/5 px-3 text-xs font-semibold text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40"
+                  >
+                    <option value="">
+                      {attachingMemberId === m.id
+                        ? 'Đang gắn vào gói...'
+                        : '+ Gắn vào gói còn suất'}
+                    </option>
+                    {attachableContracts.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label} (còn {c.remainingSlots} suất)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-2.5 pt-1 border-t border-slate-100">
                 <Link

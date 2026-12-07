@@ -40,4 +40,14 @@ describe('Contract Workflow Storage and Snapshot Caching', () => {
     const fresh = getContractWorkflow();
     expect(fresh).toBe(reset);
   });
+
+  it('isolates workflow snapshots per contractId without overwriting each other', () => {
+    const c1 = updateContractStep('ACTIVE', { contractCode: 'MC-1' }, 'ctr-1');
+    const c2 = updateContractStep('PENDING_PAYMENT', { contractCode: 'MC-2' }, 'ctr-2');
+
+    expect(getContractWorkflow('ctr-1')).toBe(c1);
+    expect(getContractWorkflow('ctr-2')).toBe(c2);
+    expect(getContractWorkflow('ctr-1').contractCode).toBe('MC-1');
+    expect(getContractWorkflow('ctr-2').contractCode).toBe('MC-2');
+  });
 });

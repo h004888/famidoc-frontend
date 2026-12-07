@@ -278,7 +278,7 @@ function TrackingContractView({
     <BookingContractTrackingPanel
       contract={contract}
       isRefreshing={isRefreshing}
-      onRefresh={() => void handleRefresh()}
+      onRefresh={handleRefresh}
       onProceedPayment={handleProceedPayment}
     />
   );

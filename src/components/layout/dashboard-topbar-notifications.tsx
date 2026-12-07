@@ -197,11 +197,12 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
                   actionLabel: action.label,
                   icon: action.icon,
                   badgeClass:
-                    action.href === '/admin/disputes'
+                    action.badgeClass ??
+                    (action.href === '/admin/disputes'
                       ? 'bg-purple-50 text-purple-700 border-purple-200'
                       : action.href === '/admin/reconciliation'
                         ? 'bg-rose-50 text-rose-700 border-rose-200'
-                        : 'bg-blue-50 text-primary border-blue-200',
+                        : 'bg-blue-50 text-primary border-blue-200'),
                 };
               },
             }
@@ -296,6 +297,13 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
               </button>
             )}
           </div>
+
+          {adminOwner && (
+            <div className="px-3.5 py-2 bg-blue-50/60 border-b border-blue-100 text-[11px] text-slate-600 leading-tight">
+              Tiếp nhận: <strong>Sự cố bác sĩ</strong>, <strong>hợp đồng</strong>,{' '}
+              <strong>đối soát thanh toán</strong> &amp; <strong>khiếu nại tranh chấp</strong>.
+            </div>
+          )}
 
           {/* Danh sách thông báo */}
           <div className="divide-y divide-slate-100 max-h-[min(24rem,60dvh)] overflow-y-auto">

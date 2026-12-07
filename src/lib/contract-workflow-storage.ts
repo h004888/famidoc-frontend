@@ -71,10 +71,17 @@ export interface ContractWorkflowData {
   vietQrUrl?: string;
 }
 
-const STORAGE_KEY = 'famidoc_4party_contract_v1';
+const STORAGE_KEY_PREFIX = 'famidoc_4party_contract_v1';
 
-let cachedSnapshot: ContractWorkflowData | null = null;
-let lastRawString: string | null = null;
+function resolveStorageKey(contractId?: string | null): string {
+  const trimmed = contractId?.trim();
+  return trimmed ? `${STORAGE_KEY_PREFIX}:${trimmed}` : STORAGE_KEY_PREFIX;
+}
+
+const snapshotCache = new Map<
+  string,
+  { raw: string | null; data: ContractWorkflowData }
+>();
 
 export const DEFAULT_WORKFLOW_STATE: ContractWorkflowData = {
   contractCode: 'CTR-4P-2026-88219',
@@ -169,38 +176,42 @@ export const DEFAULT_WORKFLOW_STATE: ContractWorkflowData = {
   paymentTransactionCode: 'TXN-20261110-88219',
 };
 
-export function getContractWorkflow(): ContractWorkflowData {
+export function getContractWorkflow(contractId?: string | null): ContractWorkflowData {
   if (typeof window === 'undefined') return DEFAULT_WORKFLOW_STATE;
+  const key = resolveStorageKey(contractId);
+  const cached = snapshotCache.get(key);
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) {
-      if (lastRawString === null && cachedSnapshot !== null) {
-        return cachedSnapshot;
+      if (cached && cached.raw === null) {
+        return cached.data;
       }
       const initialJson = JSON.stringify(DEFAULT_WORKFLOW_STATE);
-      localStorage.setItem(STORAGE_KEY, initialJson);
-      lastRawString = initialJson;
-      cachedSnapshot = DEFAULT_WORKFLOW_STATE;
-      return cachedSnapshot;
+      localStorage.setItem(key, initialJson);
+      snapshotCache.set(key, { raw: initialJson, data: DEFAULT_WORKFLOW_STATE });
+      return DEFAULT_WORKFLOW_STATE;
     }
-    if (raw === lastRawString && cachedSnapshot !== null) {
-      return cachedSnapshot;
+    if (cached && raw === cached.raw) {
+      return cached.data;
     }
-    cachedSnapshot = JSON.parse(raw) as ContractWorkflowData;
-    lastRawString = raw;
-    return cachedSnapshot;
+    const parsed = JSON.parse(raw) as ContractWorkflowData;
+    snapshotCache.set(key, { raw, data: parsed });
+    return parsed;
   } catch {
     return DEFAULT_WORKFLOW_STATE;
   }
 }
 
-export function saveContractWorkflow(data: ContractWorkflowData): void {
+export function saveContractWorkflow(
+  data: ContractWorkflowData,
+  contractId?: string | null
+): void {
   if (typeof window === 'undefined') return;
+  const key = resolveStorageKey(contractId);
   try {
     const raw = JSON.stringify(data);
-    lastRawString = raw;
-    cachedSnapshot = data;
-    localStorage.setItem(STORAGE_KEY, raw);
+    snapshotCache.set(key, { raw, data });
+    localStorage.setItem(key, raw);
     window.dispatchEvent(new Event('famidoc_contract_updated'));
   } catch (e) {
     console.error('Failed to save contract workflow', e);
@@ -209,9 +220,10 @@ export function saveContractWorkflow(data: ContractWorkflowData): void {
 
 export function updateContractStep(
   nextStep: ContractWorkflowStep,
-  updates?: Partial<ContractWorkflowData>
+  updates?: Partial<ContractWorkflowData>,
+  contractId?: string | null
 ): ContractWorkflowData {
-  const current = getContractWorkflow();
+  const current = getContractWorkflow(contractId);
   const nextData: ContractWorkflowData = {
     ...current,
     ...updates,
@@ -239,12 +251,14 @@ export function updateContractStep(
       break;
   }
 
-  saveContractWorkflow(nextData);
+  saveContractWorkflow(nextData, contractId);
   return nextData;
 }
 
-export function resetContractWorkflow(): ContractWorkflowData {
-  saveContractWorkflow(DEFAULT_WORKFLOW_STATE);
+export function resetContractWorkflow(
+  contractId?: string | null
+): ContractWorkflowData {
+  saveContractWorkflow(DEFAULT_WORKFLOW_STATE, contractId);
   return DEFAULT_WORKFLOW_STATE;
 }
 
@@ -258,10 +272,12 @@ function subscribeContractWorkflow(callback: () => void): () => void {
   };
 }
 
-export function useContractWorkflow(): ContractWorkflowData {
+export function useContractWorkflow(
+  contractId?: string | null
+): ContractWorkflowData {
   return useSyncExternalStore(
     subscribeContractWorkflow,
-    () => getContractWorkflow(),
+    () => getContractWorkflow(contractId),
     () => DEFAULT_WORKFLOW_STATE
   );
 }

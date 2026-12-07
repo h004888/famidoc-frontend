@@ -787,18 +787,33 @@ export function AdminTelehealthView() {
                       <div>
                         <span className="block text-xs text-slate-500">Số điện thoại liên hệ:</span>
                         <span className="font-semibold text-slate-900 tabular-nums">
-                          {selectedEncounter.contract?.familyUnit?.representativeUser?.phone || '—'}
+                          {selectedEncounter.contract?.onSiteContactPhone ||
+                            selectedEncounter.contract?.familyUnit?.representativeUser?.phone ||
+                            '—'}
                         </span>
+                        {selectedEncounter.contract?.onSiteContactName && (
+                          <span className="block text-[11px] text-slate-500">
+                            Đầu mối: {selectedEncounter.contract.onSiteContactName}
+                            {selectedEncounter.contract.onSiteContactRelation
+                              ? ` (${selectedEncounter.contract.onSiteContactRelation})`
+                              : ''}
+                          </span>
+                        )}
                       </div>
                       <div className="sm:col-span-2">
-                        <span className="block text-xs text-slate-500">Địa chỉ hộ gia đình:</span>
+                        <span className="block text-xs text-slate-500">Địa chỉ khám tại nhà:</span>
                         <span className="text-slate-800">
-                          {selectedEncounter.contract?.familyUnit?.homeAddress || 'Chưa cập nhật'}
+                          {selectedEncounter.contract?.homeVisitAddress ||
+                            selectedEncounter.contract?.familyUnit?.homeAddress ||
+                            'Chưa cập nhật'}
                         </span>
                       </div>
                       <div className="sm:col-span-2">
                         <span className="block text-xs text-slate-500">Gói dịch vụ &amp; Mã hợp đồng:</span>
                         <span className="font-semibold text-slate-900">
+                          {selectedEncounter.contract?.careGroupName
+                            ? `${selectedEncounter.contract.careGroupName} · `
+                            : ''}
                           {selectedEncounter.contract?.servicePackage?.packageName ||
                             selectedEncounter.contract?.servicePackage?.name || '—'}
                         </span>{' '}

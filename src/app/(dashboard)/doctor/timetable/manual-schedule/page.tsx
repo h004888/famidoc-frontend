@@ -154,8 +154,26 @@ export default function DoctorManualSchedulePage() {
                       }`}
                     >
                       <div className="font-bold text-slate-900">
-                        {item.contract?.familyUnit?.representativeUser?.fullName || 'Hộ gia đình'}
+                        {item.contract?.careGroupName ||
+                          item.contract?.familyUnit?.representativeUser?.fullName ||
+                          'Hộ gia đình'}
                       </div>
+                      {item.contract?.contractNumber && (
+                        <div className="text-[11px] text-primary font-medium tabular-nums">
+                          #{item.contract.contractNumber}
+                        </div>
+                      )}
+                      {item.contract?.homeVisitAddress && (
+                        <div className="text-[11px] text-slate-600 line-clamp-1 mt-0.5">
+                          {item.contract.homeVisitAddress}
+                        </div>
+                      )}
+                      {item.contract?.onSiteContactPhone && (
+                        <div className="text-[11px] text-slate-600 mt-0.5">
+                          Đầu mối: {item.contract.onSiteContactName ? `${item.contract.onSiteContactName} · ` : ''}
+                          {item.contract.onSiteContactPhone}
+                        </div>
+                      )}
                       <div className="text-slate-500 mt-0.5 tabular-nums">
                         Dự kiến gốc: {item.scheduledDate?.slice(0, 10).split('-').reverse().join('/')}
                       </div>

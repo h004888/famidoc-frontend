@@ -163,12 +163,14 @@ describe('DoctorPackageSelector', () => {
     expect(screen.getByTestId('selected-members-count')).toHaveTextContent('1 người');
   });
 
-  it('disables registration when doctor is unavailable or missing facility', () => {
+  it('disables registration when doctor is full-quota, paused unavailable, or missing facility', () => {
     const { rerender } = render(
       <DoctorPackageSelector
         doctorId="doc-1"
         doctorName="BS Test"
         isAvailable={false}
+        isQuotaFull={true}
+        remainingSlots={0}
         facilityId="fac-1"
         carePackages={samplePackages}
       />
@@ -179,6 +181,24 @@ describe('DoctorPackageSelector', () => {
     ).toBeDisabled();
     expect(
       screen.getByText(/Bác sĩ hiện đã kín lịch nhận hộ gia đình mới/i)
+    ).toBeInTheDocument();
+
+    rerender(
+      <DoctorPackageSelector
+        doctorId="doc-1"
+        doctorName="BS Test"
+        isAvailable={false}
+        isQuotaFull={false}
+        remainingSlots={5}
+        facilityId="fac-1"
+        carePackages={samplePackages}
+      />
+    );
+    expect(
+      screen.getByRole('button', { name: /Đăng ký dịch vụ với bác sĩ/i })
+    ).toBeDisabled();
+    expect(
+      screen.getByText(/Bác sĩ hiện đang tạm ngừng tiếp nhận hợp đồng mới/i)
     ).toBeInTheDocument();
 
     rerender(

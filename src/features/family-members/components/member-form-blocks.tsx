@@ -94,6 +94,7 @@ export function AllergyEditorBlock({
   onAdd,
   onUpdate,
   onRemove,
+  optionalHint = true,
 }: {
   rows: DraftAllergyItem[];
   onAdd: () => void;
@@ -102,13 +103,16 @@ export function AllergyEditorBlock({
     patch: Partial<Omit<DraftAllergyItem, 'id' | 'persistedId'>>,
   ) => void;
   onRemove: (id: string) => void;
+  optionalHint?: boolean;
 }) {
   return (
     <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
         <span className="font-semibold text-slate-800 text-xs">
           Tiền sử dị ứng{' '}
-          <span className="font-normal text-slate-500">(tùy chọn)</span>
+          {optionalHint && (
+            <span className="font-normal text-slate-500">(tùy chọn)</span>
+          )}
         </span>
         <Button
           type="button"
@@ -123,7 +127,9 @@ export function AllergyEditorBlock({
 
       {rows.length === 0 ? (
         <p className="text-xs text-slate-600">
-          Để trống nếu chưa ghi nhận dị ứng thuốc, thực phẩm hoặc môi trường.
+          {optionalHint
+            ? 'Để trống nếu chưa ghi nhận dị ứng thuốc, thực phẩm hoặc môi trường.'
+            : 'Thêm các dị ứng đã biết hoặc tích xác nhận chưa ghi nhận dị ứng ở bên dưới.'}
         </p>
       ) : (
         <div className="space-y-2">
@@ -135,7 +141,7 @@ export function AllergyEditorBlock({
               <div className="flex items-center gap-2">
                 <Input
                   type="text"
-                  maxLength={120}
+                  maxLength={150}
                   aria-label={`Chất hoặc thuốc gây dị ứng ${idx + 1}`}
                   value={row.allergenName}
                   onChange={(e) =>
@@ -197,7 +203,7 @@ export function AllergyEditorBlock({
 
               <Input
                 type="text"
-                maxLength={250}
+                maxLength={500}
                 aria-label={`Triệu chứng gặp phải ${idx + 1}`}
                 value={row.clinicalManifestation}
                 onChange={(e) =>

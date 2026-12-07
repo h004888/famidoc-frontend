@@ -13,6 +13,7 @@ import {
   Copy,
   Droplets,
   Eye,
+  FileHeart,
   MapPin,
   Phone,
   Search,
@@ -20,6 +21,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   doctorsApi,
@@ -27,24 +29,14 @@ import {
   type DoctorFamilyMemberDto,
 } from '@/lib/api/doctors.api';
 import { cn } from '@/lib/utils';
-import { ageFrom, formatDate, GENDER_LABEL } from '../lib/family-format';
+import {
+  ageFrom,
+  formatDate,
+  formatRelationshipToHead,
+  GENDER_LABEL,
+} from '../lib/family-format';
 import { ContractStatus } from './contract-status';
 import { MemberDetailVerifyModal } from './member-detail-verify-modal';
-
-const RELATIONSHIP_LABEL: Record<string, string> = {
-  SELF: 'Chủ hộ',
-  SPOUSE: 'Vợ / Chồng',
-  CHILD: 'Con',
-  PARENT: 'Cha / Mẹ',
-  SIBLING: 'Anh / Chị / Em',
-  GRANDPARENT: 'Ông / Bà',
-  OTHER: 'Thành viên khác',
-};
-
-function formatRelationship(raw?: string | null): string {
-  if (!raw) return 'Thành viên';
-  return RELATIONSHIP_LABEL[raw.toUpperCase()] ?? raw;
-}
 
 function getInitials(name: string): string {
   return (
@@ -99,7 +91,14 @@ function VerificationBadge({ member }: { member: DoctorFamilyMemberDto }) {
   );
 }
 
-export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
+export function DoctorFamilyDetailView({
+  contractId,
+  familyId,
+}: {
+  contractId?: string;
+  familyId?: string;
+}) {
+  const targetId = contractId ?? familyId ?? '';
   const [family, setFamily] = useState<DoctorFamilyDetailDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -117,7 +116,7 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
     let active = true;
     setIsLoading(true);
     doctorsApi
-      .getMyFamilyDetail(familyId)
+      .getMyFamilyDetail(targetId)
       .then((data) => {
         if (!active) return;
         setFamily(data);
@@ -137,9 +136,13 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
     return () => {
       active = false;
     };
-  }, [familyId, reloadTick]);
+  }, [targetId, reloadTick]);
 
   const contract = family?.contract ?? null;
+  const repName = family?.representative?.fullName || family?.representativeName || '—';
+  const repPhone = family?.representative?.phone || family?.representativePhone || '';
+  const visitAddress = family?.homeVisitAddress || family?.homeAddress || '';
+  const onSiteContact = family?.onSiteContact ?? null;
   const members = family?.members ?? [];
 
   const activeMembersCount = useMemo(
@@ -183,7 +186,7 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
     setActionMessage(null);
     setVerifyingId(member.id);
     try {
-      const updated = await doctorsApi.verifyFamilyMember(familyId, member.id, {
+      const updated = await doctorsApi.verifyFamilyMember(targetId, member.id, {
         verificationStatus: 'VERIFIED',
       });
       setFamily((prev) =>
@@ -220,7 +223,7 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
     setActionMessage(null);
     setVerifyingId(member.id);
     try {
-      const updated = await doctorsApi.verifyFamilyMember(familyId, member.id, {
+      const updated = await doctorsApi.verifyFamilyMember(targetId, member.id, {
         verificationStatus: 'NEEDS_CORRECTION',
         verificationNote: note,
       });
@@ -279,7 +282,7 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                 /
               </span>
               <span className="font-semibold text-slate-900 truncate max-w-xs sm:max-w-md">
-                {family.representativeName}
+                {family.careGroupName || repName}
               </span>
             </>
           )}
@@ -308,7 +311,7 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
             <div className="space-y-1">
               <p className="text-sm font-semibold text-slate-900">{loadError}</p>
               <p className="text-xs text-slate-500">
-                Kiểm tra kết nối mạng hoặc bấm thử lại để tải hồ sơ hộ gia đình.
+                Kiểm tra kết nối mạng hoặc bấm thử lại để tải hồ sơ nhóm chăm sóc.
               </p>
             </div>
             <div className="flex items-center gap-2 pt-1">
@@ -350,7 +353,7 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
           </div>
         ) : (
           <>
-            {/* Khối 1: Tổng quan Hộ gia đình & Hợp đồng (P0/P1) */}
+            {/* Khối 1: Tổng quan Nhóm chăm sóc & Hợp đồng (P0/P1) */}
             <section
               aria-label="Thông tin hộ gia đình"
               className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs space-y-5"
@@ -359,7 +362,7 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="relative shrink-0">
                     <div className="flex size-12 sm:size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-50 via-indigo-50 to-blue-100 border border-blue-200/60 text-base sm:text-lg font-bold text-primary">
-                      {getInitials(family.representativeName)}
+                      {getInitials(family.careGroupName || repName)}
                     </div>
                     {contract?.status === 'ACTIVE' && (
                       <span
@@ -371,12 +374,28 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-slate-500">
-                      Hộ gia đình đang phụ trách
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-xs font-medium text-slate-500">
+                        {family.careGroupName ? 'Nhóm chăm sóc đang phụ trách' : 'Hộ gia đình đang phụ trách'}
+                      </p>
+                      {family.isProxyRegistration && (
+                        <Badge
+                          variant="outline"
+                          className="rounded-full border-blue-200 bg-blue-50 px-2 py-0 text-[11px] font-semibold text-blue-800"
+                        >
+                          Đăng ký hộ
+                        </Badge>
+                      )}
+                    </div>
                     <h1 className="mt-0.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900 truncate">
-                      {family.representativeName}
+                      {family.careGroupName || repName}
                     </h1>
+                    {family.careGroupName && (
+                      <p className="mt-0.5 text-xs text-slate-600">
+                        Người đại diện hợp đồng:{' '}
+                        <span className="font-semibold text-slate-800">{repName}</span>
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -402,42 +421,62 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                 )}
               </div>
 
-              {/* 4 ô thông tin trọng yếu — gom nhóm theo Gestalt */}
+              {/* 4 ô thông tin trọng yếu — phân tách Người đại diện & Đầu mối tại điểm khám */}
               <dl className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-5 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5">
                   <dt className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
                     <Phone className="size-3.5 text-primary" aria-hidden />
-                    Số điện thoại chủ hộ
+                    Người đại diện (ký HĐ)
                   </dt>
-                  <dd className="mt-1.5 text-sm font-semibold text-slate-900 tabular-nums">
-                    {family.representativePhone ? (
-                      <a
-                        href={`tel:${family.representativePhone}`}
-                        className="hover:text-primary hover:underline underline-offset-2"
-                      >
-                        {family.representativePhone}
-                      </a>
-                    ) : (
-                      '—'
-                    )}
+                  <dd className="mt-1.5 space-y-0.5">
+                    <div className="text-sm font-semibold text-slate-900">{repName}</div>
+                    <div className="text-xs font-medium text-slate-600 tabular-nums">
+                      {repPhone ? (
+                        <a
+                          href={`tel:${repPhone}`}
+                          className="hover:text-primary hover:underline underline-offset-2"
+                        >
+                          {repPhone}
+                        </a>
+                      ) : (
+                        '—'
+                      )}
+                    </div>
                   </dd>
                 </div>
 
                 <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5">
                   <dt className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
                     <Phone className="size-3.5 text-rose-500" aria-hidden />
-                    Số điện thoại khẩn cấp
+                    Đầu mối tại điểm khám
                   </dt>
-                  <dd className="mt-1.5 text-sm font-semibold text-slate-900 tabular-nums">
-                    {family.emergencyPhone ? (
-                      <a
-                        href={`tel:${family.emergencyPhone}`}
-                        className="hover:text-primary hover:underline underline-offset-2"
-                      >
-                        {family.emergencyPhone}
-                      </a>
+                  <dd className="mt-1.5 space-y-0.5">
+                    {onSiteContact?.name || onSiteContact?.phone ? (
+                      <>
+                        <div className="text-sm font-semibold text-slate-900">
+                          {onSiteContact.name || 'Người đón tiếp'}
+                          {onSiteContact.relation ? ` (${onSiteContact.relation})` : ''}
+                        </div>
+                        {onSiteContact.phone && (
+                          <div className="text-xs font-medium text-slate-600 tabular-nums">
+                            <a
+                              href={`tel:${onSiteContact.phone}`}
+                              className="hover:text-primary hover:underline underline-offset-2"
+                            >
+                              {onSiteContact.phone}
+                            </a>
+                          </div>
+                        )}
+                      </>
                     ) : (
-                      '—'
+                      <div className="text-sm font-semibold text-slate-700">
+                        Chính người đại diện
+                        {family.emergencyPhone && (
+                          <div className="text-xs font-medium text-slate-500 tabular-nums">
+                            Khẩn cấp: {family.emergencyPhone}
+                          </div>
+                        )}
+                      </div>
                     )}
                   </dd>
                 </div>
@@ -465,13 +504,13 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                     Địa chỉ khám tại nhà
                   </dt>
                   <dd className="mt-1.5 text-sm font-medium text-slate-900 leading-snug">
-                    {family.homeAddress || 'Chưa cập nhật địa chỉ'}
+                    {visitAddress || 'Chưa cập nhật địa chỉ'}
                   </dd>
                 </div>
               </dl>
             </section>
 
-            {/* Khối 2: Bảng Thành viên gia đình (P0 — Primary Task: Xác minh & Mở Hồ sơ EHR) */}
+            {/* Khối 2: Bảng Thành viên trong hợp đồng (Xác minh & Mở Hồ sơ EHR) */}
             <section
               aria-label="Danh sách thành viên gia đình"
               className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs"
@@ -483,10 +522,14 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                   </div>
                   <div>
                     <h2 className="text-base font-bold text-slate-900">
-                      Thành viên trong hợp đồng chăm sóc
+                      Thành viên thuộc hợp đồng chăm sóc
                     </h2>
                     <p className="text-xs text-slate-500 tabular-nums">
-                      {activeMembersCount} đang theo dõi · Tổng {members.length} người
+                      {activeMembersCount}
+                      {typeof family.memberCount === 'number' && family.memberCount > 0
+                        ? ` / ${family.memberCount}`
+                        : ''}{' '}
+                      người đang theo dõi
                     </p>
                   </div>
                 </div>
@@ -513,7 +556,7 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                 <div className="px-6 py-12 text-center space-y-1.5">
                   <Users className="mx-auto size-8 text-slate-300" aria-hidden />
                   <p className="text-sm font-medium text-slate-700">
-                    Hộ gia đình chưa có thành viên nào
+                    Hợp đồng chưa có thành viên nào
                   </p>
                   <p className="text-xs text-slate-500">
                     Danh sách thành viên sẽ hiển thị tại đây sau khi gia đình bổ sung hồ sơ.
@@ -536,7 +579,7 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                 </div>
               ) : (
                 <>
-                  {/* Mobile (< md): Danh sách thẻ gọn, không cần cuộn ngang */}
+                  {/* Mobile (< md): Danh sách thẻ gọn */}
                   <ul className="divide-y divide-slate-100 md:hidden">
                     {filteredMembers.map((member) => {
                       const age = ageFrom(member.dateOfBirth);
@@ -561,7 +604,7 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                                   {member.fullName}
                                 </p>
                                 <p className="text-xs text-slate-500">
-                                  {formatRelationship(member.relationshipToHead)} ·{' '}
+                                  {formatRelationshipToHead(member.relationshipToHead)} ·{' '}
                                   {member.gender ? (GENDER_LABEL[member.gender] ?? '—') : 'Chưa rõ giới tính'}
                                   {age != null ? ` · ${age} tuổi` : ''}
                                 </p>
@@ -610,54 +653,101 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                             <VerificationBadge member={member} />
                           </div>
 
-                          {member.chronicDiseases && (
+                          {member.chronicConditions && member.chronicConditions.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {member.chronicConditions.map((cond) => (
+                                <Badge
+                                  key={cond.id}
+                                  variant="outline"
+                                  className="rounded-full border-slate-200 bg-slate-50 px-2 py-0 text-[11px] font-medium text-slate-700"
+                                >
+                                  {cond.conditionName}
+                                  {cond.icd10Code ? ` (${cond.icd10Code})` : ''}
+                                </Badge>
+                              ))}
+                            </div>
+                          ) : member.chronicDiseases ? (
                             <p className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-1.5 text-xs text-amber-900">
                               <span className="font-semibold">Bệnh mạn tính:</span>{' '}
                               {member.chronicDiseases}
                             </p>
+                          ) : null}
+
+                          {member.allergies && member.allergies.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {member.allergies.map((allergy) => {
+                                const isAnaphylaxis =
+                                  allergy.severity === 'LIFE_THREATENING_ANAPHYLAXIS';
+                                return (
+                                  <Badge
+                                    key={allergy.id}
+                                    variant="outline"
+                                    className={cn(
+                                      'rounded-full px-2 py-0 text-[11px] font-semibold',
+                                      isAnaphylaxis
+                                        ? 'border-rose-300 bg-rose-100 text-rose-900'
+                                        : allergy.severity === 'MODERATE'
+                                          ? 'border-amber-200 bg-amber-50 text-amber-800'
+                                          : 'border-slate-200 bg-slate-50 text-slate-700',
+                                    )}
+                                  >
+                                    {isAnaphylaxis && (
+                                      <AlertTriangle className="mr-1 size-3 shrink-0" />
+                                    )}
+                                    {allergy.allergenName}
+                                  </Badge>
+                                );
+                              })}
+                            </div>
                           )}
 
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setSelectedMemberId(member.id)}
-                            className="w-full rounded-xl text-xs font-semibold"
-                          >
-                            <Eye className="size-3.5 mr-1" aria-hidden />
-                            Chi tiết
-                          </Button>
+                          <div className="grid grid-cols-2 gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setSelectedMemberId(member.id)}
+                              className="w-full rounded-xl text-xs font-semibold"
+                            >
+                              <Eye className="size-3.5 mr-1" aria-hidden />
+                              Xác minh / Chi tiết
+                            </Button>
+                            <Button
+                              asChild
+                              size="sm"
+                              variant="outline"
+                              className="w-full rounded-xl text-xs font-semibold"
+                            >
+                              <Link
+                                href={`/doctor/families/${encodeURIComponent(targetId)}/members/${member.id}`}
+                              >
+                                <FileHeart className="size-3.5 mr-1 text-[#2E37A4]" aria-hidden />
+                                Hồ sơ EHR
+                              </Link>
+                            </Button>
+                          </div>
                         </li>
                       );
                     })}
                   </ul>
 
-                  {/* Desktop (>= md): Bảng 6 cột chia tỉ lệ cố định cân đối, không cuộn ngang */}
-                  <div className="hidden md:block w-full">
-                    <table className="w-full table-fixed border-collapse text-left text-sm">
-                      <colgroup>
-                        <col className="w-[30%]" />
-                        <col className="w-[10%]" />
-                        <col className="w-[20%]" />
-                        <col className="w-[17%]" />
-                        <col className="w-[15%]" />
-                        <col className="w-[8%]" />
-                      </colgroup>
+                  {/* Desktop (>= md) */}
+                  <div className="hidden md:block w-full overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-sm">
                       <thead>
                         <tr className="border-b border-slate-200/80 bg-slate-50/80 text-xs font-semibold text-slate-600">
                           <th className="px-4 py-3">Thành viên</th>
                           <th className="px-3 py-3">Nhóm máu</th>
                           <th className="px-3 py-3">Bệnh mạn tính</th>
+                          <th className="px-3 py-3">Dị ứng</th>
                           <th className="px-3 py-3">Xác minh</th>
-                          <th className="px-3 py-3">Phạm vi</th>
-                          <th className="px-3 py-3 text-center">Chi tiết</th>
+                          <th className="px-3 py-3 text-right">Thao tác</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {filteredMembers.map((member) => {
                           const age = ageFrom(member.dateOfBirth);
                           const inactive = member.status === 'INACTIVE';
-                          const isCovered = member.isCoveredByContract !== false && !inactive;
                           const isComplete =
                             member.profileCompleteness?.isComplete ??
                             Boolean(member.dateOfBirth && member.gender);
@@ -693,7 +783,7 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                                         {member.fullName}
                                       </span>
                                       <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
-                                        {formatRelationship(member.relationshipToHead)}
+                                        {formatRelationshipToHead(member.relationshipToHead)}
                                       </span>
                                     </div>
                                     <div className="text-xs text-slate-500 tabular-nums">
@@ -734,10 +824,23 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                               </td>
 
                               <td className="px-3 py-3.5 align-top">
-                                {member.chronicDiseases ? (
+                                {member.chronicConditions && member.chronicConditions.length > 0 ? (
+                                  <div className="flex max-w-64 flex-wrap gap-1">
+                                    {member.chronicConditions.map((cond) => (
+                                      <Badge
+                                        key={cond.id}
+                                        variant="outline"
+                                        className="rounded-full border-slate-200 bg-slate-50 px-2 py-0 text-[11px] font-medium text-slate-700"
+                                      >
+                                        {cond.conditionName}
+                                        {cond.icd10Code ? ` (${cond.icd10Code})` : ''}
+                                      </Badge>
+                                    ))}
+                                  </div>
+                                ) : member.chronicDiseases ? (
                                   <span
                                     title={member.chronicDiseases}
-                                    className="inline-block max-w-full truncate rounded-lg border border-amber-200/80 bg-amber-50/80 px-2.5 py-1 text-xs font-medium text-amber-900"
+                                    className="inline-block max-w-60 truncate rounded-lg border border-amber-200/80 bg-amber-50/80 px-2.5 py-1 text-xs font-medium text-amber-900"
                                   >
                                     {member.chronicDiseases}
                                   </span>
@@ -747,45 +850,68 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
                               </td>
 
                               <td className="px-3 py-3.5 align-top">
+                                {member.allergies && member.allergies.length > 0 ? (
+                                  <div className="flex max-w-52 flex-wrap gap-1">
+                                    {member.allergies.map((allergy) => {
+                                      const isAnaphylaxis =
+                                        allergy.severity === 'LIFE_THREATENING_ANAPHYLAXIS';
+                                      return (
+                                        <Badge
+                                          key={allergy.id}
+                                          variant="outline"
+                                          className={cn(
+                                            'rounded-full px-2 py-0 text-[11px] font-semibold',
+                                            isAnaphylaxis
+                                              ? 'border-rose-300 bg-rose-100 text-rose-900'
+                                              : allergy.severity === 'MODERATE'
+                                                ? 'border-amber-200 bg-amber-50 text-amber-800'
+                                                : 'border-slate-200 bg-slate-50 text-slate-700',
+                                          )}
+                                        >
+                                          {isAnaphylaxis && (
+                                            <AlertTriangle className="mr-1 size-3 shrink-0" />
+                                          )}
+                                          {allergy.allergenName}
+                                        </Badge>
+                                      );
+                                    })}
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-400">—</span>
+                                )}
+                              </td>
+
+                              <td className="px-3 py-3.5 align-top">
                                 <VerificationBadge member={member} />
                               </td>
 
-                              <td className="px-3 py-3.5 align-top whitespace-nowrap">
-                                <span
-                                  className={cn(
-                                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium',
-                                    isCovered
-                                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                      : 'border-slate-200 bg-slate-100 text-slate-500',
-                                  )}
-                                >
-                                  <span
-                                    aria-hidden
-                                    className={cn(
-                                      'size-1.5 rounded-full',
-                                      isCovered ? 'bg-emerald-500' : 'bg-slate-400',
-                                    )}
-                                  />
-                                  {inactive
-                                    ? 'Ngừng theo dõi'
-                                    : isCovered
-                                      ? 'Trong hợp đồng'
-                                      : 'Ngoài hợp đồng'}
-                                </span>
-                              </td>
-
-                              <td className="px-3 py-3.5 align-top text-center">
-                                <Button
-                                  type="button"
-                                  size="icon"
-                                  variant="outline"
-                                  title="Xem chi tiết hồ sơ"
-                                  aria-label={`Xem chi tiết ${member.fullName}`}
-                                  onClick={() => setSelectedMemberId(member.id)}
-                                  className="size-8 rounded-lg text-slate-600 hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
-                                >
-                                  <Eye className="size-4" aria-hidden />
-                                </Button>
+                              <td className="px-4 py-3.5 align-top text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <Button
+                                    type="button"
+                                    size="icon"
+                                    variant="outline"
+                                    title="Xem chi tiết & xác minh hồ sơ"
+                                    aria-label={`Xem chi tiết ${member.fullName}`}
+                                    onClick={() => setSelectedMemberId(member.id)}
+                                    className="size-8 rounded-lg text-slate-600 hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+                                  >
+                                    <Eye className="size-4" aria-hidden />
+                                  </Button>
+                                  <Button
+                                    asChild
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 whitespace-nowrap rounded-lg px-2.5 text-xs font-medium"
+                                  >
+                                    <Link
+                                      href={`/doctor/families/${encodeURIComponent(targetId)}/members/${member.id}`}
+                                    >
+                                      <FileHeart className="size-3.5 text-[#2E37A4]" aria-hidden />
+                                      Hồ sơ EHR
+                                    </Link>
+                                  </Button>
+                                </div>
                               </td>
                             </tr>
                           );
@@ -801,7 +927,7 @@ export function DoctorFamilyDetailView({ familyId }: { familyId: string }) {
       </main>
 
       <MemberDetailVerifyModal
-        familyId={familyId}
+        familyId={targetId}
         member={selectedMember}
         canVerifyContract={canVerifyContract}
         verifying={Boolean(selectedMember && verifyingId === selectedMember.id)}

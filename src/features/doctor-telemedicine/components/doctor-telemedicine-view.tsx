@@ -123,9 +123,11 @@ export function DoctorTelemedicineView() {
     );
   }
 
+  const careGroupName = encounter.contract?.careGroupName?.trim() || null;
   const patientName =
     encounter.patient?.fullName ??
     encounter.participants?.[0]?.patient?.fullName ??
+    careGroupName ??
     'Đại diện gia đình';
 
   return (
@@ -133,9 +135,13 @@ export function DoctorTelemedicineView() {
       <div className="min-w-0 space-y-4 xl:col-span-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <h1 className="text-lg font-bold tracking-tight sm:text-xl">Phòng Khám Bác Sĩ (Telehealth)</h1>
+            <h1 className="text-lg font-bold tracking-tight sm:text-xl">
+              Phòng Khám Bác Sĩ (Telehealth)
+              {careGroupName ? ` · ${careGroupName}` : ''}
+            </h1>
             <p className="text-xs text-muted-foreground">
               Bệnh nhân: {patientName}
+              {encounter.contract?.contractNumber ? ` • HĐ #${encounter.contract.contractNumber}` : ''}
               <span className="hidden break-all sm:inline"> • Mã ca: {encounter.id}</span>
             </p>
           </div>

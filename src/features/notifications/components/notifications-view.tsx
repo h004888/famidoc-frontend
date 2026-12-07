@@ -14,19 +14,19 @@ import { FacilityNotificationsView } from './facility-notifications-view';
 import { useFamilyNotificationOwner } from '../hooks/use-family-notifications';
 import { useFacilityNotificationOwner } from '../hooks/use-facility-notifications';
 import {
-  getDoctorNotificationAction,
-  getDoctorNotificationTime,
-  markDoctorNotificationsRead,
-  useDoctorNotificationOwner,
-  useDoctorNotifications,
-} from '../hooks/use-doctor-notifications';
-import {
   getAdminNotificationAction,
   getAdminNotificationTime,
   markAdminNotificationsRead,
   useAdminNotificationOwner,
   useAdminNotifications,
 } from '../hooks/use-admin-notifications';
+import {
+  getDoctorNotificationAction,
+  getDoctorNotificationTime,
+  markDoctorNotificationsRead,
+  useDoctorNotificationOwner,
+  useDoctorNotifications,
+} from '../hooks/use-doctor-notifications';
 import type { NotificationItem } from '../hooks/use-notification-feed';
 
 export function NotificationsView() {

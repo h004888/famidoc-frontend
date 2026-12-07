@@ -22,6 +22,16 @@ vi.mock('@/lib/api', async (importOriginal) => {
       getMedicalContractDetail: vi.fn(),
       downloadSignedPdf: vi.fn(),
     },
+    doctorContinuityApi: {
+      ...actual.doctorContinuityApi,
+      listIncidents: vi.fn().mockResolvedValue({
+        items: [],
+        total: 0,
+        page: 1,
+        limit: 5,
+        totalPages: 0,
+      }),
+    },
   };
 });
 
@@ -102,7 +112,7 @@ describe('SubscriptionContractView (table) & SubscriptionContractDetailView (PDF
     const table = await screen.findByRole('table');
     expect(table).toBeInTheDocument();
     expect(screen.getByText('Đồng hành 124')).toBeInTheDocument();
-    expect(screen.getByText(/#MCFDA0E65/)).toBeInTheDocument();
+    expect(screen.getByText('Lâm Khánh Chi')).toBeInTheDocument();
     expect(screen.getByText(/150\.000 đ/)).toBeInTheDocument();
     expect(screen.getByText('24/11/2026 – 24/12/2026')).toBeInTheDocument();
 

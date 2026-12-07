@@ -243,4 +243,28 @@ describe('FacilityDoctorAssignView (Phân công Bác sĩ & Ký Documenso CSYT)',
     // System badge
     expect(screen.getByText(/Phân Công Bác Sĩ & Ký Số/i)).toBeInTheDocument();
   });
+
+  it('khóa đổi bác sĩ trực tiếp và hiển thị cảnh báo Điều 5.2.a khi hợp đồng đang ACTIVE đã có bác sĩ', () => {
+    render(
+      <FacilityDoctorAssignView
+        contract={{
+          ...mockContract,
+          status: 'ACTIVE',
+          rawContractStatus: 'ACTIVE',
+          doctorId: 'doc-01',
+          assignedDoctorId: 'doc-01',
+          assignedDoctorName: 'BS. CKII Lê Hoàng Nam',
+        }}
+        doctors={mockDoctors}
+      />
+    );
+
+    expect(
+      screen.getByTestId('facility-assign-active-lock-alert')
+    ).toHaveTextContent(/Điều 5\.2\.a/i);
+    expect(screen.getByTestId('select-doctor-doc-02')).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: /Lưu & Xếp lịch tự động ngay/i })
+    ).toBeDisabled();
+  });
 });
