@@ -344,7 +344,7 @@ export function SubscriptionContractDetailView({
               </p>
             </div>
             <div className="space-y-1">
-              <p className="font-semibold text-slate-500">Đầu mối đón tiếp tại điểm khám</p>
+              <p className="font-semibold text-slate-500">Người liên hệ đón tiếp tại điểm khám</p>
               <p className="font-medium text-slate-900">
                 {detail.onSiteContactName || detail.onSiteContactPhone
                   ? [
@@ -409,7 +409,7 @@ export function SubscriptionContractDetailView({
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-bold text-sm sm:text-base text-slate-900">
-                  Tư Vấn Video Telehealth 24/7
+                  Tư Vấn Video Telehealth
                 </h3>
                 <Badge variant="outline" className="text-xs font-bold tabular-nums">
                   {isUnlimitedTele

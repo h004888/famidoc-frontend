@@ -28,13 +28,6 @@ import { cn } from '@/lib/utils';
 import { TOTAL_PARTIES, formatSignedDateTime, countSignedParties } from '@/features/four-party-contract/lib/contract-display';
 import { InitialHealthAssessmentPanel } from './initial-health-assessment-panel';
 
-const QUICK_REJECTION_REASONS = [
-  'Bệnh lý phức tạp vượt phạm vi chăm sóc y học gia đình ngoại trú',
-  'Thành viên cần theo dõi chuyên khoa sâu / điều trị nội trú tại bệnh viện',
-  'Gia đình cần thiết bị y tế hỗ trợ chuyên biệt vượt khả năng hiện tại',
-  'Lịch thăm khám tại nhà khu vực này hiện chưa thể đáp ứng an toàn',
-];
-
 export interface DoctorContractReviewViewProps {
   contract?: FourPartyContract;
   contractId?: string;
@@ -604,39 +597,25 @@ export function DoctorContractReviewView({
                 data-testid="doctor-reject-dialog"
                 role="region"
                 aria-label="Xác nhận từ chối tiếp nhận hồ sơ"
-                className="space-y-3 rounded-xl border border-rose-200 bg-rose-50/60 p-4"
+                className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4"
               >
-                <div className="flex items-start gap-2 text-rose-900">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" />
+                <div className="flex items-start gap-2 text-slate-900">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
                   <div>
                     <p className="text-xs font-bold">
-                      Nhập lý do chuyên môn từ chối tiếp nhận (bắt buộc)
+                      Nhập lý do chuyên môn từ chối tiếp nhận <span className="text-rose-600">*</span>
                     </p>
-                    <p className="text-[11px] text-rose-800">
-                      Lý do này sẽ được gửi trực tiếp tới gia đình và cơ sở y tế để hỗ trợ chuyển hướng sang bác sĩ phù hợp hơn.
+                    <p className="text-[11px] text-slate-600">
+                      Bắt buộc nhập tối thiểu 5 ký tự. Lý do này sẽ được gửi trực tiếp tới gia đình và cơ sở y tế để hỗ trợ chuyển hướng sang bác sĩ phù hợp hơn.
                     </p>
                   </div>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {QUICK_REJECTION_REASONS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => {
-                        setRejectReason(preset);
-                        setRejectFormError(null);
-                      }}
-                      className="rounded-full border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-medium text-rose-800 transition-colors hover:bg-rose-100 cursor-pointer"
-                    >
-                      {preset}
-                    </button>
-                  ))}
                 </div>
 
                 <textarea
                   id="doctor-rejection-reason"
                   aria-label="Lý do chuyên môn từ chối tiếp nhận"
+                  required
+                  autoFocus
                   rows={3}
                   maxLength={1000}
                   value={rejectReason}
@@ -644,8 +623,22 @@ export function DoctorContractReviewView({
                     setRejectReason(e.target.value);
                     setRejectFormError(null);
                   }}
+                  onBlur={() => {
+                    const trimmed = rejectReason.trim();
+                    if (!trimmed) {
+                      setRejectFormError(
+                        'Vui lòng nhập lý do chuyên môn trước khi xác nhận từ chối tiếp nhận.'
+                      );
+                    } else if (trimmed.length < 5) {
+                      setRejectFormError('Lý do từ chối cần tối thiểu 5 ký tự.');
+                    } else if (trimmed.length > 1000) {
+                      setRejectFormError(
+                        'Lý do từ chối tiếp nhận không được vượt quá 1000 ký tự.'
+                      );
+                    }
+                  }}
                   placeholder="Mô tả rõ lý do chuyên môn (ví dụ: ca bệnh cần quản lý chuyên khoa sâu tại bệnh viện)..."
-                  className="w-full rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-rose-400 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none"
                 />
 
                 {rejectFormError && (

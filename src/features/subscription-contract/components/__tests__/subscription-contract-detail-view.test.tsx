@@ -93,7 +93,7 @@ describe('SubscriptionContractDetailView (X-case 8)', () => {
 
     const first = render(<SubscriptionContractDetailView contractId="ctr-1" />);
     await waitFor(() => {
-      expect(screen.getByText('Tư Vấn Video Telehealth 24/7')).toBeInTheDocument();
+      expect(screen.getByText('Tư Vấn Video Telehealth ')).toBeInTheDocument();
     });
     expect(screen.queryByRole('link', { name: /Đặt lịch Tư vấn Video/i })).not.toBeInTheDocument();
     first.unmount();
@@ -105,7 +105,7 @@ describe('SubscriptionContractDetailView (X-case 8)', () => {
 
     render(<SubscriptionContractDetailView contractId="ctr-1" />);
     await waitFor(() => {
-      expect(screen.getByText('Tư Vấn Video Telehealth 24/7')).toBeInTheDocument();
+      expect(screen.getByText('Tư Vấn Video Telehealth ')).toBeInTheDocument();
     });
     expect(screen.queryByRole('link', { name: /Đặt lịch Tư vấn Video/i })).not.toBeInTheDocument();
   });

@@ -999,7 +999,7 @@ export function DoctorDashboardView() {
                             {selectedOnSiteContact && (
                               <>
                                 {' · '}
-                                <span>Đầu mối: {selectedOnSiteContact}</span>
+                                <span>Người liên hệ: {selectedOnSiteContact}</span>
                               </>
                             )}
                           </p>

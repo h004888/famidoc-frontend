@@ -325,7 +325,7 @@ export function AdminDoctorIncidentsPanel({
                         {[
                           inc.contract.homeVisitAddress,
                           inc.contract.onSiteContactPhone
-                            ? `Đầu mối: ${inc.contract.onSiteContactPhone}`
+                            ? `Người liên hệ: ${inc.contract.onSiteContactPhone}`
                             : null,
                         ]
                           .filter(Boolean)

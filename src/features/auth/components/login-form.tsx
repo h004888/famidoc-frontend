@@ -113,6 +113,7 @@ export function LoginForm() {
       const isUnhelpfulMessage =
         !rawMessage ||
         rawMessage.toLowerCase() === 'unauthorized' ||
+        rawMessage.includes('Phiên đăng nhập đã hết hạn') ||
         /^API error \(\d+\)$/.test(rawMessage);
       setErrors({
         global: isUnhelpfulMessage
@@ -167,7 +168,7 @@ export function LoginForm() {
                       <span className="w-5 h-5 rounded-full bg-red-600 text-white flex items-center justify-center text-xs shrink-0 font-bold">
                         !
                       </span>
-                      <span>{errors.global}</span>
+                      <span className="whitespace-nowrap">{errors.global}</span>
                     </div>
                     {wrongPortalTarget && (
                       <a

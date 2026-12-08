@@ -70,8 +70,8 @@ describe('DoctorPackageSelector', () => {
       />
     );
 
-    expect(screen.getByText('Mặc định 1 · Tối đa 2 người')).toBeInTheDocument();
-    expect(screen.getByText('Mặc định 3 · Tối đa 6 người')).toBeInTheDocument();
+    expect(screen.getByText('Mặc định 1 người · Tối đa 2 người')).toBeInTheDocument();
+    expect(screen.getByText('Mặc định 3 người · Tối đa 6 người')).toBeInTheDocument();
 
     expect(screen.getByTestId('selected-members-count')).toHaveTextContent('1 người');
     expect(screen.getByTestId('estimated-package-total')).toHaveTextContent('1.000.000đ');

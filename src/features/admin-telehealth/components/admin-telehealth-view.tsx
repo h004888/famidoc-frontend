@@ -793,7 +793,7 @@ export function AdminTelehealthView() {
                         </span>
                         {selectedEncounter.contract?.onSiteContactName && (
                           <span className="block text-[11px] text-slate-500">
-                            Đầu mối: {selectedEncounter.contract.onSiteContactName}
+                            Người liên hệ: {selectedEncounter.contract.onSiteContactName}
                             {selectedEncounter.contract.onSiteContactRelation
                               ? ` (${selectedEncounter.contract.onSiteContactRelation})`
                               : ''}

@@ -147,7 +147,11 @@ export function RoleLoginForm({ targetRole }: RoleLoginFormProps) {
     } catch (err: unknown) {
       console.warn('Lỗi đăng nhập:', err);
       const rawMsg = err instanceof Error ? err.message.trim() : '';
-      const isUnhelpful = !rawMsg || rawMsg.toLowerCase() === 'unauthorized' || /^API error \(\d+\)$/.test(rawMsg);
+      const isUnhelpful =
+        !rawMsg ||
+        rawMsg.toLowerCase() === 'unauthorized' ||
+        rawMsg.includes('Phiên đăng nhập đã hết hạn') ||
+        /^API error \(\d+\)$/.test(rawMsg);
       setErrors({
         global: isUnhelpful
           ? 'Email hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại.'

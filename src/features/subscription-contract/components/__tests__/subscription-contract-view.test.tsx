@@ -148,7 +148,7 @@ describe('SubscriptionContractView (/family/subscription) — FamilyDoctorReplac
 
     expect(await screen.findByText('Bố mẹ Q.3')).toBeInTheDocument();
     expect(screen.getByText(/Điểm khám: 20 Võ Văn Tần, Q\.3/i)).toBeInTheDocument();
-    expect(screen.getByText(/Đầu mối: Ông Hùng · 0909888777/i)).toBeInTheDocument();
+    expect(screen.getByText(/Người liên hệ: Ông Hùng · 0909888777/i)).toBeInTheDocument();
     expect(screen.getByTestId('open-contracts-quota-badge')).toHaveTextContent('3 / 3 gói đang mở');
     expect(screen.getByTestId('add-care-group-contract-btn')).toBeDisabled();
   });

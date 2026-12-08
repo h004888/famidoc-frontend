@@ -610,7 +610,7 @@ export function ContractSigningTrackerView({
               {(currentContract.onSiteContactName || currentContract.onSiteContactPhone) && (
                 <div className="space-y-0.5">
                   <span className="text-slate-400 font-medium block">
-                    Đầu mối đón tiếp tại điểm khám
+                    Người liên hệ đón tiếp tại điểm khám
                   </span>
                   <p className="font-medium text-slate-700">
                     {[

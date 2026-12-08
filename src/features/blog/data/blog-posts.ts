@@ -80,15 +80,15 @@ export const BLOG_POSTS: BlogPost[] = [
   },
 
   // =========================================================================
-  // TRỤ CỘT 02: TƯ VẤN TELEHEALTH 24/7
+  // TRỤ CỘT 02: TƯ VẤN TELEHEALTH
   // =========================================================================
   {
     id: 'post-pillar-02',
-    slug: 'tu-van-telehealth-247',
+    slug: 'tu-van-telehealth',
     pillarNum: 'Trụ Cột 02',
-    pillarBadge: 'Hỗ trợ 24/7',
+    pillarBadge: 'Hỗ trợ',
     icon: 'video_camera_front',
-    title: 'Tư Vấn Telehealth 24/7: Quy Trình Khám Bệnh Từ Xa & Xử Trí Khẩn Cấp',
+    title: 'Tư Vấn Telehealth: Quy Trình Khám Bệnh Từ Xa & Xử Trí Khẩn Cấp',
     subtitle: 'Kết nối video HD trực tiếp với bác sĩ phụ trách mọi lúc mọi nơi, an toàn và bảo mật theo chuẩn Bộ Y Tế.',
     excerpt:
       'Hướng dẫn các bước kết nối cuộc gọi video y khoa, nguyên tắc mô tả triệu chứng qua màn hình, xử trí sốt co giật ở trẻ nhỏ hoặc tăng huyết áp kịch phát ban đêm.',
@@ -109,7 +109,7 @@ export const BLOG_POSTS: BlogPost[] = [
       'Hiểu quy trình kê đơn thuốc điện tử và giao thuốc tận nhà sau cuộc tư vấn từ xa.',
     ],
     overview:
-      'Dịch vụ Telehealth 24/7 của FamiDoc không đơn thuần là một cuộc gọi video thông thường, mà là một phòng khám ảo tích hợp đầy đủ công cụ lâm sàng: bác sĩ xem được biểu đồ sinh hiệu thời gian thực, đọc hồ sơ bệnh án EHR và kê toa thuốc điện tử có chữ ký số ngay trong phiên gọi.',
+      'Dịch vụ Telehealth  của FamiDoc không đơn thuần là một cuộc gọi video thông thường, mà là một phòng khám ảo tích hợp đầy đủ công cụ lâm sàng: bác sĩ xem được biểu đồ sinh hiệu thời gian thực, đọc hồ sơ bệnh án EHR và kê toa thuốc điện tử có chữ ký số ngay trong phiên gọi.',
     steps: [
       {
         stepNumber: '01',

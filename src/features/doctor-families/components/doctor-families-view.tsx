@@ -135,7 +135,7 @@ export function DoctorFamiliesView() {
                           </p>
                           {(family.onSiteContact?.name || family.onSiteContact?.phone) && (
                             <p className="text-xs text-slate-600">
-                              Đầu mối điểm khám:{' '}
+                              Người liên hệ điểm khám:{' '}
                               <span className="font-medium text-slate-800">
                                 {[
                                   family.onSiteContact.name,
@@ -221,7 +221,7 @@ export function DoctorFamiliesView() {
                           </p>
                           {(family.onSiteContact?.name || family.onSiteContact?.phone) && (
                             <p className="mt-0.5 text-xs text-slate-600">
-                              Đầu mối điểm khám:{' '}
+                              Người liên hệ điểm khám:{' '}
                               <span className="font-medium text-slate-800">
                                 {[
                                   family.onSiteContact.name,

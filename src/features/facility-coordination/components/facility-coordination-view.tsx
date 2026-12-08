@@ -769,7 +769,7 @@ export function FacilityCoordinationView() {
                             </div>
                             {apt.onSiteContact && (
                               <div className="text-[11px] text-slate-500">
-                                Đầu mối: {apt.onSiteContact}
+                                Người liên hệ: {apt.onSiteContact}
                               </div>
                             )}
                           </div>

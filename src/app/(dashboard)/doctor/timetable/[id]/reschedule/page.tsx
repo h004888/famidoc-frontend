@@ -188,7 +188,7 @@ export default function DoctorReschedulePage() {
               {encounter.scheduledDate?.slice(0, 10).split('-').reverse().join('/')}
               {visitAddress ? ` · Địa chỉ: ${visitAddress}` : ''}
               {encounter.contract?.onSiteContactPhone
-                ? ` · Đầu mối: ${encounter.contract.onSiteContactName ? `${encounter.contract.onSiteContactName} - ` : ''}${encounter.contract.onSiteContactPhone}`
+                ? ` · Người liên hệ: ${encounter.contract.onSiteContactName ? `${encounter.contract.onSiteContactName} - ` : ''}${encounter.contract.onSiteContactPhone}`
                 : ''}
             </p>
           )}
