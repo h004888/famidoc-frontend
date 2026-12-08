@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { AdminPageNavigation } from '@/components/shared/admin-page-navigation';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -13,9 +14,13 @@ import {
 } from '@/lib/api/drug-catalog.api';
 import { notifyApiError } from '@/lib/api/error-handler';
 
+const DRUG_CATALOG_PAGE_SIZE = 10;
+
 export function AdminDrugCatalogView() {
   const [tab, setTab] = useState<'catalog' | 'pending'>('catalog');
   const [query, setQuery] = useState('');
+  const [catalogPage, setCatalogPage] = useState(1);
+  const [pendingPage, setPendingPage] = useState(1);
   const [items, setItems] = useState<DrugCatalogItem[]>([]);
   const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [pendingItems, setPendingItems] = useState<DrugCatalogItem[]>([]);
@@ -48,7 +53,10 @@ export function AdminDrugCatalogView() {
       drugCatalogApi
         .listCatalog(query.trim())
         .then((res) => {
-          if (active) setItems(res);
+          if (active) {
+            setItems(res);
+            setCatalogPage(1);
+          }
         })
         .catch((err) => {
           if (active) notifyApiError(err, 'Không tải được danh mục thuốc.');
@@ -68,7 +76,10 @@ export function AdminDrugCatalogView() {
     if (tab !== 'pending') return;
     drugCatalogApi
       .listPending()
-      .then(setPendingItems)
+      .then((res) => {
+        setPendingItems(res);
+        setPendingPage(1);
+      })
       .catch((err) => notifyApiError(err, 'Không tải được danh sách chờ duyệt.'));
   }, [tab]);
 
@@ -76,6 +87,7 @@ export function AdminDrugCatalogView() {
     setLoadingCatalog(true);
     try {
       setItems(await drugCatalogApi.listCatalog(query.trim()));
+      setCatalogPage(1);
     } catch (err) {
       notifyApiError(err, 'Không tìm được thuốc.');
     } finally {
@@ -425,32 +437,52 @@ export function AdminDrugCatalogView() {
           ) : items.length === 0 ? (
             <p className="text-sm text-slate-500">Không tìm thấy thuốc phù hợp.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left border-t border-slate-200">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-2 pr-3 whitespace-nowrap">Số GPLH</th>
-                    <th className="py-2 pr-3 whitespace-nowrap">Tên thuốc</th>
-                    <th className="py-2 pr-3 whitespace-nowrap">Hoạt chất</th>
-                    <th className="py-2 pr-3 whitespace-nowrap">Hàm lượng</th>
-                    <th className="py-2 pr-3 whitespace-nowrap">Dạng bào chế</th>
-                    <th className="py-2 whitespace-nowrap">Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((item) => (
-                    <tr key={item.id} className="border-b border-slate-100">
-                      <td className="py-2 pr-3 whitespace-nowrap">{item.registrationNumber || '—'}</td>
-                      <td className="py-2 pr-3 font-medium">{item.brandName}</td>
-                      <td className="py-2 pr-3">{item.activeIngredient}</td>
-                      <td className="py-2 pr-3">{item.strength}</td>
-                      <td className="py-2 pr-3">{item.dosageForm}</td>
-                      <td className="py-2 whitespace-nowrap">{item.status}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            (() => {
+              const totalCatalogPages = Math.max(1, Math.ceil(items.length / DRUG_CATALOG_PAGE_SIZE));
+              const safeCatalogPage = Math.min(catalogPage, totalCatalogPages);
+              const pagedItems = items.slice(
+                (safeCatalogPage - 1) * DRUG_CATALOG_PAGE_SIZE,
+                safeCatalogPage * DRUG_CATALOG_PAGE_SIZE,
+              );
+              return (
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs text-left border-t border-slate-200">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-slate-500">
+                          <th className="py-2 pr-3 whitespace-nowrap">Số GPLH</th>
+                          <th className="py-2 pr-3 whitespace-nowrap">Tên thuốc</th>
+                          <th className="py-2 pr-3 whitespace-nowrap">Hoạt chất</th>
+                          <th className="py-2 pr-3 whitespace-nowrap">Hàm lượng</th>
+                          <th className="py-2 pr-3 whitespace-nowrap">Dạng bào chế</th>
+                          <th className="py-2 whitespace-nowrap">Trạng thái</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pagedItems.map((item) => (
+                          <tr key={item.id} className="border-b border-slate-100">
+                            <td className="py-2 pr-3 whitespace-nowrap">{item.registrationNumber || '—'}</td>
+                            <td className="py-2 pr-3 font-medium">{item.brandName}</td>
+                            <td className="py-2 pr-3">{item.activeIngredient}</td>
+                            <td className="py-2 pr-3">{item.strength}</td>
+                            <td className="py-2 pr-3">{item.dosageForm}</td>
+                            <td className="py-2 whitespace-nowrap">{item.status}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="border-t border-slate-100">
+                    <AdminPageNavigation
+                      page={safeCatalogPage}
+                      total={items.length}
+                      limit={DRUG_CATALOG_PAGE_SIZE}
+                      onPage={setCatalogPage}
+                    />
+                  </div>
+                </>
+              );
+            })()
           )}
         </Card>
       )}
@@ -460,52 +492,75 @@ export function AdminDrugCatalogView() {
           {pendingItems.length === 0 ? (
             <p className="text-sm text-slate-500">Không có thuốc nào đang chờ duyệt.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2 pr-3">Tên thuốc</th>
-                  <th className="py-2 pr-3">Hoạt chất</th>
-                  <th className="py-2 pr-3">Hàm lượng</th>
-                  <th className="py-2">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pendingItems.map((item) => (
-                  <tr key={item.id} className="border-b border-slate-100">
-                    <td className="py-2 pr-3 font-medium">{item.brandName}</td>
-                    <td className="py-2 pr-3">{item.activeIngredient}</td>
-                    <td className="py-2 pr-3">{item.strength}</td>
-                    <td className="py-2 flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => void handleApprove(item.id)}
-                      >
-                        Duyệt
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setMergingId(item.id)}
-                      >
-                        Ghép vào…
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => setRejectingId(item.id)}
-                      >
-                        Từ chối
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              </table>
-            </div>
+            (() => {
+              const totalPendingPages = Math.max(
+                1,
+                Math.ceil(pendingItems.length / DRUG_CATALOG_PAGE_SIZE),
+              );
+              const safePendingPage = Math.min(pendingPage, totalPendingPages);
+              const pagedPending = pendingItems.slice(
+                (safePendingPage - 1) * DRUG_CATALOG_PAGE_SIZE,
+                safePendingPage * DRUG_CATALOG_PAGE_SIZE,
+              );
+              return (
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs text-left">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-slate-500">
+                          <th className="py-2 pr-3">Tên thuốc</th>
+                          <th className="py-2 pr-3">Hoạt chất</th>
+                          <th className="py-2 pr-3">Hàm lượng</th>
+                          <th className="py-2">Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pagedPending.map((item) => (
+                          <tr key={item.id} className="border-b border-slate-100">
+                            <td className="py-2 pr-3 font-medium">{item.brandName}</td>
+                            <td className="py-2 pr-3">{item.activeIngredient}</td>
+                            <td className="py-2 pr-3">{item.strength}</td>
+                            <td className="py-2 flex flex-wrap gap-2">
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => void handleApprove(item.id)}
+                              >
+                                Duyệt
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setMergingId(item.id)}
+                              >
+                                Ghép vào…
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => setRejectingId(item.id)}
+                              >
+                                Từ chối
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="border-t border-slate-100">
+                    <AdminPageNavigation
+                      page={safePendingPage}
+                      total={pendingItems.length}
+                      limit={DRUG_CATALOG_PAGE_SIZE}
+                      onPage={setPendingPage}
+                    />
+                  </div>
+                </>
+              );
+            })()
           )}
 
           {mergingId && (

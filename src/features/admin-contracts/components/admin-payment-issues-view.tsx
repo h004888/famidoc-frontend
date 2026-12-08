@@ -109,7 +109,7 @@ export function AdminPaymentIssuesView() {
         type: 'PAYMENT_ISSUE',
         status: status || undefined,
         page,
-        limit: 20,
+        limit: 10,
       });
       setData(res);
     } catch (cause) {

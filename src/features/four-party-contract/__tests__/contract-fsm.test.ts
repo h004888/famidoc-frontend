@@ -67,37 +67,37 @@ describe('Doctor Assignment Quota Schema Validation', () => {
       doctorName: 'BS. CKII Lê Hoàng Nam',
       facilityId: 'fac-001',
       contractId: 'contract-4p-001',
-      currentAssignedHouseholds: 21,
+      currentAssignedHouseholds: 3,
     };
 
     const result = doctorAssignmentSchema.safeParse(validData);
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.currentAssignedHouseholds).toBe(21);
+      expect(result.data.currentAssignedHouseholds).toBe(3);
     }
   });
 
-  it('rejects doctor assignment when assigned household quota is 30 or higher (quota limit)', () => {
-    expect(MAX_HOUSEHOLDS_PER_DOCTOR).toBe(30);
+  it('rejects doctor assignment when assigned household quota is 5 or higher (quota limit)', () => {
+    expect(MAX_HOUSEHOLDS_PER_DOCTOR).toBe(5);
 
     const atLimitData = {
       doctorId: 'doc-456',
       doctorName: 'BS. CKI Trần Mai',
       facilityId: 'fac-001',
       contractId: 'contract-4p-002',
-      currentAssignedHouseholds: 30,
+      currentAssignedHouseholds: 5,
     };
 
     const resultAtLimit = doctorAssignmentSchema.safeParse(atLimitData);
     expect(resultAtLimit.success).toBe(false);
     if (!resultAtLimit.success) {
       const errorMsg = resultAtLimit.error.issues[0]?.message;
-      expect(errorMsg).toMatch(/30|định biên|quota/i);
+      expect(errorMsg).toMatch(/5|định biên|quota/i);
     }
 
     const overLimitData = {
       ...atLimitData,
-      currentAssignedHouseholds: 31,
+      currentAssignedHouseholds: 6,
     };
 
     const resultOverLimit = doctorAssignmentSchema.safeParse(overLimitData);

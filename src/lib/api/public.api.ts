@@ -182,7 +182,8 @@ export interface PublicDoctorReviewDto {
   comment?: string | null;
   packageName?: string | null;
   district?: string | null;
-  reviewedAt: string | Date;
+  reviewedAt?: string | Date;
+  createdAt?: string | Date;
   [key: string]: unknown;
 }
 
@@ -449,29 +450,92 @@ export const publicApi = {
     id: string,
     params?: PublicDoctorReviewsQuery
   ): Promise<PublicDoctorReviewsResponse> => {
+    interface RawDoctorReviewsMeta {
+      total?: number;
+      page?: number;
+      limit?: number;
+      totalPages?: number;
+      pagination?: PaginationMeta;
+    }
+
+    interface RawDoctorReviewsPayload {
+      items?: PublicDoctorReviewDto[];
+      meta?: RawDoctorReviewsMeta;
+      pagination?: PaginationMeta;
+    }
+
+    const normalizeReview = (item: PublicDoctorReviewDto): PublicDoctorReviewDto => ({
+      ...item,
+      reviewedAt: item.reviewedAt ?? item.createdAt,
+    });
+
+    const normalizePagination = (
+      pagination?: PaginationMeta,
+      meta?: RawDoctorReviewsMeta
+    ): PaginationMeta | undefined => {
+      if (pagination) return pagination;
+      if (meta?.pagination) return meta.pagination;
+      if (
+        meta &&
+        (typeof meta.total === 'number' ||
+          typeof meta.page === 'number' ||
+          typeof meta.totalPages === 'number')
+      ) {
+        const page = meta.page ?? 1;
+        const pageSize = meta.limit ?? 5;
+        const totalRecords = meta.total ?? 0;
+        const totalPages = meta.totalPages ?? (Math.ceil(totalRecords / Math.max(1, pageSize)) || 1);
+        return {
+          page,
+          pageSize,
+          totalRecords,
+          totalPages,
+          hasNextPage: page < totalPages,
+          hasPreviousPage: page > 1,
+        };
+      }
+      return undefined;
+    };
+
     const res = await httpClient.get<
-      RawPublicEnvelopeResponse<PublicDoctorReviewDto[]> | PublicDoctorReviewsResponse | PublicDoctorReviewDto[]
+      | RawPublicEnvelopeResponse<PublicDoctorReviewDto[] | RawDoctorReviewsPayload>
+      | PublicDoctorReviewsResponse
+      | RawDoctorReviewsPayload
+      | PublicDoctorReviewDto[]
     >(
       `/api/v1/public/doctors/${id}/reviews`,
       params as Record<string, string | number | boolean | undefined>
     );
 
     if (Array.isArray(res)) {
-      return { items: res };
+      return { items: res.map(normalizeReview) };
     }
 
     if (res && typeof res === 'object') {
-      if ('data' in res && Array.isArray(res.data)) {
-        return {
-          items: res.data,
-          pagination: res.meta?.pagination,
-        };
+      if ('data' in res) {
+        const data = (res as RawPublicEnvelopeResponse<PublicDoctorReviewDto[] | RawDoctorReviewsPayload>).data;
+        const topMeta = (res as { meta?: RawDoctorReviewsMeta }).meta;
+
+        if (Array.isArray(data)) {
+          return {
+            items: data.map(normalizeReview),
+            pagination: normalizePagination(undefined, topMeta),
+          };
+        }
+
+        if (data && typeof data === 'object' && Array.isArray(data.items)) {
+          return {
+            items: data.items.map(normalizeReview),
+            pagination: normalizePagination(data.pagination, data.meta ?? topMeta),
+          };
+        }
       }
 
       if ('items' in res && Array.isArray(res.items)) {
+        const payload = res as RawDoctorReviewsPayload;
         return {
-          items: res.items,
-          pagination: res.pagination,
+          items: payload.items!.map(normalizeReview),
+          pagination: normalizePagination(payload.pagination, payload.meta),
         };
       }
     }

@@ -20,6 +20,7 @@ vi.mock('@/lib/api/facilities.api', () => ({
 
 vi.mock('@/lib/api/contracts.api', () => ({
   contractsApi: {
+    getMedicalContracts: vi.fn().mockResolvedValue([]),
     getStaffingContracts: vi.fn(),
     signStaffingContract: vi.fn(),
     rejectStaffingContract: vi.fn(),
@@ -60,6 +61,7 @@ const activeContract = {
 describe('FacilityContractsView (/facility/contracts — B2B Only)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(contractsApi.getMedicalContracts).mockResolvedValue([]);
     localStorage.clear();
   });
 
@@ -79,7 +81,7 @@ describe('FacilityContractsView (/facility/contracts — B2B Only)', () => {
     expect(summaryCard).toBeInTheDocument();
     expect(within(summaryCard).getByText('HĐHT-2026-ND1-002')).toBeInTheDocument();
     expect(within(summaryCard).getByText(/85% CSYT \/ 15% FamiDoc/i)).toBeInTheDocument();
-    expect(within(summaryCard).getByText(/Ngày 05 hằng tháng/i)).toBeInTheDocument();
+    expect(within(summaryCard).getByText(/Ngày 15 hằng tháng/i)).toBeInTheDocument();
 
     const detailCta = within(summaryCard).getByRole('link', {
       name: /Xem chi tiết & Ký số/i,
@@ -249,5 +251,48 @@ describe('FacilityContractsView (/facility/contracts — B2B Only)', () => {
     expect(
       screen.queryByRole('button', { name: /Yêu cầu sửa điều khoản/i })
     ).not.toBeInTheDocument();
+  });
+
+  it('switches to Hợp đồng 4 bên tab, lists facility 4-party contracts with coordination links, and renders no Tạo HĐ B2B button', async () => {
+    vi.mocked(contractsApi.getStaffingContracts).mockResolvedValue({
+      data: [activeContract],
+      total: 1,
+    });
+    vi.mocked(contractsApi.getMedicalContracts).mockResolvedValue([
+      {
+        id: 'ct-4p-fac-1',
+        contractNumber: 'CTR-2026-FAC-001',
+        status: 'ACTIVE',
+        createdAt: '2026-11-10T09:00:00Z',
+        packageId: 'pkg-1',
+        packageName: 'Gói Chăm Sóc Gia Đình Chuẩn',
+        packagePrice: 3000000,
+        durationMonths: 3,
+        membersCount: 3,
+        familyId: 'fam-1',
+        familyRepresentativeName: 'Nguyễn Văn Hùng',
+        familyRepresentativePhone: '0901234567',
+        facilityId: 'fac-1',
+        facilityName: 'Bệnh viện Nhi Đồng 1',
+        doctorId: 'doc-1',
+        doctorName: 'BS. Trần Minh',
+        members: [],
+        signatures: {},
+      },
+    ]);
+
+    render(<FacilityContractsView />);
+
+    await screen.findByTestId('facility-b2b-summary-card');
+    expect(screen.queryByRole('button', { name: /Tạo HĐ B2B/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Hợp đồng 4 bên/i }));
+    expect(await screen.findByText('CTR-2026-FAC-001')).toBeInTheDocument();
+    expect(screen.getByText('Nguyễn Văn Hùng')).toBeInTheDocument();
+    expect(screen.getByText('BS. Trần Minh')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Xem chi tiết/i })).toHaveAttribute(
+      'href',
+      '/facility/coordination/ct-4p-fac-1'
+    );
   });
 });

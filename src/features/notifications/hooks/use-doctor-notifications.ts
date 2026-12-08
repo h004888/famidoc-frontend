@@ -130,13 +130,13 @@ export function getDoctorNotificationAction(item: DoctorNotification) {
       type: 'Hợp đồng',
     };
   }
-  // Phản ánh dịch vụ: referenceId là mã hợp đồng liên quan.
+  // Phản ánh dịch vụ: điều hướng thẳng tới màn hình Khiếu nại & Giải trình của bác sĩ.
   if (item.type === 'COMPLAINT' || item.type.startsWith('COMPLAINT_')) {
     return {
-      href: '/doctor/contracts',
-      label: 'Danh sách hợp đồng',
-      icon: 'support_agent',
-      type: 'Phản ánh dịch vụ',
+      href: '/doctor/complaints',
+      label: 'Xem khiếu nại & giải trình',
+      icon: 'gavel',
+      type: 'Khiếu nại dịch vụ',
     };
   }
   if (item.type === 'DOCTOR_REVIEW') {

@@ -34,6 +34,17 @@ export const FAMILY_COMPLAINT_CATEGORIES: Array<{
   { value: 'OTHER', label: COMPLAINT_CATEGORY_LABELS.OTHER },
 ];
 
+export const DOCTOR_COMPLAINT_CATEGORIES: Array<{
+  value: ComplaintCategory;
+  label: string;
+}> = [
+  {
+    value: 'FAMILY_UNCOOPERATIVE',
+    label: COMPLAINT_CATEGORY_LABELS.FAMILY_UNCOOPERATIVE,
+  },
+  { value: 'OTHER', label: COMPLAINT_CATEGORY_LABELS.OTHER },
+];
+
 export const COMPLAINT_STATUS_LABELS: Record<ComplaintStatus, string> = {
   SUBMITTED: 'Chờ thụ lý',
   INVESTIGATING: 'Đang xác minh',
@@ -66,4 +77,70 @@ export const COMPLAINT_OUTCOME_DESCRIPTIONS: Record<
 export function getComplaintCategoryLabel(category?: string | null): string {
   if (!category) return 'Khiếu nại sự cố';
   return COMPLAINT_CATEGORY_LABELS[category] ?? category;
+}
+
+export interface ComplaintPartySource {
+  complainantUser?: { fullName?: string | null; role?: string | null } | null;
+  contract?: {
+    contractNumber?: string | null;
+    careGroupName?: string | null;
+    facility?: { facilityName?: string | null } | null;
+    doctor?: { doctorName?: string | null } | null;
+    familyUnit?: {
+      representativeUser?: { fullName?: string | null } | null;
+    } | null;
+  } | null;
+}
+
+export function resolveComplaintParties(
+  primary?: ComplaintPartySource | null,
+  fallback?: ComplaintPartySource | null,
+): {
+  isDoctorFiled: boolean;
+  familyName: string;
+  doctorName: string;
+  facilityName: string;
+  doctorWithFacility: string;
+} {
+  const role =
+    primary?.complainantUser?.role ?? fallback?.complainantUser?.role ?? null;
+  const isDoctorFiled = role === 'DOCTOR';
+  const complainantFullName =
+    primary?.complainantUser?.fullName?.trim() ||
+    fallback?.complainantUser?.fullName?.trim() ||
+    '';
+
+  const repName =
+    primary?.contract?.familyUnit?.representativeUser?.fullName?.trim() ||
+    fallback?.contract?.familyUnit?.representativeUser?.fullName?.trim() ||
+    '';
+  const careGroupName =
+    primary?.contract?.careGroupName?.trim() ||
+    fallback?.contract?.careGroupName?.trim() ||
+    '';
+
+  const familyName =
+    repName ||
+    careGroupName ||
+    (!isDoctorFiled && complainantFullName ? complainantFullName : '') ||
+    'Đại diện hộ gia đình';
+
+  const doctorName =
+    primary?.contract?.doctor?.doctorName?.trim() ||
+    fallback?.contract?.doctor?.doctorName?.trim() ||
+    (isDoctorFiled && complainantFullName ? complainantFullName : '') ||
+    'Chưa phân công bác sĩ';
+
+  const facilityName =
+    primary?.contract?.facility?.facilityName?.trim() ||
+    fallback?.contract?.facility?.facilityName?.trim() ||
+    'Chưa xác định cơ sở y tế';
+
+  return {
+    isDoctorFiled,
+    familyName,
+    doctorName,
+    facilityName,
+    doctorWithFacility: `${doctorName} (thuộc ${facilityName})`,
+  };
 }

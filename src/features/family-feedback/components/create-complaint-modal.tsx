@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Upload } from 'lucide-react';
+import { Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -27,16 +27,18 @@ interface CreateComplaintModalProps {
   contractId: string;
   category: ComplaintCategory;
   description: string;
-  evidenceFile: File | null;
+  evidenceFiles: File[];
   submitError: string;
   onOpenChange: (open: boolean) => void;
   onContractChange: (value: string) => void;
   onCategoryChange: (value: ComplaintCategory) => void;
   onDescriptionChange: (value: string) => void;
-  onEvidenceFileChange: (file: File | null) => void;
+  onEvidenceFilesChange: (files: File[]) => void;
   onErrorChange: (message: string) => void;
   onSubmit: (e: React.FormEvent) => void;
 }
+
+const MAX_EVIDENCE_FILES = 5;
 
 export function CreateComplaintModal({
   open,
@@ -45,16 +47,19 @@ export function CreateComplaintModal({
   contractId,
   category,
   description,
-  evidenceFile,
+  evidenceFiles,
   submitError,
   onOpenChange,
   onContractChange,
   onCategoryChange,
   onDescriptionChange,
-  onEvidenceFileChange,
+  onEvidenceFilesChange,
   onErrorChange,
   onSubmit,
 }: CreateComplaintModalProps) {
+  const selectedContract =
+    eligibleContracts.find((item) => item.id === contractId) ?? null;
+
   return (
     <Dialog
       open={open}
@@ -107,6 +112,7 @@ export function CreateComplaintModal({
                       {item.assignedDoctorName || item.doctorName
                         ? ` · ${item.assignedDoctorName || item.doctorName}`
                         : ''}
+                      {item.facilityName ? ` (${item.facilityName})` : ''}
                     </option>
                   ))}
                 </select>
@@ -117,6 +123,34 @@ export function CreateComplaintModal({
                 </div>
               )}
             </div>
+
+            {selectedContract && (
+              <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200/90 bg-slate-50/80 p-3 text-xs sm:grid-cols-2">
+                <div>
+                  <div className="text-[11px] font-medium text-slate-500">
+                    Gia đình khiếu nại
+                  </div>
+                  <div className="mt-0.5 font-semibold text-slate-900">
+                    {selectedContract.familyRepresentativeName ||
+                      selectedContract.careGroupName ||
+                      'Đại diện hộ gia đình'}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-medium text-slate-500">
+                    Bác sĩ phụ trách (thuộc CSYT)
+                  </div>
+                  <div className="mt-0.5 font-semibold text-slate-900">
+                    {selectedContract.assignedDoctorName ||
+                      selectedContract.doctorName ||
+                      'Chưa phân công bác sĩ'}
+                  </div>
+                  <div className="text-[11px] text-slate-600">
+                    Thuộc: {selectedContract.facilityName || 'Cơ sở y tế phụ trách'}
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label
@@ -167,56 +201,98 @@ export function CreateComplaintModal({
               </p>
             </div>
 
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="dispute-evidence-upload"
-                className="text-xs font-semibold text-slate-800"
-              >
-                Tệp bằng chứng đính kèm (tùy chọn, PDF/PNG/JPEG tối đa 5 MB)
-              </Label>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label
+                  htmlFor="dispute-evidence-upload"
+                  className="text-xs font-semibold text-slate-800"
+                >
+                  Ảnh / tài liệu bằng chứng đính kèm (tối đa {MAX_EVIDENCE_FILES} tệp, mỗi tệp tối đa 5 MB)
+                </Label>
+                <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                  {evidenceFiles.length}/{MAX_EVIDENCE_FILES}
+                </span>
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="file"
                   id="dispute-evidence-upload"
+                  multiple
                   accept=".pdf,.png,.jpg,.jpeg"
-                  disabled={submitting}
+                  disabled={submitting || evidenceFiles.length >= MAX_EVIDENCE_FILES}
                   className="hidden"
                   onChange={(e) => {
-                    const file = e.target.files?.[0] ?? null;
+                    const selected = Array.from(e.currentTarget.files ?? []);
+                    e.currentTarget.value = '';
                     onErrorChange('');
-                    if (file && !isAllowedEvidenceFile(file)) {
-                      e.target.value = '';
-                      onEvidenceFileChange(null);
+                    if (!selected.length) return;
+                    if (evidenceFiles.length + selected.length > MAX_EVIDENCE_FILES) {
+                      onErrorChange(
+                        `Chỉ được đính kèm tối đa ${MAX_EVIDENCE_FILES} ảnh/tệp bằng chứng.`,
+                      );
+                      return;
+                    }
+                    if (selected.some((file) => !isAllowedEvidenceFile(file))) {
                       onErrorChange(
                         'Chỉ chấp nhận tệp bằng chứng định dạng PDF, PNG hoặc JPEG.',
                       );
                       return;
                     }
                     if (
-                      file &&
-                      (file.size === 0 || file.size > 5 * 1024 * 1024)
+                      selected.some(
+                        (file) => file.size === 0 || file.size > 5 * 1024 * 1024,
+                      )
                     ) {
-                      e.target.value = '';
-                      onEvidenceFileChange(null);
                       onErrorChange(
-                        'Tệp bằng chứng phải có dung lượng từ 1 byte đến 5 MB.',
+                        'Mỗi tệp bằng chứng phải có dung lượng từ 1 byte đến 5 MB.',
                       );
                       return;
                     }
-                    onEvidenceFileChange(file);
+                    onEvidenceFilesChange([...evidenceFiles, ...selected]);
                   }}
                 />
                 <label
                   htmlFor="dispute-evidence-upload"
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200"
+                  className={`inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors ${
+                    submitting || evidenceFiles.length >= MAX_EVIDENCE_FILES
+                      ? 'cursor-not-allowed opacity-50'
+                      : 'cursor-pointer hover:bg-slate-200'
+                  }`}
                 >
                   <Upload className="size-3.5" aria-hidden="true" />
-                  <span>Chọn tệp bằng chứng</span>
+                  <span>Chọn ảnh / tệp bằng chứng</span>
                 </label>
-                <span className="max-w-56 truncate text-xs text-slate-500">
-                  {evidenceFile ? evidenceFile.name : 'Chưa chọn tệp'}
-                </span>
+                {evidenceFiles.length === 0 && (
+                  <span className="text-xs text-slate-500">
+                    Chưa chọn tệp nào (PNG, JPG hoặc PDF)
+                  </span>
+                )}
               </div>
+              {evidenceFiles.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {evidenceFiles.map((file, index) => (
+                    <span
+                      key={`${file.name}:${file.size}:${index}`}
+                      className="inline-flex max-w-52 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-900"
+                    >
+                      <span className="truncate">{file.name}</span>
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        aria-label={`Xóa bằng chứng ${file.name}`}
+                        onClick={() =>
+                          onEvidenceFilesChange(
+                            evidenceFiles.filter((_, pos) => pos !== index),
+                          )
+                        }
+                        className="text-blue-700 hover:text-blue-950 cursor-pointer"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             {submitError && (

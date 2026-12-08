@@ -210,7 +210,7 @@ export function AdminMatchingQueuePanel() {
                           {doc.remainingSlots ??
                             Math.max(
                               0,
-                              (doc.maxPanelCapacity ?? 30) -
+                              (doc.maxPanelCapacity ?? 5) -
                                 (doc.activePanelCount ?? 0)
                             )}{' '}
                           slot · {doc.facility?.facilityName ?? 'CSYT'})

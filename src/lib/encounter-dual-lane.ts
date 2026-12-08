@@ -6,6 +6,7 @@ export type ReconciledEncounterStatus =
   | 'PENDING_RECORD'
   | 'COMPLETED'
   | 'DISPUTED'
+  | 'NO_SHOW'
   | 'CANCELLED';
 
 export interface DualLaneState {
@@ -169,8 +170,10 @@ export function deriveDualLaneState(
     ? Boolean(encounter.doctorCompletedAt) || status === 'COMPLETED'
     : doctorFinalizedCount > 0 || status === 'COMPLETED';
   const familyConfirmed = Boolean(encounter.familyConfirmedArrivalAt);
-  const familyReportedNoShow =
-    status === 'NO_SHOW' || status === 'DISPUTED' || Boolean(encounter.hasNoShowDispute);
+  const isResolvedNoShow = status === 'NO_SHOW';
+  const isActiveDispute =
+    !isResolvedNoShow && (status === 'DISPUTED' || Boolean(encounter.hasNoShowDispute));
+  const familyReportedNoShow = isResolvedNoShow || isActiveDispute;
 
   const dateKey = normalizeDateKey(encounter.scheduledDate);
   const timeMatch = String(encounter.scheduledTime ?? '08:00').match(/(\d{1,2}):(\d{2})/);
@@ -227,7 +230,25 @@ export function deriveDualLaneState(
     };
   }
 
-  if (familyReportedNoShow) {
+  if (isResolvedNoShow) {
+    return {
+      reconciledStatus: 'NO_SHOW',
+      familyConfirmed: false,
+      familyReportedNoShow: true,
+      doctorFinalizedCount,
+      doctorDraftCount,
+      hasFinalizedRecord,
+      isOverdue: false,
+      remainingRecordHours: null,
+      autoClosedByTimeout: false,
+      allowReview: false,
+      autoCloseLocked: true,
+      familyStatusLabel: 'Bác sĩ vắng mặt (đã xử lý)',
+      doctorStatusLabel: 'Đã chốt vắng mặt',
+    };
+  }
+
+  if (isActiveDispute) {
     return {
       reconciledStatus: 'DISPUTED',
       familyConfirmed: false,
@@ -245,10 +266,10 @@ export function deriveDualLaneState(
     };
   }
 
-  if (familyConfirmed && hasFinalizedRecord) {
+  if (status === 'COMPLETED' || (familyConfirmed && hasFinalizedRecord)) {
     return {
       reconciledStatus: 'COMPLETED',
-      familyConfirmed: true,
+      familyConfirmed,
       familyReportedNoShow: false,
       doctorFinalizedCount,
       doctorDraftCount,
@@ -263,10 +284,10 @@ export function deriveDualLaneState(
     };
   }
 
-  if (familyConfirmed && !hasFinalizedRecord) {
+  if (status === 'PENDING_RECORD' || (familyConfirmed && !hasFinalizedRecord)) {
     return {
       reconciledStatus: 'PENDING_RECORD',
-      familyConfirmed: true,
+      familyConfirmed,
       familyReportedNoShow: false,
       doctorFinalizedCount,
       doctorDraftCount,

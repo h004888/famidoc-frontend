@@ -388,4 +388,37 @@ describe('FacilityRevenueView', () => {
       dialog.getByText(/Phân bổ ghi nhận trong kỳ Tháng 10\/2026/),
     ).toBeInTheDocument();
   });
+
+  it('displays bank transfer order ID, transfer memo, and destination bank account on settled statement', async () => {
+    vi.mocked(financeApi.getAnalytics).mockResolvedValue({
+      currency: 'VND',
+      environment: 'LIVE',
+      year: 2026,
+      month: 10,
+      invoiceCount: 1,
+      recognitionBasis: 'EQUAL_MONTHLY',
+      grossVnd: 1000000,
+      vatVnd: 0,
+      netVnd: 1000000,
+      facilityShareVnd: 850000,
+      platformFeeVnd: 150000,
+      settlements: [
+        {
+          ...statement,
+          disbursementStatus: 'SETTLED',
+          reviewStatus: 'CONFIRMED',
+          bankTransferOrderId: 'FT263190001234',
+          transferMemo: 'DOSOAT ST01 THANG 10',
+          settledAt: '2026-11-15T08:30:00Z',
+        },
+      ],
+    });
+
+    render(<FacilityRevenueView />);
+
+    const table = await screen.findByRole('table', { name: 'Bảng quyết toán của kỳ' });
+    expect(within(table).getByText('FT263190001234')).toBeInTheDocument();
+    expect(within(table).getByText(/Nội dung CK: DOSOAT ST01 THANG 10/)).toBeInTheDocument();
+    expect(within(table).getByText(/MB · 1234567/)).toBeInTheDocument();
+  });
 });

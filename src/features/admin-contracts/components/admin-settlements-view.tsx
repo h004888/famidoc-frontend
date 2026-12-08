@@ -11,6 +11,7 @@ import {
   Clock3,
   FileSpreadsheet,
   Percent,
+  QrCode,
   RefreshCw,
   TrendingUp,
 } from 'lucide-react';
@@ -25,6 +26,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { VietQrPreviewCard } from '@/components/shared';
+import { AdminPageNavigation } from '@/components/shared/admin-page-navigation';
 import {
   MonthlyPayoutPolicyBanner,
   SettlementPaymentSummary,
@@ -128,10 +130,13 @@ function isAllowedEvidenceFile(file: File): boolean {
   return true;
 }
 
-function isClosedVietnamMonth(year: number, month: number): boolean {
-  const vnNow = new Date(Date.now() + 7 * 3600000);
-  return year * 12 + month < vnNow.getUTCFullYear() * 12 + vnNow.getUTCMonth() + 1;
-}
+import {
+  formatSettlementReleaseDateVi,
+  isSettlementPeriodEligible,
+  SETTLEMENT_RELEASE_DAY,
+} from '@/lib/utils/settlement-schedule';
+
+const SETTLEMENTS_PAGE_SIZE = 10;
 
 export function AdminSettlementsView() {
   const [analytics, setAnalytics] = useState<FinanceAnalyticsDto | null>(null);
@@ -143,6 +148,7 @@ export function AdminSettlementsView() {
   const [isPreparing, setIsPreparing] = useState(false);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [page, setPage] = useState(1);
 
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [failModalOpen, setFailModalOpen] = useState(false);
@@ -174,6 +180,7 @@ export function AdminSettlementsView() {
       if (!active) return;
       setAnalytics(data);
       setStatusFilter('ALL');
+      setPage(1);
     }).catch((error: unknown) => {
       if (!active) return;
       setAnalytics(null);
@@ -184,10 +191,20 @@ export function AdminSettlementsView() {
     return () => { active = false; };
   }, [environment, period, refresh]);
 
+  const isSelectedPeriodEligible = analytics
+    ? (analytics.isSettlementEligible ??
+      isSettlementPeriodEligible(analytics.year, analytics.month))
+    : false;
+  const selectedPeriodReleaseDateVi = analytics
+    ? formatSettlementReleaseDateVi(analytics.year, analytics.month)
+    : '';
+
   const handlePrepareMonthlySettlement = async () => {
     if (!analytics) return;
-    if (!isClosedVietnamMonth(analytics.year, analytics.month)) {
-      toast.error('Chỉ có thể lập bảng đối soát cho các tháng đã kết thúc.');
+    if (!isSelectedPeriodEligible) {
+      toast.error(
+        `Kỳ tháng ${analytics.month}/${analytics.year} chỉ mở lập bảng quyết toán từ ngày ${selectedPeriodReleaseDateVi} (ngày ${SETTLEMENT_RELEASE_DAY} tháng kế tiếp) để đủ ngày đối soát.`,
+      );
       return;
     }
     setIsPreparing(true);
@@ -361,7 +378,7 @@ export function AdminSettlementsView() {
 
   const payoutQr = useMemo(() => {
     if (
-      selectedSettlement?.environment !== 'LIVE' ||
+      !selectedSettlement ||
       !bank ||
       !debouncedTransferMemo ||
       selectedSettlement.facilityPayoutAmount <= 0
@@ -454,6 +471,36 @@ export function AdminSettlementsView() {
     disputedCount: 0,
   }), [settlements]);
   const details = settlements.find((settlement) => settlement.id === detailsId);
+  const detailsBank = details?.bankDestination;
+  const detailsResolvedBank = detailsBank
+    ? resolveBankByInput(banks, {
+        bankBin: detailsBank.bankBin,
+        bankCode: detailsBank.bankCode,
+        bankName: detailsBank.bankName,
+      })
+    : undefined;
+  const detailsDefaultMemo = details
+    ? details.transferMemo?.trim() ||
+      `DOSOAT ${details.settlementCode.replace(/[^a-z0-9]+/gi, ' ').trim()}`
+    : '';
+  const detailsPayoutQr =
+    details &&
+    detailsBank &&
+    detailsDefaultMemo &&
+    details.facilityPayoutAmount > 0
+      ? buildVietQrQuickLinkUrl({
+          bankId: resolveVietQrBankId(banks, {
+            bankBin: detailsBank.bankBin || detailsResolvedBank?.bin,
+            bankCode: detailsBank.bankCode || detailsResolvedBank?.code,
+            bankName: detailsBank.bankName,
+          }),
+          accountNumber: detailsBank.accountNumber,
+          amount: details.facilityPayoutAmount,
+          addInfo: detailsDefaultMemo,
+          accountName: detailsBank.accountHolder,
+          template: 'compact2',
+        })
+      : null;
   const monthValue = period || (analytics ? `${analytics.year}-${String(analytics.month).padStart(2, '0')}` : '');
 
   return (
@@ -464,11 +511,11 @@ export function AdminSettlementsView() {
             <h2 id="facility-payouts" className="text-xl font-bold text-slate-900">Chi trả cơ sở y tế</h2>
             <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-800">
               <CalendarClock aria-hidden="true" className="mr-1 size-3.5" />
-              Chu kỳ hàng tháng
+              Quyết toán ngày {SETTLEMENT_RELEASE_DAY} hàng tháng
             </Badge>
           </div>
           <p className="text-sm text-slate-600">
-            Nền tảng tổng hợp doanh thu phân bổ và chi trả 85% hàng tháng cho từng cơ sở y tế theo ngày phục vụ, kể cả gói mua theo quý hoặc năm.
+            Khi nhận tiền gói dịch vụ, nền tảng chốt luôn <strong>15% phí nền tảng / 85% quỹ CSYT</strong>, sau đó chia đều quỹ 85% theo số tháng của gói và mở chốt chi trả từ <strong>ngày {SETTLEMENT_RELEASE_DAY} tháng kế tiếp</strong> (mua trong tháng này, Kỳ 1 giải ngân ngày {SETTLEMENT_RELEASE_DAY} tháng sau).
           </p>
         </div>
       </header>
@@ -499,12 +546,34 @@ export function AdminSettlementsView() {
               <RefreshCw aria-hidden="true" className="mr-1.5 size-4" />
               Làm mới
             </Button>
-            <Button type="button" onClick={handlePrepareMonthlySettlement} disabled={isPreparing || isLoading || !analytics}>
+            <Button
+              type="button"
+              onClick={handlePrepareMonthlySettlement}
+              disabled={isPreparing || isLoading || !analytics || !isSelectedPeriodEligible}
+              title={
+                analytics && !isSelectedPeriodEligible
+                  ? `Kỳ tháng ${analytics.month}/${analytics.year} mở lập bảng từ ngày ${selectedPeriodReleaseDateVi}`
+                  : undefined
+              }
+            >
               <FileSpreadsheet aria-hidden="true" className="mr-1.5 size-4" />
               {isPreparing ? 'Đang lập bảng…' : 'Lập bảng đối soát'}
             </Button>
           </div>
         </div>
+
+        {!isLoading && analytics && !isSelectedPeriodEligible && (
+          <div
+            role="status"
+            className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs text-amber-950 sm:text-sm"
+          >
+            <CalendarClock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-700" />
+            <span>
+              Kỳ <strong>tháng {analytics.month}/{analytics.year}</strong> chưa đến mốc quyết toán. Hệ thống mở lập bảng quyết toán từ{' '}
+              <strong className="tabular-nums">{selectedPeriodReleaseDateVi}</strong> (ngày {SETTLEMENT_RELEASE_DAY} tháng kế tiếp) để đảm bảo đủ ngày phục vụ và đối soát SePay.
+            </span>
+          </div>
+        )}
       </Card>
 
       {loadError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{loadError}</p>}
@@ -661,12 +730,26 @@ export function AdminSettlementsView() {
                   return true;
                 });
 
+                const totalSettlementPages = Math.max(
+                  1,
+                  Math.ceil(visibleSettlements.length / SETTLEMENTS_PAGE_SIZE),
+                );
+                const safeSettlementPage = Math.min(page, totalSettlementPages);
+                const paginatedSettlements = visibleSettlements.slice(
+                  (safeSettlementPage - 1) * SETTLEMENTS_PAGE_SIZE,
+                  safeSettlementPage * SETTLEMENTS_PAGE_SIZE,
+                );
+
                 return (
+                  <>
                   <Table className="border-collapse">
                     <TableHeader>
                       <TableRow className="border-b border-slate-200 bg-slate-50/90 hover:bg-slate-50/90">
                         <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
                           Cơ sở y tế
+                        </TableHead>
+                        <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
+                          Tài khoản nhận (CSYT)
                         </TableHead>
                         <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
                           Số tiền chi trả (85%)
@@ -680,8 +763,9 @@ export function AdminSettlementsView() {
                       </TableRow>
                     </TableHeader>
                     <TableBody className="divide-y divide-slate-200">
-                      {visibleSettlements.map((settlement) => {
+                      {paginatedSettlements.map((settlement) => {
                         const unified = getUnifiedStatus(settlement);
+                        const dest = settlement.bankDestination;
                         return (
                           <TableRow
                             key={settlement.id}
@@ -696,6 +780,27 @@ export function AdminSettlementsView() {
                                 {settlement.settlementCode}
                               </p>
                             </TableCell>
+                            <TableCell className="border-r border-slate-200 px-4 py-3 text-left whitespace-normal">
+                              {dest?.accountNumber ? (
+                                <div className="space-y-0.5 text-xs">
+                                  <p className="font-semibold text-slate-900">
+                                    {dest.bankName || 'Ngân hàng CSYT'}
+                                  </p>
+                                  <p className="font-mono font-bold text-primary tabular-nums">
+                                    STK: {dest.accountNumber}
+                                  </p>
+                                  {dest.accountHolder && (
+                                    <p className="text-[11px] text-slate-500">
+                                      {dest.accountHolder}
+                                    </p>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-xs italic text-slate-400">
+                                  Chưa cập nhật STK
+                                </span>
+                              )}
+                            </TableCell>
                             <TableCell className="border-r border-slate-200 px-4 py-3 text-left">
                               <p className="text-sm font-bold text-primary tabular-nums">
                                 {formatVND(settlement.facilityPayoutAmount)}
@@ -707,32 +812,60 @@ export function AdminSettlementsView() {
                               </Badge>
                             </TableCell>
                             <TableCell className="px-4 py-3 text-left">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="border-primary/30 text-primary hover:bg-primary/5 hover:text-primary"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  setDetailsId(settlement.id);
-                                }}
-                              >
-                                Xem chi tiết
-                                <ChevronRight aria-hidden="true" className="ml-1 size-4" />
-                              </Button>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="border-primary/30 text-primary hover:bg-primary/5 hover:text-primary"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    setDetailsId(settlement.id);
+                                  }}
+                                >
+                                  Xem chi tiết
+                                  <ChevronRight aria-hidden="true" className="ml-1 size-4" />
+                                </Button>
+                                {dest?.accountNumber && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-indigo-200 bg-indigo-50/70 text-indigo-800 hover:bg-indigo-100"
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      setDetailsId(settlement.id);
+                                    }}
+                                  >
+                                    <QrCode aria-hidden="true" className="mr-1 size-3.5" />
+                                    QR &amp; STK
+                                  </Button>
+                                )}
+                              </div>
                             </TableCell>
                           </TableRow>
                         );
                       })}
                       {visibleSettlements.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={4} className="px-4 py-8 text-left text-sm text-slate-600">
+                          <TableCell colSpan={5} className="px-4 py-8 text-left text-sm text-slate-600">
                             Không có khoản chi nào ở trạng thái đã chọn.
                           </TableCell>
                         </TableRow>
                       )}
                     </TableBody>
                   </Table>
+                  {visibleSettlements.length > 0 && (
+                    <div className="border-t border-slate-200 bg-slate-50/50">
+                      <AdminPageNavigation
+                        page={safeSettlementPage}
+                        total={visibleSettlements.length}
+                        limit={SETTLEMENTS_PAGE_SIZE}
+                        onPage={setPage}
+                      />
+                    </div>
+                  )}
+                  </>
                 );
               })()
             )}
@@ -776,14 +909,82 @@ export function AdminSettlementsView() {
               )}
 
               {details.bankDestination?.accountNumber && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1">
-                  <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                    <Building2 aria-hidden="true" className="size-3.5 text-primary" />
-                    Tài khoản ngân hàng nhận tiền của CSYT
-                  </p>
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      <Building2 aria-hidden="true" className="size-3.5 text-primary" />
+                      Tài khoản ngân hàng &amp; Mã VietQR nhận chi trả của CSYT
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 bg-white text-xs"
+                        onClick={() =>
+                          void copyTransferValue(
+                            details.bankDestination?.accountNumber || '',
+                            'số tài khoản CSYT',
+                          )
+                        }
+                      >
+                        Sao chép STK
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 bg-white text-xs"
+                        onClick={() =>
+                          void copyTransferValue(
+                            detailsDefaultMemo,
+                            'nội dung chuyển khoản',
+                          )
+                        }
+                      >
+                        Sao chép nội dung CK
+                      </Button>
+                    </div>
+                  </div>
+
                   <p className="wrap-anywhere text-sm font-medium text-slate-900">
-                    Tài khoản nhận: {details.bankDestination.accountHolder} · {details.bankDestination.bankName} · {details.bankDestination.accountNumber}
+                    Tài khoản nhận: {details.bankDestination.accountHolder} · {details.bankDestination.bankName} · <strong className="tabular-nums text-primary">{details.bankDestination.accountNumber}</strong>
                   </p>
+                  <p className="text-xs text-slate-600">
+                    Nội dung chuyển khoản đề xuất:{' '}
+                    <strong className="font-mono text-slate-900">{detailsDefaultMemo}</strong>
+                  </p>
+
+                  {details.environment === 'TEST' && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                      Chế độ <strong>TEST</strong> — mã QR chỉ dùng để xem trước giao diện đối soát, không chuyển tiền thật.
+                    </div>
+                  )}
+
+                  <VietQrPreviewCard
+                    qrUrl={detailsPayoutQr}
+                    title="Mã VietQR chi trả hàng tháng cho CSYT"
+                    subtitle="Quét mã bằng ứng dụng ngân hàng để tự động điền đúng STK của CSYT, số tiền 85% cần chi trả và nội dung đối soát."
+                    emptyMessage="CSYT cần cập nhật tên ngân hàng Việt Nam hợp lệ (hoặc mã BIN) và số tài khoản (<= 19 ký tự) để tự động sinh mã VietQR."
+                    bankLabel={
+                      detailsResolvedBank
+                        ? `${detailsResolvedBank.shortName} (${detailsResolvedBank.name})`
+                        : details.bankDestination.bankName
+                    }
+                    bankBin={
+                      details.bankDestination.bankBin ||
+                      detailsResolvedBank?.bin ||
+                      null
+                    }
+                    bankCode={
+                      details.bankDestination.bankCode ||
+                      detailsResolvedBank?.code ||
+                      null
+                    }
+                    accountNumber={details.bankDestination.accountNumber}
+                    accountHolder={details.bankDestination.accountHolder}
+                    openLinkLabel="Mở mã QR chi trả CSYT"
+                  />
                 </div>
               )}
 
@@ -881,32 +1082,35 @@ export function AdminSettlementsView() {
                     <Input id="settlement-transfer-memo" required maxLength={140}
                       value={transferMemo} onChange={(event) => setTransferMemo(event.target.value)} />
                   </div>
-                  {selectedSettlement.environment === 'LIVE' && (
-                    <VietQrPreviewCard
-                      qrUrl={payoutQr}
-                      title="Mã VietQR chuyển khoản quyết toán"
-                      subtitle="Quét mã bằng ứng dụng ngân hàng để tự động điền đúng số tài khoản, số tiền và nội dung đối soát."
-                      emptyMessage="Cần mã BIN/ngân hàng hợp lệ, số tài khoản (<= 19 ký tự), số tiền dương và nội dung chuyển khoản để tạo mã VietQR."
-                      bankLabel={
-                        resolvedBank
-                          ? `${resolvedBank.shortName} (${resolvedBank.name})`
-                          : selectedSettlement.bankDestination?.bankName
-                      }
-                      bankBin={
-                        selectedSettlement.bankDestination?.bankBin ||
-                        resolvedBank?.bin ||
-                        null
-                      }
-                      bankCode={
-                        selectedSettlement.bankDestination?.bankCode ||
-                        resolvedBank?.code ||
-                        null
-                      }
-                      accountNumber={selectedSettlement.bankDestination?.accountNumber}
-                      accountHolder={selectedSettlement.bankDestination?.accountHolder}
-                      openLinkLabel="Mở mã QR chuyển khoản"
-                    />
+                  {selectedSettlement.environment === 'TEST' && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                      Chế độ <strong>TEST</strong> — mã QR chỉ dùng xem trước, không chuyển tiền thật.
+                    </div>
                   )}
+                  <VietQrPreviewCard
+                    qrUrl={payoutQr}
+                    title="Mã VietQR chuyển khoản quyết toán"
+                    subtitle="Quét mã bằng ứng dụng ngân hàng để tự động điền đúng số tài khoản, số tiền và nội dung đối soát."
+                    emptyMessage="Cần mã BIN/ngân hàng hợp lệ, số tài khoản (<= 19 ký tự), số tiền dương và nội dung chuyển khoản để tạo mã VietQR."
+                    bankLabel={
+                      resolvedBank
+                        ? `${resolvedBank.shortName} (${resolvedBank.name})`
+                        : selectedSettlement.bankDestination?.bankName
+                    }
+                    bankBin={
+                      selectedSettlement.bankDestination?.bankBin ||
+                      resolvedBank?.bin ||
+                      null
+                    }
+                    bankCode={
+                      selectedSettlement.bankDestination?.bankCode ||
+                      resolvedBank?.code ||
+                      null
+                    }
+                    accountNumber={selectedSettlement.bankDestination?.accountNumber}
+                    accountHolder={selectedSettlement.bankDestination?.accountHolder}
+                    openLinkLabel="Mở mã QR chuyển khoản"
+                  />
                 </section>
 
                 <section aria-labelledby="settlement-transfer-proof" className="space-y-4 border-t border-slate-200 pt-4">

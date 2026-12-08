@@ -10,6 +10,8 @@ interface DoctorReviewModalProps {
   ratingManner: number;
   ratingPunctuality: number;
   reviewComment: string;
+  submitting?: boolean;
+  submitError?: string;
   onChangeOverall: (value: number) => void;
   onChangeExpertise: (value: number) => void;
   onChangeManner: (value: number) => void;
@@ -26,6 +28,8 @@ export function DoctorReviewModal({
   ratingManner,
   ratingPunctuality,
   reviewComment,
+  submitting = false,
+  submitError = '',
   onChangeOverall,
   onChangeExpertise,
   onChangeManner,
@@ -76,6 +80,14 @@ export function DoctorReviewModal({
         </div>
 
         <form onSubmit={onSubmit} className="p-6 space-y-5 text-xs">
+          {submitError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
+            >
+              {submitError}
+            </div>
+          )}
           <div className="text-center space-y-2 pb-4 border-b border-slate-100">
             <label className="block text-xs font-semibold text-slate-700">
               Mức độ hài lòng chung của gia đình về ca khám:
@@ -85,13 +97,19 @@ export function DoctorReviewModal({
                 <button
                   key={star}
                   type="button"
+                  aria-label={`Chọn ${star} sao chung`}
                   onClick={() => onChangeOverall(star)}
                   className="p-1 hover:scale-110 transition-transform cursor-pointer"
                 >
                   <span
+                    style={
+                      star <= ratingOverall
+                        ? { fontVariationSettings: "'FILL' 1" }
+                        : undefined
+                    }
                     className={`material-symbols-outlined text-3xl ${
                       star <= ratingOverall
-                        ? 'fill-amber-400 text-amber-400'
+                        ? 'text-amber-400'
                         : 'text-slate-200'
                     }`}
                   >
@@ -129,6 +147,11 @@ export function DoctorReviewModal({
                       className="cursor-pointer"
                     >
                       <span
+                        style={
+                          s <= criterion.value
+                            ? { fontVariationSettings: "'FILL' 1" }
+                            : undefined
+                        }
                         className={`material-symbols-outlined text-[18px] ${
                           s <= criterion.value
                             ? 'text-amber-400'
@@ -160,16 +183,22 @@ export function DoctorReviewModal({
           <div className="flex items-center gap-3 pt-3 border-t border-slate-100">
             <button
               type="button"
+              disabled={submitting}
               onClick={onClose}
-              className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer"
+              className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer disabled:opacity-50"
             >
               Đóng
             </button>
             <button
               type="submit"
-              className="flex-1 py-2.5 rounded-xl bg-[#2E37A4] hover:bg-[#222982] text-white font-semibold shadow-xs cursor-pointer"
+              disabled={submitting}
+              className="flex-1 py-2.5 rounded-xl bg-[#2E37A4] hover:bg-[#222982] text-white font-semibold shadow-xs cursor-pointer disabled:opacity-50"
             >
-              Gửi đánh giá
+              {submitting
+                ? 'Đang lưu...'
+                : encounter.status === 'reviewed'
+                  ? 'Cập nhật đánh giá'
+                  : 'Gửi đánh giá'}
             </button>
           </div>
         </form>

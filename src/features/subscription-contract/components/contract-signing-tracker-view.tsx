@@ -153,7 +153,7 @@ const PARALLEL_PARTIES: Array<{
     role: 'ASSIGNED_DOCTOR',
     partyCode: 'Bên C',
     title: 'Bác sĩ Gia đình phụ trách',
-    description: 'Chấp thuận tiếp nhận theo dõi hộ gia đình trong định biên <= 30 hộ.',
+    description: 'Chấp thuận tiếp nhận theo dõi hộ gia đình trong định biên <= 5 hộ.',
   },
   {
     role: 'ADMIN',

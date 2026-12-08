@@ -6,7 +6,11 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { doctorsApi, type DoctorProfileDto } from '@/lib/api/doctors.api';
 import { extractErrorMessage } from '@/lib/api';
-import { DashboardPageShell, DoctorCredentialsList } from '@/components/shared';
+import {
+  DashboardPageShell,
+  DoctorCredentialsList,
+  DoctorReviewsSection,
+} from '@/components/shared';
 
 interface AdminDoctorDetailViewProps {
   doctorId: string;
@@ -237,8 +241,29 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
               <div>
                 <label className="text-xs text-slate-500 block">Định mức dung lượng Panel (BR-04)</label>
                 <p className="text-xs font-semibold text-primary bg-primary/10 px-2.5 py-1 rounded inline-block mt-1">
-                  Đang phụ trách {doctor.activePanelCount || 0} / Tối đa {doctor.maxPanelCapacity || 30} Hộ gia đình
+                  Đang phụ trách {doctor.activePanelCount || 0} / Tối đa {doctor.maxPanelCapacity || 5} Hộ gia đình
                 </p>
+              </div>
+              <div>
+                <label className="text-xs text-slate-500 block">Điểm đánh giá từ hộ gia đình</label>
+                <div className="flex items-center gap-1.5 mt-1">
+                  <span
+                    className="material-symbols-outlined text-[16px] text-amber-400"
+                    style={{ fontVariationSettings: "'FILL' 1" }}
+                  >
+                    star
+                  </span>
+                  <span className="text-sm font-semibold text-slate-900 tabular-nums">
+                    {typeof doctor.ratingAvg === 'number' && (doctor.totalReviews ?? 0) > 0
+                      ? `${doctor.ratingAvg.toFixed(1)} / 5.0`
+                      : 'Chưa có đánh giá'}
+                  </span>
+                  {(doctor.totalReviews ?? 0) > 0 && (
+                    <span className="text-xs text-slate-500 tabular-nums">
+                      ({doctor.totalReviews} lượt)
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -352,6 +377,17 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
               </div>
             </div>
           </div>
+
+          {/* Đánh giá từ hộ gia đình */}
+          <DoctorReviewsSection
+            doctorId={doctor.id}
+            ratingAvg={doctor.ratingAvg}
+            totalReviews={doctor.totalReviews}
+            autoFetch={doctor.onboardingStatus === 'ACTIVE' || (doctor.totalReviews ?? 0) > 0}
+            title="Đánh giá từ hộ gia đình"
+            subtitle="Tổng hợp điểm hài lòng và phản hồi ẩn danh của các hộ gia đình dành cho bác sĩ."
+            emptyMessage="Bác sĩ chưa có đánh giá nào từ hộ gia đình."
+          />
         </div>
       </div>
 

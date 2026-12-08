@@ -67,7 +67,7 @@ const outcomeStyles: Record<PaymentTransactionItem['outcome'], string> = {
   IGNORED: 'border-slate-200 bg-slate-100 text-slate-700',
 };
 
-const pageSize = 20;
+const pageSize = 10;
 
 const sourceLabels = {
   WEBHOOK: 'Thông báo SePay',

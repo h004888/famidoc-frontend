@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DoctorDetailView } from '../doctor-detail-view';
 import type { Facility } from '../doctor-directory-view';
 import { publicApi, type PublicDoctorDetailDto } from '@/lib/api';
@@ -160,7 +160,7 @@ describe('DoctorDetailView (API-only rendering)', () => {
     expect(screen.getByText('18 năm')).toBeInTheDocument();
     expect(screen.queryByText('1.500')).not.toBeInTheDocument();
     expect(screen.queryByText('18/30')).not.toBeInTheDocument();
-    expect(screen.queryByText('120 đánh giá')).not.toBeInTheDocument();
+    expect(screen.getByText('120 đánh giá')).toBeInTheDocument();
 
     expect(screen.getByText(/Bác sĩ chuyên sâu về quản lý đa bệnh lý/i)).toBeInTheDocument();
     expect(screen.getByText('Bằng cấp chuyên môn')).toBeInTheDocument();
@@ -172,8 +172,11 @@ describe('DoctorDetailView (API-only rendering)', () => {
     expect(screen.getByText('Khám tận nhà')).toBeInTheDocument();
     expect(screen.getByText('Hồ sơ bệnh án điện tử trọn đời')).toBeInTheDocument();
 
-    expect(screen.queryByText('Đánh Giá Đã Xác Thực')).not.toBeInTheDocument();
-    expect(screen.queryByText('Nguyễn V. A.')).not.toBeInTheDocument();
+    expect(screen.getByText('Đánh Giá Đã Xác Thực')).toBeInTheDocument();
+    expect(screen.getByText('Nguyễn V. A.')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Bác sĩ Trí rất tận tâm và giải thích cặn kẽ tình trạng bệnh\./i)
+    ).toBeInTheDocument();
     expect(screen.getAllByText('Gói Đồng Hành').length).toBeGreaterThan(0);
 
     expect(screen.getAllByText('2.850.000đ').length).toBeGreaterThan(0);
@@ -215,12 +218,47 @@ describe('DoctorDetailView (API-only rendering)', () => {
       screen.getByText('Chưa có thông tin phạm vi chăm sóc.')
     ).toBeInTheDocument();
     expect(
-      screen.queryByText('Bác sĩ chưa có đánh giá nào.')
-    ).not.toBeInTheDocument();
+      screen.getByText('Bác sĩ chưa có đánh giá nào.')
+    ).toBeInTheDocument();
     expect(
       screen.getByText('Chưa có gói chăm sóc đang hoạt động.')
     ).toBeInTheDocument();
-    expect(screen.queryByText('Chưa có đánh giá')).not.toBeInTheDocument();
+    expect(screen.getByText('Chưa có đánh giá')).toBeInTheDocument();
+  });
+
+  it('filters reviews by star rating via publicApi.getDoctorReviews without using a form', async () => {
+    vi.mocked(publicApi.getDoctorReviews).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'rev-3star',
+          patientDisplayName: 'Trần M. T.',
+          ratingStars: 3,
+          comment: 'Bác sĩ khám ổn nhưng đến hơi muộn 10 phút.',
+          packageName: 'Gói Đồng Hành',
+          district: 'Quận 3',
+          reviewedAt: '2026-11-12T09:00:00.000Z',
+        },
+      ],
+      pagination: { page: 1, pageSize: 5, totalRecords: 1, totalPages: 1 },
+    });
+
+    render(<DoctorDetailView initialDoctor={mockDoctor} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /3 sao/i }));
+
+    await waitFor(() => {
+      expect(publicApi.getDoctorReviews).toHaveBeenCalledWith('doc-real-100', {
+        page: 1,
+        limit: 5,
+        rating: 3,
+      });
+    });
+
+    expect(await screen.findByText('Trần M. T.')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Bác sĩ khám ổn nhưng đến hơi muộn 10 phút\./i)
+    ).toBeInTheDocument();
+    expect(document.querySelector('form')).toBeNull();
   });
 
   describe('Facility Mode (type="facility")', () => {

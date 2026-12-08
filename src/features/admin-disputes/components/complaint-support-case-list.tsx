@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ClipboardList, RefreshCw } from 'lucide-react';
 import { AdminPageNavigation } from '@/components/shared/admin-page-navigation';
+import { ComplaintEvidenceList } from '@/components/shared';
 import { SupportCaseThread } from '@/components/shared/support-case-thread';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -63,7 +64,7 @@ export function ComplaintSupportCaseList() {
         type: typeFilter,
         status: statusFilter || undefined,
         page,
-        limit: 20,
+        limit: 10,
       });
       setData(res);
     } catch (cause) {
@@ -333,9 +334,19 @@ export function ComplaintSupportCaseList() {
             </DialogTitle>
             {selectedSummary && (
               <DialogDescription className="text-xs text-blue-100/90">
-                Gia đình: {selectedSummary.familyUser.fullName} • CSYT:{' '}
-                {selectedSummary.contract.facilityName} • Hợp đồng:{' '}
-                {selectedSummary.contract.contractNumber}
+                Gia đình khiếu nại:{' '}
+                <strong className="text-white">{selectedSummary.familyUser.fullName}</strong>
+                {' • '}Bác sĩ:{' '}
+                <strong className="text-white">
+                  {caseDetail?.contract.doctorName ||
+                    selectedSummary.contract.doctorName ||
+                    'Chưa phân công bác sĩ'}
+                </strong>{' '}
+                (thuộc{' '}
+                <strong className="text-white">
+                  {caseDetail?.contract.facilityName || selectedSummary.contract.facilityName}
+                </strong>
+                ) • Hợp đồng: {selectedSummary.contract.contractNumber}
               </DialogDescription>
             )}
           </DialogHeader>
@@ -363,6 +374,27 @@ export function ComplaintSupportCaseList() {
             {caseDetail && (
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                 <div className="space-y-3.5 lg:col-span-5">
+                  <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs sm:grid-cols-2">
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">
+                        Gia đình khiếu nại
+                      </div>
+                      <div className="mt-0.5 font-semibold text-slate-900">
+                        {caseDetail.familyUser.fullName}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">
+                        Bác sĩ phụ trách (thuộc CSYT)
+                      </div>
+                      <div className="mt-0.5 font-semibold text-slate-900">
+                        {caseDetail.contract.doctorName || 'Chưa phân công bác sĩ'}
+                      </div>
+                      <div className="text-[11px] text-slate-600">
+                        Thuộc: {caseDetail.contract.facilityName}
+                      </div>
+                    </div>
+                  </div>
                   {caseDetail.complaint && (
                     <>
                       <section className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1.5">
@@ -372,6 +404,10 @@ export function ComplaintSupportCaseList() {
                         <p className="whitespace-pre-wrap break-words text-xs text-slate-800 leading-relaxed">
                           {caseDetail.complaint.description}
                         </p>
+                        <ComplaintEvidenceList
+                          complaintId={caseDetail.complaint.id}
+                          attachments={caseDetail.complaint.evidenceAttachments}
+                        />
                       </section>
 
                       {caseDetail.complaint.facilityResponse && (

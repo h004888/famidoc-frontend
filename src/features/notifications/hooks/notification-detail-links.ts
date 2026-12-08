@@ -41,11 +41,19 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
       if (type === 'COMPLAINT' || type.startsWith('COMPLAINT_')) {
         return `/admin/disputes?complaintId=${ref}`;
       }
-      if (type.startsWith('DOCTOR_QUOTA')) return null;
+      if (
+        type.startsWith('DOCTOR_QUOTA') ||
+        type.startsWith('DOCTOR_INCIDENT_') ||
+        type.startsWith('DOCTOR_REPLACEMENT_')
+      ) {
+        return null;
+      }
       if (type.startsWith('DOCTOR_')) return `/admin/doctors/${ref}`;
       if (type.startsWith('FACILITY_')) return `/admin/facilities/${ref}`;
       if (type.startsWith('STAFFING_CONTRACT_')) return `/admin/contracts/staffing/${ref}`;
-      if (isCareContractType(type)) return `/admin/contracts/${ref}/review`;
+      if (isCareContractType(type) || type === 'RENEWAL_ACTIVATION_BLOCKED') {
+        return `/admin/contracts/${ref}/review`;
+      }
       return null;
   }
 }

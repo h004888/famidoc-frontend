@@ -193,12 +193,10 @@ describe('AdminContractsView (Real API & Documenso Modal)', () => {
   it('links B2B Ký xác nhận directly to /admin/contracts/staffing/[id] page without modal', async () => {
     render(<AdminContractsView />);
 
+    fireEvent.click(screen.getByRole('tab', { name: /Hợp đồng B2B/i }));
+
     await waitFor(() => {
       expect(screen.getAllByText('STAFF-2026-001').length).toBeGreaterThan(0);
-    });
-
-    fireEvent.change(screen.getByLabelText('Lọc theo loại hợp đồng'), {
-      target: { value: 'B2B' },
     });
 
     const signLink = screen.getAllByRole('link', { name: /Ký xác nhận/i })[0];
@@ -290,7 +288,9 @@ describe('AdminContractsView (Real API & Documenso Modal)', () => {
     render(<AdminContractsView />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Tổng hợp đồng/i).closest('button')).toHaveTextContent('51');
+      expect(screen.getByText(/Tổng hợp đồng/i).closest('button')).toHaveTextContent('50');
+      expect(screen.getByRole('tab', { name: /Hợp đồng 4 bên/i })).toHaveTextContent('50');
+      expect(screen.getByRole('tab', { name: /Hợp đồng B2B/i })).toHaveTextContent('1');
     });
   });
 
@@ -426,12 +426,10 @@ describe('AdminContractsView (Real API & Documenso Modal)', () => {
 
     render(<AdminContractsView />);
 
+    fireEvent.click(screen.getByRole('tab', { name: /Hợp đồng B2B/i }));
+
     await waitFor(() => {
       expect(screen.getAllByText('STAFF-2026-100').length).toBeGreaterThan(0);
-    });
-
-    fireEvent.change(screen.getByLabelText('Lọc theo loại hợp đồng'), {
-      target: { value: 'B2B' },
     });
 
     expect(screen.getByLabelText('Sắp xếp hợp đồng')).toBeInTheDocument();

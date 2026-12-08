@@ -78,7 +78,7 @@ vi.mock('@/lib/api/finance.api', () => ({
 }));
 
 describe('AdminSettlementsView (BF5 Quyết Toán & Giải Ngân CSYT)', () => {
-  it('shows the payout summary and keeps bank information in the details', async () => {
+  it('shows the payout summary, CSYT bank account in the table, and VietQR preview in details', async () => {
     render(<AdminSettlementsView />);
 
     expect(screen.getByRole('heading', { name: 'Chi trả cơ sở y tế' })).toBeInTheDocument();
@@ -89,10 +89,12 @@ describe('AdminSettlementsView (BF5 Quyết Toán & Giải Ngân CSYT)', () => {
       expect(screen.getByText('ST202610YDUOC01')).toBeInTheDocument();
       expect(screen.getByText('Bệnh viện Đại học Y Dược TP.HCM')).toBeInTheDocument();
     });
-    expect(screen.queryByText(/119000288819/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
     expect(screen.getByText(/119000288819/)).toBeInTheDocument();
-    const payment = within(screen.getByRole('region', { name: 'Số tiền và kỳ chi trả CSYT' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getAllByText(/119000288819/).length).toBeGreaterThanOrEqual(1);
+    expect(dialog.getByRole('link', { name: 'Mở mã QR chi trả CSYT' })).toBeInTheDocument();
+    const payment = within(dialog.getByRole('region', { name: 'Số tiền và kỳ chi trả CSYT' }));
     expect(payment.getByText('Tháng 10/2026')).toBeInTheDocument();
     expect(payment.getByText('Số tiền phải chuyển CSYT (85%)')).toBeInTheDocument();
     expect(payment.getByText(/Khoản 85% trả cho CSYT chưa khấu trừ hoặc nộp thay thuế/)).toBeInTheDocument();
@@ -257,5 +259,30 @@ describe('AdminSettlementsView (BF5 Quyết Toán & Giải Ngân CSYT)', () => {
       'Lý do chi trả thất bại phải từ 10 đến 1000 ký tự.',
     );
     expect(financeApi.executeMonthlySettlement).not.toHaveBeenCalled();
+  });
+
+  it('disables preparing statement and shows 15th release notice when selected period is not yet eligible', async () => {
+    vi.mocked(financeApi.getAnalytics).mockResolvedValueOnce({
+      year: 2026,
+      month: 11,
+      environment: 'LIVE',
+      currency: 'VND',
+      invoiceCount: 0,
+      recognitionBasis: 'SERVICE_DAYS',
+      settlementDayOfMonth: 15,
+      settlementEligibleFrom: '2026-12-14T17:00:00.000Z',
+      isSettlementEligible: false,
+      grossVnd: 1000000,
+      vatVnd: 0,
+      netVnd: 1000000,
+      facilityShareVnd: 850000,
+      platformFeeVnd: 150000,
+      settlements: [],
+    });
+
+    render(<AdminSettlementsView />);
+
+    expect(await screen.findByText(/15\/12\/2026/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lập bảng đối soát' })).toBeDisabled();
   });
 });

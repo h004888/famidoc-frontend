@@ -221,4 +221,121 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
       expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/fac-n-2/read');
     });
   });
+
+  it('paginates ADMIN notifications across pages, supports changing page size, and resets to page 1 on filter change', async () => {
+    mockAdminAuth();
+    vi.mocked(httpClient.get).mockImplementation(async (_url, params) => {
+      const p = (params ?? {}) as { page?: number; limit?: number; unreadOnly?: string };
+      const page = p.page ?? 1;
+      return {
+        items: [
+          {
+            id: `adm-page-${page}`,
+            title: `Thông báo trang ${page}`,
+            content: `Nội dung trang ${page}`,
+            type: 'SYSTEM',
+            referenceId: null,
+            isRead: false,
+            createdAt: '2026-12-08T08:00:00Z',
+          },
+        ],
+        total: p.unreadOnly === 'true' ? 5 : 25,
+        unreadCount: 5,
+      };
+    });
+
+    render(<NotificationsView />);
+
+    expect(await screen.findByText('Thông báo trang 1')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Phân trang thông báo' })).toBeInTheDocument();
+    expect(screen.getByText(/1–10/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+    expect(await screen.findByText('Thông báo trang 2')).toBeInTheDocument();
+    expect(httpClient.get).toHaveBeenLastCalledWith(
+      '/api/v1/notifications',
+      expect.objectContaining({ page: 2, limit: 10 }),
+      expect.any(Object),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trang 3' }));
+    expect(await screen.findByText('Thông báo trang 3')).toBeInTheDocument();
+    expect(httpClient.get).toHaveBeenLastCalledWith(
+      '/api/v1/notifications',
+      expect.objectContaining({ page: 3, limit: 10 }),
+      expect.any(Object),
+    );
+
+    fireEvent.change(screen.getByLabelText('Số thông báo mỗi trang'), {
+      target: { value: '20' },
+    });
+    expect(await screen.findByText('Thông báo trang 1')).toBeInTheDocument();
+    expect(httpClient.get).toHaveBeenLastCalledWith(
+      '/api/v1/notifications',
+      expect.objectContaining({ page: 1, limit: 20 }),
+      expect.any(Object),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trang 2' }));
+    expect(await screen.findByText('Thông báo trang 2')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Chưa đọc/i }));
+    await waitFor(() => {
+      expect(httpClient.get).toHaveBeenLastCalledWith(
+        '/api/v1/notifications',
+        expect.objectContaining({ page: 1, limit: 20, unreadOnly: 'true' }),
+        expect.any(Object),
+      );
+    });
+  });
+
+  it('paginates DOCTOR notifications via API page and limit parameters', async () => {
+    vi.spyOn(authContext, 'useAuth').mockReturnValue({
+      role: 'DOCTOR',
+      user: {
+        id: 'DOC-USER-1',
+        name: 'BS Nguyễn Văn An',
+        phone: '0909111222',
+        role: 'DOCTOR',
+        avatarText: 'NA',
+      },
+      isAuthenticated: true,
+      isLoading: false,
+      applySession: vi.fn(),
+      login: vi.fn(),
+      logout: vi.fn(),
+      getDefaultPathForRole: () => '/doctor',
+    });
+
+    vi.mocked(httpClient.get).mockImplementation(async (_url, params) => {
+      const p = (params ?? {}) as { page?: number };
+      const page = p.page ?? 1;
+      return {
+        items: [
+          {
+            id: `doc-page-${page}`,
+            title: `Lịch khám bác sĩ trang ${page}`,
+            content: 'Chi tiết lịch hẹn.',
+            type: 'ENCOUNTER_CONFIRMED',
+            referenceId: `enc-${page}`,
+            isRead: false,
+            createdAt: '2026-12-08T09:00:00Z',
+          },
+        ],
+        total: 15,
+        unreadCount: 15,
+      };
+    });
+
+    render(<NotificationsView />);
+    expect(await screen.findByText('Lịch khám bác sĩ trang 1')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+    expect(await screen.findByText('Lịch khám bác sĩ trang 2')).toBeInTheDocument();
+    expect(httpClient.get).toHaveBeenLastCalledWith(
+      '/api/v1/notifications',
+      expect.objectContaining({ page: 2, limit: 10 }),
+      expect.any(Object),
+    );
+  });
 });

@@ -130,8 +130,11 @@ export function getNotificationAction(item: FamilyNotification) {
     item.type === 'SUPPORT_CASE_COMPLAINT'
   ) {
     return {
-      href: '/family/feedback' + (item.type === 'SUPPORT_CASE_COMPLAINT' ? supportQuery : ''),
-      label: 'Xem khiếu nại',
+      href:
+        item.type === 'SUPPORT_CASE_COMPLAINT'
+          ? '/family/feedback' + supportQuery
+          : '/family/feedback?tab=disputes',
+      label: 'Xem khiếu nại & giải trình',
       icon: 'gavel',
       type: 'Khiếu nại',
     };

@@ -26,7 +26,6 @@ import { AdminDoctorIncidentsPanel } from './admin-doctor-incidents-panel';
 import { formatCurrencyVnd, formatShortDate } from '@/features/four-party-contract/lib/contract-display';
 
 type ContractKind = 'FOUR_PARTY' | 'B2B';
-type TypeFilter = 'ALL' | ContractKind;
 type StatusFilter =
   | 'ALL'
   | 'READY_FOR_ADMIN'
@@ -54,7 +53,7 @@ interface UnifiedAdminContractRow {
   staffingContract?: StaffingContractItem;
 }
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 
 function mapMedicalRow(contract: FourPartyContract): UnifiedAdminContractRow {
   const familySigned = Boolean(contract.signatures?.family);
@@ -218,7 +217,7 @@ export function AdminContractsView() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
+  const [activeTab, setActiveTab] = useState<ContractKind>('FOUR_PARTY');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [searchQuery, setSearchQuery] = useState('');
@@ -282,28 +281,23 @@ export function AdminContractsView() {
     };
   }, [reloadTick]);
 
-  const allRows = useMemo(
-    () => [
-      ...contracts.map(mapMedicalRow),
-      ...staffingList.map(mapStaffingRow),
-    ],
-    [contracts, staffingList]
-  );
+  const fourPartyRows = useMemo(() => contracts.map(mapMedicalRow), [contracts]);
+  const b2bRows = useMemo(() => staffingList.map(mapStaffingRow), [staffingList]);
+  const tabRows = activeTab === 'FOUR_PARTY' ? fourPartyRows : b2bRows;
 
   const stats = useMemo(
     () => ({
-      total: allRows.length,
-      readyForAdmin: allRows.filter((r) => r.statusKey === 'READY_FOR_ADMIN')
+      total: tabRows.length,
+      readyForAdmin: tabRows.filter((r) => r.statusKey === 'READY_FOR_ADMIN')
         .length,
-      active: allRows.filter((r) => r.statusKey === 'ACTIVE').length,
+      active: tabRows.filter((r) => r.statusKey === 'ACTIVE').length,
     }),
-    [allRows]
+    [tabRows]
   );
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const matched = allRows.filter((row) => {
-      if (typeFilter !== 'ALL' && row.kind !== typeFilter) return false;
+    const matched = tabRows.filter((row) => {
       if (statusFilter !== 'ALL' && row.statusKey !== statusFilter) return false;
       if (!q) return true;
       return (
@@ -322,7 +316,7 @@ export function AdminContractsView() {
       const tsB = Date.parse(b.createdAt) || 0;
       return sortBy === 'oldest' ? tsA - tsB : tsB - tsA;
     });
-  }, [allRows, searchQuery, sortBy, statusFilter, typeFilter]);
+  }, [tabRows, searchQuery, sortBy, statusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -335,13 +329,11 @@ export function AdminContractsView() {
   const endIndex = Math.min(safePage * PAGE_SIZE, filteredRows.length);
 
   const hasActiveFilters =
-    typeFilter !== 'ALL' ||
     statusFilter !== 'ALL' ||
     sortBy !== 'newest' ||
     searchQuery.trim().length > 0;
 
   const handleResetFilters = () => {
-    setTypeFilter('ALL');
     setStatusFilter('ALL');
     setSortBy('newest');
     setSearchQuery('');
@@ -375,9 +367,16 @@ export function AdminContractsView() {
     <div className="mx-auto max-w-7xl space-y-4 px-4 py-5 sm:px-6 lg:px-8">
       {/* Compact Header */}
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-          Quản lý Hợp đồng
-        </h1>
+        <div className="space-y-0.5">
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+            Quản lý Hợp đồng
+          </h1>
+          <p className="text-xs text-slate-500 sm:text-sm">
+            {activeTab === 'FOUR_PARTY'
+              ? 'Hợp đồng 4 bên do Hộ gia đình khởi tạo khi đăng ký gói; Admin kiểm duyệt và ký xác nhận tại đây.'
+              : 'Hợp đồng B2B hợp tác cung ứng bác sĩ giữa nền tảng FamiDoc và Cơ sở Y tế đối tác.'}
+          </p>
+        </div>
         <Button
           type="button"
           size="sm"
@@ -388,6 +387,57 @@ export function AdminContractsView() {
           <span>Tạo HĐ B2B</span>
         </Button>
       </header>
+
+      {/* Tabs phân tách Hợp đồng 4 bên & Hợp đồng B2B */}
+      <div
+        role="tablist"
+        aria-label="Phân loại hợp đồng"
+        className="inline-flex rounded-2xl border border-slate-200/80 bg-slate-100/90 p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'FOUR_PARTY'}
+          onClick={() => {
+            setActiveTab('FOUR_PARTY');
+            setStatusFilter('ALL');
+            setCurrentPage(1);
+          }}
+          className={cn(
+            'inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all sm:text-sm',
+            activeTab === 'FOUR_PARTY'
+              ? 'bg-white text-primary shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          )}
+        >
+          <span>Hợp đồng 4 bên</span>
+          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-blue-700">
+            {fourPartyRows.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'B2B'}
+          onClick={() => {
+            setActiveTab('B2B');
+            setStatusFilter('ALL');
+            setCurrentPage(1);
+          }}
+          className={cn(
+            'inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all sm:text-sm',
+            activeTab === 'B2B'
+              ? 'bg-white text-primary shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          )}
+        >
+          <span>Hợp đồng B2B</span>
+          <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-violet-700">
+            {b2bRows.length}
+          </span>
+        </button>
+      </div>
 
       {/* Compact KPI Filter Strip */}
       <section
@@ -498,20 +548,6 @@ export function AdminContractsView() {
           </div>
 
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
-            <select
-              value={typeFilter}
-              onChange={(e) => {
-                setTypeFilter(e.target.value as TypeFilter);
-                setCurrentPage(1);
-              }}
-              aria-label="Lọc theo loại hợp đồng"
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 outline-none transition-colors hover:border-slate-300 focus:border-primary sm:w-auto"
-            >
-              <option value="ALL">Loại: Tất cả</option>
-              <option value="FOUR_PARTY">Hợp đồng 4 bên</option>
-              <option value="B2B">Hợp đồng B2B</option>
-            </select>
-
             <select
               value={statusFilter}
               onChange={(e) => {

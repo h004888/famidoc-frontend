@@ -30,8 +30,8 @@ describe('Role notification actions route to real pages (no /notifications loop)
     expect(getFacilityNotificationAction(item('STAFFING_CONTRACT_ACTIVE')).href).toBe('/facility/contracts');
   });
 
-  it('doctor COMPLAINT no longer loops back to /notifications', () => {
-    expect(getDoctorNotificationAction(item('COMPLAINT')).href).toBe('/doctor/contracts');
+  it('doctor COMPLAINT routes directly to /doctor/complaints (no /notifications loop)', () => {
+    expect(getDoctorNotificationAction(item('COMPLAINT')).href).toBe('/doctor/complaints');
   });
 
   it.each([

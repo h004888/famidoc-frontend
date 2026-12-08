@@ -10,7 +10,11 @@ import {
   type DoctorProfileDto,
 } from '@/lib/api';
 import { useAuth } from '@/features/auth/context/auth-context';
-import { DashboardPageShell, REQUIRED_CREDENTIAL_DEFS } from '@/components/shared';
+import {
+  DashboardPageShell,
+  DoctorReviewsSection,
+  REQUIRED_CREDENTIAL_DEFS,
+} from '@/components/shared';
 
 function formatDateVi(raw?: string | null): string {
   if (!raw) return '';
@@ -105,7 +109,7 @@ export function DoctorProfileView() {
     );
   }
 
-  const maxCap = doctor.maxPanelCapacity || 30;
+  const maxCap = doctor.maxPanelCapacity || 5;
   const activeCount = doctor.activePanelCount ?? 0;
   const usagePercent = Math.min(100, Math.round((activeCount / maxCap) * 100));
   const facilityName =
@@ -194,6 +198,23 @@ export function DoctorProfileView() {
                 </div>
                 <span className="font-semibold text-slate-900 tabular-nums text-right">
                   {doctor.experienceYears} năm
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 text-slate-500">
+                  <span
+                    className="material-symbols-outlined text-[18px] text-amber-400"
+                    style={{ fontVariationSettings: "'FILL' 1" }}
+                  >
+                    star
+                  </span>
+                  <span>Đánh giá hài lòng</span>
+                </div>
+                <span className="font-semibold text-slate-900 tabular-nums text-right">
+                  {typeof doctor.ratingAvg === 'number' && (doctor.totalReviews ?? 0) > 0
+                    ? `${doctor.ratingAvg.toFixed(1)} / 5.0 (${doctor.totalReviews})`
+                    : 'Chưa có'}
                 </span>
               </div>
 
@@ -382,6 +403,17 @@ export function DoctorProfileView() {
               })}
             </div>
           </section>
+
+          {/* Card 3: Đánh giá từ hộ gia đình */}
+          <DoctorReviewsSection
+            doctorId={doctor.id}
+            ratingAvg={doctor.ratingAvg}
+            totalReviews={doctor.totalReviews}
+            autoFetch={doctor.onboardingStatus === 'ACTIVE' || (doctor.totalReviews ?? 0) > 0}
+            title="Đánh giá từ hộ gia đình"
+            subtitle="Các đánh giá được ẩn danh theo từng ca khám để đảm bảo tính khách quan."
+            emptyMessage="Chưa có đánh giá nào từ hộ gia đình."
+          />
         </div>
       </div>
     </DashboardPageShell>

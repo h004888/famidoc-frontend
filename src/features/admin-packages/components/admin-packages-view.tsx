@@ -59,7 +59,7 @@ const statusFilters: { value: CatalogStatusFilter; label: string }[] = [
 ];
 const actionLabel = { retire: 'Ngừng bán', reopen: 'Mở bán', delete: 'Xóa gói dịch vụ' };
 type PackageAction = keyof typeof actionLabel;
-const pageSize = 6;
+const pageSize = 10;
 
 export function AdminPackagesView() {
   const [page, setPage] = useState(1);
@@ -110,7 +110,6 @@ export function AdminPackagesView() {
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="Quản lý gói dịch vụ"
-        description="Quản lý giá, quyền lợi và thông tin cấu hình của các gói chăm sóc gia đình."
         className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
         actions={<Button onClick={() => setEditing(null)}><Plus aria-hidden="true" />Tạo gói</Button>}
       />

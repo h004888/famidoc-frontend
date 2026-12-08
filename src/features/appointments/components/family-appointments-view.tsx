@@ -601,6 +601,7 @@ export function FamilyAppointmentsView() {
             (x) =>
               x.lane.reconciledStatus === 'COMPLETED' ||
               x.lane.reconciledStatus === 'DISPUTED' ||
+              x.lane.reconciledStatus === 'NO_SHOW' ||
               x.lane.reconciledStatus === 'CANCELLED',
           );
 

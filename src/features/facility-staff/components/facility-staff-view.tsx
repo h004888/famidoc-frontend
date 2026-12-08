@@ -107,7 +107,7 @@ export function FacilityStaffView() {
   // Đề xuất điều chỉnh Quota bác sĩ (Task 5.3)
   const [quotaProposals, setQuotaProposals] = useState<DoctorQuotaProposalDto[]>([]);
   const [quotaTargetDoctor, setQuotaTargetDoctor] = useState<DoctorStaff | null>(null);
-  const [requestedMaxPanel, setRequestedMaxPanel] = useState<string>('30');
+  const [requestedMaxPanel, setRequestedMaxPanel] = useState<string>('5');
   const [quotaReason, setQuotaReason] = useState<string>('');
   const [isSubmittingQuota, setIsSubmittingQuota] = useState(false);
 
@@ -139,7 +139,7 @@ export function FacilityStaffView() {
             credentialsCount: creds.length,
             rejectionReason: d.rejectionReason || null,
             panelCap: d.activeAndHeldCount ?? d.activePanelCount ?? 0,
-            maxCap: d.maxPanelCapacity ?? 30,
+            maxCap: d.maxPanelCapacity ?? 5,
             rating: d.ratingAvg ?? null,
             totalReviews: d.totalReviews ?? 0,
             status: d.onboardingStatus === 'ACTIVE' ? 'active' : 'pending_approval',
@@ -184,7 +184,9 @@ export function FacilityStaffView() {
 
   const handleOpenQuotaModal = (doc: DoctorStaff) => {
     setQuotaTargetDoctor(doc);
-    setRequestedMaxPanel(String(doc.maxCap + 5));
+    const suggested =
+      doc.maxCap < 5 ? Math.min(5, doc.maxCap + 1) : Math.max(1, doc.maxCap - 1);
+    setRequestedMaxPanel(String(suggested));
     setQuotaReason('');
   };
 
@@ -192,8 +194,8 @@ export function FacilityStaffView() {
     e.preventDefault();
     if (!quotaTargetDoctor || typeof doctorsApi.createQuotaProposal !== 'function') return;
     const parsedMax = Number(requestedMaxPanel);
-    if (!Number.isInteger(parsedMax) || parsedMax < 1) {
-      toast.error('Hạn mức đề xuất phải là số nguyên >= 1.');
+    if (!Number.isInteger(parsedMax) || parsedMax < 1 || parsedMax > 5) {
+      toast.error('Hạn mức đề xuất phải là số nguyên từ 1 đến 5.');
       return;
     }
     setIsSubmittingQuota(true);
@@ -792,12 +794,12 @@ export function FacilityStaffView() {
               <form onSubmit={handleSubmitQuotaProposal} className="space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Hạn mức tối đa đề xuất mới (hộ gia đình)
+                    Hạn mức tối đa đề xuất mới (từ 1 đến 5 hộ gia đình)
                   </label>
                   <input
                     type="number"
                     min={Math.max(1, quotaTargetDoctor.panelCap)}
-                    max={200}
+                    max={5}
                     required
                     value={requestedMaxPanel}
                     onChange={(e) => setRequestedMaxPanel(e.target.value)}
