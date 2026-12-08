@@ -216,7 +216,7 @@ export function BlogDetailView({ post }: BlogDetailViewProps) {
                 Bảo vệ sức khỏe gia đình bạn ngay hôm nay
               </h3>
               <p className="text-xs sm:text-sm text-blue-100 max-w-md">
-                Đăng ký bác sĩ riêng, nhận tư vấn Telehealth 24/7 và kích hoạt hồ sơ bệnh án điện tử cho cả gia đình.
+                Đăng ký bác sĩ riêng, nhận tư vấn Telehealth và kích hoạt hồ sơ bệnh án điện tử cho cả gia đình.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 shrink-0">

@@ -716,26 +716,26 @@ export function DoctorContractInitiationPanel({
     if (onSiteContactMode === 'OTHER') {
       if (!effectiveOnSiteContactName || effectiveOnSiteContactName.length < 2) {
         const msg =
-          'Vui lòng nhập họ tên đầu mối liên hệ tại điểm khám (tối thiểu 2 ký tự).';
+          'Vui lòng nhập họ tên người liên hệ tại điểm khám (tối thiểu 2 ký tự).';
         setOnSiteContactError(msg);
         setSubmitError(msg);
         return;
       }
       if (effectiveOnSiteContactName.length > 100) {
-        const msg = 'Họ tên đầu mối liên hệ không được vượt quá 100 ký tự.';
+        const msg = 'Họ tên người liên hệ không được vượt quá 100 ký tự.';
         setOnSiteContactError(msg);
         setSubmitError(msg);
         return;
       }
       if (!effectiveOnSiteContactPhone || !ON_SITE_PHONE_REGEX.test(effectiveOnSiteContactPhone)) {
         const msg =
-          'Vui lòng nhập số điện thoại đầu mối tại điểm khám hợp lệ (VD: 0901234567 hoặc +84901234567).';
+          'Vui lòng nhập số điện thoại Người liên hệ tại điểm khám hợp lệ (VD: 0901234567 hoặc +84901234567).';
         setOnSiteContactError(msg);
         setSubmitError(msg);
         return;
       }
       if (effectiveOnSiteContactRelation.length > 50) {
-        const msg = 'Mối quan hệ đầu mối liên hệ không được vượt quá 50 ký tự.';
+        const msg = 'Mối quan hệ người liên hệ không được vượt quá 50 ký tự.';
         setOnSiteContactError(msg);
         setSubmitError(msg);
         return;
@@ -1018,37 +1018,8 @@ export function DoctorContractInitiationPanel({
           </div>
         )}
 
-        {/* Xem trước hợp đồng mẫu PDF trực tiếp */}
-        <div
-          data-testid="contract-legal-preview"
-          className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
-        >
-          <div className="border-b border-slate-200 pb-3">
-            <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
-              Xem trước hợp đồng dịch vụ bác sĩ gia đình 4 bên
-            </h1>
-          </div>
-
-          {previewError && (
-            <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-              {previewError}
-            </p>
-          )}
-
-          {isPreviewLoading ? (
-            <div className="flex h-[75vh] min-h-[760px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600">
-              Đang tải nội dung hợp đồng PDF...
-            </div>
-          ) : previewPdfUrl ? (
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-              <iframe
-                title="Xem trước hợp đồng dịch vụ bác sĩ gia đình 4 bên"
-                src={previewPdfUrl}
-                className="h-[75vh] min-h-[760px] w-full border-0"
-              />
-            </div>
-          ) : null}
-
+        {/* Thông tin nhóm chăm sóc & hình thức đăng ký */}
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
           {/* Khối thông tin nhóm chăm sóc & hình thức đăng ký */}
           <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
             <div className="space-y-1">
@@ -1232,11 +1203,11 @@ export function DoctorContractInitiationPanel({
             )}
           </div>
 
-          {/* Đầu mối liên hệ tại điểm khám */}
+          {/* người liên hệ tại điểm khám */}
           <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
             <div className="space-y-1">
               <p className="text-sm font-semibold text-slate-900">
-                Đầu mối đón tiếp &amp; liên hệ tại điểm khám
+                Người liên hệ đón tiếp tại điểm khám
               </p>
               <p className="text-xs text-slate-600">
                 Số điện thoại này được hiển thị cho bác sĩ khi di chuyển đến khám tại nhà.
@@ -1311,7 +1282,7 @@ export function DoctorContractInitiationPanel({
                       htmlFor="onsite-contact-name-input"
                       className="block text-xs font-semibold text-slate-700"
                     >
-                      Họ tên đầu mối <span className="text-rose-600">*</span>
+                      Họ tên Người liên hệ <span className="text-rose-600">*</span>
                     </label>
                     <input
                       id="onsite-contact-name-input"
@@ -1408,6 +1379,38 @@ export function DoctorContractInitiationPanel({
           initialScreeningPrefill={mergedScreeningPrefill}
           onChange={setIntakeState}
         />
+
+        {/* Xem trước hợp đồng mẫu PDF trực tiếp */}
+        <div
+          data-testid="contract-legal-preview"
+          className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
+        >
+          <div className="border-b border-slate-200 pb-3">
+            <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+              Xem trước hợp đồng dịch vụ bác sĩ gia đình 4 bên
+            </h1>
+          </div>
+
+          {previewError && (
+            <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+              {previewError}
+            </p>
+          )}
+
+          {isPreviewLoading ? (
+            <div className="flex h-[75vh] min-h-[760px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600">
+              Đang tải nội dung hợp đồng PDF...
+            </div>
+          ) : previewPdfUrl ? (
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+              <iframe
+                title="Xem trước hợp đồng dịch vụ bác sĩ gia đình 4 bên"
+                src={previewPdfUrl}
+                className="h-[75vh] min-h-[760px] w-full border-0"
+              />
+            </div>
+          ) : null}
+        </div>
       </div>
 
       {/* Rail tóm tắt + hành động chính */}
@@ -1566,8 +1569,9 @@ export function DoctorContractInitiationPanel({
             <div className="space-y-1.5 text-sm">
               <p className="font-semibold text-slate-900">{selectedPackage.packageName}</p>
               {careGroupName.trim() && (
-                <p className="text-xs font-medium text-primary">
-                  Nhóm: {careGroupName.trim()}
+                <p className="text-xs text-slate-600">
+                  <span className="font-semibold text-slate-900">Nhóm:</span>{' '}
+                  {careGroupName.trim()}
                 </p>
               )}
               {registrationMode === 'PROXY' && (
@@ -1582,8 +1586,8 @@ export function DoctorContractInitiationPanel({
                 </span>
               </p>
               <p className="text-xs text-slate-600">
-                Bác sĩ:{' '}
-                <span className="font-medium text-slate-900">
+                <span className="font-semibold text-slate-900">Bác sĩ:</span>{' '}
+                <span>
                   {doctor.academicTitle
                     ? `${doctor.academicTitle} ${doctor.doctorName}`
                     : doctor.doctorName}
@@ -1591,28 +1595,29 @@ export function DoctorContractInitiationPanel({
               </p>
               {doctor.facility?.facilityName && (
                 <p className="text-xs text-slate-600">
-                  Cơ sở y tế:{' '}
-                  <span className="font-medium text-slate-900">
-                    {doctor.facility.facilityName}
-                  </span>
+                  <span className="font-semibold text-slate-900">Cơ sở y tế:</span>{' '}
+                  <span>{doctor.facility.facilityName}</span>
                 </p>
               )}
               {pricing.additionalCost > 0 && (
                 <p className="text-xs text-slate-600">
-                  Phụ phí {pricing.extraMembers} thành viên bổ sung:{' '}
+                  <span className="font-semibold text-slate-900">
+                    Phụ phí {pricing.extraMembers} thành viên bổ sung:
+                  </span>{' '}
                   <span className="tabular-nums">{pricing.additionalCost.toLocaleString('vi-VN')}đ</span>
                 </p>
               )}
               {quote?.pricing.facilityTier && (
                 <div data-testid="tier-surcharge-breakdown" className="text-xs text-slate-600">
                   <p>
-                    Hạng: {facilityTierLabel(quote.pricing.facilityTier)} ·{' '}
+                    <span className="font-semibold text-slate-900">Hạng:</span>{' '}
+                    {facilityTierLabel(quote.pricing.facilityTier)} ·{' '}
                     {doctorGroupLabel(quote.pricing.doctorGroup)}
                   </p>
                   {tierSurchargeTotal > 0 ? (
                     <p>
-                      Phụ thu theo hạng:{' '}
-                      <span className="tabular-nums font-medium text-slate-900">
+                      <span className="font-semibold text-slate-900">Phụ thu theo hạng:</span>{' '}
+                      <span className="tabular-nums">
                         {tierSurchargeTotal.toLocaleString('vi-VN')}đ
                       </span>{' '}
                       ({quote.benefits.quotas.homeVisits} lượt tại nhà ×{' '}

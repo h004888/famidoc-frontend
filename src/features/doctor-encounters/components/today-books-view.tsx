@@ -502,7 +502,7 @@ export function TodayBooksView() {
                       <div>{getFamilyAddress(item)}</div>
                       {(item.contract?.onSiteContactName || item.contract?.onSiteContactPhone) && (
                         <div className="mt-0.5 text-xs text-slate-500">
-                          Đầu mối:{' '}
+                          Người liên hệ:{' '}
                           {[item.contract.onSiteContactName, item.contract.onSiteContactPhone]
                             .filter(Boolean)
                             .join(' · ')}

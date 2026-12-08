@@ -438,7 +438,7 @@ export function DoctorTimetableView() {
                       {isHome && addr && <div className="text-slate-500 truncate">{addr}</div>}
                       {isHome && onSitePhone && (
                         <div className="text-slate-600 truncate">
-                          Đầu mối: {enc.contract?.onSiteContactName ? `${enc.contract.onSiteContactName} · ` : ''}
+                          Người liên hệ: {enc.contract?.onSiteContactName ? `${enc.contract.onSiteContactName} · ` : ''}
                           {onSitePhone}
                         </div>
                       )}

@@ -419,7 +419,7 @@ export function FacilityDoctorAssignView({
               {(currentContract.onSiteContactName || currentContract.onSiteContactPhone) && (
                 <div>
                   <span className="text-xs text-slate-500 block">
-                    Đầu mối đón tiếp tại điểm khám
+                    Người liên hệ đón tiếp tại điểm khám
                   </span>
                   <span className="text-slate-700">
                     {[

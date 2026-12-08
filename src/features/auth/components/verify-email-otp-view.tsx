@@ -30,7 +30,7 @@ export function VerifyEmailOtpView({
   const searchParams = useSearchParams();
 
   const queryEmail = searchParams?.get('email') || undefined;
-  const targetEmail = initialEmail || queryEmail || 'gia-dinh@famidoc.vn';
+  const targetEmail = initialEmail || queryEmail || '';
   const queryRedirect = searchParams?.get('redirect') || redirectUrl;
 
   const [digits, setDigits] = useState<string[]>(['', '', '', '', '', '']);

@@ -17,7 +17,7 @@ const PILLARS = [
   {
     num: 'Bước 02',
     icon: 'video_camera_front',
-    title: 'Tư Vấn Telehealth 24/7',
+    title: 'Tư Vấn Telehealth',
     highlight: 'Hội Đồng Chuyên Gia Đầu Ngành',
     description:
       'Kết nối video HD trực tiếp với bác sĩ phụ trách mọi lúc, giải đáp triệu chứng và hướng dẫn điều trị kịp thời mà không cần chờ đợi.',

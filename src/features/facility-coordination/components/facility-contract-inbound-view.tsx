@@ -698,7 +698,7 @@ export function FacilityContractInboundView({
                           </div>
                           {(contract.onSiteContactName || contract.onSiteContactPhone) && (
                             <div className="text-xs text-[#4a4f63]">
-                              Đầu mối:{' '}
+                              Người liên hệ:{' '}
                               {[contract.onSiteContactName, contract.onSiteContactPhone]
                                 .filter(Boolean)
                                 .join(' · ')}

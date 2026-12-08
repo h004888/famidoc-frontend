@@ -416,7 +416,7 @@ export function FacilityFourPartyDetailView({
                 </p>
               </div>
               <div>
-                <p className="text-slate-500 font-semibold">Đầu mối đón tiếp tại điểm khám</p>
+                <p className="text-slate-500 font-semibold">Người liên hệ đón tiếp tại điểm khám</p>
                 <p className="mt-0.5 text-slate-800">
                   {detail.onSiteContactName || detail.onSiteContactPhone
                     ? [

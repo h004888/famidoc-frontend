@@ -193,8 +193,8 @@ function PartyProgressCard({
           : 'border-slate-200 bg-white'
       )}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold text-slate-500">{party.partyCode}</p>
           <p className="break-words text-sm font-bold text-slate-900">
             {party.name || party.title}
@@ -221,7 +221,6 @@ function PartyProgressCard({
           Ký lúc <span className="font-semibold">{signedAt}</span>
         </p>
       )}
-      <p className="text-xs leading-relaxed text-slate-600">{party.description}</p>
     </li>
   );
 }
@@ -468,13 +467,70 @@ function PendingDoctorReviewCard({
     | {
         members?: Array<{
           fullName?: string;
+          relationshipToHead?: string | null;
+          dateOfBirth?: string | null;
+          gender?: string | null;
+          bloodType?: string | null;
+          heightCm?: number | null;
+          weightKg?: number | null;
           chronicDiseases?: string | null;
           chronicConditions?: Array<{ conditionName?: string; icd10Code?: string | null }>;
+          allergies?: Array<{
+            allergenName?: string;
+            severity?: string | null;
+            clinicalManifestation?: string | null;
+          }>;
+          currentMedications?: string | null;
+          surgicalAndHospitalHistory?: string | null;
+          documents?: Array<{ id?: string; documentName?: string; documentType?: string }>;
         }>;
-        householdScreening?: { careGoals?: string | null };
+        householdScreening?: {
+          ageGroups?: string[];
+          careCategories?: string[];
+          specialConditions?: string[];
+          careGoals?: string | null;
+          additionalNotes?: string | null;
+        };
       }
     | null
     | undefined;
+
+  const relationshipLabel: Record<string, string> = {
+    SELF: 'Chủ hộ (Bản thân)',
+    SPOUSE: 'Vợ / Chồng',
+    CHILD: 'Con',
+    PARENT: 'Bố / Mẹ',
+    RELATIVE: 'Người thân',
+    MEMBER: 'Thành viên',
+    OTHER: 'Người thân khác',
+  };
+  const genderLabel: Record<string, string> = {
+    MALE: 'Nam',
+    FEMALE: 'Nữ',
+    OTHER: 'Khác',
+  };
+  const ageGroupLabel: Record<string, string> = {
+    CHILD: 'Trẻ em (<12t)',
+    ADOLESCENT: 'Thanh thiếu niên (12–17t)',
+    ADULT: 'Người trưởng thành (18–59t)',
+    ELDERLY: 'Người cao tuổi (≥60t)',
+    UNKNOWN: 'Chưa rõ tuổi',
+  };
+  const specialConditionLabel: Record<string, string> = {
+    ROUTINE_PREVENTIVE: 'Chăm sóc dự phòng & theo dõi định kỳ',
+    RECENT_SURGERY_RECOVERY: 'Đang hồi phục sau phẫu thuật / nhập viện',
+    BEDRIDDEN: 'Có thành viên nằm tại chỗ / phụ thuộc',
+    MEDICAL_DEVICE_SUPPORT: 'Cần hỗ trợ thiết bị y tế tại nhà',
+    HIGH_RISK_PREGNANCY: 'Phụ nữ mang thai nguy cơ cao',
+    PALLIATIVE_CARE: 'Chăm sóc giảm nhẹ / bệnh nặng tiến triển',
+    ACTIVE_CANCER_DIALYSIS: 'Đang điều trị ung thư / chạy thận',
+  };
+  const allergySeverityLabel: Record<string, string> = {
+    LIFE_THREATENING_ANAPHYLAXIS: 'Nguy hiểm tính mạng',
+    SEVERE: 'Nặng',
+    MODERATE: 'Trung bình',
+    MILD: 'Nhẹ',
+  };
 
   const handleCancel = async () => {
     setIsCancelling(true);
@@ -502,13 +558,7 @@ function PendingDoctorReviewCard({
       data-testid="booking-pending-doctor-review"
       className="flex h-full flex-col gap-4 rounded-2xl border border-amber-200 bg-white p-5 sm:p-6 shadow-xs"
     >
-      <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4">
-        <span
-          aria-hidden="true"
-          className="material-symbols-outlined mt-0.5 shrink-0 text-[22px] text-amber-700"
-        >
-          stethoscope
-        </span>
+      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
         <div className="space-y-1">
           <h2 className="text-sm font-bold text-amber-950 sm:text-base">
             Đang chờ {doctorName} thẩm định hồ sơ sức khỏe ban đầu
@@ -535,11 +585,12 @@ function PendingDoctorReviewCard({
       </div>
 
       {snapshot?.members && snapshot.members.length > 0 && (
-        <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
-            Tóm tắt hồ sơ sức khỏe đã gửi ({snapshot.members.length} thành viên)
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <p className="text-xs font-bold uppercase tracking-wide text-slate-700">
+            Thông tin hồ sơ sức khỏe gia đình đã gửi ({snapshot.members.length} thành viên)
           </p>
-          <ul className="space-y-1 text-xs text-slate-700">
+
+          <div className="space-y-2.5">
             {snapshot.members.map((m, idx) => {
               const structuredNames = (m.chronicConditions ?? [])
                 .map((c) =>
@@ -554,18 +605,154 @@ function PendingDoctorReviewCard({
                 structuredNames.length > 0
                   ? structuredNames.join(', ')
                   : m.chronicDiseases?.trim() || '';
+              const dobDisplay = m.dateOfBirth
+                ? /^\d{4}-\d{2}-\d{2}/.test(m.dateOfBirth)
+                  ? m.dateOfBirth.slice(0, 10).split('-').reverse().join('/')
+                  : m.dateOfBirth
+                : null;
+              const bmi =
+                m.heightCm && m.weightKg && m.heightCm > 0 && m.weightKg > 0
+                  ? (m.weightKg / Math.pow(m.heightCm / 100, 2)).toFixed(1)
+                  : null;
+              const allergies = (m.allergies ?? []).filter((a) => a.allergenName?.trim());
+              const docs = (m.documents ?? []).filter((d) => d.documentName?.trim());
+
               return (
-                <li key={idx}>
-                  • <strong>{m.fullName || `Thành viên ${idx + 1}`}</strong>
-                  {chronicSummary ? ` — Bệnh nền: ${chronicSummary}` : ' — Không ghi nhận bệnh nền'}
-                </li>
+                <div
+                  key={idx}
+                  className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-slate-900">
+                        {m.fullName || `Thành viên ${idx + 1}`}
+                      </span>
+                      {m.relationshipToHead && (
+                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                          {relationshipLabel[m.relationshipToHead] || m.relationshipToHead}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                      {m.gender && <span>{genderLabel[m.gender] || m.gender}</span>}
+                      {dobDisplay && <span>· Sinh {dobDisplay}</span>}
+                      {m.bloodType && <span>· Nhóm máu {m.bloodType}</span>}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                    {(m.heightCm || m.weightKg) && (
+                      <p>
+                        <span className="font-semibold text-slate-900">Chỉ số cơ thể:</span>{' '}
+                        {[
+                          m.heightCm ? `${m.heightCm} cm` : null,
+                          m.weightKg ? `${m.weightKg} kg` : null,
+                          bmi ? `BMI ${bmi}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    )}
+
+                    <p className={m.heightCm || m.weightKg ? '' : 'sm:col-span-2'}>
+                      <span className="font-semibold text-slate-900">Bệnh nền:</span>{' '}
+                      {chronicSummary || 'Không ghi nhận bệnh nền'}
+                    </p>
+
+                    <p className="sm:col-span-2">
+                      <span className="font-semibold text-slate-900">Dị ứng:</span>{' '}
+                      {allergies.length > 0
+                        ? allergies
+                            .map((a) => {
+                              const sev = a.severity ? allergySeverityLabel[a.severity] : null;
+                              const manifest = a.clinicalManifestation?.trim();
+                              return `${a.allergenName}${sev ? ` (${sev})` : ''}${manifest ? ` - ${manifest}` : ''}`;
+                            })
+                            .join('; ')
+                        : 'Chưa ghi nhận dị ứng'}
+                    </p>
+
+                    {m.currentMedications?.trim() && (
+                      <p className="sm:col-span-2">
+                        <span className="font-semibold text-slate-900">Thuốc đang dùng:</span>{' '}
+                        {m.currentMedications.trim()}
+                      </p>
+                    )}
+
+                    {m.surgicalAndHospitalHistory?.trim() && (
+                      <p className="sm:col-span-2">
+                        <span className="font-semibold text-slate-900">
+                          Tiền sử phẫu thuật / nhập viện:
+                        </span>{' '}
+                        {m.surgicalAndHospitalHistory.trim()}
+                      </p>
+                    )}
+
+                    {docs.length > 0 && (
+                      <p className="sm:col-span-2">
+                        <span className="font-semibold text-slate-900">
+                          Tài liệu y tế đính kèm ({docs.length}):
+                        </span>{' '}
+                        {docs.map((d) => d.documentName).join(', ')}
+                      </p>
+                    )}
+                  </div>
+                </div>
               );
             })}
-          </ul>
-          {snapshot.householdScreening?.careGoals && (
-            <p className="pt-1 text-xs text-slate-600">
-              <strong>Mục tiêu chăm sóc:</strong> {snapshot.householdScreening.careGoals}
-            </p>
+          </div>
+
+          {snapshot.householdScreening &&
+            ((snapshot.householdScreening.ageGroups?.length ?? 0) > 0 ||
+              (snapshot.householdScreening.careCategories?.length ?? 0) > 0 ||
+              (snapshot.householdScreening.specialConditions?.length ?? 0) > 0 ||
+              Boolean(snapshot.householdScreening.careGoals?.trim()) ||
+              Boolean(snapshot.householdScreening.additionalNotes?.trim())) && (
+            <div className="space-y-1.5 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700">
+              <p className="font-semibold text-slate-900">Thông tin sàng lọc &amp; mục tiêu gia đình</p>
+              {((snapshot.householdScreening.ageGroups?.length ?? 0) > 0 ||
+                (snapshot.householdScreening.careCategories?.length ?? 0) > 0 ||
+                (snapshot.householdScreening.specialConditions?.length ?? 0) > 0) && (
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {(snapshot.householdScreening.ageGroups ?? []).map((g) => (
+                    <span
+                      key={`ag-${g}`}
+                      className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800"
+                    >
+                      {ageGroupLabel[g] || g}
+                    </span>
+                  ))}
+                  {(snapshot.householdScreening.careCategories ?? []).map((c) => (
+                    <span
+                      key={`cat-${c}`}
+                      className="rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-800"
+                    >
+                      {c}
+                    </span>
+                  ))}
+                  {(snapshot.householdScreening.specialConditions ?? []).map((sc) => (
+                    <span
+                      key={`sc-${sc}`}
+                      className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900"
+                    >
+                      {specialConditionLabel[sc] || sc}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {snapshot.householdScreening.careGoals && (
+                <p>
+                  <span className="font-semibold text-slate-900">Mục tiêu chăm sóc:</span>{' '}
+                  {snapshot.householdScreening.careGoals}
+                </p>
+              )}
+              {snapshot.householdScreening.additionalNotes && (
+                <p>
+                  <span className="font-semibold text-slate-900">Ghi chú thêm:</span>{' '}
+                  {snapshot.householdScreening.additionalNotes}
+                </p>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -1063,7 +1250,7 @@ export function BookingContractTrackingPanel({
               )}
               {(contract.onSiteContactName || contract.onSiteContactPhone) && (
                 <div className="col-span-2">
-                  <dt className="text-slate-500">Đầu mối đón tiếp tại điểm khám</dt>
+                  <dt className="text-slate-500">Người liên hệ đón tiếp tại điểm khám</dt>
                   <dd className="mt-0.5 text-xs font-medium text-slate-900">
                     {[
                       contract.onSiteContactName,

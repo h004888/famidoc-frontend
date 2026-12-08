@@ -34,7 +34,7 @@ describe('TelehealthQuotaCallout (X-case 8)', () => {
     expect(screen.getByText('1/1 lượt còn lại')).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Không tự xếp lịch sẵn — gia đình chủ động đặt khi cần trực tiếp với BS\. CKI Lê Quang Minh/i,
+        /Không tự xếp lịch sẵn — gia đình chủ động đặt lịch khi cần với BS\. CKI Lê Quang Minh/i,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/BS\.\s*BS\./i)).not.toBeInTheDocument();

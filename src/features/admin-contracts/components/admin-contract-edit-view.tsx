@@ -813,7 +813,7 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                     </p>
                     {(medicalDetail?.onSiteContactName || medicalDetail?.onSiteContactPhone) && (
                       <p className="text-[11px] text-muted-foreground">
-                        Đầu mối điểm khám:{' '}
+                        Người liên hệ điểm khám:{' '}
                         {[
                           medicalDetail.onSiteContactName,
                           medicalDetail.onSiteContactRelation

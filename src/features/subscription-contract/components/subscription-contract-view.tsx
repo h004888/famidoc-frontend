@@ -388,7 +388,7 @@ export function SubscriptionContractView() {
                           )}
                           {(item.onSiteContactName || item.onSiteContactPhone) && (
                             <div className="mt-0.5 text-[11px] text-slate-500">
-                              Đầu mối:{' '}
+                              Người liên hệ:{' '}
                               {[item.onSiteContactName, item.onSiteContactPhone]
                                 .filter(Boolean)
                                 .join(' · ')}

@@ -75,7 +75,7 @@ describe('SubscriptionContractDetailView (X-case 8)', () => {
     render(<SubscriptionContractDetailView contractId="ctr-1" />);
 
     expect(
-      await screen.findByText(/Không tự xếp lịch sẵn — chủ động đặt trực tiếp với/i),
+      await screen.findByText(/Không tự xếp lịch sẵn — chủ động đặt lịch với/i),
     ).toBeInTheDocument();
     expect(screen.queryByText(/BS\.\s*BS\./i)).not.toBeInTheDocument();
     expect(screen.getByText(/· BS\. CKI Lê Quang Minh/i)).toBeInTheDocument();
@@ -93,7 +93,7 @@ describe('SubscriptionContractDetailView (X-case 8)', () => {
 
     const first = render(<SubscriptionContractDetailView contractId="ctr-1" />);
     await waitFor(() => {
-      expect(screen.getByText('Tư Vấn Video Telehealth 24/7')).toBeInTheDocument();
+      expect(screen.getByText('Tư Vấn Video Telehealth')).toBeInTheDocument();
     });
     expect(screen.queryByRole('link', { name: /Đặt lịch Tư vấn Video/i })).not.toBeInTheDocument();
     first.unmount();
@@ -105,7 +105,7 @@ describe('SubscriptionContractDetailView (X-case 8)', () => {
 
     render(<SubscriptionContractDetailView contractId="ctr-1" />);
     await waitFor(() => {
-      expect(screen.getByText('Tư Vấn Video Telehealth 24/7')).toBeInTheDocument();
+      expect(screen.getByText('Tư Vấn Video Telehealth')).toBeInTheDocument();
     });
     expect(screen.queryByRole('link', { name: /Đặt lịch Tư vấn Video/i })).not.toBeInTheDocument();
   });
