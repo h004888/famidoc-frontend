@@ -9,7 +9,6 @@ import {
   Plus,
   Save,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -21,7 +20,6 @@ import type { Icd10Item } from '@/lib/api/icd10.api';
 import {
   medicalBooksApi,
   type BookVisitDetail,
-  type HomeMedication,
   type VisitVitals,
 } from '@/lib/api/medical-books.api';
 import { patientAgeMonths } from '@/lib/prescription-rules';
@@ -34,10 +32,10 @@ import {
   type DiagnosisProgression,
   type SelectedDiagnosis,
 } from './diagnosis-section';
-import { HomeMedicationsTable } from './home-medications-table';
 import { FollowUpContextPanel } from './follow-up-context-panel';
 import { buildClinicalContext } from '../lib/prescription-context';
 import { findAllergyConflicts } from '../lib/drug-allergy-check';
+import { isNegativeDoseText } from '../lib/prescription-quantity';
 import {
   getRequiredVitalKeys,
   validateExamForm,
@@ -185,17 +183,7 @@ export function MemberExamWizard({
     'STABLE' | 'IMPROVED' | 'WORSENED' | ''
   >(initialVisitDetail?.progression ?? initialVisitDetail?.exam?.progression ?? '');
 
-  // IV. Tủ thuốc ở nhà
-  const [homeMedications, setHomeMedications] = useState<HomeMedication[]>(() =>
-    initialVisitDetail?.homeMedications?.length
-      ? initialVisitDetail.homeMedications
-      : [],
-  );
-  const [selfCareNotes, setSelfCareNotes] = useState(
-    initialVisitDetail?.exam?.selfCareNotes ?? '',
-  );
-
-  // V. Xử trí & Đơn thuốc
+  // IV. Xử trí & Đơn thuốc
   const [treatmentPlan, setTreatmentPlan] = useState(
     initialVisitDetail?.exam?.treatmentPlan ?? '',
   );
@@ -280,6 +268,8 @@ export function MemberExamWizard({
   const chiefComplaintRef = useRef<HTMLTextAreaElement | null>(null);
   const clinicalFindingsRef = useRef<HTMLTextAreaElement | null>(null);
   const treatmentPlanRef = useRef<HTMLTextAreaElement | null>(null);
+  const referralTargetFacilityRef = useRef<HTMLInputElement | null>(null);
+  const referralReasonRef = useRef<HTMLTextAreaElement | null>(null);
 
   const markTouched = (field: string) =>
     setTouched((prev) => ({ ...prev, [field]: true }));
@@ -304,8 +294,28 @@ export function MemberExamWizard({
       },
       { requireVitals: false },
     );
-    return { ...base, ...apiErrors };
-  }, [chiefComplaint, clinicalFindings, primaryDiagnosis, treatmentPlan, apiErrors]);
+    const referralErrors: Record<string, string> = {};
+    if (includeReferral) {
+      if (!referralTargetFacility.trim()) {
+        referralErrors.referralTargetFacility =
+          'Vui lòng nhập cơ sở y tế hoặc chuyên khoa gợi ý.';
+      }
+      if (!referralReason.trim()) {
+        referralErrors.referralReason =
+          'Vui lòng nhập lý do & nội dung cần kiểm tra.';
+      }
+    }
+    return { ...base, ...referralErrors, ...apiErrors };
+  }, [
+    chiefComplaint,
+    clinicalFindings,
+    primaryDiagnosis,
+    treatmentPlan,
+    includeReferral,
+    referralTargetFacility,
+    referralReason,
+    apiErrors,
+  ]);
 
   const getExamError = (field: string): string | undefined =>
     touched[field] || apiErrors[field] ? examFieldErrors[field] : undefined;
@@ -373,20 +383,12 @@ export function MemberExamWizard({
 
   const buildExamPayload = () => {
     const diagnoses = buildDiagnosesPayload();
-    const validHomeMeds = homeMedications
-      .filter((m) => m.medicationName.trim().length > 0)
-      .map((m) => ({
-        medicationName: m.medicationName.trim(),
-        source: m.source || ('SELF_PURCHASED' as const),
-        assessment: m.assessment || ('CONTINUE' as const),
-        ...(m.notes?.trim() ? { notes: m.notes.trim() } : {}),
-      }));
 
     return {
       chiefComplaint: chiefComplaint.trim(),
       clinicalFindings: clinicalFindings.trim(),
-      icd10Code: primaryDiagnosis?.code ?? '',
-      icd10Diagnosis: primaryDiagnosis?.nameVi ?? '',
+      ...(primaryDiagnosis?.code ? { icd10Code: primaryDiagnosis.code } : {}),
+      ...(primaryDiagnosis?.nameVi ? { icd10Diagnosis: primaryDiagnosis.nameVi } : {}),
       treatmentPlan: treatmentPlan.trim(),
       ...(anamnesis.trim() ? { anamnesis: anamnesis.trim() } : {}),
       ...(personalHistory.trim() ? { personalHistory: personalHistory.trim() } : {}),
@@ -399,10 +401,8 @@ export function MemberExamWizard({
         ? { informantRelation: informantRelation.trim() }
         : {}),
       ...(generalExam.trim() ? { generalExam: generalExam.trim() } : {}),
-      ...(selfCareNotes.trim() ? { selfCareNotes: selfCareNotes.trim() } : {}),
       ...(progression ? { progression } : {}),
-      ...(diagnoses.length > 0 ? { diagnoses } : {}),
-      ...(validHomeMeds.length > 0 ? { homeMedications: validHomeMeds } : {}),
+      diagnoses,
     };
   };
 
@@ -553,12 +553,20 @@ export function MemberExamWizard({
       if (!d.dosage.trim()) missing.push('Liều mỗi lần');
       if (!d.administrationRoute.trim()) missing.push('Đường dùng');
       if (!d.frequency.trim()) missing.push('Tần suất');
+      if (isNegativeDoseText(d.dosage)) {
+        return `Thuốc ${i + 1}: liều mỗi lần không được nhập số âm.`;
+      }
       const days = Number(d.durationDays);
-      if (!d.durationDays.trim() || !Number.isFinite(days) || days < 1 || days > 90) {
+      if (
+        !d.durationDays.trim() ||
+        !Number.isInteger(days) ||
+        days < 1 ||
+        days > 90
+      ) {
         missing.push('Số ngày');
       }
       const qty = Number(d.quantity);
-      if (!d.quantity.trim() || !Number.isFinite(qty) || qty < 1) {
+      if (!d.quantity.trim() || !Number.isInteger(qty) || qty < 1) {
         missing.push('Tổng số lượng');
       }
       if (!d.unit.trim()) missing.push('Đơn vị');
@@ -586,11 +594,8 @@ export function MemberExamWizard({
     if (ageMonths === null) {
       return 'Cần bổ sung ngày sinh trước khi kê đơn.';
     }
-    if (
-      ageMonths < 72 &&
-      (!rxContext.weightKg.trim() || !rxContext.caregiverName.trim())
-    ) {
-      return 'Trẻ dưới 72 tháng tuổi cần có cân nặng và họ tên người đưa trẻ đến khám.';
+    if (ageMonths < 72 && !rxContext.weightKg.trim()) {
+      return 'Trẻ dưới 72 tháng tuổi cần có cân nặng.';
     }
     return null;
   };
@@ -602,6 +607,9 @@ export function MemberExamWizard({
       examFindings: true,
       primaryDiagnosis: true,
       treatmentPlan: true,
+      ...(includeReferral
+        ? { referralTargetFacility: true, referralReason: true }
+        : {}),
     }));
     setVitalTouched((prev) => {
       const next = { ...prev };
@@ -637,13 +645,29 @@ export function MemberExamWizard({
         requiredVitalErrors[k] = VITAL_REQUIRED_MESSAGES[k as RequiredVitalKey];
       }
     });
+    const referralErrors: Record<string, string> = {};
+    if (includeReferral) {
+      if (!referralTargetFacility.trim()) {
+        referralErrors.referralTargetFacility =
+          'Vui lòng nhập cơ sở y tế hoặc chuyên khoa gợi ý.';
+      }
+      if (!referralReason.trim()) {
+        referralErrors.referralReason =
+          'Vui lòng nhập lý do & nội dung cần kiểm tra.';
+      }
+    }
     const errorCount =
-      Object.keys(baseErrors).length + Object.keys(requiredVitalErrors).length;
+      Object.keys(baseErrors).length +
+      Object.keys(requiredVitalErrors).length +
+      Object.keys(referralErrors).length;
     if (errorCount > 0) {
       toast.error(`Còn ${errorCount} ô cần sửa.`);
       if (baseErrors.reasonForVisit) chiefComplaintRef.current?.focus();
       else if (baseErrors.examFindings) clinicalFindingsRef.current?.focus();
       else if (baseErrors.treatmentPlan) treatmentPlanRef.current?.focus();
+      else if (referralErrors.referralTargetFacility)
+        referralTargetFacilityRef.current?.focus();
+      else if (referralErrors.referralReason) referralReasonRef.current?.focus();
       return;
     }
 
@@ -716,7 +740,9 @@ export function MemberExamWizard({
                   strength: d.strength.trim(),
                   administrationRoute: d.administrationRoute.trim(),
                   dosage: d.dosage.trim(),
-                  frequency: d.frequency.trim(),
+                  frequency: (d.usageNote ?? '').trim()
+                    ? `${d.frequency.trim()} — ${(d.usageNote ?? '').trim()}`.slice(0, 100)
+                    : d.frequency.trim(),
                   durationDays: Number(d.durationDays),
                   quantity: Number(d.quantity),
                   unit: d.unit.trim(),
@@ -754,8 +780,8 @@ export function MemberExamWizard({
         patientId: member.id,
         patientName: member.fullName,
         attendanceStatus: 'EXAMINED',
-        icd10Code: primaryDiagnosis!.code,
-        icd10Diagnosis: primaryDiagnosis!.nameVi,
+        icd10Code: primaryDiagnosis?.code ?? '',
+        icd10Diagnosis: primaryDiagnosis?.nameVi ?? '',
         prescriptionSummary:
           validDrugs.length > 0
             ? `${validDrugs[0].medicationName} (${validDrugs.length} thuốc)`
@@ -866,7 +892,11 @@ export function MemberExamWizard({
     },
   ];
 
-  const handleSelectPrimary = (item: Icd10Item) => {
+  const handleSelectPrimary = (item: Icd10Item | null) => {
+    if (!item) {
+      setPrimaryDiagnosis(null);
+      return;
+    }
     setPrimaryDiagnosis({
       code: item.code,
       nameVi: item.nameVi,
@@ -881,9 +911,6 @@ export function MemberExamWizard({
           <ArrowLeft className="w-4 h-4 mr-1" />
           Quay lại danh sách thành viên
         </Button>
-        <Badge variant="outline" className="bg-teal-50 text-teal-800 border-teal-200 font-bold">
-          Mẫu MS 15/BV1
-        </Badge>
       </div>
 
       {allergies.length > 0 && (
@@ -915,7 +942,7 @@ export function MemberExamWizard({
               Phiếu khám: {member.fullName}
             </h2>
             <p className="text-xs text-slate-500">
-              Hồ sơ khám chữa bệnh tại nhà theo mẫu MS 15/BV1
+              Hồ sơ khám chữa bệnh tại nhà
             </p>
           </div>
         </div>
@@ -1116,18 +1143,10 @@ export function MemberExamWizard({
           <FieldError message={getExamError('primaryDiagnosis')} />
         </div>
 
-        {/* IV. Tủ thuốc ở nhà */}
-        <HomeMedicationsTable
-          homeMedications={homeMedications}
-          selfCareNotes={selfCareNotes}
-          onChangeMedications={setHomeMedications}
-          onChangeSelfCareNotes={setSelfCareNotes}
-        />
-
-        {/* V. Xử trí */}
+        {/* IV. Xử trí */}
         <section className="space-y-3">
           <h3 className="text-sm font-bold text-teal-900 border-b border-slate-100 pb-1">
-            V. Xử trí
+            IV. Xử trí
           </h3>
           <div className="space-y-1.5">
             <RequiredLabel htmlFor="treatment-plan">Kế hoạch điều trị</RequiredLabel>
@@ -1285,19 +1304,9 @@ export function MemberExamWizard({
                         return;
                       }
                       setDrugs(
-                        prevDetails.map((detail) => ({
-                          medicationName: detail.medicationName,
-                          medicationType: detail.medicationType ?? 'SINGLE_INGREDIENT',
-                          activeIngredient: detail.activeIngredient ?? '',
-                          strength: detail.strength ?? '',
-                          administrationRoute: detail.administrationRoute ?? '',
-                          dosage: detail.dosage,
-                          frequency: detail.frequency,
-                          durationDays: String(detail.durationDays),
-                          quantity: String(detail.quantity),
-                          unit: detail.unit,
-                          changeType: 'NEW',
-                        })),
+                        prevDetails.map((detail) =>
+                          drugLineFromOngoing(detail, 'NEW'),
+                        ),
                       );
                     }}
                   >
@@ -1331,9 +1340,7 @@ export function MemberExamWizard({
                         patientName={member.fullName}
                         dateOfBirth={visitForContext.patient.dateOfBirth}
                         gender={visitForContext.patient.gender}
-                        identityDocument={rxContext.identityDocument || rxContext.citizenId}
                         phone={rxContext.phone}
-                        insuranceNumber={rxContext.insuranceNumber}
                         address={rxContext.address}
                         diagnosis={
                           selectedDiagnoses.length > 0
@@ -1343,7 +1350,6 @@ export function MemberExamWizard({
                             : '—'
                         }
                         weightKg={rxContext.weightKg || weightKg}
-                        caregiverName={rxContext.caregiverName}
                         prescribedDate={encounter.scheduledDate}
                         doctorName={visitForContext.doctorName}
                         instructions={prescriptionInstructions}
@@ -1383,7 +1389,17 @@ export function MemberExamWizard({
               <input
                 type="checkbox"
                 checked={includeReferral}
-                onChange={(e) => setIncludeReferral(e.target.checked)}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setIncludeReferral(checked);
+                  if (!checked) {
+                    setTouched((prev) => ({
+                      ...prev,
+                      referralTargetFacility: false,
+                      referralReason: false,
+                    }));
+                  }
+                }}
                 className="h-4 w-4 rounded border-slate-300 text-primary shrink-0"
               />
               <span>
@@ -1402,10 +1418,19 @@ export function MemberExamWizard({
                       Cơ sở y tế / Chuyên khoa gợi ý
                     </RequiredLabel>
                     <Input
+                      ref={referralTargetFacilityRef}
                       id="referral-target-facility"
+                      aria-invalid={Boolean(getExamError('referralTargetFacility'))}
                       value={referralTargetFacility}
-                      onChange={(e) => setReferralTargetFacility(e.target.value)}
+                      onChange={(e) => {
+                        setReferralTargetFacility(e.target.value);
+                        clearApiError('referralTargetFacility');
+                      }}
+                      onBlur={() => markTouched('referralTargetFacility')}
                       placeholder="VD: Khoa Tim mạch - BV Bạch Mai"
+                    />
+                    <FieldError
+                      message={getExamError('referralTargetFacility')}
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -1430,12 +1455,19 @@ export function MemberExamWizard({
                       Lý do &amp; nội dung cần kiểm tra
                     </RequiredLabel>
                     <Textarea
+                      ref={referralReasonRef}
                       id="referral-reason"
+                      aria-invalid={Boolean(getExamError('referralReason'))}
                       rows={2}
                       value={referralReason}
-                      onChange={(e) => setReferralReason(e.target.value)}
+                      onChange={(e) => {
+                        setReferralReason(e.target.value);
+                        clearApiError('referralReason');
+                      }}
+                      onBlur={() => markTouched('referralReason')}
                       placeholder="VD: Siêu âm tim, điện tâm đồ để xác định nguyên nhân đau ngực"
                     />
+                    <FieldError message={getExamError('referralReason')} />
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
                     <Label

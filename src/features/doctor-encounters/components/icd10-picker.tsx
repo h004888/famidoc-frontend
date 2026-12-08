@@ -35,10 +35,14 @@ export function Icd10Picker({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isUserEditingRef = useRef(false);
+  const lastPropValueRef = useRef(value);
 
   useEffect(() => {
-    if (!isUserEditingRef.current) {
+    if (value !== lastPropValueRef.current) {
+      lastPropValueRef.current = value;
+      isUserEditingRef.current = false;
       setQuery(formatSelection(value));
+      setOpen(false);
     }
   }, [value]);
 

@@ -65,12 +65,18 @@ const fullDetail: BookVisitDetail = {
     },
   ],
   recipient: { id: 'rep-1', name: 'Phạm Đạt' },
+  homeVisitAddress: 'Số 12 Phố Huế, Hai Bà Trưng, Hà Nội',
+  onSiteContactPhone: '0901234567',
   prescription: {
     id: 'rx-1',
     prescriptionCode: 'RX-001',
     status: 'ISSUED',
     prescribedDate: '2026-11-29',
     validUntil: '2026-12-04',
+    clinicalContext: {
+      phone: '0987654321',
+      address: '99 Trần Hưng Đạo, Hà Nội',
+    },
     instructions: 'Uống sau ăn',
     details: [
       {
@@ -100,14 +106,34 @@ describe('MemberVisitRecordView (Task 8)', () => {
     expect(screen.getByText(/165 cm/)).toBeInTheDocument();
     expect(screen.getByText(/III\. Chẩn đoán/i)).toBeInTheDocument();
     expect(screen.getByText(/Ổn định/)).toBeInTheDocument();
-    expect(screen.getByText(/IV\. Tủ thuốc ở nhà/i)).toBeInTheDocument();
-    expect(screen.getByText(/Omega 3/)).toBeInTheDocument();
-    expect(screen.getByText(/V\. Xử trí & Đơn thuốc/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Tủ thuốc ở nhà/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/IV\. Xử trí & Đơn thuốc/i)).toBeInTheDocument();
     expect(screen.queryByText(/Hẹn tái khám/i)).not.toBeInTheDocument();
-    expect(screen.getByTestId('bach-mai-prescription-sheet')).toBeInTheDocument();
+    const sheet = screen.getByTestId('bach-mai-prescription-sheet');
+    expect(sheet).toBeInTheDocument();
+    expect(sheet).toHaveTextContent('0987654321');
+    expect(sheet).toHaveTextContent('99 Trần Hưng Đạo, Hà Nội');
   });
 
-  it('hiển thị mục VI. Chỉ định khám thêm / Chuyển tuyến, tài liệu kết quả, nút đối chiếu và phản hồi tuân thủ gia đình', async () => {
+  it('fallback Số điện thoại và Địa chỉ từ lịch hẹn khi clinicalContext không có sẵn', () => {
+    render(
+      <MemberVisitRecordView
+        detail={{
+          ...fullDetail,
+          prescription: {
+            ...fullDetail.prescription!,
+            clinicalContext: null,
+          },
+        }}
+      />,
+    );
+
+    const sheet = screen.getByTestId('bach-mai-prescription-sheet');
+    expect(sheet).toHaveTextContent('0901234567');
+    expect(sheet).toHaveTextContent('Số 12 Phố Huế, Hai Bà Trưng, Hà Nội');
+  });
+
+  it('hiển thị mục V. Chỉ định khám thêm / Chuyển tuyến, tài liệu kết quả, nút đối chiếu và phản hồi tuân thủ gia đình', async () => {
     const reviewSpy = vi
       .spyOn(medicalBooksApi, 'reviewReferralOrder')
       .mockResolvedValue({
@@ -161,7 +187,7 @@ describe('MemberVisitRecordView (Task 8)', () => {
     );
 
     expect(
-      screen.getByText(/VI\. Chỉ định khám thêm \/ Chuyển tuyến/i),
+      screen.getByText(/V\. Chỉ định khám thêm \/ Chuyển tuyến/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/REF-F183CA02/)).toBeInTheDocument();
     expect(screen.getByText('Khoa tim mạch')).toBeInTheDocument();

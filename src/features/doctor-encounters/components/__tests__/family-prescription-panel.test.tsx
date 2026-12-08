@@ -86,8 +86,8 @@ it.each([false, true])("sends each member their own prescription (same visit: %s
     for (const [label, value] of [
       ["Tên thuốc", `Thuốc của người ${index}`],
       ["Hoạt chất", "Hoạt chất mẫu"],
-      ["Nơi cư trú *", "Địa chỉ người bệnh"],
-      ["Số điện thoại *", "0901234567"],
+      ["Nơi cư trú", "Địa chỉ người bệnh"],
+      ["Số điện thoại", "0901234567"],
       ["Hàm lượng / nồng độ", "500mg"],
       ["Đường dùng", "Uống"],
       ["Liều mỗi lần", `${index} viên`],

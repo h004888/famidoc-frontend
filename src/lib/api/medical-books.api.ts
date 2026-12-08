@@ -236,7 +236,7 @@ export interface BookDocument {
 
 export interface TimelineEvent {
   id: string;
-  type: 'VISIT' | 'PRESCRIPTION' | 'DOCUMENT';
+  type: 'VISIT' | 'PRESCRIPTION' | 'REFERRAL' | 'DOCUMENT';
   occurredAt: string;
   title: string;
   summary: string | null;
@@ -257,7 +257,10 @@ export interface TimelinePage {
   nextCursor: string | null;
 }
 
-export interface VisitExamInput extends PrescriptionExam {
+export interface VisitExamInput
+  extends Omit<PrescriptionExam, 'icd10Code' | 'icd10Diagnosis'> {
+  icd10Code?: string;
+  icd10Diagnosis?: string;
   diagnoses?: Array<{ icd10Code: string; isPrimary: boolean }>;
   homeMedications?: HomeMedication[];
 }

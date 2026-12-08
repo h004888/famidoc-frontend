@@ -5,8 +5,14 @@ import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { calcTotalQuantity } from '../lib/prescription-quantity';
+import {
+  calcTotalQuantity,
+  isNegativeDoseText,
+  parseSessionsFromFrequency,
+  SESSION_OPTIONS,
+} from '../lib/prescription-quantity';
 import { DrugSearchInput } from './drug-search-input';
+import { FieldError } from './form-field';
 
 export type MedicationType = 'SINGLE_INGREDIENT' | 'COMBINATION' | 'BIOLOGICAL';
 
@@ -24,6 +30,7 @@ export interface DraftDrugLine {
   administrationRoute: string;
   dosage: string;
   frequency: string;
+  usageNote?: string;
   durationDays: string;
   quantity: string;
   unit: string;
@@ -32,8 +39,6 @@ export interface DraftDrugLine {
   sessions?: string[];
   quantityManual?: boolean;
 }
-
-const SESSION_OPTIONS = ['Sáng', 'Trưa', 'Chiều', 'Tối'] as const;
 
 export function PrescriptionLineEditor({
   index,
@@ -57,33 +62,82 @@ export function PrescriptionLineEditor({
   }) => React.ReactNode;
 }) {
   const isKeep = drug.changeType === 'KEEP';
-  const sessions = drug.sessions ?? [];
+  const isFromOngoing =
+    drug.changeType === 'KEEP' || drug.changeType === 'DOSE_CHANGED';
+  const sessions = drug.sessions ?? parseSessionsFromFrequency(drug.frequency);
 
-  const recomputeQuantity = (
+  const dosageNegativeError = isNegativeDoseText(drug.dosage)
+    ? 'Liều mỗi lần không được nhập số âm.'
+    : null;
+  const daysRaw = drug.durationDays.trim();
+  const daysNum = Number(daysRaw);
+  const daysError =
+    daysRaw !== '' &&
+    (!Number.isFinite(daysNum) || !Number.isInteger(daysNum) || daysNum < 1 || daysNum > 90)
+      ? 'Số ngày phải là số nguyên dương từ 1 đến 90.'
+      : null;
+  const qtyRaw = drug.quantity.trim();
+  const qtyNum = Number(qtyRaw);
+  const qtyError =
+    qtyRaw !== '' &&
+    (!Number.isFinite(qtyNum) || !Number.isInteger(qtyNum) || qtyNum < 1)
+      ? 'Tổng số lượng phải là số nguyên dương (≥ 1).'
+      : null;
+
+  const blockNegativeKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (['-', '+', 'e', 'E'].includes(e.key)) {
+      e.preventDefault();
+    }
+  };
+
+  const computeAutoQuantity = (
     nextDosage: string,
     nextSessions: string[],
     nextFrequency: string,
     nextDays: string,
-    manual?: boolean,
-  ): string | undefined => {
-    if (manual) return undefined;
+  ): number | null => {
     const timesFromSessions = nextSessions.length;
     const freqMatch = nextFrequency.match(/(\d+)/);
     const timesPerDay =
       timesFromSessions > 0 ? timesFromSessions : freqMatch ? Number(freqMatch[1]) : 0;
     const days = Number(nextDays);
-    const calc = calcTotalQuantity({
+    return calcTotalQuantity({
       dosage: nextDosage,
       timesPerDay,
       durationDays: days,
     });
-    return calc !== null ? String(calc) : undefined;
   };
+
+  const applyAutoQuantity = (
+    nextDosage: string,
+    nextSessions: string[],
+    nextFrequency: string,
+    nextDays: string,
+  ): { quantity?: string; quantityManual: boolean } => {
+    const calc = computeAutoQuantity(
+      nextDosage,
+      nextSessions,
+      nextFrequency,
+      nextDays,
+    );
+    if (calc !== null) return { quantity: String(calc), quantityManual: false };
+    if (!nextDosage.trim() || !nextFrequency.trim() || !nextDays.trim()) {
+      return { quantity: '', quantityManual: false };
+    }
+    return { quantityManual: false };
+  };
+
+  const autoQuantity = computeAutoQuantity(
+    drug.dosage,
+    sessions,
+    drug.frequency,
+    drug.durationDays,
+  );
 
   const toggleSession = (session: string) => {
     if (isKeep) return;
     onChange((prev) => {
-      const current = prev.sessions ?? [];
+      const current = prev.sessions ?? parseSessionsFromFrequency(prev.frequency);
       const nextSessions = current.includes(session)
         ? current.filter((s) => s !== session)
         : SESSION_OPTIONS.filter((s) => s === session || current.includes(s));
@@ -91,18 +145,16 @@ export function PrescriptionLineEditor({
         nextSessions.length > 0
           ? `${nextSessions.length} lần/ngày (${nextSessions.join(', ')})`
           : '';
-      const nextQty = recomputeQuantity(
-        prev.dosage,
-        nextSessions,
-        nextFrequency,
-        prev.durationDays,
-        prev.quantityManual,
-      );
       return {
         ...prev,
         sessions: nextSessions,
         frequency: nextFrequency,
-        ...(nextQty !== undefined ? { quantity: nextQty } : {}),
+        ...applyAutoQuantity(
+          prev.dosage,
+          nextSessions,
+          nextFrequency,
+          prev.durationDays,
+        ),
       };
     });
   };
@@ -124,25 +176,25 @@ export function PrescriptionLineEditor({
 
       <fieldset className="space-y-3">
         {/* Dòng 1: Thuốc */}
-        <div className="space-y-1.5">
+        <div className="space-y-2.5">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
             Thuốc
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-            <div className="space-y-1 sm:col-span-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
               <Label htmlFor={`rx-${index}-name`} className="text-xs">
                 Tên thuốc
               </Label>
               {renderNameInput ? (
                 renderNameInput({
                   id: `rx-${index}-name`,
-                  disabled: isKeep,
+                  disabled: isFromOngoing,
                   value: drug.medicationName,
                 })
               ) : (
                 <DrugSearchInput
                   id={`rx-${index}-name`}
-                  disabled={isKeep}
+                  disabled={isFromOngoing}
                   value={drug.medicationName}
                   onChangeText={(val) =>
                     onChange((d) => ({ ...d, medicationName: val }))
@@ -165,13 +217,13 @@ export function PrescriptionLineEditor({
                 />
               )}
             </div>
-            <div className="space-y-1 sm:col-span-3">
+            <div className="space-y-1">
               <Label htmlFor={`rx-${index}-ingredient`} className="text-xs">
                 Hoạt chất
               </Label>
               <Input
                 id={`rx-${index}-ingredient`}
-                disabled={isKeep}
+                disabled={isFromOngoing}
                 placeholder="Hoạt chất (INN)"
                 value={drug.activeIngredient}
                 onChange={(e) => {
@@ -187,26 +239,28 @@ export function PrescriptionLineEditor({
                 }}
               />
             </div>
-            <div className="space-y-1 sm:col-span-2">
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1">
               <Label htmlFor={`rx-${index}-strength`} className="text-xs">
                 Hàm lượng
               </Label>
               <Input
                 id={`rx-${index}-strength`}
-                disabled={isKeep}
+                disabled={isFromOngoing}
                 placeholder="Hàm lượng (500mg)"
                 value={drug.strength}
                 onChange={(e) => onChange((d) => ({ ...d, strength: e.target.value }))}
               />
             </div>
-            <div className="space-y-1 sm:col-span-2">
+            <div className="space-y-1">
               <Label htmlFor={`rx-${index}-route`} className="text-xs">
                 Đường dùng
               </Label>
               <select
                 id={`rx-${index}-route`}
                 aria-label={`Đường dùng ${index + 1}`}
-                disabled={isKeep}
+                disabled={isFromOngoing}
                 value={drug.administrationRoute}
                 onChange={(e) =>
                   onChange((d) => ({ ...d, administrationRoute: e.target.value }))
@@ -221,13 +275,13 @@ export function PrescriptionLineEditor({
                 <option value="Khác">Khác</option>
               </select>
             </div>
-            <div className="space-y-1 sm:col-span-1">
+            <div className="space-y-1">
               <Label htmlFor={`rx-${index}-unit`} className="text-xs">
                 Đơn vị
               </Label>
               <Input
                 id={`rx-${index}-unit`}
-                disabled={isKeep}
+                disabled={isFromOngoing}
                 placeholder="Đơn vị (viên)"
                 value={drug.unit}
                 onChange={(e) => onChange((d) => ({ ...d, unit: e.target.value }))}
@@ -249,26 +303,28 @@ export function PrescriptionLineEditor({
               <Input
                 id={`rx-${index}-dosage`}
                 disabled={isKeep}
-                placeholder="Liều dùng (1 viên)"
+                aria-invalid={Boolean(dosageNegativeError)}
+                placeholder="Liều dùng (1 viên, 1/2 viên)"
                 value={drug.dosage}
                 onChange={(e) => {
                   const val = e.target.value;
                   onChange((d) => {
-                    const nextQty = recomputeQuantity(
-                      val,
-                      d.sessions ?? [],
-                      d.frequency,
-                      d.durationDays,
-                      d.quantityManual,
-                    );
+                    const currentSessions =
+                      d.sessions ?? parseSessionsFromFrequency(d.frequency);
                     return {
                       ...d,
                       dosage: val,
-                      ...(nextQty !== undefined ? { quantity: nextQty } : {}),
+                      ...applyAutoQuantity(
+                        val,
+                        currentSessions,
+                        d.frequency,
+                        d.durationDays,
+                      ),
                     };
                   });
                 }}
               />
+              <FieldError message={dosageNegativeError} />
             </div>
             <div className="space-y-1">
               <Label htmlFor={`rx-${index}-days`} className="text-xs whitespace-nowrap">
@@ -279,46 +335,73 @@ export function PrescriptionLineEditor({
                 type="number"
                 min={1}
                 max={90}
+                aria-invalid={Boolean(daysError)}
                 placeholder="Số ngày (1–90)"
                 value={drug.durationDays}
+                onKeyDown={blockNegativeKeys}
                 onChange={(e) => {
                   const val = e.target.value;
+                  if (val.startsWith('-')) return;
                   onChange((d) => {
-                    const nextQty = recomputeQuantity(
-                      d.dosage,
-                      d.sessions ?? [],
-                      d.frequency,
-                      val,
-                      d.quantityManual,
-                    );
+                    const currentSessions =
+                      d.sessions ?? parseSessionsFromFrequency(d.frequency);
                     return {
                       ...d,
                       durationDays: val,
-                      ...(nextQty !== undefined ? { quantity: nextQty } : {}),
+                      ...applyAutoQuantity(
+                        d.dosage,
+                        currentSessions,
+                        d.frequency,
+                        val,
+                      ),
                     };
                   });
                 }}
               />
+              <FieldError message={daysError} />
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`rx-${index}-quantity`} className="text-xs whitespace-nowrap">
-                Tổng số lượng
-              </Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor={`rx-${index}-quantity`} className="text-xs whitespace-nowrap">
+                  Tổng số lượng
+                </Label>
+                {drug.quantityManual &&
+                  autoQuantity !== null &&
+                  String(autoQuantity) !== drug.quantity && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChange((d) => ({
+                          ...d,
+                          quantity: String(autoQuantity),
+                          quantityManual: false,
+                        }))
+                      }
+                      className="text-[11px] font-medium text-teal-700 hover:underline whitespace-nowrap"
+                    >
+                      Tự tính ({autoQuantity})
+                    </button>
+                  )}
+              </div>
               <Input
                 id={`rx-${index}-quantity`}
                 type="number"
                 min={1}
+                aria-invalid={Boolean(qtyError)}
                 placeholder="Tổng số lượng"
                 value={drug.quantity}
+                onKeyDown={blockNegativeKeys}
                 onChange={(e) => {
                   const val = e.target.value;
+                  if (val.startsWith('-')) return;
                   onChange((d) => ({
                     ...d,
                     quantity: val,
-                    quantityManual: true,
+                    quantityManual: val.trim() !== '',
                   }));
                 }}
               />
+              <FieldError message={qtyError} />
             </div>
           </div>
 
@@ -349,26 +432,11 @@ export function PrescriptionLineEditor({
             </div>
             <Input
               id={`rx-${index}-frequency`}
+              readOnly
               disabled={isKeep}
-              placeholder="Tần suất (2 lần/ngày)"
+              className="bg-slate-50 cursor-default"
+              placeholder="Chọn các buổi uống ở nút bên trên (Sáng / Trưa / Chiều / Tối)"
               value={drug.frequency}
-              onChange={(e) => {
-                const val = e.target.value;
-                onChange((d) => {
-                  const nextQty = recomputeQuantity(
-                    d.dosage,
-                    d.sessions ?? [],
-                    val,
-                    d.durationDays,
-                    d.quantityManual,
-                  );
-                  return {
-                    ...d,
-                    frequency: val,
-                    ...(nextQty !== undefined ? { quantity: nextQty } : {}),
-                  };
-                });
-              }}
             />
           </div>
         </div>

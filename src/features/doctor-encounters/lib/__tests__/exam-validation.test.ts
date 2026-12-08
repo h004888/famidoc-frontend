@@ -7,29 +7,30 @@ import {
 } from '../exam-validation';
 
 const validForm = {
-  reasonForVisit: 'Ho 3 ngày',
+  reasonForVisit: 'Ho khan kéo dài 3 ngày',
   pulse: '80',
   bloodPressure: '120/80',
   temperature: '37.0',
-  examFindings: 'Phổi trong',
+  examFindings: 'Phổi trong, họng đỏ nhẹ',
   primaryDiagnosis: { code: 'J06.9', nameVi: 'Viêm họng cấp', longTermEligible: false },
-  treatmentPlan: 'Uống nhiều nước, theo dõi',
+  treatmentPlan: 'Uống nhiều nước, theo dõi sát',
   includePrescription: false,
   drugs: [],
 };
 
 describe('validateExamField & validateExamForm', () => {
-  it('kiểm tra các trường bắt buộc và khoảng sinh hiệu', () => {
+  it('kiểm tra các trường bắt buộc (>= 10 ký tự) và khoảng sinh hiệu', () => {
     expect(validateExamField('reasonForVisit', '')).toBe('Vui lòng nhập lý do khám.');
+    expect(validateExamField('reasonForVisit', 'Ho nhẹ')).toBe('Lý do khám phải có ít nhất 10 ký tự.');
     expect(validateExamField('pulse', '')).toBe('Vui lòng nhập mạch.');
     expect(validateExamField('pulse', '300')).toMatch(/Mạch phải trong khoảng/);
     expect(validateExamField('bloodPressure', '120')).toBe('Huyết áp nhập dạng 120/80.');
     expect(validateExamField('temperature', '45')).toBe('Nhiệt độ phải trong khoảng 34–43 °C.');
     expect(validateExamField('examFindings', '')).toBe('Vui lòng nhập kết quả thăm khám.');
-    expect(validateExamField('primaryDiagnosis', null)).toBe(
-      'Vui lòng chọn bệnh chính từ danh mục ICD-10.',
-    );
+    expect(validateExamField('examFindings', 'Phổi bình')).toBe('Kết quả thăm khám phải có ít nhất 10 ký tự.');
+    expect(validateExamField('primaryDiagnosis', null)).toBeNull();
     expect(validateExamField('treatmentPlan', '')).toBe('Vui lòng nhập kế hoạch điều trị.');
+    expect(validateExamField('treatmentPlan', 'Theo dõi')).toBe('Kế hoạch điều trị phải có ít nhất 10 ký tự.');
   });
 
   it('kiểm tra dòng thuốc khi includePrescription=true', () => {
@@ -49,8 +50,9 @@ describe('validateExamField & validateExamForm', () => {
     expect(errs['rx.0.durationDays']).toBe('Số ngày phải từ 1 đến 90.');
   });
 
-  it('trả {} khi form hợp lệ', () => {
+  it('trả {} khi form hợp lệ (kể cả khi bỏ trống bệnh chính ICD-10)', () => {
     expect(validateExamForm(validForm)).toEqual({});
+    expect(validateExamForm({ ...validForm, primaryDiagnosis: null })).toEqual({});
   });
 });
 

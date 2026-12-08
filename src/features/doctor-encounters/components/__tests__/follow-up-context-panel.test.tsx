@@ -73,4 +73,69 @@ describe('FollowUpContextPanel (Doctor follow-up trace & referral review)', () =
     });
     expect(screen.getByText('Đã đối chiếu')).toBeInTheDocument();
   });
+
+  it('chỉ hiển thị phiếu chỉ định của lần khám gần nhất và bỏ hoàn toàn các phiếu chỉ định cũ hơn', () => {
+    render(
+      <FollowUpContextPanel
+        context={{
+          previousVisit: {
+            encounterId: 'enc-latest',
+            scheduledDate: '2026-12-08T00:00:00.000Z',
+            doctorName: 'BS. Lê Quang Minh',
+            icd10Code: 'K64.3',
+            icd10Diagnosis: 'Trĩ độ IV',
+            treatmentPlan: 'Theo dõi sát',
+          },
+          pendingReferrals: [
+            {
+              id: 'ref-newest',
+              encounterId: 'enc-latest',
+              referralCode: 'REF-NEWEST',
+              targetFacilityName: 'BV Bạch Mai',
+              reasonForReferral: 'Nội soi tiêu hóa',
+              clinicalSummary: '',
+              status: 'ISSUED',
+              patientProgress: 'PENDING',
+              issuedAt: '2026-12-08T10:00:00.000Z',
+              documents: [],
+            },
+            {
+              id: 'ref-older-1',
+              encounterId: 'enc-older-1',
+              referralCode: 'REF-OLDER-1',
+              targetFacilityName: 'BV Việt Đức',
+              reasonForReferral: 'Siêu âm ổ bụng',
+              clinicalSummary: '',
+              status: 'ISSUED',
+              patientProgress: 'PENDING',
+              issuedAt: '2026-12-07T10:00:00.000Z',
+              documents: [],
+            },
+            {
+              id: 'ref-older-2',
+              encounterId: 'enc-older-2',
+              referralCode: 'REF-OLDER-2',
+              targetFacilityName: 'BV Đại học Y',
+              reasonForReferral: 'Xét nghiệm máu',
+              clinicalSummary: '',
+              status: 'ISSUED',
+              patientProgress: 'PENDING',
+              issuedAt: '2026-12-06T10:00:00.000Z',
+              documents: [],
+            },
+          ],
+        }}
+        onReviewReferral={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(screen.getByText(/REF-NEWEST/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 phiếu chỉ định/)).toBeInTheDocument();
+    expect(screen.queryByText(/phiếu cũ/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/REF-OLDER-1/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/REF-OLDER-2/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Xem thêm/i }),
+    ).not.toBeInTheDocument();
+  });
 });

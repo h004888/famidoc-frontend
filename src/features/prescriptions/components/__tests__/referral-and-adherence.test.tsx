@@ -135,6 +135,14 @@ describe('Sổ khám gia đình — Chỉ định khám thêm & Tuân thủ đi�
 
     render(<MedicalBookView />);
 
+    const referralTabBtn = await screen.findByRole('button', {
+      name: 'Phiếu chỉ định',
+    });
+    expect(
+      screen.queryByText('Chỉ định khám thêm từ Bác sĩ'),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(referralTabBtn);
     expect(
       await screen.findByText('Chỉ định khám thêm từ Bác sĩ'),
     ).toBeInTheDocument();
@@ -202,6 +210,10 @@ describe('Sổ khám gia đình — Chỉ định khám thêm & Tuân thủ đi�
     });
 
     render(<MedicalBookView />);
+    const referralTabBtn = await screen.findByRole('button', {
+      name: 'Phiếu chỉ định',
+    });
+    fireEvent.click(referralTabBtn);
     await screen.findByText('Chỉ định khám thêm từ Bác sĩ');
 
     fireEvent.click(
@@ -254,6 +266,10 @@ describe('Sổ khám gia đình — Chỉ định khám thêm & Tuân thủ đi�
     });
 
     render(<MedicalBookView />);
+    const referralTabBtn = await screen.findByRole('button', {
+      name: 'Phiếu chỉ định',
+    });
+    fireEvent.click(referralTabBtn);
     await screen.findByText('Chỉ định khám thêm từ Bác sĩ');
 
     // Chuyển sang sub-tab Đơn thuốc

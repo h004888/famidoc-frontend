@@ -76,7 +76,7 @@ const MOCK_ENCOUNTERS = [
     id: 'enc-2',
     contractId: 'ctr-2',
     doctorId: 'doc-real-1',
-    scheduledDate: '2026-11-23',
+    scheduledDate: '2099-11-23',
     scheduledTime: '10:30',
     encounterType: 'TELEHEALTH',
     category: 'AD_HOC_ON_DEMAND',

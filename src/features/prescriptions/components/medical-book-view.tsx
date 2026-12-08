@@ -126,7 +126,7 @@ function FamilyBook({
   const [tab, setTab] = useState<keyof typeof MEMBER_TABS>('visits');
   const [timelineModal, setTimelineModal] = useState<{
     visitId: string;
-    initialSubTab: 'clinical' | 'prescription';
+    initialSubTab: 'clinical' | 'prescription' | 'referral';
   } | null>(null);
   const [visitPage, setVisitPage] = useState(1);
   const [visitId, setVisitId] = useState(initialVisitId ?? '');
@@ -354,12 +354,12 @@ function MemberBook({
   tab: keyof typeof MEMBER_TABS;
   timelineModal: {
     visitId: string;
-    initialSubTab: 'clinical' | 'prescription';
+    initialSubTab: 'clinical' | 'prescription' | 'referral';
   } | null;
   setTimelineModal: (
     value: {
       visitId: string;
-      initialSubTab: 'clinical' | 'prescription';
+      initialSubTab: 'clinical' | 'prescription' | 'referral';
     } | null,
   ) => void;
   selectedVisit?: BookVisit;
@@ -510,7 +510,6 @@ function VisitSidebar({
             <option value="ALL">Tất cả</option>
             <option value="HOME_VISIT">Tại nhà</option>
             <option value="TELEHEALTH">Từ xa</option>
-            <option value="FACILITY_VISIT">Tại cơ sở y tế</option>
           </select>
         )}
       </div>
