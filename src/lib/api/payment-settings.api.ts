@@ -15,6 +15,8 @@ export interface PaymentSettings {
   hasWebhookSecret: boolean;
   hasWebhookApiKey: boolean;
   webhookUrl: string;
+  webhookFullUrl?: string;
+  lastVerifiedAt?: string | null;
   simulation: boolean;
 }
 export interface PaymentSettingsDraft {
@@ -31,6 +33,18 @@ export interface PaymentSettingsDraft {
 export interface PaymentSettingsCheck {
   draftFingerprint: string;
   checks: { code: string; status: string; message: string }[];
+}
+export interface PaymentSettingsHistoryItem {
+  id: string;
+  environment: PaymentEnvironment;
+  createdAt: string;
+  actorEmail: string | null;
+  changeSummary: string;
+}
+export interface PaymentSettingsHistoryPage {
+  items: PaymentSettingsHistoryItem[];
+  hasMore: boolean;
+  nextCursor: string | null;
 }
 export interface PaymentTestSession {
   id: string;
@@ -61,6 +75,19 @@ export const paymentSettingsApi = {
       await httpClient.get(
         "/api/v1/payments/admin/settings",
         { environment },
+        { cache: "no-store" },
+      ),
+    );
+  },
+  async getHistory(
+    environment: PaymentEnvironment,
+    cursor?: string,
+    limit = 20,
+  ): Promise<PaymentSettingsHistoryPage> {
+    return unwrapApiEnvelope(
+      await httpClient.get(
+        "/api/v1/payments/admin/settings/history",
+        { environment, limit, ...(cursor ? { cursor } : {}) },
         { cache: "no-store" },
       ),
     );

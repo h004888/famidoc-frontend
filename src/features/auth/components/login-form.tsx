@@ -319,6 +319,20 @@ export function LoginForm() {
 
               <Button
                 type="button"
+                data-testid="google-login-button"
+                aria-label="Đăng nhập với Google"
+                disabled={loading}
+                onClick={() => {
+                  const returnUrl = resolveReturnUrl(
+                    searchParams.get('returnUrl') ?? searchParams.get('redirect'),
+                  );
+                  const googleUrl = authApi.getGoogleAuthUrl(
+                    window.location.origin,
+                    returnUrl ?? '/',
+                    rememberMe,
+                  );
+                  window.location.assign(googleUrl);
+                }}
                 className="w-full h-11 flex items-center justify-center gap-2.5 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 text-slate-700 transition-colors text-sm font-semibold shadow-2xs cursor-pointer"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">

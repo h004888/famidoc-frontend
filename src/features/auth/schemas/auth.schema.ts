@@ -55,8 +55,10 @@ export const registerFamilySchema = z.object({
     .string()
     .min(8, 'Mật khẩu phải có ít nhất 8 ký tự')
     .max(64, 'Mật khẩu tối đa 64 ký tự')
+    .regex(/[a-z]/, 'Mật khẩu phải chứa ít nhất 1 chữ thường')
     .regex(/[A-Z]/, 'Mật khẩu phải chứa ít nhất 1 chữ hoa')
-    .regex(/[0-9]/, 'Mật khẩu phải chứa ít nhất 1 chữ số'),
+    .regex(/[0-9]/, 'Mật khẩu phải chứa ít nhất 1 chữ số')
+    .regex(/[^A-Za-z0-9]/, 'Mật khẩu phải chứa ít nhất 1 ký tự đặc biệt'),
   confirmPassword: z.string(),
   acceptTerms: z.boolean().refine((val) => val === true, {
     message: 'Bạn phải đồng ý với Điều khoản dịch vụ và Chính sách bảo mật',

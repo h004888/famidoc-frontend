@@ -110,7 +110,11 @@ export function setCookie(name: string, value: string, days?: number): void {
     typeof days === 'number' && days > 0
       ? `; expires=${new Date(Date.now() + days * 864e5).toUTCString()}; max-age=${days * 86400}`
       : '';
-  document.cookie = `${name}=${encodeURIComponent(value)}${expiresAttribute}; path=/; SameSite=Lax`;
+  const secureAttribute =
+    typeof window !== 'undefined' && window.location.protocol === 'https:'
+      ? '; Secure'
+      : '';
+  document.cookie = `${name}=${encodeURIComponent(value)}${expiresAttribute}; path=/; SameSite=Lax${secureAttribute}`;
 }
 
 export function getCookie(name: string): string | null {
@@ -121,7 +125,11 @@ export function getCookie(name: string): string | null {
 
 export function removeCookie(name: string): void {
   if (typeof document === 'undefined') return;
-  document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; Max-Age=0; SameSite=Lax`;
+  const secureAttribute =
+    typeof window !== 'undefined' && window.location.protocol === 'https:'
+      ? '; Secure'
+      : '';
+  document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; Max-Age=0; SameSite=Lax${secureAttribute}`;
 }
 
 export function saveAuthSession(

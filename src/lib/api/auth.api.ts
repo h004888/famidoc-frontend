@@ -214,8 +214,37 @@ export const authApi = {
       refreshToken ? { refreshToken } : undefined,
       {
         keepalive: true,
+        credentials: 'include',
         headers,
       },
     );
+  },
+
+  loginWithGoogleToken: async (
+    idToken: string,
+    rememberMe = true,
+  ): Promise<LoginResponseData> => {
+    const res = await httpClient.post<UnifiedResponse<LoginResponseData> | LoginResponseData>(
+      '/api/v1/auth/google/token',
+      { idToken, rememberMe },
+    );
+    if (res && typeof res === 'object' && 'data' in res && res.data) {
+      return res.data;
+    }
+    return res as LoginResponseData;
+  },
+
+  getGoogleAuthUrl: (
+    origin: string,
+    redirect = '/',
+    rememberMe = true,
+  ): string => {
+    const base =
+      process.env.NEXT_PUBLIC_API_URL || 'https://api.famidoc.online';
+    const url = new URL('/api/v1/auth/google', base);
+    url.searchParams.set('origin', origin);
+    url.searchParams.set('redirect', redirect);
+    url.searchParams.set('rememberMe', String(rememberMe));
+    return url.toString();
   },
 };

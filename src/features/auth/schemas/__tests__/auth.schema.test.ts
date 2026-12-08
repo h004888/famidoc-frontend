@@ -47,8 +47,8 @@ describe('UT-SCH-01..05: Auth Schemas & Contracts Validation', () => {
         email: 'an.nguyen@famidoc.vn',
         identityCard: '001099012345',
         relationship: 'Chủ hộ',
-        password: 'Password123',
-        confirmPassword: 'Password123',
+        password: 'Password@123',
+        confirmPassword: 'Password@123',
         acceptTerms: true,
       });
       expect(result.success).toBe(true);
@@ -81,8 +81,8 @@ describe('UT-SCH-01..05: Auth Schemas & Contracts Validation', () => {
           phone: '0912 345 678',
           email: 'an.nguyen@famidoc.vn',
           relationship: 'Chủ hộ',
-          password: 'Password123',
-          confirmPassword: 'Password123',
+          password: 'Password@123',
+          confirmPassword: 'Password@123',
           acceptTerms: true,
         });
         expect(result.success).toBe(true);
@@ -97,8 +97,8 @@ describe('UT-SCH-01..05: Auth Schemas & Contracts Validation', () => {
           phone: '+84912345678',
           email: 'an.nguyen@famidoc.vn',
           relationship: 'Chủ hộ',
-          password: 'Password123',
-          confirmPassword: 'Password123',
+          password: 'Password@123',
+          confirmPassword: 'Password@123',
           acceptTerms: true,
         });
         expect(result.success).toBe(true);
@@ -113,6 +113,22 @@ describe('UT-SCH-01..05: Auth Schemas & Contracts Validation', () => {
     // Password max-length (Task 2)
     // ===========================================================================
     describe('password max 64 characters (Task 2)', () => {
+      it('rejects password missing lowercase or special character', () => {
+        const result = registerFamilySchema.safeParse({
+          fullName: 'Nguyễn Văn An',
+          phone: '0912345678',
+          email: 'an.nguyen@famidoc.vn',
+          relationship: 'Chủ hộ',
+          password: 'PASSWORD123',
+          confirmPassword: 'PASSWORD123',
+          acceptTerms: true,
+        });
+        expect(result.success).toBe(false);
+        if (!result.success) {
+          expect(result.error.flatten().fieldErrors.password).toBeDefined();
+        }
+      });
+
       it('rejects password longer than 64 characters', () => {
         const longPassword = 'A'.repeat(65);
         const result = registerFamilySchema.safeParse({
@@ -141,8 +157,8 @@ describe('UT-SCH-01..05: Auth Schemas & Contracts Validation', () => {
           phone: '0912345678',
           email: 'an.nguyen@famidoc.vn',
           relationship: 'Chủ hộ',
-          password: 'Password123',
-          confirmPassword: 'Password123',
+          password: 'Password@123',
+          confirmPassword: 'Password@123',
           acceptTerms: true,
         });
         expect(result.success).toBe(true);
@@ -157,8 +173,8 @@ describe('UT-SCH-01..05: Auth Schemas & Contracts Validation', () => {
           phone: '0912345678',
           email: '  an.nguyen@famidoc.vn  ',
           relationship: 'Chủ hộ',
-          password: 'Password123',
-          confirmPassword: 'Password123',
+          password: 'Password@123',
+          confirmPassword: 'Password@123',
           acceptTerms: true,
         });
         expect(result.success).toBe(true);

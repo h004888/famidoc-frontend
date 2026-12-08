@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { LoginRole } from '../schemas/auth.schema';
 import {
@@ -164,7 +164,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [role, user]);
 
-  const applySession = (
+  const applySession = useCallback((
     nextRole: LoginRole,
     nextUser: AuthUser,
     token?: string,
@@ -186,7 +186,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(nextUser);
     setIsAuthenticated(true);
     setIsLoading(false);
-  };
+  }, []);
 
   const login = async (
     roleOrIdentifier: string,
@@ -271,14 +271,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const storedSession = getStoredAuthSession();
     const activeRole = user?.role || storedSession.role || role;
     const activeToken = httpClient.getToken() || storedSession.token;
+    const activeRefreshToken =
+      httpClient.getRefreshToken() || storedSession.refreshToken;
     const redirectUrl = resolveLogoutRedirectUrl(
       activeRole,
       getCurrentBrowserHost(),
       getCurrentBrowserProto(),
     );
 
+    // Chặn onUnauthorized race khi các request nền trả 401 trong lúc đang đăng xuất
+    httpClient.setUnauthorizedHandler(null);
+
     if (activeToken && !activeToken.startsWith('jwt-token-')) {
-      void authApi.logout(activeToken).catch(() => {});
+      void authApi.logout(activeToken, activeRefreshToken).catch(() => {});
     }
 
     clearAuthSession();
@@ -327,11 +332,16 @@ const fallbackAuthContext: AuthContextType = {
   user: null,
   isAuthenticated: false,
   isLoading: false,
-  applySession: (nextRole, nextUser, token, rememberMe = true) => {
+  applySession: (nextRole, nextUser, token, rememberMe = true, refreshToken) => {
     if (token) {
       httpClient.setToken(token, rememberMe);
     }
-    saveAuthSession(nextRole, nextUser, token, rememberMe);
+    if (refreshToken) {
+      httpClient.setRefreshToken(refreshToken, rememberMe);
+      saveAuthSession(nextRole, nextUser, token, rememberMe, refreshToken);
+    } else {
+      saveAuthSession(nextRole, nextUser, token, rememberMe);
+    }
   },
   clearMustChangePassword: () => {},
   login: async () => {},
