@@ -154,7 +154,7 @@ const MOCK_DOCTORS: Doctor[] = [
       'Thạc sĩ Nhi khoa Lâm sàng - Đại học Y Dược TP.HCM (2012)',
       'Chứng chỉ Chăm sóc Sơ sinh Nâng cao (APLS) - Hoa Kỳ',
     ],
-    schedule: 'Thứ 2 - Chủ Nhật: 07:30 - 20:00 (Sẵn sàng cấp cứu Telehealth 24/7)',
+    schedule: 'Thứ 2 - Chủ Nhật: 07:30 - 20:00 (Sẵn sàng cấp cứu Telehealth )',
   },
   {
     id: 'doc-03',
@@ -402,7 +402,7 @@ export function DoctorDirectoryView({
               typeof d.remainingSlots === 'number'
                 ? d.remainingSlots
                 : typeof d.maxPanelCapacity === 'number' &&
-                    typeof d.activePanelCount === 'number'
+                  typeof d.activePanelCount === 'number'
                   ? Math.max(0, d.maxPanelCapacity - d.activePanelCount)
                   : undefined,
             maxPanelCapacity: d.maxPanelCapacity ?? 30,
@@ -635,39 +635,39 @@ export function DoctorDirectoryView({
             {/* DOCTORS DIRECTORY (3-Column Grid) */}
             <div>
               {isLoading ? (
-                  <div
-                    data-testid="doctors-skeleton-grid"
-                    className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+                <div
+                  data-testid="doctors-skeleton-grid"
+                  className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+                >
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <DoctorCardSkeleton key={idx} />
+                  ))}
+                </div>
+              ) : filteredDoctors.length === 0 ? (
+                <div role="status" className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-4 max-w-lg mx-auto shadow-xs">
+                  <div className="w-14 h-14 bg-blue-50 text-[#0046c0] rounded-full flex items-center justify-center mx-auto">
+                    <span className="material-symbols-outlined text-3xl">person_search</span>
+                  </div>
+                  <h3 className="text-lg font-bold text-slate-900">
+                    Không tìm thấy bác sĩ phù hợp
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                    Vui lòng thử tìm kiếm với từ khóa khác hoặc xóa bộ lọc để hiển thị toàn bộ danh sách 9 chuyên gia y tế.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSelectedSpecialty('all');
+                      setSelectedCity('all');
+                    }}
+                    className="px-5 py-2.5 bg-[#0046c0] hover:bg-[#003899] text-white rounded-lg text-xs font-semibold transition-all cursor-pointer shadow-xs"
                   >
-                    {Array.from({ length: 6 }).map((_, idx) => (
-                      <DoctorCardSkeleton key={idx} />
-                    ))}
-                  </div>
-                ) : filteredDoctors.length === 0 ? (
-                  <div role="status" className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-4 max-w-lg mx-auto shadow-xs">
-                    <div className="w-14 h-14 bg-blue-50 text-[#0046c0] rounded-full flex items-center justify-center mx-auto">
-                      <span className="material-symbols-outlined text-3xl">person_search</span>
-                    </div>
-                    <h3 className="text-lg font-bold text-slate-900">
-                      Không tìm thấy bác sĩ phù hợp
-                    </h3>
-                    <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-                      Vui lòng thử tìm kiếm với từ khóa khác hoặc xóa bộ lọc để hiển thị toàn bộ danh sách 9 chuyên gia y tế.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery('');
-                        setSelectedSpecialty('all');
-                        setSelectedCity('all');
-                      }}
-                      className="px-5 py-2.5 bg-[#0046c0] hover:bg-[#003899] text-white rounded-lg text-xs font-semibold transition-all cursor-pointer shadow-xs"
-                    >
-                      Xem toàn bộ danh sách bác sĩ
-                    </button>
-                  </div>
-                ) : (
-                  <>
+                    Xem toàn bộ danh sách bác sĩ
+                  </button>
+                </div>
+              ) : (
+                <>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                     {paginatedDoctors.map((doc) => (
                       <article
@@ -762,9 +762,9 @@ export function DoctorDirectoryView({
                       onPageChange={setDoctorPage}
                     />
                   </div>
-                  </>
-                )}
-              </div>
+                </>
+              )}
+            </div>
           </div>
         </section>
       </main>

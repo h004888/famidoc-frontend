@@ -525,6 +525,20 @@ export function DoctorContractsInboundView({
 
             <div className="flex flex-wrap items-center gap-2.5">
               <select
+                value={statusFilter}
+                onChange={(e) => handleStatusChange(e.target.value as StatusFilter)}
+                aria-label="Lọc theo trạng thái"
+                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 outline-none transition-colors hover:border-slate-300 focus:border-primary"
+              >
+                <option value="all">Trạng thái: Tất cả</option>
+                <option value="review">Chờ thẩm định sức khỏe</option>
+                <option value="pending">Chờ bác sĩ ký</option>
+                <option value="payment">Chờ thanh toán</option>
+                <option value="active">Đang hiệu lực</option>
+                <option value="other">Đã hủy / Từ chối / Hết hạn</option>
+              </select>
+
+              <select
                 value={packageFilter}
                 onChange={(e) => handlePackageChange(e.target.value)}
                 aria-label="Lọc theo gói chăm sóc"

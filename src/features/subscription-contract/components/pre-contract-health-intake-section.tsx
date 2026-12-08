@@ -159,7 +159,10 @@ function createDraftAllergyId(): string {
   return `draft-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function validateBirthDateVn(dob: string): string | null {
+function validateBirthDateVn(
+  dob: string,
+  options?: { minAgeYears?: number }
+): string | null {
   const trimmed = dob.trim();
   if (!trimmed) {
     return 'Vui lòng chọn ngày sinh để bác sĩ đánh giá nhóm tuổi.';
@@ -184,6 +187,12 @@ function validateBirthDateVn(dob: string): string | null {
     return 'Ngày sinh không được lớn hơn ngày hiện tại.';
   }
   const [ty, tm, td] = todayIso.split('-').map(Number);
+  if (options?.minAgeYears && options.minAgeYears > 0) {
+    const maxDobForMinAge = `${String(ty - options.minAgeYears).padStart(4, '0')}-${String(tm).padStart(2, '0')}-${String(td).padStart(2, '0')}`;
+    if (trimmed > maxDobForMinAge) {
+      return `Chủ hộ phải từ ${options.minAgeYears} tuổi trở lên.`;
+    }
+  }
   const minIso = `${String(ty - 120).padStart(4, '0')}-${String(tm).padStart(2, '0')}-${String(td).padStart(2, '0')}`;
   if (trimmed < minIso) {
     return 'Tuổi thành viên không được vượt quá 120 tuổi.';
@@ -191,69 +200,146 @@ function validateBirthDateVn(dob: string): string | null {
   return null;
 }
 
+type MemberEditorField =
+  | 'fullName'
+  | 'relationshipToHead'
+  | 'dateOfBirth'
+  | 'gender'
+  | 'bloodType'
+  | 'heightCm'
+  | 'weightKg'
+  | 'chronicDiseases'
+  | 'currentMedications'
+  | 'surgicalAndHospitalHistory'
+  | 'allergies';
+
+const MEMBER_EDITOR_FIELDS: MemberEditorField[] = [
+  'fullName',
+  'relationshipToHead',
+  'dateOfBirth',
+  'gender',
+  'bloodType',
+  'heightCm',
+  'weightKg',
+  'chronicDiseases',
+  'currentMedications',
+  'surgicalAndHospitalHistory',
+  'allergies',
+];
+
+function validateMemberField(
+  field: MemberEditorField,
+  draft: MemberEditorDraft
+): string | null {
+  switch (field) {
+    case 'fullName': {
+      const fullName = draft.fullName.trim();
+      if (!fullName) return 'Vui lòng nhập họ và tên thành viên.';
+      if (fullName.length < 2) return 'Họ và tên phải có ít nhất 2 ký tự.';
+      if (fullName.length > 100) return 'Họ và tên không được vượt quá 100 ký tự.';
+      if (!/^[\p{L}\s]+$/u.test(fullName)) {
+        return 'Họ và tên chỉ được chứa chữ cái và khoảng trắng.';
+      }
+      return null;
+    }
+    case 'relationshipToHead':
+      return draft.relationshipToHead ? null : 'Vui lòng chọn quan hệ với chủ hộ.';
+    case 'dateOfBirth':
+      return validateBirthDateVn(draft.dateOfBirth, {
+        minAgeYears: draft.relationshipToHead === 'SELF' ? 18 : undefined,
+      });
+    case 'gender':
+      return draft.gender ? null : 'Vui lòng chọn giới tính.';
+    case 'bloodType': {
+      if (!draft.isCustomBloodType) return null;
+      const customBlood = draft.bloodType.trim();
+      if (!customBlood) {
+        return 'Vui lòng nhập nhóm máu hoặc chọn "Chưa rõ".';
+      }
+      if (customBlood.length > 30) {
+        return 'Nhóm máu không được vượt quá 30 ký tự.';
+      }
+      return null;
+    }
+    case 'heightCm': {
+      const rawHeight = draft.heightCm.trim();
+      if (!rawHeight) return null;
+      const height = Number(rawHeight);
+      if (
+        !/^\d+(\.\d{1,2})?$/.test(rawHeight) ||
+        !Number.isFinite(height) ||
+        height < 30 ||
+        height > 250
+      ) {
+        return 'Chiều cao phải là số từ 30 đến 250 cm (tối đa 2 chữ số thập phân).';
+      }
+      return null;
+    }
+    case 'weightKg': {
+      const rawWeight = draft.weightKg.trim();
+      if (!rawWeight) return null;
+      const weight = Number(rawWeight);
+      if (
+        !/^\d+(\.\d{1,2})?$/.test(rawWeight) ||
+        !Number.isFinite(weight) ||
+        weight < 1 ||
+        weight > 300
+      ) {
+        return 'Cân nặng phải là số từ 1 đến 300 kg (tối đa 2 chữ số thập phân).';
+      }
+      return null;
+    }
+    case 'chronicDiseases': {
+      const chronic = draft.chronicDiseases.trim();
+      if (chronic.length > 1000) {
+        return 'Danh sách bệnh nền không được vượt quá 1000 ký tự.';
+      }
+      if (chronic) {
+        const tokens = chronic.split(/[,;]/).map((item) => item.trim()).filter(Boolean);
+        const tooLongToken = tokens.find((token) => token.length > 150);
+        if (tooLongToken) {
+          return 'Mỗi tên bệnh nền (ngăn cách bằng dấu phẩy hoặc chấm phẩy) không được vượt quá 150 ký tự.';
+        }
+      }
+      return null;
+    }
+    case 'currentMedications':
+      return draft.currentMedications.trim().length > 2000
+        ? 'Thông tin thuốc đang sử dụng không được vượt quá 2000 ký tự.'
+        : null;
+    case 'surgicalAndHospitalHistory':
+      return draft.surgicalAndHospitalHistory.trim().length > 2000
+        ? 'Tiền sử phẫu thuật / nhập viện không được vượt quá 2000 ký tự.'
+        : null;
+    case 'allergies': {
+      const seenAllergens = new Set<string>();
+      for (const row of draft.allergies) {
+        const allergenName = row.allergenName.trim();
+        if (!allergenName) {
+          return 'Vui lòng nhập tên dị nguyên cho tất cả các dòng dị ứng hoặc xóa dòng trống.';
+        }
+        if (allergenName.length > 150) {
+          return 'Tên dị nguyên không được vượt quá 150 ký tự.';
+        }
+        const normalizedAllergen = allergenName.toLowerCase();
+        if (seenAllergens.has(normalizedAllergen)) {
+          return `Dị nguyên "${allergenName}" đang bị trùng lặp, vui lòng gộp hoặc xóa bớt.`;
+        }
+        seenAllergens.add(normalizedAllergen);
+        if (row.clinicalManifestation.trim().length > 500) {
+          return 'Biểu hiện dị ứng không được vượt quá 500 ký tự.';
+        }
+      }
+      return null;
+    }
+  }
+}
+
 function validateMemberDraft(draft: MemberEditorDraft): string | null {
-  const fullName = draft.fullName.trim();
-  if (!fullName) {
-    return 'Vui lòng nhập họ và tên thành viên.';
+  for (const field of MEMBER_EDITOR_FIELDS) {
+    const err = validateMemberField(field, draft);
+    if (err) return err;
   }
-  if (fullName.length > 100) {
-    return 'Họ và tên không được vượt quá 100 ký tự.';
-  }
-
-  const dobError = validateBirthDateVn(draft.dateOfBirth);
-  if (dobError) return dobError;
-
-  if (!draft.gender) {
-    return 'Vui lòng chọn giới tính.';
-  }
-
-  if (draft.heightCm.trim()) {
-    const height = Number(draft.heightCm.trim());
-    if (!Number.isFinite(height) || height < 30 || height > 250) {
-      return 'Chiều cao phải nằm trong khoảng từ 30 đến 250 cm.';
-    }
-  }
-
-  if (draft.weightKg.trim()) {
-    const weight = Number(draft.weightKg.trim());
-    if (!Number.isFinite(weight) || weight < 1 || weight > 300) {
-      return 'Cân nặng phải nằm trong khoảng từ 1 đến 300 kg.';
-    }
-  }
-
-  const chronic = draft.chronicDiseases.trim();
-  if (chronic.length > 1000) {
-    return 'Danh sách bệnh nền không được vượt quá 1000 ký tự.';
-  }
-  if (chronic) {
-    const tokens = chronic.split(/[,;]/).map((item) => item.trim()).filter(Boolean);
-    const tooLongToken = tokens.find((token) => token.length > 150);
-    if (tooLongToken) {
-      return 'Mỗi tên bệnh nền (ngăn cách bằng dấu phẩy hoặc chấm phẩy) không được vượt quá 150 ký tự.';
-    }
-  }
-
-  if (draft.currentMedications.trim().length > 2000) {
-    return 'Thông tin thuốc đang sử dụng không được vượt quá 2000 ký tự.';
-  }
-
-  if (draft.surgicalAndHospitalHistory.trim().length > 2000) {
-    return 'Tiền sử phẫu thuật / nhập viện không được vượt quá 2000 ký tự.';
-  }
-
-  for (const row of draft.allergies) {
-    const allergenName = row.allergenName.trim();
-    if (!allergenName) {
-      return 'Vui lòng nhập tên dị nguyên cho tất cả các dòng dị ứng hoặc xóa dòng trống.';
-    }
-    if (allergenName.length > 150) {
-      return 'Tên dị nguyên không được vượt quá 150 ký tự.';
-    }
-    if (row.clinicalManifestation.trim().length > 500) {
-      return 'Biểu hiện dị ứng không được vượt quá 500 ký tự.';
-    }
-  }
-
   return null;
 }
 
@@ -329,6 +415,7 @@ interface MemberEditorDraft {
   gender: PatientGender | '';
   relationshipToHead: string;
   bloodType: string;
+  isCustomBloodType?: boolean;
   heightCm: string;
   weightKg: string;
   chronicDiseases: string;
@@ -349,6 +436,7 @@ function emptyCreateDraft(defaultRelationship = 'SPOUSE'): MemberEditorDraft {
     gender: '',
     relationshipToHead: defaultRelationship,
     bloodType: '',
+    isCustomBloodType: false,
     heightCm: '',
     weightKg: '',
     chronicDiseases: '',
@@ -395,6 +483,7 @@ function draftFromMember(
     gender: member.gender ?? '',
     relationshipToHead: member.relationshipToHead || 'OTHER',
     bloodType: member.bloodType || '',
+    isCustomBloodType: Boolean(member.bloodType && !BLOOD_TYPES.includes(member.bloodType)),
     heightCm: member.heightCm != null ? String(member.heightCm) : '',
     weightKg: member.weightKg != null ? String(member.weightKg) : '',
     chronicDiseases:
@@ -432,7 +521,30 @@ export function PreContractHealthIntakeSection({
   // Inline member editor
   const [editorDraft, setEditorDraft] = useState<MemberEditorDraft | null>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<MemberEditorField, string>>>({});
   const [isSavingMember, setIsSavingMember] = useState(false);
+
+  const handleBlurField = (field: MemberEditorField, draftOverride?: MemberEditorDraft) => {
+    const targetDraft = draftOverride ?? editorDraft;
+    if (!targetDraft) return;
+    const err = validateMemberField(field, targetDraft);
+    setFieldErrors((prev) => {
+      if (err) return { ...prev, [field]: err };
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const clearFieldError = (field: MemberEditorField) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   // Quick document upload / preview / delete
   const [uploadingForId, setUploadingForId] = useState<string | null>(null);
@@ -678,12 +790,22 @@ export function PreContractHealthIntakeSection({
 
   const handleSaveMemberDraft = async () => {
     if (!editorDraft) return;
-    const validationError = validateMemberDraft(editorDraft);
-    if (validationError) {
-      setEditorError(validationError);
+    const nextFieldErrors: Partial<Record<MemberEditorField, string>> = {};
+    let firstError: string | null = null;
+    for (const field of MEMBER_EDITOR_FIELDS) {
+      const err = validateMemberField(field, editorDraft);
+      if (err) {
+        nextFieldErrors[field] = err;
+        if (!firstError) firstError = err;
+      }
+    }
+    if (firstError) {
+      setFieldErrors(nextFieldErrors);
+      setEditorError(firstError);
       return;
     }
 
+    setFieldErrors({});
     setEditorError(null);
     setIsSavingMember(true);
     try {
@@ -1379,6 +1501,7 @@ export function PreContractHealthIntakeSection({
               onClick={() => {
                 setEditorDraft(null);
                 setEditorError(null);
+                setFieldErrors({});
               }}
               className="text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
             >
@@ -1401,12 +1524,17 @@ export function PreContractHealthIntakeSection({
                 type="text"
                 maxLength={100}
                 value={editorDraft.fullName}
-                onChange={(e) =>
-                  setEditorDraft({ ...editorDraft, fullName: e.target.value })
-                }
+                onChange={(e) => {
+                  clearFieldError('fullName');
+                  setEditorDraft({ ...editorDraft, fullName: e.target.value });
+                }}
+                onBlur={() => handleBlurField('fullName')}
                 placeholder="VD: Nguyễn Thị B"
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
               />
+              {fieldErrors.fullName && (
+                <p className="text-[11px] font-medium text-rose-600">{fieldErrors.fullName}</p>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -1416,9 +1544,15 @@ export function PreContractHealthIntakeSection({
               <select
                 value={editorDraft.relationshipToHead}
                 disabled={editorDraft.relationshipToHead === 'SELF'}
-                onChange={(e) =>
-                  setEditorDraft({ ...editorDraft, relationshipToHead: e.target.value })
-                }
+                onChange={(e) => {
+                  clearFieldError('relationshipToHead');
+                  const nextDraft = { ...editorDraft, relationshipToHead: e.target.value };
+                  setEditorDraft(nextDraft);
+                  if (nextDraft.dateOfBirth) {
+                    handleBlurField('dateOfBirth', nextDraft);
+                  }
+                }}
+                onBlur={() => handleBlurField('relationshipToHead')}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 disabled:bg-slate-100"
               >
                 {editorDraft.relationshipToHead === 'SELF' && (
@@ -1430,6 +1564,11 @@ export function PreContractHealthIntakeSection({
                   </option>
                 ))}
               </select>
+              {fieldErrors.relationshipToHead && (
+                <p className="text-[11px] font-medium text-rose-600">
+                  {fieldErrors.relationshipToHead}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -1440,11 +1579,16 @@ export function PreContractHealthIntakeSection({
                 type="date"
                 max={getVnTodayIso()}
                 value={editorDraft.dateOfBirth}
-                onChange={(e) =>
-                  setEditorDraft({ ...editorDraft, dateOfBirth: e.target.value })
-                }
+                onChange={(e) => {
+                  clearFieldError('dateOfBirth');
+                  setEditorDraft({ ...editorDraft, dateOfBirth: e.target.value });
+                }}
+                onBlur={() => handleBlurField('dateOfBirth')}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
               />
+              {fieldErrors.dateOfBirth && (
+                <p className="text-[11px] font-medium text-rose-600">{fieldErrors.dateOfBirth}</p>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -1453,12 +1597,14 @@ export function PreContractHealthIntakeSection({
               </label>
               <select
                 value={editorDraft.gender}
-                onChange={(e) =>
+                onChange={(e) => {
+                  clearFieldError('gender');
                   setEditorDraft({
                     ...editorDraft,
                     gender: e.target.value as PatientGender | '',
-                  })
-                }
+                  });
+                }}
+                onBlur={() => handleBlurField('gender')}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
               >
                 <option value="">-- Chọn giới tính --</option>
@@ -1466,15 +1612,34 @@ export function PreContractHealthIntakeSection({
                 <option value="FEMALE">Nữ</option>
                 <option value="OTHER">Khác</option>
               </select>
+              {fieldErrors.gender && (
+                <p className="text-[11px] font-medium text-rose-600">{fieldErrors.gender}</p>
+              )}
             </div>
 
             <div className="space-y-1">
               <label className="block text-xs font-semibold text-slate-700">Nhóm máu (tùy chọn)</label>
               <select
-                value={editorDraft.bloodType}
-                onChange={(e) =>
-                  setEditorDraft({ ...editorDraft, bloodType: e.target.value })
-                }
+                value={editorDraft.isCustomBloodType ? '__OTHER__' : editorDraft.bloodType}
+                onChange={(e) => {
+                  clearFieldError('bloodType');
+                  if (e.target.value === '__OTHER__') {
+                    setEditorDraft({
+                      ...editorDraft,
+                      isCustomBloodType: true,
+                      bloodType: BLOOD_TYPES.includes(editorDraft.bloodType)
+                        ? ''
+                        : editorDraft.bloodType,
+                    });
+                  } else {
+                    setEditorDraft({
+                      ...editorDraft,
+                      isCustomBloodType: false,
+                      bloodType: e.target.value,
+                    });
+                  }
+                }}
+                onBlur={() => handleBlurField('bloodType')}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
               >
                 {BLOOD_TYPES.map((bt) => (
@@ -1482,7 +1647,25 @@ export function PreContractHealthIntakeSection({
                     {bt || 'Chưa rõ'}
                   </option>
                 ))}
+                <option value="__OTHER__">Khác (tự nhập)</option>
               </select>
+              {editorDraft.isCustomBloodType && (
+                <input
+                  type="text"
+                  maxLength={30}
+                  value={editorDraft.bloodType}
+                  onChange={(e) => {
+                    clearFieldError('bloodType');
+                    setEditorDraft({ ...editorDraft, bloodType: e.target.value });
+                  }}
+                  onBlur={() => handleBlurField('bloodType')}
+                  placeholder="Nhập nhóm máu (VD: Rh-null, O Rh-...)"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                />
+              )}
+              {fieldErrors.bloodType && (
+                <p className="text-[11px] font-medium text-rose-600">{fieldErrors.bloodType}</p>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -1494,12 +1677,17 @@ export function PreContractHealthIntakeSection({
                   max={250}
                   step="0.5"
                   value={editorDraft.heightCm}
-                  onChange={(e) =>
-                    setEditorDraft({ ...editorDraft, heightCm: e.target.value })
-                  }
+                  onChange={(e) => {
+                    clearFieldError('heightCm');
+                    setEditorDraft({ ...editorDraft, heightCm: e.target.value });
+                  }}
+                  onBlur={() => handleBlurField('heightCm')}
                   placeholder="165"
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
                 />
+                {fieldErrors.heightCm && (
+                  <p className="text-[11px] font-medium text-rose-600">{fieldErrors.heightCm}</p>
+                )}
               </div>
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-slate-700">Cân nặng (kg)</label>
@@ -1509,12 +1697,17 @@ export function PreContractHealthIntakeSection({
                   max={300}
                   step="0.5"
                   value={editorDraft.weightKg}
-                  onChange={(e) =>
-                    setEditorDraft({ ...editorDraft, weightKg: e.target.value })
-                  }
+                  onChange={(e) => {
+                    clearFieldError('weightKg');
+                    setEditorDraft({ ...editorDraft, weightKg: e.target.value });
+                  }}
+                  onBlur={() => handleBlurField('weightKg')}
                   placeholder="60"
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
                 />
+                {fieldErrors.weightKg && (
+                  <p className="text-[11px] font-medium text-rose-600">{fieldErrors.weightKg}</p>
+                )}
               </div>
             </div>
           </div>
@@ -1528,18 +1721,23 @@ export function PreContractHealthIntakeSection({
               type="text"
               maxLength={1000}
               value={editorDraft.chronicDiseases}
-              onChange={(e) =>
+              onChange={(e) => {
+                clearFieldError('chronicDiseases');
                 setEditorDraft({
                   ...editorDraft,
                   chronicDiseases: e.target.value,
                   noKnownChronicConditions: e.target.value.trim()
                     ? false
                     : editorDraft.noKnownChronicConditions,
-                })
-              }
+                });
+              }}
+              onBlur={() => handleBlurField('chronicDiseases')}
               placeholder="VD: Tăng huyết áp, Tiểu đường type 2 (để trống nếu không có)"
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
             />
+            {fieldErrors.chronicDiseases && (
+              <p className="text-[11px] font-medium text-rose-600">{fieldErrors.chronicDiseases}</p>
+            )}
             <ChronicQuickChips
               value={editorDraft.chronicDiseases}
               onChange={(nextVal) =>
@@ -1638,12 +1836,19 @@ export function PreContractHealthIntakeSection({
                 rows={2}
                 maxLength={2000}
                 value={editorDraft.currentMedications}
-                onChange={(e) =>
-                  setEditorDraft({ ...editorDraft, currentMedications: e.target.value })
-                }
+                onChange={(e) => {
+                  clearFieldError('currentMedications');
+                  setEditorDraft({ ...editorDraft, currentMedications: e.target.value });
+                }}
+                onBlur={() => handleBlurField('currentMedications')}
                 placeholder="VD: Amlodipine 5mg mỗi sáng..."
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
               />
+              {fieldErrors.currentMedications && (
+                <p className="text-[11px] font-medium text-rose-600">
+                  {fieldErrors.currentMedications}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -1654,15 +1859,22 @@ export function PreContractHealthIntakeSection({
                 rows={2}
                 maxLength={2000}
                 value={editorDraft.surgicalAndHospitalHistory}
-                onChange={(e) =>
+                onChange={(e) => {
+                  clearFieldError('surgicalAndHospitalHistory');
                   setEditorDraft({
                     ...editorDraft,
                     surgicalAndHospitalHistory: e.target.value,
-                  })
-                }
+                  });
+                }}
+                onBlur={() => handleBlurField('surgicalAndHospitalHistory')}
                 placeholder="VD: Phẫu thuật ruột thừa năm 2022..."
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
               />
+              {fieldErrors.surgicalAndHospitalHistory && (
+                <p className="text-[11px] font-medium text-rose-600">
+                  {fieldErrors.surgicalAndHospitalHistory}
+                </p>
+              )}
             </div>
           </div>
 
@@ -1672,6 +1884,7 @@ export function PreContractHealthIntakeSection({
               onClick={() => {
                 setEditorDraft(null);
                 setEditorError(null);
+                setFieldErrors({});
               }}
               className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer"
             >

@@ -79,7 +79,7 @@ export function TelehealthQuotaCallout({
         )}
       >
         <p className="leading-relaxed">
-          Không tự xếp lịch sẵn — chủ động đặt trực tiếp với {doctorLabel} khi gia đình có nhu cầu.
+          Không tự xếp lịch sẵn — chủ động đặt lịch với {doctorLabel} khi gia đình có nhu cầu.
         </p>
         {canBook && hasQuota ? (
           <Link
@@ -116,8 +116,8 @@ export function TelehealthQuotaCallout({
         </span>
       </div>
 
-      <p className="text-xs leading-relaxed text-sky-950">
-        Không tự xếp lịch sẵn — gia đình chủ động đặt khi cần trực tiếp với {doctorLabel}.
+      <p className="text-xs leading-relaxed text-sky-950 sm:whitespace-nowrap">
+        Không tự xếp lịch sẵn — gia đình chủ động đặt lịch khi cần với {doctorLabel}.
       </p>
 
       {canBook && hasQuota ? (

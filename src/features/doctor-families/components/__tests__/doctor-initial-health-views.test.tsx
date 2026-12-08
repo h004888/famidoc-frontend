@@ -265,7 +265,7 @@ describe('DoctorFamilyDetailView & MemberEhrView — Hiển thị sức khỏe b
     );
   });
 
-  it('DoctorFamilyDetailView nhận contractId và hiển thị cả Người đại diện lẫn Đầu mối tại điểm khám', async () => {
+  it('DoctorFamilyDetailView nhận contractId và hiển thị cả Người đại diện lẫn Người liên hệ tại điểm khám', async () => {
     vi.spyOn(doctorsApi, 'getMyFamilyDetail').mockResolvedValueOnce({
       ...familyDetailFixture,
       id: 'ctr-2',

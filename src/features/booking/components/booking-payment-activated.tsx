@@ -112,7 +112,7 @@ export function BookingPaymentActivated({
             {(activatedContractDetail.onSiteContactName ||
               activatedContractDetail.onSiteContactPhone) && (
               <p>
-                <span className="font-semibold text-slate-800">Đầu mối đón tiếp: </span>
+                <span className="font-semibold text-slate-800">Người liên hệ đón tiếp: </span>
                 {[
                   activatedContractDetail.onSiteContactName,
                   activatedContractDetail.onSiteContactRelation

@@ -151,7 +151,7 @@ export const PACKAGE_OPTIONS: PackageOption[] = [
     maxMembers: 3,
     highlightFeatures: [
       '01 lượt Bác sĩ thăm khám tận nhà',
-      'Tư vấn Video Telehealth 24/7 không giới hạn',
+      'Tư vấn Video Telehealth  không giới hạn',
       'Khởi tạo Hồ sơ sức khỏe điện tử EHR gia đình',
     ],
   },
@@ -375,18 +375,18 @@ export function ContractSigningWizard({
                 type="button"
                 onClick={() => setStep(s.num)}
                 className={`flex flex-col sm:flex-row items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl transition-all cursor-pointer ${step === s.num
-                    ? 'font-bold text-[#2563eb] bg-blue-50/80 border border-blue-200'
-                    : step > s.num
-                      ? 'font-semibold text-emerald-700'
-                      : 'text-slate-400'
+                  ? 'font-bold text-[#2563eb] bg-blue-50/80 border border-blue-200'
+                  : step > s.num
+                    ? 'font-semibold text-emerald-700'
+                    : 'text-slate-400'
                   }`}
               >
                 <span
                   className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${step === s.num
-                      ? 'bg-[#2563eb] text-white'
-                      : step > s.num
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-200 text-slate-600'
+                    ? 'bg-[#2563eb] text-white'
+                    : step > s.num
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-slate-200 text-slate-600'
                     }`}
                 >
                   {step > s.num ? '✓' : s.num}
@@ -426,8 +426,8 @@ export function ContractSigningWizard({
                       key={doc.id}
                       onClick={() => setSelectedDoctor(doc)}
                       className={`p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-3 ${isSelected
-                          ? 'border-[#2563eb] bg-blue-50/40 shadow-xs ring-2 ring-[#2563eb]/20'
-                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                        ? 'border-[#2563eb] bg-blue-50/40 shadow-xs ring-2 ring-[#2563eb]/20'
+                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
                         }`}
                     >
                       <div className="flex items-start gap-3">
@@ -510,8 +510,8 @@ export function ContractSigningWizard({
                       key={pkg.id}
                       onClick={() => setSelectedPackage(pkg)}
                       className={`p-5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-3 relative ${isSelected
-                          ? 'border-[#2563eb] bg-blue-50/40 shadow-xs ring-2 ring-[#2563eb]/20'
-                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                        ? 'border-[#2563eb] bg-blue-50/40 shadow-xs ring-2 ring-[#2563eb]/20'
+                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
                         }`}
                     >
                       {pkg.popular && (
@@ -557,8 +557,8 @@ export function ContractSigningWizard({
                         <button
                           type="button"
                           className={`w-full py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${isSelected
-                              ? 'bg-[#2563eb] text-white shadow-xs'
-                              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                            ? 'bg-[#2563eb] text-white shadow-xs'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                             }`}
                         >
                           {isSelected ? 'Đã chọn gói này ✓' : 'Chọn gói này'}
@@ -614,8 +614,8 @@ export function ContractSigningWizard({
                     key={m.id}
                     onClick={() => toggleMember(m.id)}
                     className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${m.selected
-                        ? 'border-[#2563eb] bg-blue-50/40 shadow-xs ring-1 ring-[#2563eb]/20'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
+                      ? 'border-[#2563eb] bg-blue-50/40 shadow-xs ring-1 ring-[#2563eb]/20'
+                      : 'border-slate-200 bg-white hover:bg-slate-50'
                       }`}
                   >
                     <div className="space-y-1 text-xs">
@@ -648,7 +648,7 @@ export function ContractSigningWizard({
                   <p className="text-slate-600">Bác sĩ {selectedDoctor.name} mang trang thiết bị y tế đến tận giường bệnh.</p>
                 </div>
                 <div className="p-3.5 bg-teal-50/50 border border-teal-200 rounded-2xl space-y-1">
-                  <span className="font-bold text-teal-800 uppercase block">Tư Vấn Telehealth 24/7</span>
+                  <span className="font-bold text-teal-800 uppercase block">Tư Vấn Telehealth</span>
                   <p className="text-slate-600">Kết nối Video Call bảo mật P2P với Bác sĩ riêng bất kỳ lúc nào.</p>
                 </div>
                 <div className="p-3.5 bg-amber-50/50 border border-amber-200 rounded-2xl space-y-1">
@@ -744,8 +744,8 @@ export function ContractSigningWizard({
                       size="xs"
                       onClick={handleVerifyOtp}
                       className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer transition-colors ${isOtpVerified
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-[#2563eb] text-white hover:bg-[#1d4ed8]'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[#2563eb] text-white hover:bg-[#1d4ed8]'
                         }`}
                     >
                       {isOtpVerified ? 'Đã xác thực OTP ✓' : 'Xác thực'}
