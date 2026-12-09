@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { DualLaneReconciliationTable } from '@/features/admin-disputes/components/dual-lane-reconciliation-table';
-import { EncounterOversightSheet } from '@/features/facility-oversight/components/encounter-oversight-sheet';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -172,6 +173,7 @@ const PROGRESS_STEPS = [
 
 export function FacilityCoordinationView() {
   const [appointments, setAppointments] = useState<FacilityScheduleItem[]>([]);
+  const router = useRouter();
   const [rawEncounters, setRawEncounters] = useState<EncounterItem[]>([]);
   const [pendingReschedules, setPendingReschedules] = useState<EncounterRescheduleRequestItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -179,7 +181,6 @@ export function FacilityCoordinationView() {
   const [doctorFilter, setDoctorFilter] = useState<string>('__ALL__');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'CONFIRMED' | 'LIVE' | 'COMPLETED'>('ALL');
   const [viewMode, setViewMode] = useState<'timeline' | 'weekly' | 'reconciliation'>('timeline');
-  const [selectedEncounterId, setSelectedEncounterId] = useState<string | null>(null);
   const [decidingId, setDecidingId] = useState<string | null>(null);
 
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -577,8 +578,8 @@ export function FacilityCoordinationView() {
         ) : viewMode === 'reconciliation' ? (
           <DualLaneReconciliationTable
             encounters={rawEncounters}
-            onViewDetail={(enc) => setSelectedEncounterId(enc.id)}
-            onInspectDispute={(enc) => setSelectedEncounterId(enc.id)}
+            onViewDetail={(enc) => router.push(`/facility/encounters/${encodeURIComponent(enc.id)}`)}
+            onInspectDispute={(enc) => router.push(`/facility/encounters/${encodeURIComponent(enc.id)}`)}
           />
         ) : isLoading ? (
           <div className="space-y-3" aria-busy="true" aria-label="Đang tải lịch khám">
@@ -813,16 +814,17 @@ export function FacilityCoordinationView() {
 
                             <div className="flex flex-wrap items-center justify-end gap-2">
                               <Button
-                                type="button"
+                                asChild
                                 variant="outline"
                                 size="sm"
-                                onClick={() => setSelectedEncounterId(apt.id)}
                                 className="h-8 rounded-xl text-xs font-semibold gap-1.5"
                               >
-                                <span className="material-symbols-outlined text-[15px] text-slate-600">
-                                  visibility
-                                </span>
-                                <span>Xem chi tiết</span>
+                                <Link href={`/facility/encounters/${encodeURIComponent(apt.id)}`}>
+                                  <span className="material-symbols-outlined text-[15px] text-slate-600">
+                                    visibility
+                                  </span>
+                                  <span>Xem chi tiết</span>
+                                </Link>
                               </Button>
 
                               {apt.rawStatus === 'CONFIRMED' && !apt.pendingReschedule && (
@@ -1016,11 +1018,6 @@ export function FacilityCoordinationView() {
           )}
         </DialogContent>
       </Dialog>
-
-      <EncounterOversightSheet
-        encounterId={selectedEncounterId}
-        onClose={() => setSelectedEncounterId(null)}
-      />
     </div>
   );
 }

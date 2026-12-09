@@ -4,9 +4,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { FacilityCoordinationView } from '../facility-coordination-view';
 import { encountersApi } from '@/lib/api/encounters.api';
 
-vi.mock('@/features/facility-oversight/components/encounter-oversight-sheet', () => ({
-  EncounterOversightSheet: ({ encounterId }: { encounterId: string | null }) =>
-    encounterId ? <div data-testid="encounter-oversight-sheet">{encounterId}</div> : null,
+const pushMock = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: pushMock }),
 }));
 
 vi.mock('sonner', () => ({
@@ -121,7 +121,7 @@ describe('FacilityCoordinationView (/facility/schedules)', () => {
     });
   });
 
-  it('switches to Đối soát Ca khám tab and opens EncounterOversightSheet when clicking Xem chi tiết', async () => {
+  it('switches to Đối soát Ca khám tab and links Xem chi tiết to full encounter detail page', async () => {
     render(<FacilityCoordinationView />);
 
     await waitFor(() => {
@@ -131,9 +131,11 @@ describe('FacilityCoordinationView (/facility/schedules)', () => {
     // DualLaneReconciliationTable is not rendered in Theo ngày tab
     expect(screen.queryByRole('heading', { name: /Đối soát Ca khám/i })).not.toBeInTheDocument();
 
-    // Open detail sheet from Theo ngày card
-    fireEvent.click(screen.getByRole('button', { name: /Xem chi tiết/i }));
-    expect(screen.getByTestId('encounter-oversight-sheet')).toHaveTextContent('enc-home-1');
+    // Detail link on Theo ngày card points to full encounter detail page
+    expect(screen.getByRole('link', { name: /Xem chi tiết/i })).toHaveAttribute(
+      'href',
+      '/facility/encounters/enc-home-1',
+    );
 
     // Switch to Đối soát Ca khám tab
     fireEvent.click(screen.getByRole('button', { name: /Đối soát Ca khám/i }));

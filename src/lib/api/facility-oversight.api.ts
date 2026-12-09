@@ -15,7 +15,7 @@ export type OversightEncounterStatus =
   | 'NO_SHOW'
   | 'DISPUTED';
 export type RecordState = 'ON_TIME' | 'LATE' | 'OVERDUE' | null;
-export type ClinicalAccessBasis = 'OPEN_COMPLAINT' | 'QUALITY_AUDIT';
+export type ClinicalAccessBasis = 'OPEN_COMPLAINT' | 'QUALITY_AUDIT' | 'AUTO_FACILITY_OVERSIGHT';
 
 export interface OversightDoctor {
   id: string;
@@ -48,7 +48,131 @@ export interface OversightEncounter {
   hasOpenComplaint: boolean;
 }
 
+export interface DetailedMedicalRecord {
+  id: string;
+  patient: { id: string; fullName: string };
+  chiefComplaint: string;
+  anamnesis?: string | null;
+  informantName?: string | null;
+  informantRelation?: string | null;
+  generalExam?: string | null;
+  clinicalFindings: string;
+  primaryDiagnosis: { icd10Code: string; name: string };
+  diagnoses: Array<{ icd10Code: string; name: string; isPrimary: boolean }>;
+  treatmentPlan: string;
+  selfCareNotes: string | null;
+  progression?: string | null;
+  patientAdherenceStatus?: string | null;
+  patientAdherenceNote?: string | null;
+  followUpDate: string | null;
+  isFinalized: boolean;
+  finalizedAt: string | null;
+  vitalSigns: Array<{
+    systolicBp: number | null;
+    diastolicBp: number | null;
+    heartRate: number | null;
+    temperature: number | null;
+    spo2: number | null;
+    respiratoryRate: number | null;
+    weightKg?: number | null;
+    heightCm?: number | null;
+    bloodGlucose: number | null;
+    glucoseContext?: string | null;
+    isAbnormalAlert: boolean;
+    recordedAt: string;
+  }>;
+  homeMedications?: Array<{
+    id: string;
+    medicationName: string;
+    source: string;
+    assessment: string;
+    notes: string | null;
+  }>;
+  referralOrder?: {
+    id: string;
+    referralCode: string;
+    targetFacilityName: string;
+    reasonForReferral: string;
+    clinicalSummary: string;
+    transportationMethod: string | null;
+    status: string;
+    patientProgress: string;
+    issuedAt: string;
+  } | null;
+  prescriptions: Array<{
+    id: string;
+    prescriptionCode: string;
+    prescribedDate: string;
+    status: string;
+    instructions: string | null;
+    items: Array<{
+      medicationName: string;
+      activeIngredient: string | null;
+      strength: string | null;
+      administrationRoute: string | null;
+      dosage: string;
+      quantity: number;
+      unit: string;
+      frequency: string;
+      durationDays: number;
+    }>;
+  }>;
+}
+
+export interface OversightConsultNote {
+  patient: { id: string; fullName: string };
+  conditionSummary: string;
+  medicationAdvice: string | null;
+  dietAdvice: string | null;
+  exerciseAdvice: string | null;
+  warningSigns: string | null;
+  followUpAdvice: string | null;
+  sharedAt: string | null;
+}
+
 export interface OversightEncounterDetail extends OversightEncounter {
+  visitScope?: string;
+  rescheduleCount?: number;
+  quickTags?: string[];
+  patients: Array<{
+    id: string;
+    fullName: string;
+    attendanceStatus?: string;
+    absenceReason?: string | null;
+  }>;
+  timeline?: {
+    confirmedAt: string | null;
+    onTheWayAt: string | null;
+    arrivedAt: string | null;
+    familyConfirmedArrivalAt: string | null;
+    doctorCompletedAt: string | null;
+  };
+  telehealthSession?: {
+    startedAt: string | null;
+    endedAt: string | null;
+    durationSeconds: number;
+    networkQualityScore: string | null;
+    isFallbackChat: boolean;
+    doctorJoinedAt: string | null;
+    familyJoinedAt: string | null;
+  } | null;
+  homeEnvironment?: {
+    visitAddress: string | null;
+    primaryInformantName: string | null;
+    housingNotes: string | null;
+    fallRisk: boolean | null;
+    waterSource: string | null;
+    smokingInHouse: boolean | null;
+    pets: string | null;
+    notes: string | null;
+  } | null;
+  review?: {
+    ratingStars: number;
+    reviewComment: string | null;
+    createdAt: string;
+  } | null;
+  medicalRecords?: DetailedMedicalRecord[];
+  consultNotes?: OversightConsultNote[];
   clinicalAccess: {
     requiresReason: boolean;
     minReasonLength: number;

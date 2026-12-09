@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { PageHeader, ResponsiveDataList } from '@/components/shared';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,6 @@ import {
   formatDate,
   recordStateMeta,
 } from '../oversight-labels';
-import { EncounterOversightSheet } from './encounter-oversight-sheet';
 
 const LIMIT = 20;
 const selectClass =
@@ -61,14 +61,11 @@ function Stars({ value }: { value: number | null }) {
 }
 
 export function FacilityEncountersView() {
-  const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
   const [filters, setFilters] = useState<Filters>(() => ({
     doctorId: searchParams?.get('doctorId') || undefined,
   }));
   const [page, setPage] = useState(1);
-  const [selectedId, setSelectedId] = useState<string | null>(searchParams?.get('encounterId') || null);
 
   const doctors = useAdminQuery(useCallback(() => facilityOversightApi.filters(), []));
   const list = useAdminQuery(
@@ -80,15 +77,10 @@ export function FacilityEncountersView() {
     setPage(1);
   };
 
-  const closeSheet = () => {
-    setSelectedId(null);
-    if (searchParams?.get('encounterId')) {
-      const next = new URLSearchParams(searchParams.toString());
-      next.delete('encounterId');
-      const query = next.toString();
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-    }
-  };
+  const detailHref = (id: string) =>
+    filters.doctorId
+      ? `/facility/encounters/${id}?doctorId=${encodeURIComponent(filters.doctorId)}`
+      : `/facility/encounters/${id}`;
 
   const items = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
@@ -242,8 +234,8 @@ export function FacilityEncountersView() {
                       <Stars value={item.ratingStars} />
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
-                      <Button type="button" size="sm" variant="outline" onClick={() => setSelectedId(item.id)}>
-                        Xem chi tiết
+                      <Button asChild size="sm" variant="outline">
+                        <Link href={detailHref(item.id)}>Xem chi tiết</Link>
                       </Button>
                     </td>
                   </tr>
@@ -253,10 +245,9 @@ export function FacilityEncountersView() {
             </div>
           )}
           renderMobileCard={(item) => (
-            <button
-              type="button"
-              onClick={() => setSelectedId(item.id)}
-              className="w-full space-y-2 p-4 text-left hover:bg-slate-50"
+            <Link
+              href={detailHref(item.id)}
+              className="block w-full space-y-2 p-4 text-left hover:bg-slate-50"
               aria-label={`Xem chi tiết ca ngày ${formatDate(item.scheduledDate)} của ${item.doctor.doctorName}`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -278,7 +269,7 @@ export function FacilityEncountersView() {
               </p>
               <StatusBadges item={item} />
               <p className="text-xs text-slate-500 tabular-nums">{item.prescriptionCount} đơn thuốc</p>
-            </button>
+            </Link>
           )}
         />
       )}
@@ -302,8 +293,6 @@ export function FacilityEncountersView() {
           </Button>
         </nav>
       )}
-
-      <EncounterOversightSheet encounterId={selectedId} onClose={closeSheet} />
     </div>
   );
 }
