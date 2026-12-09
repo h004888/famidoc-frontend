@@ -91,13 +91,15 @@ describe('UT-CMP: Landing UI Components (High-End Concierge Medical Compliance)'
     );
   });
 
-  it('UT-CMP-07: Process Section render đủ trụ cột chăm sóc', () => {
+  it('UT-CMP-07: Process Section render đủ trụ cột chăm sóc và link Telehealth hợp lệ', () => {
     render(<LandingProcess />);
     expect(screen.getByText('Chương II · The Three Pillars')).toBeInTheDocument();
     expect(screen.getByText('Ba Trụ Cột Chăm Sóc Độc Bản')).toBeInTheDocument();
     expect(screen.getByText(/Hiện Diện Y Tế Tận Gia Kín Đáo/i)).toBeInTheDocument();
     expect(screen.getByText(/Hội Đồng Chuyên Gia Đầu Ngành/i)).toBeInTheDocument();
     expect(screen.getByText(/Biên Niên Sử Y Bạ Gia Tộc/i)).toBeInTheDocument();
+    const telehealthLink = screen.getByRole('link', { name: /Tư Vấn Telehealth/i });
+    expect(telehealthLink).toHaveAttribute('href', '/blog/tu-van-telehealth');
   });
 
   it('UT-CMP-08: Doctors Grid hiển thị bác sĩ từ Backend và link tổng số bác sĩ', () => {
@@ -138,6 +140,7 @@ describe('UT-CMP: Landing UI Components (High-End Concierge Medical Compliance)'
       screen.getByText('Trao Gửi Sức Khỏe Gia Đình Cho Bác Sĩ Tận Tâm Hôm Nay')
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Hotline: 1900 8821/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Gói dịch vụ quan tâm/i)).toHaveValue('');
 
     await user.type(screen.getByLabelText(/Họ và tên người đại diện/i), 'Nguyễn Văn Minh');
     await user.type(screen.getByLabelText(/Số điện thoại liên hệ/i), '0987654321');
@@ -154,8 +157,8 @@ describe('UT-CMP: Landing UI Components (High-End Concierge Medical Compliance)'
     });
   });
 
-  it('UT-CMP-11: Footer render dạng thanh ngang tinh gọn với tiêu chuẩn BYT và HIPAA', () => {
-    render(<LandingFooter />);
+  it('UT-CMP-11: Footer render dạng thanh ngang tinh gọn với tiêu chuẩn BYT, HIPAA, hotline 1900 8821 và không có link #', () => {
+    const { container } = render(<LandingFooter />);
     expect(screen.getAllByText(/FamiDoc/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/Bộ Y Tế/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('link', { name: /Chính sách bảo mật/i })).toBeInTheDocument();
@@ -163,6 +166,8 @@ describe('UT-CMP: Landing UI Components (High-End Concierge Medical Compliance)'
     expect(screen.getByRole('link', { name: /Quy chuẩn Bộ Y Tế/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Điều khoản dịch vụ/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Hotline: 1900 8821/i })).toBeInTheDocument();
+    expect(screen.getByText('1900 8821')).toBeInTheDocument();
+    expect(container.querySelectorAll('a[href="#"]')).toHaveLength(0);
   });
 
   it('standardizes typography across LandingStats, LandingPackages, LandingProcess, LandingDoctors', () => {

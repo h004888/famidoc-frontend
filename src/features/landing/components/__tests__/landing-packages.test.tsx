@@ -106,4 +106,17 @@ describe('LandingPackages', () => {
       '/packages'
     );
   });
+
+  it('gắn nhãn Phổ biến nhất theo gói gia đình thay vì vị trí idx === 1 và không hardcode giá 250k/75.000đ', () => {
+    const reordered = [
+      { ...mockPublicPackages[0]!, id: 'pkg-test', packageCode: 'TEST_01', packageName: 'Gói thử' },
+      { ...mockPublicPackages[0]! },
+      { ...mockPublicPackages[1]! },
+    ];
+    const { container } = render(<LandingPackages packages={reordered} />);
+    expect(screen.getAllByText('Phổ biến nhất')).toHaveLength(1);
+    expect(container.textContent).not.toContain('250k');
+    expect(container.textContent).not.toContain('75.000đ/người/tháng trong trần gói');
+    expect(container.textContent).toContain('Phụ phí thêm thành viên áp dụng theo quy định từng gói');
+  });
 });

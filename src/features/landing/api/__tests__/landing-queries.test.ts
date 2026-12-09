@@ -30,8 +30,16 @@ describe('UT-QRY: Landing Queries & Keys', () => {
     });
   });
 
-  it('UT-QRY-03: fetchLandingDoctors lấy danh sách bác sĩ và tổng số từ /api/v1/public/doctors', async () => {
+  it('UT-QRY-03: fetchLandingDoctors lấy danh sách bác sĩ sẵn sàng (onlyAvailable=true) từ /api/v1/public/doctors', async () => {
+    let capturedUrl = '';
+    server.use(
+      http.get(`${API_BASE}/api/v1/public/doctors`, ({ request }) => {
+        capturedUrl = request.url;
+        return undefined;
+      })
+    );
     const result = await fetchLandingDoctors();
+    expect(capturedUrl).toContain('onlyAvailable=true');
     expect(result.items).toHaveLength(3);
     expect(result.total).toBe(48);
     expect(result.items[0]?.id).toBe('11111111-1111-4111-8111-111111111111');

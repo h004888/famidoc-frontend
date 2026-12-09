@@ -6,7 +6,7 @@ import { publicApi } from '@/lib/api';
 
 vi.mock('@/lib/api', () => ({
   publicApi: {
-    getFacilities: vi.fn(),
+    getFacilitiesPage: vi.fn(),
   },
 }));
 
@@ -15,27 +15,30 @@ vi.mock('@/features/landing', () => ({
   LandingFooter: () => <div data-testid="landing-footer" />,
 }));
 
-const MOCK_FACILITIES_RESPONSE = [
+const MOCK_PAGE_1_ITEMS = [
   {
     id: 'fac-hmu',
     facilityName: 'Phòng khám Đa khoa Đại học Y Hà Nội - HMU Clinic',
     licenseNumber: '00456/BYT-GPHĐ',
     address: 'Số 1 Tôn Thất Tùng, Phường Kim Liên, Quận Đống Đa, Hà Nội',
-    phone: '+842438523798',
+    hotline: '+842438523798',
+    facilityTier: 'CENTRAL' as const,
+    technicalLevel: 'SPECIALIZED' as const,
+    facilityTierName: 'Bệnh viện Tuyến Trung ương',
+    totalActiveDoctors: 4,
+    specialties: ['Nội tổng quát', 'Tim mạch', 'Nhi khoa', 'Da liễu'],
   },
   {
     id: 'fac-umc',
     facilityName: 'Bệnh viện Đại học Y Dược TP.HCM',
     licenseNumber: 'GPHĐ-001829/BYT-GPHĐ',
     address: '215 Hồng Bàng, Phường 11, Quận 5, TP. Hồ Chí Minh',
-    phone: '1900 7178',
-  },
-  {
-    id: 'fac-danang',
-    facilityName: 'Bệnh viện Đa khoa Đà Nẵng',
-    licenseNumber: 'GPHĐ-000512/SYT-GPHĐ',
-    address: '124 Hải Phòng, Phường Thạch Thang, Quận Hải Châu, Đà Nẵng',
-    phone: '0236 3821 118',
+    hotline: '1900 7178',
+    facilityTier: 'PROVINCIAL' as const,
+    technicalLevel: 'BASIC' as const,
+    facilityTierName: 'Bệnh viện Tuyến tỉnh',
+    totalActiveDoctors: 0,
+    specialties: [],
   },
 ];
 
@@ -44,81 +47,209 @@ describe('FacilitiesDirectoryView Component', () => {
     vi.clearAllMocks();
   });
 
-  it('renders facilities from publicApi.getFacilities and matches city properly', async () => {
-    vi.mocked(publicApi.getFacilities).mockResolvedValue(MOCK_FACILITIES_RESPONSE);
+  it('renders facilities with real tier, doctor count, and clean Hero/card content without fake data', async () => {
+    vi.mocked(publicApi.getFacilitiesPage).mockResolvedValue({
+      items: MOCK_PAGE_1_ITEMS,
+      pagination: { page: 1, pageSize: 6, totalRecords: 2, totalPages: 1 },
+    });
 
     render(<FacilitiesDirectoryView />);
 
     await waitFor(() => {
       expect(screen.getByText('Phòng khám Đa khoa Đại học Y Hà Nội - HMU Clinic')).toBeInTheDocument();
       expect(screen.getByText('Bệnh viện Đại học Y Dược TP.HCM')).toBeInTheDocument();
-      expect(screen.getByText('Bệnh viện Đa khoa Đà Nẵng')).toBeInTheDocument();
     });
 
-    // Check that city filter works
-    const citySelect = screen.getAllByRole('combobox')[0];
+    expect(screen.getByText('Bệnh viện Tuyến Trung ương')).toBeInTheDocument();
+    expect(screen.getByText('Cấp chuyên sâu')).toBeInTheDocument();
+    expect(screen.getByText('4 bác sĩ')).toBeInTheDocument();
+    expect(screen.getByText('Nội tổng quát')).toBeInTheDocument();
+    expect(screen.getByText('+1 chuyên khoa')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Xem 4 bác sĩ/i })).not.toBeInTheDocument();
+    expect(screen.getAllByText('+842438523798')).toHaveLength(1);
+
+    expect(screen.getByText('Bệnh viện Tuyến tỉnh')).toBeInTheDocument();
+    expect(screen.getByText('Cấp cơ bản')).toBeInTheDocument();
+    expect(screen.getByText('chưa có bác sĩ')).toBeInTheDocument();
+    expect(
+      screen.getByText('Chưa có chuyên khoa cập nhật (chưa có bác sĩ).')
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('1900 7178')).toHaveLength(1);
+
+    expect(screen.queryByText(/Bên C/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/24\/7 \(Cấp cứu & Ngoại trú\)/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Cơ sở đối tác')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Đặc quyền hội viên FamiDoc/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/FamiDoc Fast-Track/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Bảo lãnh viện phí/i)).not.toBeInTheDocument();
+  });
+
+  it('triggers server-side filtering for city, facilityTier, and onlyWithDoctors', async () => {
+    vi.mocked(publicApi.getFacilitiesPage).mockResolvedValue({
+      items: MOCK_PAGE_1_ITEMS,
+      pagination: { page: 1, pageSize: 6, totalRecords: 2, totalPages: 1 },
+    });
+
+    render(<FacilitiesDirectoryView />);
+
+    await waitFor(() => {
+      expect(publicApi.getFacilitiesPage).toHaveBeenCalledWith({
+        search: undefined,
+        city: undefined,
+        facilityTier: undefined,
+        onlyWithDoctors: undefined,
+        page: 1,
+        limit: 6,
+      });
+    });
+
+    const citySelect = screen.getByLabelText('Lọc theo tỉnh thành');
     fireEvent.change(citySelect, { target: { value: 'Hà Nội' } });
 
     await waitFor(() => {
-      expect(screen.getByText('Phòng khám Đa khoa Đại học Y Hà Nội - HMU Clinic')).toBeInTheDocument();
-      expect(screen.queryByText('Bệnh viện Đại học Y Dược TP.HCM')).not.toBeInTheDocument();
-      expect(screen.queryByText('Bệnh viện Đa khoa Đà Nẵng')).not.toBeInTheDocument();
+      expect(publicApi.getFacilitiesPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ city: 'Hà Nội', page: 1, limit: 6 })
+      );
+    });
+
+    const tierSelect = screen.getByLabelText('Lọc theo hạng cơ sở y tế');
+    fireEvent.change(tierSelect, { target: { value: 'CENTRAL' } });
+
+    await waitFor(() => {
+      expect(publicApi.getFacilitiesPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ city: 'Hà Nội', facilityTier: 'CENTRAL', page: 1, limit: 6 })
+      );
+    });
+
+    const onlyDoctorsCheckbox = screen.getByLabelText('Chỉ hiện cơ sở có bác sĩ gia đình');
+    fireEvent.click(onlyDoctorsCheckbox);
+
+    await waitFor(() => {
+      expect(publicApi.getFacilitiesPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          city: 'Hà Nội',
+          facilityTier: 'CENTRAL',
+          onlyWithDoctors: true,
+          page: 1,
+          limit: 6,
+        })
+      );
     });
   });
 
-  it('filters facilities by search query keyword', async () => {
-    vi.mocked(publicApi.getFacilities).mockResolvedValue(MOCK_FACILITIES_RESPONSE);
-
-    render(<FacilitiesDirectoryView />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Bệnh viện Đại học Y Dược TP.HCM')).toBeInTheDocument();
-    });
-
-    const searchInput = screen.getByPlaceholderText(/Tìm theo tên bệnh viện/i);
-    fireEvent.change(searchInput, { target: { value: 'Đà Nẵng' } });
-
-    await waitFor(() => {
-      expect(screen.getByText('Bệnh viện Đa khoa Đà Nẵng')).toBeInTheDocument();
-      expect(screen.queryByText('Phòng khám Đa khoa Đại học Y Hà Nội - HMU Clinic')).not.toBeInTheDocument();
-    });
-  });
-
-  it('renders pagination and shows correct page info when facilities exceed page size', async () => {
-    const manyFacilities = Array.from({ length: 8 }, (_, i) => ({
+  it('supports server-side pagination across pages beyond 10 items', async () => {
+    const page1Items = Array.from({ length: 6 }, (_, i) => ({
       id: `fac-${i + 1}`,
       facilityName: `Bệnh viện Cơ sở ${i + 1}`,
       licenseNumber: `GPHĐ-00${i + 1}/BYT`,
       address: `Địa chỉ số ${i + 1}, Hà Nội`,
-      phone: `090000000${i}`,
+      hotline: `090000000${i}`,
+      facilityTier: 'PROVINCIAL' as const,
+      totalActiveDoctors: 2,
     }));
 
-    vi.mocked(publicApi.getFacilities).mockResolvedValue(manyFacilities);
+    const page2Items = [
+      {
+        id: 'fac-7',
+        facilityName: 'Bệnh viện Cơ sở 7',
+        licenseNumber: 'GPHĐ-007/BYT',
+        address: 'Địa chỉ số 7, Hà Nội',
+        hotline: '0900000007',
+        facilityTier: 'PROVINCIAL' as const,
+        totalActiveDoctors: 1,
+      },
+    ];
+
+    vi.mocked(publicApi.getFacilitiesPage)
+      .mockResolvedValueOnce({
+        items: page1Items,
+        pagination: { page: 1, pageSize: 6, totalRecords: 35, totalPages: 6 },
+      })
+      .mockResolvedValueOnce({
+        items: page2Items,
+        pagination: { page: 2, pageSize: 6, totalRecords: 35, totalPages: 6 },
+      });
 
     render(<FacilitiesDirectoryView />);
 
     await waitFor(() => {
       expect(screen.getByText('Bệnh viện Cơ sở 1')).toBeInTheDocument();
-      expect(screen.getByText('Bệnh viện Cơ sở 6')).toBeInTheDocument();
-      // Cơ sở 7 nằm ở trang 2 nên không hiển thị ở trang 1
-      expect(screen.queryByText('Bệnh viện Cơ sở 7')).not.toBeInTheDocument();
+      expect(screen.getByText('Hiển thị 6 trong tổng 35 cơ sở y tế')).toBeInTheDocument();
+      expect(screen.getByText('Trang 1 / 6')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Hiển thị 6 trong tổng 8 cơ sở y tế')).toBeInTheDocument();
-    expect(screen.getByText('Trang 1 / 2')).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Phân trang' })).toBeInTheDocument();
-
-    // Bấm sang trang 2
     const page2Button = screen.getByRole('button', { name: 'Chuyển đến trang 2' });
     fireEvent.click(page2Button);
 
     await waitFor(() => {
+      expect(publicApi.getFacilitiesPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 2, limit: 6 })
+      );
       expect(screen.getByText('Bệnh viện Cơ sở 7')).toBeInTheDocument();
-      expect(screen.getByText('Bệnh viện Cơ sở 8')).toBeInTheDocument();
-      expect(screen.queryByText('Bệnh viện Cơ sở 1')).not.toBeInTheDocument();
+      expect(screen.getByText('Trang 2 / 6')).toBeInTheDocument();
+    });
+  });
+
+  it('displays error state with retry button when API request fails', async () => {
+    vi.mocked(publicApi.getFacilitiesPage)
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValueOnce({
+        items: MOCK_PAGE_1_ITEMS,
+        pagination: { page: 1, pageSize: 6, totalRecords: 2, totalPages: 1 },
+      });
+
+    render(<FacilitiesDirectoryView />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(screen.getByText(/Không thể tải danh sách cơ sở y tế/i)).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Hiển thị 2 trong tổng 8 cơ sở y tế')).toBeInTheDocument();
-    expect(screen.getByText('Trang 2 / 2')).toBeInTheDocument();
+    const retryButton = screen.getByRole('button', { name: 'Thử lại' });
+    fireEvent.click(retryButton);
+
+    await waitFor(() => {
+      expect(screen.getByText('Phòng khám Đa khoa Đại học Y Hà Nội - HMU Clinic')).toBeInTheDocument();
+    });
+  });
+
+  it('validates facility name search input and prevents invalid queries from calling API', async () => {
+    vi.mocked(publicApi.getFacilitiesPage).mockResolvedValue({
+      items: MOCK_PAGE_1_ITEMS,
+      pagination: { page: 1, pageSize: 6, totalRecords: 2, totalPages: 1 },
+    });
+
+    render(<FacilitiesDirectoryView />);
+
+    await waitFor(() => {
+      expect(publicApi.getFacilitiesPage).toHaveBeenCalledTimes(1);
+    });
+
+    const searchInput = screen.getByPlaceholderText('Tìm theo tên cơ sở y tế...');
+
+    // Invalid special characters
+    fireEvent.change(searchInput, { target: { value: 'Bệnh viện <script>' } });
+    expect(searchInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Từ khóa chỉ được chứa chữ cái, số và các ký tự hợp lệ'
+    );
+
+    // Wait past debounce to confirm invalid query does not call API
+    await new Promise((r) => setTimeout(r, 350));
+    expect(publicApi.getFacilitiesPage).toHaveBeenCalledTimes(1);
+
+    // Valid Vietnamese facility name with extra spaces
+    fireEvent.change(searchInput, { target: { value: '  Đại học   Y Hà Nội  ' } });
+    expect(searchInput).toHaveAttribute('aria-invalid', 'false');
+
+    await waitFor(() => {
+      expect(publicApi.getFacilitiesPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          search: 'Đại học Y Hà Nội',
+          page: 1,
+          limit: 6,
+        })
+      );
+    });
   });
 });
