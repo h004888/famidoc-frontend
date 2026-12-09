@@ -275,7 +275,6 @@ function RoleNotificationsCenter({
             </div>
           )}
         </Card>
-
         <NotificationPagination
           page={page}
           limit={limit}

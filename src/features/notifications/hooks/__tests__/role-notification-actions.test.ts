@@ -16,6 +16,9 @@ const item = (type: string) => ({
 describe('Role notification actions route to real pages (no /notifications loop)', () => {
   it.each([
     ['ENCOUNTER_ADHOC_REQUESTED', '/doctor/timetable'],
+    ['ENCOUNTER_CADENCE_CONFIRMED', '/doctor/contracts/ref-1'],
+    ['ENCOUNTER_CADENCE_DRAFT_READY', '/doctor/contracts/ref-1'],
+    ['TELEHEALTH_SESSION_AUTO_CLOSED', '/doctor/encounters/ref-1/wrap-up'],
     ['CONTRACT', '/doctor/contracts'],
     ['STAFFING_CONTRACT_SIGNED', '/doctor/contracts'],
     ['MATCHING_QUEUE_ASSIGNED', '/doctor/contracts'],
@@ -25,9 +28,16 @@ describe('Role notification actions route to real pages (no /notifications loop)
     expect(getDoctorNotificationAction(item(type)).href).toBe(href);
   });
 
-  it('facility 4-party CONTRACT → /facility/coordination; B2B staffing → /facility/contracts', () => {
+  it('facility 4-party CONTRACT → /facility/coordination; B2B staffing → /facility/contracts; ENCOUNTER_* → /facility/schedules', () => {
     expect(getFacilityNotificationAction(item('CONTRACT')).href).toBe('/facility/coordination');
     expect(getFacilityNotificationAction(item('STAFFING_CONTRACT_ACTIVE')).href).toBe('/facility/contracts');
+    expect(getFacilityNotificationAction(item('ENCOUNTER_CONFIRMED')).href).toBe('/facility/schedules');
+    expect(getFacilityNotificationAction(item('ENCOUNTER_RECORD_OVERDUE_ESCALATION')).href).toBe(
+      '/facility/encounters?encounterId=ref-1',
+    );
+    expect(getFacilityNotificationAction(item('RENEWAL_ACTIVATION_BLOCKED')).href).toBe(
+      '/facility/contracts?type=FOUR_PARTY',
+    );
   });
 
   it('doctor COMPLAINT routes directly to /doctor/complaints (no /notifications loop)', () => {

@@ -86,7 +86,11 @@ const OUTCOME_BADGE: Record<string, { label: string; className: string }> = {
   },
 };
 
-export function AdminPaymentIssuesView() {
+export function AdminPaymentIssuesView({
+  initialSupportCaseId,
+}: {
+  initialSupportCaseId?: string | null;
+} = {}) {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<SupportCaseStatus | ''>('');
   const [data, setData] = useState<SupportCasePage | null>(null);
@@ -95,6 +99,9 @@ export function AdminPaymentIssuesView() {
 
   const [selectedSummary, setSelectedSummary] =
     useState<SupportCaseSummary | null>(null);
+  const [deepLinkedCaseId, setDeepLinkedCaseId] = useState<string | null>(
+    initialSupportCaseId?.trim() || null,
+  );
   const [caseDetail, setCaseDetail] = useState<SupportCaseDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
@@ -145,10 +152,22 @@ export function AdminPaymentIssuesView() {
   }, []);
 
   const handleOpenCase = (item: SupportCaseSummary) => {
+    setDeepLinkedCaseId(null);
     setSelectedSummary(item);
     setCaseDetail(null);
     void loadDetail(item.id);
   };
+
+  useEffect(() => {
+    const trimmed = initialSupportCaseId?.trim() || null;
+    if (!trimmed) return;
+    setDeepLinkedCaseId(trimmed);
+    setSelectedSummary(null);
+    setCaseDetail(null);
+    void loadDetail(trimmed);
+  }, [initialSupportCaseId, loadDetail]);
+
+  const activeCaseHeader = selectedSummary ?? caseDetail;
 
   const handleRecheckActivation = async () => {
     if (!caseDetail?.invoice?.id || rechecking) return;
@@ -349,10 +368,11 @@ export function AdminPaymentIssuesView() {
 
       {/* Modal chi tiết đối soát hóa đơn + SePay + Khung trao đổi */}
       <Dialog
-        open={Boolean(selectedSummary)}
+        open={Boolean(selectedSummary || deepLinkedCaseId)}
         onOpenChange={(open) => {
           if (!open) {
             setSelectedSummary(null);
+            setDeepLinkedCaseId(null);
             setCaseDetail(null);
             setDetailError('');
             setRecheckReasons([]);
@@ -363,11 +383,11 @@ export function AdminPaymentIssuesView() {
           <DialogHeader className="shrink-0 bg-gradient-to-r from-[#09253b] to-[#0037c1] p-4 text-left text-white sm:p-5">
             <div className="flex flex-wrap items-center gap-2 pr-8 text-xs text-blue-100">
               <span>Đối soát báo lỗi chuyển khoản</span>
-              {selectedSummary && (
+              {activeCaseHeader && (
                 <>
                   <span aria-hidden="true">•</span>
                   <span className="rounded bg-white/15 px-1.5 py-0.5 tabular-nums text-[11px] text-white">
-                    {selectedSummary.caseCode}
+                    {activeCaseHeader.caseCode}
                   </span>
                 </>
               )}
@@ -377,11 +397,11 @@ export function AdminPaymentIssuesView() {
                 selectedSummary?.invoice?.invoiceCode ||
                 'Hồ sơ đối soát giao dịch'}
             </DialogTitle>
-            {selectedSummary && (
+            {activeCaseHeader && (
               <DialogDescription className="text-xs text-blue-100/90">
-                Gia đình: {selectedSummary.familyUser.fullName} (
-                {selectedSummary.familyUser.phone}) • Hợp đồng:{' '}
-                {selectedSummary.contract.contractNumber}
+                Gia đình: {activeCaseHeader.familyUser.fullName} (
+                {activeCaseHeader.familyUser.phone}) • Hợp đồng:{' '}
+                {activeCaseHeader.contract.contractNumber}
               </DialogDescription>
             )}
           </DialogHeader>

@@ -202,7 +202,7 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
 
     expect(screen.getByRole('link', { name: 'Xem chi tiết: Đồng bộ lịch khám mới' })).toHaveAttribute(
       'href',
-      '/facility/coordination',
+      '/facility/schedules',
     );
     // Hợp đồng B2B: "Xem chi tiết" mở đúng hợp đồng, nút phụ về danh sách.
     expect(screen.getByRole('link', { name: 'Xem chi tiết: Hợp đồng B2B đã có hiệu lực' })).toHaveAttribute(

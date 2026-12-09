@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useCallback, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowUpDown,
@@ -178,6 +178,82 @@ function ComplaintDeepLink({ onChange }: { onChange: () => void }) {
   );
 }
 
+const VALID_DISPUTE_TABS = new Set([
+  'FAMILY_REP',
+  'DOCTOR',
+  'SUPPORT_CASES',
+  'DUAL_LANE',
+]);
+
+function DisputesTabsFromQuery({
+  listVersion,
+  activeTab,
+  onTabChange,
+  onInspectDispute,
+}: {
+  listVersion: number;
+  activeTab: string;
+  onTabChange: (tab: string) => void;
+  onInspectDispute: (encounter: EncounterItem) => void;
+}) {
+  const searchParams = useSearchParams();
+  const tabParam = searchParams?.get('tab')?.trim() || '';
+  const supportCaseId = searchParams?.get('supportCaseId')?.trim() || null;
+
+  useEffect(() => {
+    if (VALID_DISPUTE_TABS.has(tabParam)) {
+      onTabChange(tabParam);
+    } else if (supportCaseId) {
+      onTabChange('SUPPORT_CASES');
+    }
+  }, [tabParam, supportCaseId, onTabChange]);
+
+  return (
+    <Tabs key={listVersion} value={activeTab} onValueChange={onTabChange} className="min-w-0 gap-5">
+      <TabsList
+        aria-label="Người gửi khiếu nại"
+        className="grid w-full max-w-4xl grid-cols-1 items-stretch gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 group-data-[orientation=horizontal]/tabs:h-auto shadow-xs sm:grid-cols-4"
+      >
+        {senderTabs.map(({ role, label, icon: Icon }) => (
+          <TabsTrigger
+            key={role}
+            value={role}
+            className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
+          >
+            <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <span>{label}</span>
+          </TabsTrigger>
+        ))}
+        <TabsTrigger
+          value="SUPPORT_CASES"
+          className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
+        >
+          <MessageSquareMore aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span>Xem xét lại &amp; Câu hỏi</span>
+        </TabsTrigger>
+        <TabsTrigger
+          value="DUAL_LANE"
+          className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
+        >
+          <Scale aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span>Đối soát ca khám</span>
+        </TabsTrigger>
+      </TabsList>
+      {senderTabs.map(({ role, label }) => (
+        <TabsContent key={role} value={role}>
+          <ComplaintList sender={role} senderLabel={label} />
+        </TabsContent>
+      ))}
+      <TabsContent value="SUPPORT_CASES">
+        <ComplaintSupportCaseList initialSupportCaseId={supportCaseId} />
+      </TabsContent>
+      <TabsContent value="DUAL_LANE">
+        <DualLaneReconciliationTable onInspectDispute={onInspectDispute} />
+      </TabsContent>
+    </Tabs>
+  );
+}
+
 export function AdminDisputesView({ facility = false }: { facility?: boolean } = {}) {
   // Đổi khóa để tải lại danh sách sau khi xử lý hồ sơ mở từ thông báo hoặc bảng đối soát.
   const [listVersion, setListVersion] = useState(0);
@@ -281,48 +357,14 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
           </Suspense>
 
           {/* Tabs Gia đình / Bác sĩ / Xem xét lại & Câu hỏi / Đối soát ca khám 2 làn */}
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 gap-5">
-            <TabsList
-              aria-label="Người gửi khiếu nại"
-              className="grid w-full max-w-4xl grid-cols-1 items-stretch gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 group-data-[orientation=horizontal]/tabs:h-auto shadow-xs sm:grid-cols-4"
-            >
-              {senderTabs.map(({ role, label, icon: Icon }) => (
-                <TabsTrigger
-                  key={role}
-                  value={role}
-                  className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
-                >
-                  <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-                  <span>{label}</span>
-                </TabsTrigger>
-              ))}
-              <TabsTrigger
-                value="SUPPORT_CASES"
-                className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
-              >
-                <MessageSquareMore aria-hidden="true" className="h-4 w-4 shrink-0" />
-                <span>Xem xét lại &amp; Câu hỏi</span>
-              </TabsTrigger>
-              <TabsTrigger
-                value="DUAL_LANE"
-                className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
-              >
-                <Scale aria-hidden="true" className="h-4 w-4 shrink-0" />
-                <span>Đối soát ca khám</span>
-              </TabsTrigger>
-            </TabsList>
-            {senderTabs.map(({ role, label }) => (
-              <TabsContent key={`${role}-${listVersion}`} value={role}>
-                <ComplaintList sender={role} senderLabel={label} />
-              </TabsContent>
-            ))}
-            <TabsContent key={`SUPPORT_CASES-${listVersion}`} value="SUPPORT_CASES">
-              <ComplaintSupportCaseList />
-            </TabsContent>
-            <TabsContent key={`DUAL_LANE-${listVersion}`} value="DUAL_LANE">
-              <DualLaneReconciliationTable onInspectDispute={handleInspectDispute} />
-            </TabsContent>
-          </Tabs>
+          <Suspense fallback={null}>
+            <DisputesTabsFromQuery
+              listVersion={listVersion}
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+              onInspectDispute={handleInspectDispute}
+            />
+          </Suspense>
 
           {inspectedComplaint && (
             <ComplaintDialog

@@ -78,6 +78,68 @@ describe('Admin complaint tabs', () => {
     }
   });
 
+  it('opens SUPPORT_CASES tab and auto-loads supportCaseId dialog from notification deep link (?tab=SUPPORT_CASES&supportCaseId=)', async () => {
+    vi.mocked(supportCasesApi.list).mockResolvedValue({ items: [], total: 0, page: 1, limit: 20 });
+    vi.mocked(supportCasesApi.detail).mockResolvedValue({
+      id: 'case-cmp-1',
+      caseCode: 'KN-9911',
+      caseType: 'COMPLAINT_APPEAL',
+      status: 'OPEN',
+      familyUserId: 'fam-1',
+      contractId: 'ctr-1',
+      complaintId: 'cmp-1',
+      invoiceId: null,
+      transactionId: null,
+      contextSnapshot: {},
+      resolutionSummary: null,
+      resolvedAt: null,
+      resolvedBy: null,
+      createdAt: '2026-11-22T08:00:00Z',
+      updatedAt: '2026-11-22T08:00:00Z',
+      familyUser: { id: 'fam-1', fullName: 'Nguyễn Văn A', phone: '0901234567' },
+      contract: {
+        id: 'ctr-1',
+        contractNumber: 'HD-01',
+        contractStatus: 'ACTIVE',
+        facilityName: 'BV Bạch Mai',
+        packageName: 'Gói Đồng Hành',
+        doctorName: 'BS. An',
+      },
+      complaint: {
+        id: 'cmp-1',
+        complaintCode: 'CP-9911',
+        complaintCategory: 'MISSED_VISIT',
+        description: 'Mô tả',
+        evidenceAttachments: [],
+        facilityResponse: null,
+        facilityReviewedAt: null,
+        resolvedAt: null,
+        status: 'SUBMITTED',
+        resolutionOutcome: null,
+        resolutionNotes: null,
+        createdAt: '2026-11-22T08:00:00Z',
+      },
+      invoice: null,
+      relatedTransactions: [],
+      familyCanReply: true,
+      remainingFamilyMessages: 1,
+      messages: [],
+    });
+    mockSearchParams.current = new URLSearchParams('tab=SUPPORT_CASES&supportCaseId=case-cmp-1');
+
+    try {
+      render(<AdminDisputesView />);
+      await waitFor(() => {
+        expect(supportCasesApi.detail).toHaveBeenCalledWith('case-cmp-1');
+      });
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('KN-9911');
+      expect(dialog).toHaveTextContent('CP-9911');
+    } finally {
+      mockSearchParams.current = new URLSearchParams();
+    }
+  });
+
   it('loads complaints by sender before pagination and resets page when changing tabs', async () => {
     vi.mocked(adminApi.complaints).mockImplementation(async ({ complainantRole, page }) => ({
       items: [complainantRole === 'FAMILY_REP' ? familyComplaint : doctorComplaint],

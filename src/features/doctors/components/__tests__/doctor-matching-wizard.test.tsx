@@ -27,6 +27,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
     matchingApi: {
       ...actual.matchingApi,
       matchDoctors: vi.fn(),
+      getMyQueueRequests: vi.fn().mockResolvedValue({ items: [], total: 0 }),
     },
     pricingPolicyApi: {
       ...actual.pricingPolicyApi,
@@ -241,5 +242,44 @@ describe('DoctorMatchingWizard (/doctors/matching - Task 6.1)', () => {
         screen.getByRole('link', { name: /Xem danh sách bác sĩ/i })
       ).toHaveAttribute('href', '/doctors');
     });
+  });
+
+  it('hiển thị FamilyMatchingQueuePanel trên /doctors/matching khi gia đình có yêu cầu trong hàng chờ', async () => {
+    vi.mocked(matchingApi.getMyQueueRequests).mockResolvedValue({
+      total: 1,
+      items: [
+        {
+          id: 'queue-99',
+          familyUnitId: 'fam-1',
+          packageId: 'pkg-1',
+          memberCount: 3,
+          districtArea: 'Quận 1',
+          preferredCareCategories: ['Khám định kỳ cả nhà'],
+          status: 'ASSIGNED',
+          assignedDoctor: {
+            id: 'doc-1',
+            doctorName: 'BS. Nguyễn Văn An',
+            specialty: 'Y học gia đình',
+          },
+          assignedFacility: {
+            id: 'fac-1',
+            facilityName: 'Phòng khám FamiDoc',
+          },
+          slaExpiresAt: new Date(Date.now() + 86400_000).toISOString(),
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        } as any,
+      ],
+    });
+
+    render(<DoctorMatchingWizard />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('family-matching-queue-panel')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/BS\. Nguyễn Văn An/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Xem bác sĩ & Xác nhận hợp đồng/i })
+    ).toHaveAttribute('href', '/booking?queueId=queue-99');
   });
 });

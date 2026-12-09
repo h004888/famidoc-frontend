@@ -186,7 +186,17 @@ export function resolveBlockedFamilyRedirect(
     }
   }
 
+  const subscriptionDetailMatch = pathname?.match(/^\/family\/subscription\/([^/]+)$/);
+  const pathContractId = subscriptionDetailMatch?.[1];
   const pendingContracts = getGatePendingContracts(gateStatus);
+  if (pathContractId && pathContractId !== 'tracking' && pathContractId !== 'contract') {
+    const matchedPending = pendingContracts.find((c) => c.id === pathContractId);
+    if (matchedPending) {
+      return buildPendingContractHref(matchedPending);
+    }
+    return `/booking/tracking?contractId=${encodeURIComponent(pathContractId)}`;
+  }
+
   const prioritizedPending =
     pendingContracts.find((c) => c.contractStatus === 'PENDING_PAYMENT') ??
     pendingContracts[0] ??

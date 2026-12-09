@@ -102,20 +102,6 @@ export function FacilityEncountersView() {
         description="Theo dõi các ca khám tại nhà và Tư vấn Video do bác sĩ của cơ sở thực hiện: tiến độ hồ sơ, đơn thuốc, đánh giá và khiếu nại."
       />
 
-      <div
-        role="note"
-        className="flex items-start gap-2 rounded-2xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs text-slate-700 sm:text-sm"
-      >
-        <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">
-          verified_user
-        </span>
-        <p>
-          Danh sách chỉ gồm thông tin vận hành. Chẩn đoán và nội dung đơn thuốc là dữ liệu nhạy cảm: chỉ mở trong
-          chi tiết ca khi đang xác minh khiếu nại hoặc có lý do kiểm tra chất lượng, và mỗi lần mở đều được ghi
-          nhật ký.
-        </p>
-      </div>
-
       <section
         aria-label="Bộ lọc lịch sử khám"
         className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:grid-cols-2 lg:grid-cols-5"
@@ -222,24 +208,24 @@ export function FacilityEncountersView() {
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Ca khám · Bác sĩ</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Ca khám · Bác sĩ</th>
                   <th scope="col" className="px-4 py-3 font-semibold">Gia đình</th>
                   <th scope="col" className="px-4 py-3 font-semibold">Trạng thái</th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Kê đơn · Đánh giá</th>
-                  <th scope="col" className="px-4 py-3"><span className="sr-only">Thao tác</span></th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Kê đơn · Đánh giá</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 text-right font-semibold"><span className="sr-only">Thao tác</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {items.map((item) => (
                   <tr key={item.id} className="align-top hover:bg-slate-50/70">
-                    <td className="whitespace-nowrap px-4 py-3">
+                    <td className="px-4 py-3">
                       <p className="font-semibold tabular-nums text-slate-900">{formatDate(item.scheduledDate)}</p>
                       <p className="text-xs tabular-nums text-slate-500">
                         {item.scheduledTime} · {encounterTypeLabel[item.encounterType]}
                       </p>
                       <p className="mt-0.5 text-xs font-medium text-slate-700">{doctorDisplayName(item.doctor)}</p>
                     </td>
-                    <td className="min-w-[10rem] px-4 py-3">
+                    <td className="px-4 py-3">
                       <p className="text-slate-800">{item.familyRepresentative}</p>
                       <p
                         className="text-xs text-slate-500"
@@ -250,12 +236,12 @@ export function FacilityEncountersView() {
                           : `HĐ ${item.contract.contractNumber}`}
                       </p>
                     </td>
-                    <td className="min-w-[9rem] px-4 py-3"><StatusBadges item={item} /></td>
+                    <td className="px-4 py-3"><StatusBadges item={item} /></td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <p className="tabular-nums text-slate-800">{item.prescriptionCount} đơn thuốc</p>
                       <Stars value={item.ratingStars} />
                     </td>
-                    <td className="w-px whitespace-nowrap px-4 py-3 text-right">
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
                       <Button type="button" size="sm" variant="outline" onClick={() => setSelectedId(item.id)}>
                         Xem chi tiết
                       </Button>

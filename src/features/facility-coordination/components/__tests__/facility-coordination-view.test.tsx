@@ -4,6 +4,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { FacilityCoordinationView } from '../facility-coordination-view';
 import { encountersApi } from '@/lib/api/encounters.api';
 
+vi.mock('@/features/facility-oversight/components/encounter-oversight-sheet', () => ({
+  EncounterOversightSheet: ({ encounterId }: { encounterId: string | null }) =>
+    encounterId ? <div data-testid="encounter-oversight-sheet">{encounterId}</div> : null,
+}));
+
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
@@ -114,5 +119,24 @@ describe('FacilityCoordinationView (/facility/schedules)', () => {
         })
       );
     });
+  });
+
+  it('switches to Đối soát Ca khám tab and opens EncounterOversightSheet when clicking Xem chi tiết', async () => {
+    render(<FacilityCoordinationView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Phạm Ngọc Thọ')).toBeInTheDocument();
+    });
+
+    // DualLaneReconciliationTable is not rendered in Theo ngày tab
+    expect(screen.queryByRole('heading', { name: /Đối soát Ca khám/i })).not.toBeInTheDocument();
+
+    // Open detail sheet from Theo ngày card
+    fireEvent.click(screen.getByRole('button', { name: /Xem chi tiết/i }));
+    expect(screen.getByTestId('encounter-oversight-sheet')).toHaveTextContent('enc-home-1');
+
+    // Switch to Đối soát Ca khám tab
+    fireEvent.click(screen.getByRole('button', { name: /Đối soát Ca khám/i }));
+    expect(screen.getByRole('heading', { name: /Đối soát Ca khám/i })).toBeInTheDocument();
   });
 });

@@ -40,7 +40,6 @@ import {
   isTelehealthJoinWindowExpired,
 } from '@/lib/encounter-dual-lane';
 import { FamilyVisitConfirmModal } from './family-visit-confirm-modal';
-import { TelehealthQuotaCallout } from './telehealth-quota-callout';
 import { formatVnDate } from '@/lib/calendar-dates';
 import {
   mapEncounterToAppointment,
@@ -310,14 +309,6 @@ export function FamilyAppointmentsView() {
       quotas.videoPolicy === 'CONTRACT' ||
       quotas.telehealth > 0);
 
-  const isActiveVisitStatus = (s: Appointment['status']) =>
-    s === 'requested' ||
-    s === 'confirmed' ||
-    s === 'on_the_way' ||
-    s === 'arrived' ||
-    s === 'in_progress' ||
-    s === 'pending_record';
-
   const visibleAppointments =
     selectedContractFilter === 'ALL'
       ? appointments
@@ -356,9 +347,6 @@ export function FamilyAppointmentsView() {
 
   const arrivedEncounters = visibleAppointments.filter((a) => a.status === 'arrived');
   const onTheWayEncounters = visibleAppointments.filter((a) => a.status === 'on_the_way');
-  const hasActiveTelehealthEncounter = visibleAppointments.some(
-    (a) => a.type === 'telehealth' && isActiveVisitStatus(a.status),
-  );
   const bookVideoHref = activeContractId
     ? `/family/appointments/book-video?contractId=${encodeURIComponent(activeContractId)}`
     : '/family/appointments/book-video';
@@ -502,17 +490,6 @@ export function FamilyAppointmentsView() {
             Khám tại nhà: tự xếp định kỳ · Tư vấn Video: gia đình chủ động đặt với bác sĩ
           </span>
         </section>
-
-        {!hasActiveTelehealthEncounter && canBookTelehealth && (
-          <TelehealthQuotaCallout
-            contractId={activeContractId}
-            videoPolicy={quotas.videoPolicy}
-            remainingTelehealth={quotas.telehealth}
-            totalTelehealth={quotas.totalTelehealth}
-            doctorName={quotas.doctorName}
-            canBook
-          />
-        )}
 
         {/* 3. PRIORITY ACTION BANNERS (Needs Reschedule + 1-Tap Arrival Confirmation + Tripartite Reschedule Decisions) */}
         {(() => {

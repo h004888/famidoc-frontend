@@ -94,6 +94,16 @@ export function getAdminNotificationAction(item: AdminNotification) {
     };
   }
 
+  if (type === 'ENCOUNTER_RECORD_OVERDUE_ESCALATION') {
+    return {
+      href: '/admin/disputes?tab=DUAL_LANE',
+      label: 'Xử lý ca quá hạn',
+      icon: 'assignment_late',
+      type: 'Quá hạn hồ sơ',
+      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    };
+  }
+
   if (type.startsWith('ENCOUNTER_')) {
     return {
       href: '/admin/telehealth',
@@ -103,8 +113,8 @@ export function getAdminNotificationAction(item: AdminNotification) {
       badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
     };
   }
-
   if (
+    type === 'RENEWAL_ACTIVATION_BLOCKED' ||
     type === 'CONTRACT' ||
     type.startsWith('CONTRACT_') ||
     type.startsWith('STAFFING_CONTRACT_') ||

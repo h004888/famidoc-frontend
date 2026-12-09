@@ -45,6 +45,14 @@ export function getNotificationAction(item: FamilyNotification) {
       type: 'Thẩm định hồ sơ',
     };
   }
+  if (type.startsWith('MATCHING_QUEUE_')) {
+    return {
+      href: '/doctors/matching',
+      label: 'Xem hàng chờ ghép nối',
+      icon: 'person_search',
+      type: 'Ghép nối bác sĩ',
+    };
+  }
   if (
     type.startsWith('DOCTOR_INCIDENT_') ||
     type.startsWith('DOCTOR_REPLACEMENT_')

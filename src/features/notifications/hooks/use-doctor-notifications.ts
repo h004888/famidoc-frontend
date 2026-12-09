@@ -60,12 +60,32 @@ export function getDoctorNotificationAction(item: DoctorNotification) {
       type: 'Cần xếp lịch tay',
     };
   }
-  if (item.type === 'ENCOUNTER_AUTO_CONFIRMED') {
+  if (type === 'ENCOUNTER_AUTO_CONFIRMED') {
     return {
       href: '/doctor/timetable',
       label: 'Xem lịch trực',
       icon: 'calendar_month',
       type: 'Lịch tự động',
+    };
+  }
+  if (type.startsWith('ENCOUNTER_CADENCE_')) {
+    return {
+      href: item.referenceId
+        ? `/doctor/contracts/${encodeURIComponent(item.referenceId)}`
+        : '/doctor/contracts',
+      label: 'Xem lộ trình định kỳ',
+      icon: 'calendar_month',
+      type: 'Lộ trình định kỳ',
+    };
+  }
+  if (type === 'TELEHEALTH_SESSION_AUTO_CLOSED') {
+    return {
+      href: item.referenceId
+        ? `/doctor/encounters/${encodeURIComponent(item.referenceId)}/wrap-up`
+        : '/doctor/encounters',
+      label: 'Hoàn tất ca khám',
+      icon: 'video_call',
+      type: 'Telehealth tự đóng',
     };
   }
   // Gia đình xin tư vấn/khám đột xuất → cần bác sĩ duyệt ở mục "Cần Bác sĩ phản hồi ngay".
