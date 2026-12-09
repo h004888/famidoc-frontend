@@ -76,40 +76,59 @@ describe('FacilityContractDetailView (/facility/contracts/[id])', () => {
     expect(contractsApi.getStaffingContractById).toHaveBeenCalledTimes(2);
   });
 
-  it('opens full contract modal on demand with legal basis, Bên A/Bên B, 10 articles, and closes cleanly', async () => {
+  it('omits partner/full-text card and renders inline signed PDF iframe via documensoItemId with unmount cleanup', async () => {
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     vi.mocked(contractsApi.getStaffingContractById).mockResolvedValueOnce({
       ...draftRaw,
-      contractTerms: 'Thỏa thuận đặc thù: hỗ trợ triển khai tại khoa Nhi.',
+      status: 'ACTIVE',
+      facilitySigned: true,
+      adminSigned: true,
+      documensoItemId: 'item-123',
+      signedPdfUrl: null,
     });
+    vi.mocked(contractsApi.fetchStaffingSignedPdfBlobUrl).mockResolvedValueOnce(
+      'blob:https://csyt.localhost:3000/signed-pdf-blob'
+    );
 
-    const { container } = render(<FacilityContractDetailView contractId="ctr-b2b-002" />);
+    const { container, unmount } = render(<FacilityContractDetailView contractId="ctr-b2b-002" />);
 
-    const openModalBtn = await screen.findByRole('button', {
-      name: /Xem toàn văn hợp đồng/i,
-    });
-    expect(screen.queryByText('Điều 1. Giải thích thuật ngữ')).not.toBeInTheDocument();
+    expect(
+      await screen.findByText('Hợp đồng Hợp tác B2B đang có hiệu lực')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Thông tin các bên & Văn bản/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Xem toàn văn hợp đồng/i })).not.toBeInTheDocument();
     expect(container.querySelectorAll('.material-symbols-outlined')).toHaveLength(0);
 
-    fireEvent.click(openModalBtn);
+    const pdfFrame = await screen.findByTitle('Bản PDF Hợp đồng Hợp tác B2B đã ký');
+    expect(pdfFrame).toHaveAttribute('src', 'blob:https://csyt.localhost:3000/signed-pdf-blob');
+    expect(contractsApi.fetchStaffingSignedPdfBlobUrl).toHaveBeenCalledWith('ctr-b2b-002');
 
-    expect(await screen.findByText('Toàn văn Hợp đồng Hợp tác B2B')).toBeInTheDocument();
-    expect(screen.getByText('Số hiệu: HĐHT-2026-ND1-002')).toBeInTheDocument();
-    expect(screen.getByText('Luật Giao dịch điện tử 20/2023/QH15')).toBeInTheDocument();
-    expect(screen.getByText(/Bộ luật Dân sự số 91\/2015\/QH13/)).toBeInTheDocument();
-    expect(screen.getByText(/BÊN A \(NỀN TẢNG CÔNG NGHỆ\)/)).toBeInTheDocument();
-    expect(screen.getByText(/BÊN B \(CƠ SỞ Y TẾ ĐỐI TÁC\): Bệnh viện Nhi Đồng 1/)).toBeInTheDocument();
-    expect(screen.getByText('Điều 1. Giải thích thuật ngữ')).toBeInTheDocument();
-    expect(
-      screen.getByText('Điều 10. Bất khả kháng, Giải quyết tranh chấp & Hiệu lực chung')
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Thỏa thuận đặc thù: hỗ trợ triển khai tại khoa Nhi.')
-    ).toBeInTheDocument();
+    unmount();
+    expect(revokeSpy).toHaveBeenCalledWith('blob:https://csyt.localhost:3000/signed-pdf-blob');
+    revokeSpy.mockRestore();
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
-    await waitFor(() => {
-      expect(screen.queryByText('Toàn văn Hợp đồng Hợp tác B2B')).not.toBeInTheDocument();
+  it('shows PDF preview error alert with retry button on blob fetch failure and recovers on retry', async () => {
+    vi.mocked(contractsApi.getStaffingContractById).mockResolvedValueOnce({
+      ...draftRaw,
+      status: 'ACTIVE',
+      facilitySigned: true,
+      adminSigned: true,
+      documensoItemId: 'item-123',
+      signedPdfUrl: null,
     });
+    vi.mocked(contractsApi.fetchStaffingSignedPdfBlobUrl)
+      .mockRejectedValueOnce(new Error('PDF service unavailable'))
+      .mockResolvedValueOnce('blob:https://csyt.localhost:3000/retried-pdf');
+
+    render(<FacilityContractDetailView contractId="ctr-b2b-002" />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Không thể tải bản xem trước PDF hợp đồng.');
+
+    fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));
+    const pdfFrame = await screen.findByTitle('Bản PDF Hợp đồng Hợp tác B2B đã ký');
+    expect(pdfFrame).toHaveAttribute('src', 'blob:https://csyt.localhost:3000/retried-pdf');
   });
 
   it('renders TERMINATED state ahead of facilitySigned and shows rejectionReason', async () => {
@@ -145,6 +164,10 @@ describe('FacilityContractDetailView (/facility/contracts/[id])', () => {
     const pdfLink = await screen.findByRole('link', { name: /Tải bản PDF đã ký/i });
     expect(pdfLink).toHaveAttribute(
       'href',
+      'https://cdn.famidoc.vn/contracts/custom-signed.pdf'
+    );
+    expect(screen.getByTitle('Bản PDF Hợp đồng Hợp tác B2B đã ký')).toHaveAttribute(
+      'src',
       'https://cdn.famidoc.vn/contracts/custom-signed.pdf'
     );
     expect(screen.getByText('Chờ FamiDoc ký duyệt')).toBeInTheDocument();

@@ -8,7 +8,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  Building2,
   Calendar,
   CheckCircle2,
   Clock,
@@ -38,10 +37,6 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { B2bDocumensoSignPanel } from '@/features/admin-contracts/components/b2b-documenso-sign-panel';
-import {
-  B2B_LEGAL_BASIS_ITEMS,
-  buildB2bStandardArticles,
-} from '../b2b-standard-terms';
 
 interface FacilityContractDetailViewProps {
   contractId: string;
@@ -104,7 +99,10 @@ export function FacilityContractDetailView({
   const [rejectionReason, setRejectionReason] = useState('');
   const [showTermReqModal, setShowTermReqModal] = useState(false);
   const [termReqReason, setTermReqReason] = useState('');
-  const [showFullContractModal, setShowFullContractModal] = useState(false);
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+  const [isLoadingPdfPreview, setIsLoadingPdfPreview] = useState(false);
+  const [pdfPreviewError, setPdfPreviewError] = useState<string | null>(null);
+  const [pdfRetryCount, setPdfRetryCount] = useState(0);
   const requestSeqRef = useRef(0);
 
   const loadContract = useCallback(async () => {
@@ -215,6 +213,70 @@ export function FacilityContractDetailView({
       );
     }
   };
+
+  const contractIdValue = contract?.id;
+  const contractStatusValue = contract?.status;
+  const contractSignedPdfUrl = contract?.signedPdfUrl;
+  const contractDocumensoItemId = contract?.documensoItemId;
+
+  useEffect(() => {
+    const hasExternalUrl =
+      Boolean(contractSignedPdfUrl) &&
+      /^https?:\/\//i.test(contractSignedPdfUrl ?? '');
+    if (
+      !contractIdValue ||
+      contractStatusValue !== 'ACTIVE' ||
+      hasExternalUrl ||
+      !contractDocumensoItemId
+    ) {
+      setPdfBlobUrl(null);
+      setIsLoadingPdfPreview(false);
+      setPdfPreviewError(null);
+      return;
+    }
+
+    let cancelled = false;
+    let createdUrl: string | null = null;
+    setPdfBlobUrl(null);
+    setIsLoadingPdfPreview(true);
+    setPdfPreviewError(null);
+
+    void contractsApi
+      .fetchStaffingSignedPdfBlobUrl(contractIdValue)
+      .then((url) => {
+        if (cancelled) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        createdUrl = url;
+        setPdfBlobUrl(url);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPdfPreviewError(
+            extractErrorMessage(err, 'Không thể tải bản xem trước PDF hợp đồng.')
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoadingPdfPreview(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl);
+      }
+    };
+  }, [
+    contractIdValue,
+    contractStatusValue,
+    contractSignedPdfUrl,
+    contractDocumensoItemId,
+    pdfRetryCount,
+  ]);
 
   if (isLoading) {
     return (
@@ -530,6 +592,54 @@ export function FacilityContractDetailView({
                         {contract.terminationRequestReason}
                       </div>
                     )}
+
+                    {contract.status === 'ACTIVE' &&
+                      (externalPdfHref || Boolean(contract.documensoItemId)) && (
+                        <div className="space-y-3 border-t border-border pt-4">
+                          <div className="flex items-center justify-between">
+                            <h3 className="text-sm font-semibold text-foreground">
+                              Văn bản hợp đồng đã ký (PDF)
+                            </h3>
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                              {contract.contractNumber}
+                            </span>
+                          </div>
+                          {isLoadingPdfPreview ? (
+                            <div
+                              role="status"
+                              aria-label="Đang tải bản PDF hợp đồng đã ký"
+                              className="h-[680px] w-full animate-pulse rounded-xl bg-muted"
+                            />
+                          ) : pdfPreviewError ? (
+                            <Alert
+                              variant="destructive"
+                              className="rounded-xl border border-destructive/20 bg-destructive-subtle text-destructive"
+                            >
+                              <AlertTitle className="text-sm font-semibold">
+                                Không thể hiển thị bản xem trước PDF
+                              </AlertTitle>
+                              <AlertDescription className="mt-1 flex flex-wrap items-center justify-between gap-3 text-xs">
+                                <span>{pdfPreviewError}</span>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setPdfRetryCount((c) => c + 1)}
+                                  className="min-h-[36px] cursor-pointer rounded-md border-destructive/30 bg-background text-xs font-semibold text-destructive hover:bg-destructive/10"
+                                >
+                                  Thử lại
+                                </Button>
+                              </AlertDescription>
+                            </Alert>
+                          ) : externalPdfHref || pdfBlobUrl ? (
+                            <iframe
+                              title="Bản PDF Hợp đồng Hợp tác B2B đã ký"
+                              src={externalPdfHref ?? pdfBlobUrl ?? undefined}
+                              className="h-[680px] w-full rounded-xl border border-border bg-surface-subtle"
+                            />
+                          ) : null}
+                        </div>
+                      )}
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -673,215 +783,8 @@ export function FacilityContractDetailView({
                 </div>
               </CardContent>
             </Card>
-
-            {/* Partner Summary + Full Contract Modal Trigger */}
-            <Card className="rounded-2xl border-border bg-background p-5 shadow-xs">
-              <CardContent className="space-y-4 p-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
-                    <Building2 className="size-4" strokeWidth={2} />
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-semibold text-foreground">
-                      Thông tin các bên &amp; Văn bản
-                    </h2>
-                    <p className="text-xs text-muted-foreground">
-                      Tóm tắt pháp nhân ký kết
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-2.5 rounded-xl border border-border bg-surface-subtle p-3.5 text-xs">
-                  <div>
-                    <span className="font-semibold text-foreground">
-                      Bên A:
-                    </span>{' '}
-                    <span className="text-foreground-secondary">
-                      {contract.platformLegal?.companyName ||
-                        'FamiDoc - Nền tảng quản lý bác sĩ gia đình và chăm sóc sức khỏe'}
-                    </span>
-                  </div>
-                  <div className="border-t border-border pt-2">
-                    <span className="font-semibold text-foreground">
-                      Bên B:
-                    </span>{' '}
-                    <span className="text-foreground-secondary">
-                      {contract.facilityName}
-                    </span>
-                    {contract.facilitySummary?.licenseNumber && (
-                      <p className="mt-0.5 text-muted-foreground">
-                        GPHĐ: {contract.facilitySummary.licenseNumber}
-                      </p>
-                    )}
-                    {contract.facilitySummary?.taxCode && (
-                      <p className="mt-0.5 text-muted-foreground tabular-nums">
-                        MST: {contract.facilitySummary.taxCode}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowFullContractModal(true)}
-                  className="min-h-[44px] w-full cursor-pointer rounded-md border-border bg-background text-sm font-semibold text-primary hover:bg-primary-soft"
-                >
-                  <FileText className="size-4" strokeWidth={2} />
-                  <span>Xem toàn văn hợp đồng</span>
-                </Button>
-              </CardContent>
-            </Card>
           </aside>
         </div>
-
-        {/* Dialog: Toàn văn hợp đồng nguyên tắc B2B */}
-        <Dialog
-          open={showFullContractModal}
-          onOpenChange={setShowFullContractModal}
-        >
-          <DialogContent className="flex max-h-[85vh] flex-col rounded-2xl border-border bg-background sm:max-w-3xl">
-            <DialogHeader className="border-b border-border pb-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
-                <div>
-                  <DialogTitle className="text-lg font-semibold text-foreground">
-                    Toàn văn Hợp đồng Hợp tác B2B
-                  </DialogTitle>
-                  <DialogDescription className="text-xs text-muted-foreground tabular-nums">
-                    Số hiệu: {contract.contractNumber}
-                  </DialogDescription>
-                </div>
-                <Badge
-                  variant="outline"
-                  className="h-6 rounded-full border-border bg-surface-subtle px-3 text-xs font-semibold text-muted-foreground"
-                >
-                  Luật Giao dịch điện tử 20/2023/QH15
-                </Badge>
-              </div>
-            </DialogHeader>
-
-            <div className="flex-1 space-y-4 overflow-y-auto rounded-xl border border-border bg-surface-subtle p-5 text-sm leading-relaxed text-foreground-secondary">
-              <div className="space-y-1 border-b border-border pb-4 text-center">
-                <p className="text-sm font-bold text-foreground">
-                  CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
-                </p>
-                <p className="text-xs font-semibold text-muted-foreground">
-                  Độc lập - Tự do - Hạnh phúc
-                </p>
-                <p className="pt-2 text-base font-bold text-primary-deep">
-                  HỢP ĐỒNG NGUYÊN TẮC HỢP TÁC CUNG ỨNG NHÂN LỰC &amp; DỊCH VỤ Y TẾ
-                  B2B
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Giữa{' '}
-                  {contract.platformLegal?.companyName ||
-                    'FamiDoc - Nền tảng quản lý bác sĩ gia đình và chăm sóc sức khỏe'}{' '}
-                  và {contract.facilityName}
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-border bg-background p-3.5 text-xs">
-                <p className="mb-1.5 font-bold uppercase text-foreground">
-                  Căn cứ pháp lý
-                </p>
-                <ul className="list-disc space-y-0.5 pl-4 text-muted-foreground">
-                  {B2B_LEGAL_BASIS_ITEMS.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <div className="space-y-1 rounded-lg border border-border bg-background p-3.5 text-xs">
-                  <p className="font-bold text-foreground">
-                    BÊN A (NỀN TẢNG CÔNG NGHỆ):{' '}
-                    {contract.platformLegal?.companyName ||
-                      'FamiDoc - Nền tảng quản lý bác sĩ gia đình và chăm sóc sức khỏe'}
-                  </p>
-                  <p className="text-muted-foreground">
-                    MST: {contract.platformLegal?.taxCode || '0109998888'} · Đại
-                    diện:{' '}
-                    {contract.platformLegal?.representative ||
-                      'Ban Quản trị Nền tảng FamiDoc'}
-                  </p>
-                  <p className="text-muted-foreground">
-                    Địa chỉ:{' '}
-                    {contract.platformLegal?.address ||
-                      'Việt Nam (https://famidoc.online)'}
-                  </p>
-                  <p className="text-muted-foreground">
-                    Liên hệ:{' '}
-                    {contract.platformLegal?.supportContact ||
-                      'support@famidoc.online'}
-                  </p>
-                </div>
-
-                <div className="space-y-1 rounded-lg border border-border bg-background p-3.5 text-xs">
-                  <p className="font-bold text-foreground">
-                    BÊN B (CƠ SỞ Y TẾ ĐỐI TÁC): {contract.facilityName}
-                  </p>
-                  {contract.facilitySummary?.licenseNumber && (
-                    <p className="text-muted-foreground">
-                      GPHĐ KBCB: {contract.facilitySummary.licenseNumber}
-                      {contract.facilitySummary.licenseIssuer
-                        ? ` (${contract.facilitySummary.licenseIssuer})`
-                        : ''}
-                    </p>
-                  )}
-                  {contract.facilitySummary?.taxCode && (
-                    <p className="text-muted-foreground tabular-nums">
-                      MST: {contract.facilitySummary.taxCode}
-                    </p>
-                  )}
-                  {contract.facilitySummary?.address && (
-                    <p className="text-muted-foreground">
-                      Địa chỉ: {contract.facilitySummary.address}
-                    </p>
-                  )}
-                  {contract.facilityId && !contract.facilitySummary && (
-                    <p className="text-muted-foreground tabular-nums">
-                      Mã định danh cơ sở: {contract.facilityId}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="space-y-2.5 border-t border-border pt-3">
-                {buildB2bStandardArticles({
-                  facilitySharePercent: contract.facilitySharePercent,
-                  platformSharePercent: contract.platformSharePercent,
-                  endDateText: formatDateVi(contract.validTo),
-                }).map((article) => (
-                  <div key={article.title} className="text-xs leading-relaxed">
-                    <p className="font-bold text-foreground">{article.title}</p>
-                    <p className="text-foreground-secondary">{article.body}</p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="space-y-1 rounded-lg border border-border bg-background p-3.5 text-xs">
-                <p className="font-bold uppercase text-foreground">
-                  Điều khoản bổ sung / Thỏa thuận đặc thù
-                </p>
-                <p className="whitespace-pre-line text-foreground-secondary">
-                  {contract.contractTerms?.trim() ||
-                    'Không có thỏa thuận bổ sung nào khác.'}
-                </p>
-              </div>
-            </div>
-
-            <DialogFooter className="pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowFullContractModal(false)}
-                className="min-h-[44px] cursor-pointer rounded-md border-border text-sm font-semibold text-foreground"
-              >
-                Đóng
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
 
         {/* Dialog: Đề nghị chấm dứt hợp đồng B2B đang hiệu lực */}
         <Dialog
