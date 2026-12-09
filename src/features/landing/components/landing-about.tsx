@@ -10,7 +10,7 @@ export function LandingAbout() {
           <div className="lg:col-span-6">
             <div className="rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
               <img
-                src="/images/medsev/home-one/1.jpg"
+                src="/images/medsev/home-four/about-main.jpg"
                 alt="FamiDoc Clinic & Family Healthcare"
                 className="w-full h-auto object-cover aspect-[4/3]"
               />

@@ -49,8 +49,10 @@ export function LandingPackages({ packages = [] }: LandingPackagesProps = {}) {
           <>
             {/* Pricing Cards */}
             <div className="flex md:grid overflow-x-auto md:overflow-visible pb-4 md:pb-0 snap-x snap-mandatory md:snap-none -mx-4 px-4 sm:mx-0 sm:px-0 grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-              {displayPackages.map((pkg, idx) => {
-                const isPopular = idx === 1 || pkg.packageCode.toUpperCase().includes('FAMILY');
+              {displayPackages.map((pkg) => {
+                const isPopular =
+                  pkg.packageCode.toUpperCase().includes('FAMILY') ||
+                  pkg.packageName.toLowerCase().includes('đồng hành');
                 const includedCount = pkg.includedMembers ?? pkg.maxMembers;
                 const features = [
                   {
@@ -189,13 +191,13 @@ export function LandingPackages({ packages = [] }: LandingPackagesProps = {}) {
             <div className="space-y-1">
               <div className="font-semibold text-slate-800">Bác Sĩ Phụ Trách</div>
               <p className="text-slate-500 leading-relaxed">
-                Đã bao gồm bác sĩ cơ sở (250k). Có thể nâng cấp Thạc sĩ (+50k), Tiến sĩ (+100k), GS/PGS (+200k)/lần khám tại nhà.
+                Phụ thu được niêm yết minh bạch theo Hạng Cơ sở y tế &amp; Trình độ bác sĩ khi chọn bác sĩ phụ trách.
               </p>
             </div>
             <div className="space-y-1">
               <div className="font-semibold text-slate-800">Thêm Thành Viên</div>
               <p className="text-slate-500 leading-relaxed">
-                75.000đ/người/tháng trong trần gói. Sử dụng chung số lượt khám &amp; video của gói.
+                Phụ phí thêm thành viên áp dụng theo quy định từng gói trong trần tối đa, dùng chung lượt khám &amp; video.
               </p>
             </div>
             <div className="space-y-1">

@@ -12,7 +12,7 @@ export function LandingCtaBanner({ packages = [] }: LandingCtaBannerProps = {}) 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [preferredPackageId, setPreferredPackageId] = useState<string>(packages[0]?.id ?? '');
+  const [preferredPackageId, setPreferredPackageId] = useState<string>('');
   const [healthNeeds, setHealthNeeds] = useState('');
   const [isPending, setIsPending] = useState(false);
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
