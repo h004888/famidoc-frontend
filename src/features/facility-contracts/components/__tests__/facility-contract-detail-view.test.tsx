@@ -92,16 +92,14 @@ describe('FacilityContractDetailView (/facility/contracts/[id])', () => {
 
     const { container, unmount } = render(<FacilityContractDetailView contractId="ctr-b2b-002" />);
 
-    expect(
-      await screen.findByText('Hợp đồng Hợp tác B2B đang có hiệu lực')
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/Thông tin các bên & Văn bản/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Xem toàn văn hợp đồng/i })).not.toBeInTheDocument();
-    expect(container.querySelectorAll('.material-symbols-outlined')).toHaveLength(0);
-
     const pdfFrame = await screen.findByTitle('Bản PDF Hợp đồng Hợp tác B2B đã ký');
     expect(pdfFrame).toHaveAttribute('src', 'blob:https://csyt.localhost:3000/signed-pdf-blob');
     expect(contractsApi.fetchStaffingSignedPdfBlobUrl).toHaveBeenCalledWith('ctr-b2b-002');
+    expect(screen.queryByText('Hợp đồng Hợp tác B2B đang có hiệu lực')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tiến độ ký kết 2 bên/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Quản lý Bác sĩ & CCHN/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Thông tin các bên & Văn bản/i)).not.toBeInTheDocument();
+    expect(container.querySelectorAll('.material-symbols-outlined')).toHaveLength(0);
 
     unmount();
     expect(revokeSpy).toHaveBeenCalledWith('blob:https://csyt.localhost:3000/signed-pdf-blob');
@@ -150,7 +148,7 @@ describe('FacilityContractDetailView (/facility/contracts/[id])', () => {
     expect(screen.queryByText(/Tải bản PDF đã ký/i)).not.toBeInTheDocument();
   });
 
-  it('renders active signedPdfUrl link and amber Bên A seal when adminSigned is false', async () => {
+  it('renders full-width signed PDF iframe without sidebar when ACTIVE contract has external signedPdfUrl', async () => {
     vi.mocked(contractsApi.getStaffingContractById).mockResolvedValueOnce({
       ...draftRaw,
       status: 'ACTIVE',
@@ -161,16 +159,13 @@ describe('FacilityContractDetailView (/facility/contracts/[id])', () => {
 
     render(<FacilityContractDetailView contractId="ctr-b2b-002" />);
 
-    const pdfLink = await screen.findByRole('link', { name: /Tải bản PDF đã ký/i });
-    expect(pdfLink).toHaveAttribute(
-      'href',
-      'https://cdn.famidoc.vn/contracts/custom-signed.pdf'
-    );
-    expect(screen.getByTitle('Bản PDF Hợp đồng Hợp tác B2B đã ký')).toHaveAttribute(
+    expect(
+      await screen.findByTitle('Bản PDF Hợp đồng Hợp tác B2B đã ký')
+    ).toHaveAttribute(
       'src',
       'https://cdn.famidoc.vn/contracts/custom-signed.pdf'
     );
-    expect(screen.getByText('Chờ FamiDoc ký duyệt')).toBeInTheDocument();
+    expect(screen.queryByText('Chờ FamiDoc ký duyệt')).not.toBeInTheDocument();
   });
 
   it('renders Documenso embed for facility signing, syncs completion, and transitions to waiting for admin', async () => {

@@ -368,6 +368,9 @@ export function FacilityContractDetailView({
     contract.signedPdfUrl && /^https?:\/\//i.test(contract.signedPdfUrl)
       ? contract.signedPdfUrl
       : null;
+  const hasSignedPdf =
+    contract.status === 'ACTIVE' &&
+    (Boolean(externalPdfHref) || Boolean(contract.documensoItemId));
 
   const isTerminatedOrRevision =
     contract.status === 'TERMINATED' ||
@@ -476,8 +479,61 @@ export function FacilityContractDetailView({
           </CardContent>
         </Card>
 
-        {/* Action-First 2-Column Layout */}
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        {/* Full-Width Signed PDF Viewer when ACTIVE with PDF */}
+        {hasSignedPdf ? (
+          <div className="space-y-4">
+            {contract.terminationRequestStatus === 'PENDING' && (
+              <div className="rounded-xl border border-warning/30 bg-warning-subtle px-4 py-3 text-xs text-warning-text">
+                <strong>Đã gửi đề nghị chấm dứt hợp đồng</strong> — Đang chờ
+                Quản trị viên xem xét bàn giao. Lý do:{' '}
+                {contract.terminationRequestReason}
+              </div>
+            )}
+
+            <Card className="overflow-hidden rounded-2xl border-border bg-background shadow-xs">
+              <CardContent className="p-0">
+                {isLoadingPdfPreview ? (
+                  <div
+                    role="status"
+                    aria-label="Đang tải bản PDF hợp đồng đã ký"
+                    className="h-[calc(100vh-220px)] min-h-[760px] w-full animate-pulse bg-muted"
+                  />
+                ) : pdfPreviewError ? (
+                  <div className="p-6">
+                    <Alert
+                      variant="destructive"
+                      className="rounded-xl border border-destructive/20 bg-destructive-subtle text-destructive"
+                    >
+                      <AlertTitle className="text-sm font-semibold">
+                        Không thể hiển thị bản xem trước PDF
+                      </AlertTitle>
+                      <AlertDescription className="mt-1 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <span>{pdfPreviewError}</span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setPdfRetryCount((c) => c + 1)}
+                          className="min-h-[44px] cursor-pointer rounded-md border-destructive/30 bg-background text-xs font-semibold text-destructive hover:bg-destructive/10"
+                        >
+                          Thử lại
+                        </Button>
+                      </AlertDescription>
+                    </Alert>
+                  </div>
+                ) : externalPdfHref || pdfBlobUrl ? (
+                  <iframe
+                    title="Bản PDF Hợp đồng Hợp tác B2B đã ký"
+                    src={externalPdfHref ?? pdfBlobUrl ?? undefined}
+                    className="block h-[calc(100vh-220px)] min-h-[760px] w-full border-0 bg-surface-subtle"
+                  />
+                ) : null}
+              </CardContent>
+            </Card>
+          </div>
+        ) : (
+          /* Action-First 2-Column Layout */
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           {/* Main Column: Primary Signing / Active / Status Action Panel */}
           <div className="space-y-4 lg:col-span-8">
             <Card className="rounded-2xl border-border bg-background p-5 shadow-xs sm:p-6">
@@ -549,7 +605,7 @@ export function FacilityContractDetailView({
                         </Button>
                       )}
 
-                      {externalPdfHref ? (
+                      {externalPdfHref && (
                         <a
                           href={externalPdfHref}
                           target="_blank"
@@ -559,18 +615,7 @@ export function FacilityContractDetailView({
                           <Download className="size-4" strokeWidth={2} />
                           <span>Tải bản PDF đã ký</span>
                         </a>
-                      ) : contract.status === 'ACTIVE' &&
-                        Boolean(contract.documensoItemId) ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => void handleDownloadProtectedSignedPdf()}
-                          className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md border-border bg-background px-4 text-sm font-semibold text-primary transition-colors hover:bg-primary-soft"
-                        >
-                          <Download className="size-4" strokeWidth={2} />
-                          <span>Tải bản PDF đã ký</span>
-                        </Button>
-                      ) : null}
+                      )}
 
                       {contract.status === 'ACTIVE' &&
                         contract.terminationRequestStatus !== 'PENDING' && (
@@ -592,54 +637,6 @@ export function FacilityContractDetailView({
                         {contract.terminationRequestReason}
                       </div>
                     )}
-
-                    {contract.status === 'ACTIVE' &&
-                      (externalPdfHref || Boolean(contract.documensoItemId)) && (
-                        <div className="space-y-3 border-t border-border pt-4">
-                          <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-semibold text-foreground">
-                              Văn bản hợp đồng đã ký (PDF)
-                            </h3>
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                              {contract.contractNumber}
-                            </span>
-                          </div>
-                          {isLoadingPdfPreview ? (
-                            <div
-                              role="status"
-                              aria-label="Đang tải bản PDF hợp đồng đã ký"
-                              className="h-[680px] w-full animate-pulse rounded-xl bg-muted"
-                            />
-                          ) : pdfPreviewError ? (
-                            <Alert
-                              variant="destructive"
-                              className="rounded-xl border border-destructive/20 bg-destructive-subtle text-destructive"
-                            >
-                              <AlertTitle className="text-sm font-semibold">
-                                Không thể hiển thị bản xem trước PDF
-                              </AlertTitle>
-                              <AlertDescription className="mt-1 flex flex-wrap items-center justify-between gap-3 text-xs">
-                                <span>{pdfPreviewError}</span>
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => setPdfRetryCount((c) => c + 1)}
-                                  className="min-h-[36px] cursor-pointer rounded-md border-destructive/30 bg-background text-xs font-semibold text-destructive hover:bg-destructive/10"
-                                >
-                                  Thử lại
-                                </Button>
-                              </AlertDescription>
-                            </Alert>
-                          ) : externalPdfHref || pdfBlobUrl ? (
-                            <iframe
-                              title="Bản PDF Hợp đồng Hợp tác B2B đã ký"
-                              src={externalPdfHref ?? pdfBlobUrl ?? undefined}
-                              className="h-[680px] w-full rounded-xl border border-border bg-surface-subtle"
-                            />
-                          ) : null}
-                        </div>
-                      )}
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -785,6 +782,7 @@ export function FacilityContractDetailView({
             </Card>
           </aside>
         </div>
+        )}
 
         {/* Dialog: Đề nghị chấm dứt hợp đồng B2B đang hiệu lực */}
         <Dialog
