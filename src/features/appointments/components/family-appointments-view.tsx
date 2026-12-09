@@ -710,6 +710,7 @@ export function FamilyAppointmentsView() {
               (x) =>
                 x.lane.reconciledStatus === 'COMPLETED' ||
                 x.lane.reconciledStatus === 'DISPUTED' ||
+                x.lane.reconciledStatus === 'NO_SHOW' ||
                 x.lane.reconciledStatus === 'CANCELLED',
             )
             .sort(sortNewestFirst);
@@ -720,6 +721,7 @@ export function FamilyAppointmentsView() {
             UPCOMING: 'border-indigo-200 bg-indigo-50 text-indigo-800',
             COMPLETED: 'border-emerald-200 bg-emerald-50 text-emerald-800',
             DISPUTED: 'border-rose-200 bg-rose-50 text-rose-800',
+            NO_SHOW: 'border-rose-200 bg-rose-50 text-rose-800',
             CANCELLED: 'border-slate-200 bg-slate-100 text-slate-600',
           };
 

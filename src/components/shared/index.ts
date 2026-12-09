@@ -5,6 +5,14 @@ export { DashboardPageShell, type DashboardPageShellProps } from './dashboard-pa
 export { ResponsiveDataList, type ResponsiveDataListProps } from './responsive-data-list';
 export { DoctorCredentialsList, REQUIRED_CREDENTIAL_DEFS } from './doctor-credentials-list';
 export {
+  DoctorReviewsSection,
+  type DoctorReviewsSectionProps,
+} from './doctor-reviews-section';
+export {
+  ComplaintEvidenceList,
+  type ComplaintEvidenceListProps,
+} from './complaint-evidence-list';
+export {
   BankSelectorCombobox,
   type BankSelectorComboboxProps,
 } from './bank-selector-combobox';

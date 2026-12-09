@@ -20,7 +20,7 @@ export function buildB2bStandardArticles(params: {
   return [
     {
       title: 'Điều 1. Giải thích thuật ngữ',
-      body: 'Quy định khái niệm Nền tảng FamiDoc, Hợp đồng Dịch vụ 4 bên (MedicalContract), quy trình Thẩm định 2 cấp (CSYT Cấp 1 — FamiDoc Cấp 2) và giới hạn Định biên hộ gia đình tối đa 30 hộ gia đình/bác sĩ.',
+      body: 'Quy định khái niệm Nền tảng FamiDoc, Hợp đồng Dịch vụ 4 bên (MedicalContract), quy trình Thẩm định 2 cấp (CSYT Cấp 1 — FamiDoc Cấp 2) và giới hạn Định biên hộ gia đình tối đa 5 hộ gia đình/bác sĩ.',
     },
     {
       title: 'Điều 2. Phạm vi và Mô hình hợp tác',
@@ -36,7 +36,7 @@ export function buildB2bStandardArticles(params: {
     },
     {
       title: 'Điều 5. Quyền và Nghĩa vụ của Các Bên',
-      body: 'Bên A vận hành ổn định, bảo mật và thanh toán đúng hạn, không can thiệp chuyên môn y khoa. Bên B chịu trách nhiệm pháp lý cơ sở chủ quản, duy trì Bảo hiểm trách nhiệm nghề nghiệp khám bệnh, chữa bệnh còn hiệu lực và liên đới bồi thường lỗi chuyên môn; bảo đảm tiếp nhận hồ sơ trong 24 giờ và tuân thủ định biên 30 hộ/bác sĩ.',
+      body: 'Bên A vận hành ổn định, bảo mật và thanh toán đúng hạn, không can thiệp chuyên môn y khoa. Bên B chịu trách nhiệm pháp lý cơ sở chủ quản, duy trì Bảo hiểm trách nhiệm nghề nghiệp khám bệnh, chữa bệnh còn hiệu lực và liên đới bồi thường lỗi chuyên môn; bảo đảm tiếp nhận hồ sơ trong 24 giờ và tuân thủ định biên 5 hộ/bác sĩ.',
     },
     {
       title: 'Điều 6. Bảo vệ dữ liệu cá nhân, Bảo mật & Không lôi kéo',

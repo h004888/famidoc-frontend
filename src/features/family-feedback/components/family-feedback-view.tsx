@@ -28,8 +28,18 @@ import { FamilyReviewsTab } from './family-reviews-tab';
 export type { DoctorEncounterReview };
 
 export function FamilyFeedbackView() {
-  const requestedCaseId = useSearchParams()?.get('supportCaseId')?.trim();
-  const [activeTab, setActiveTab] = useState<'reviews' | 'disputes'>('reviews');
+  const searchParams = useSearchParams();
+  const requestedCaseId = searchParams?.get('supportCaseId')?.trim();
+  const requestedTab = searchParams?.get('tab')?.trim();
+  const [activeTab, setActiveTab] = useState<
+    'reviews' | 'disputes' | 'doctor_reports'
+  >(() =>
+    requestedTab === 'doctor_reports'
+      ? 'doctor_reports'
+      : requestedTab === 'disputes'
+        ? 'disputes'
+        : 'reviews',
+  );
   const [encounters, setEncounters] = useState<DoctorEncounterReview[]>([]);
   const [encountersLoading, setEncountersLoading] = useState(true);
 
@@ -113,18 +123,26 @@ export function FamilyFeedbackView() {
     null,
   );
   const [composerMessage, setComposerMessage] = useState('');
-  const [composerFile, setComposerFile] = useState<File | null>(null);
+  const [composerFiles, setComposerFiles] = useState<File[]>([]);
   const [composerError, setComposerError] = useState('');
   const [composerSubmitting, setComposerSubmitting] = useState(false);
+  const [closingComplaint, setClosingComplaint] = useState(false);
+  const [familyExplainNotes, setFamilyExplainNotes] = useState('');
+  const [familyExplainFiles, setFamilyExplainFiles] = useState<File[]>([]);
+  const [familyExplainError, setFamilyExplainError] = useState('');
+  const [familyExplainSubmitting, setFamilyExplainSubmitting] = useState(false);
 
   // Modal Review State
   const [selectedEncounterForReview, setSelectedEncounterForReview] =
     useState<DoctorEncounterReview | null>(null);
+  const [reviewModalMode, setReviewModalMode] = useState<'view' | 'edit'>('edit');
   const [ratingOverall, setRatingOverall] = useState<number>(5);
   const [ratingExpertise, setRatingExpertise] = useState<number>(5);
   const [ratingManner, setRatingManner] = useState<number>(5);
   const [ratingPunctuality, setRatingPunctuality] = useState<number>(5);
   const [reviewComment, setReviewComment] = useState<string>('');
+  const [reviewSubmitting, setReviewSubmitting] = useState<boolean>(false);
+  const [reviewSubmitError, setReviewSubmitError] = useState<string>('');
 
   // Modal Gửi khiếu nại (khớp 100% SubmitIncidentComplaintDto)
   const [showCreateDisputeModal, setShowCreateDisputeModal] =
@@ -133,7 +151,7 @@ export function FamilyFeedbackView() {
   const [disputeCategory, setDisputeCategory] =
     useState<ComplaintCategory>('DOCTOR_ABSENT');
   const [disputeDescription, setDisputeDescription] = useState<string>('');
-  const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
+  const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
   const [disputeSubmitError, setDisputeSubmitError] = useState<string>('');
   const [disputeSubmitting, setDisputeSubmitting] = useState<boolean>(false);
 
@@ -242,8 +260,11 @@ export function FamilyFeedbackView() {
       setActiveCaseDetail(supportCase);
       setComposerMode(null);
       setComposerMessage('');
-      setComposerFile(null);
+      setComposerFiles([]);
       setComposerError('');
+      setFamilyExplainNotes('');
+      setFamilyExplainFiles([]);
+      setFamilyExplainError('');
       try {
         const [fresh, casesPage] = await Promise.all([
           reviewsApi.getComplaintById(complaintId),
@@ -307,9 +328,11 @@ export function FamilyFeedbackView() {
     setComposerSubmitting(true);
     try {
       let attachmentKeys: string[] | undefined;
-      if (composerFile) {
-        const uploaded = await supportCasesApi.uploadAttachment(composerFile);
-        attachmentKeys = [uploaded.attachmentKey];
+      if (composerFiles.length > 0) {
+        const uploaded = await Promise.all(
+          composerFiles.map((file) => supportCasesApi.uploadAttachment(file)),
+        );
+        attachmentKeys = uploaded.map((item) => item.attachmentKey);
       }
 
       const created = await supportCasesApi.createComplaintCase({
@@ -321,7 +344,7 @@ export function FamilyFeedbackView() {
 
       setComposerMode(null);
       setComposerMessage('');
-      setComposerFile(null);
+      setComposerFiles([]);
       setActiveCaseDetail(created);
 
       const refreshedPage = await supportCasesApi
@@ -342,7 +365,7 @@ export function FamilyFeedbackView() {
       if (existingId && (await loadSupportCaseDetail(existingId))) {
         setComposerMode(null);
         setComposerMessage('');
-        setComposerFile(null);
+        setComposerFiles([]);
         const cases = await supportCasesApi
           .list({ complaintId: complaintDetail.id, limit: 10 })
           .catch(() => null);
@@ -361,54 +384,173 @@ export function FamilyFeedbackView() {
     }
   };
 
-  const handleOpenReview = (enc: DoctorEncounterReview) => {
+  const handleSubmitFamilyExplanation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!complaintDetail || familyExplainSubmitting) return;
+    setFamilyExplainError('');
+    const trimmed = familyExplainNotes.trim();
+    if (trimmed.length < 10 || trimmed.length > 4000) {
+      setFamilyExplainError('Nội dung giải trình phải từ 10 đến 4.000 ký tự.');
+      return;
+    }
+    setFamilyExplainSubmitting(true);
+    try {
+      let evidenceKeys: string[] | undefined;
+      if (familyExplainFiles.length > 0) {
+        const uploaded = await Promise.all(
+          familyExplainFiles.map((file) =>
+            reviewsApi.uploadComplaintEvidence(file),
+          ),
+        );
+        evidenceKeys = uploaded.map((u) => u.evidenceKey);
+      }
+      const updated = await reviewsApi.submitFamilyExplanation(
+        complaintDetail.id,
+        { notes: trimmed, evidenceKeys },
+      );
+      setComplaintDetail((prev) =>
+        prev ? { ...prev, ...updated } : updated,
+      );
+      setFamilyExplainNotes('');
+      setFamilyExplainFiles([]);
+      await loadComplaints(complaintsPage, complaintsStatus);
+      toast.success('Đã gửi giải trình của gia đình tới Ban quản trị FamiDoc.');
+    } catch (cause) {
+      setFamilyExplainError(
+        extractErrorMessage(
+          cause,
+          'Không gửi được giải trình. Vui lòng thử lại.',
+        ),
+      );
+    } finally {
+      setFamilyExplainSubmitting(false);
+    }
+  };
+
+  const handleConfirmCloseComplaint = async () => {
+    if (!complaintDetail || closingComplaint) return;
+    setClosingComplaint(true);
+    try {
+      const closed = await reviewsApi.confirmCloseComplaint(complaintDetail.id);
+      setComplaintDetail((prev) =>
+        prev ? { ...prev, ...closed, status: 'CLOSED' } : closed,
+      );
+      setComposerMode(null);
+      setComposerMessage('');
+      setComposerFiles([]);
+      setComposerError('');
+      setFamilyExplainNotes('');
+      setFamilyExplainFiles([]);
+      setFamilyExplainError('');
+      await loadComplaints(complaintsPage, complaintsStatus);
+      toast.success('Gia đình đã xác nhận đồng ý kết quả và đóng hồ sơ khiếu nại.');
+    } catch (cause) {
+      toast.error(
+        extractErrorMessage(
+          cause,
+          'Không thể đóng hồ sơ khiếu nại lúc này. Vui lòng thử lại.',
+        ),
+      );
+    } finally {
+      setClosingComplaint(false);
+    }
+  };
+
+  const handleOpenReview = (
+    enc: DoctorEncounterReview,
+    mode?: 'view' | 'edit',
+  ) => {
+    const baseRating = enc.overallRating ?? 5;
     setSelectedEncounterForReview(enc);
-    setRatingOverall(enc.overallRating || 5);
-    setRatingExpertise(enc.expertiseRating || 5);
-    setRatingManner(enc.mannerRating || 5);
-    setRatingPunctuality(enc.punctualityRating || 5);
+    setReviewModalMode(mode ?? (enc.status === 'reviewed' ? 'view' : 'edit'));
+    setRatingOverall(baseRating);
+    setRatingExpertise(enc.expertiseRating ?? baseRating);
+    setRatingManner(enc.mannerRating ?? baseRating);
+    setRatingPunctuality(enc.punctualityRating ?? baseRating);
     setReviewComment(enc.reviewComment || '');
+    setReviewSubmitError('');
+  };
+
+  const handleChangeOverall = (value: number) => {
+    setRatingOverall(value);
+    setRatingExpertise(value);
+    setRatingManner(value);
+    setRatingPunctuality(value);
+  };
+
+  const handleChangeExpertise = (value: number) => {
+    setRatingExpertise(value);
+    setRatingOverall(Math.round((value + ratingManner + ratingPunctuality) / 3));
+  };
+
+  const handleChangeManner = (value: number) => {
+    setRatingManner(value);
+    setRatingOverall(Math.round((ratingExpertise + value + ratingPunctuality) / 3));
+  };
+
+  const handleChangePunctuality = (value: number) => {
+    setRatingPunctuality(value);
+    setRatingOverall(Math.round((ratingExpertise + ratingManner + value) / 3));
   };
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedEncounterForReview) return;
+    if (!selectedEncounterForReview || reviewSubmitting) return;
+    setReviewSubmitError('');
+    setReviewSubmitting(true);
+
+    const finalComment =
+      reviewComment.trim() ||
+      'Dịch vụ chu đáo, bác sĩ chuyên môn vững vàng.';
+    const isEditing = selectedEncounterForReview.status === 'reviewed';
 
     try {
-      await reviewsApi.submitDoctorReview({
-        encounterId: selectedEncounterForReview.id,
-        ratingStars: ratingOverall,
-        reviewComment:
-          reviewComment.trim() ||
-          'Dịch vụ chu đáo, bác sĩ chuyên môn vững vàng.',
-      });
-    } catch {
-      // Fallback
+      if (isEditing) {
+        await reviewsApi.updateDoctorReview(selectedEncounterForReview.id, {
+          ratingStars: ratingOverall,
+          reviewComment: finalComment,
+        });
+      } else {
+        await reviewsApi.submitDoctorReview({
+          encounterId: selectedEncounterForReview.id,
+          ratingStars: ratingOverall,
+          reviewComment: finalComment,
+        });
+      }
+
+      setEncounters((prev) =>
+        prev.map((enc) =>
+          enc.id === selectedEncounterForReview.id
+            ? {
+                ...enc,
+                status: 'reviewed',
+                overallRating: ratingOverall,
+                expertiseRating: ratingExpertise,
+                mannerRating: ratingManner,
+                punctualityRating: ratingPunctuality,
+                reviewComment: finalComment,
+                reviewedAt: new Date().toLocaleString('vi-VN'),
+              }
+            : enc,
+        ),
+      );
+
+      setSelectedEncounterForReview(null);
+      toast.success(
+        isEditing
+          ? 'Đã cập nhật đánh giá bác sĩ thành công.'
+          : 'Cảm ơn quý gia đình! Đánh giá chất lượng bác sĩ đã được ghi nhận vào hồ sơ SLA.',
+      );
+    } catch (cause) {
+      const msg = extractErrorMessage(
+        cause,
+        'Không lưu được đánh giá bác sĩ. Vui lòng thử lại.',
+      );
+      setReviewSubmitError(msg);
+      toast.error(msg);
+    } finally {
+      setReviewSubmitting(false);
     }
-
-    setEncounters((prev) =>
-      prev.map((enc) =>
-        enc.id === selectedEncounterForReview.id
-          ? {
-              ...enc,
-              status: 'reviewed',
-              overallRating: ratingOverall,
-              expertiseRating: ratingExpertise,
-              mannerRating: ratingManner,
-              punctualityRating: ratingPunctuality,
-              reviewComment:
-                reviewComment.trim() ||
-                'Dịch vụ chu đáo, bác sĩ chuyên môn vững vàng.',
-              reviewedAt: new Date().toLocaleString('vi-VN'),
-            }
-          : enc,
-      ),
-    );
-
-    setSelectedEncounterForReview(null);
-    toast.success(
-      'Cảm ơn quý gia đình! Đánh giá chất lượng bác sĩ đã được ghi nhận vào hồ sơ SLA.',
-    );
   };
 
   const handleCreateDispute = async (e: React.FormEvent) => {
@@ -433,9 +575,11 @@ export function FamilyFeedbackView() {
     setDisputeSubmitting(true);
     try {
       let evidenceKeys: string[] | undefined;
-      if (evidenceFile) {
-        const uploaded = await reviewsApi.uploadComplaintEvidence(evidenceFile);
-        evidenceKeys = [uploaded.evidenceKey];
+      if (evidenceFiles.length > 0) {
+        const uploaded = await Promise.all(
+          evidenceFiles.map((file) => reviewsApi.uploadComplaintEvidence(file)),
+        );
+        evidenceKeys = uploaded.map((item) => item.evidenceKey);
       }
 
       const created = await reviewsApi.submitComplaint({
@@ -447,13 +591,13 @@ export function FamilyFeedbackView() {
 
       setShowCreateDisputeModal(false);
       setDisputeDescription('');
-      setEvidenceFile(null);
+      setEvidenceFiles([]);
       setActiveTab('disputes');
       setComplaintsStatus('');
       setComplaintsPage(1);
       await loadComplaints(1, '');
       toast.success(
-        `Đã gửi khiếu nại ${created.complaintCode} đến Ban Quản Trị FamiDoc để tiếp nhận thụ lý.`,
+        `Đã gửi khiếu nại ${created.complaintCode} đến Admin FamiDoc để xác nhận và xử lý.`,
       );
     } catch (cause) {
       setDisputeSubmitError(
@@ -466,6 +610,13 @@ export function FamilyFeedbackView() {
       setDisputeSubmitting(false);
     }
   };
+
+  const doctorComplaints = complaints.filter(
+    (item) => item.complainantUser?.role === 'DOCTOR',
+  );
+  const pendingDoctorComplaints = doctorComplaints.filter(
+    (item) => item.status === 'INVESTIGATING' && !item.familyRespondedAt,
+  );
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900 font-sans antialiased">
@@ -499,25 +650,9 @@ export function FamilyFeedbackView() {
 
               <p className="text-sm text-slate-600 max-w-3xl leading-relaxed">
                 Đánh giá trải nghiệm sau mỗi ca khám, gửi phản ánh sự cố và theo
-                dõi trực tiếp biên bản xác minh từ Cơ sở y tế cùng phán quyết
-                chính thức của Ban quản trị FamiDoc.
+                dõi trực tiếp biên bản xác minh từ Cơ sở y tế cùng kết quả giải
+                quyết chính thức của Admin FamiDoc.
               </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setDisputeSubmitError('');
-                  setShowCreateDisputeModal(true);
-                }}
-                className="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-sm font-semibold transition-all shadow-xs cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[19px]">
-                  report_problem
-                </span>
-                <span>Gửi khiếu nại dịch vụ</span>
-              </button>
             </div>
           </div>
 
@@ -551,7 +686,56 @@ export function FamilyFeedbackView() {
               </span>
               <span>Khiếu Nại &amp; Sự Cố Dịch Vụ ({complaintsTotal})</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('doctor_reports')}
+              className={`pb-3 px-1 text-sm font-semibold transition-all border-b-2 flex items-center gap-2 cursor-pointer ${
+                activeTab === 'doctor_reports'
+                  ? 'border-rose-600 text-rose-700'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[19px]">
+                rate_review
+              </span>
+              <span>Phản Ánh Từ Bác Sĩ &amp; Giải Trình ({doctorComplaints.length})</span>
+              {pendingDoctorComplaints.length > 0 && (
+                <span className="inline-flex items-center rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                  {pendingDoctorComplaints.length} cần giải trình
+                </span>
+              )}
+            </button>
           </div>
+
+          {pendingDoctorComplaints.length > 0 && (
+            <div
+              role="status"
+              className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="space-y-0.5 text-xs sm:text-sm text-rose-950">
+                <p className="font-bold">
+                  Bạn có {pendingDoctorComplaints.length} phản ánh từ Bác sĩ đang chờ gia đình gửi giải trình
+                </p>
+                <p className="text-xs text-rose-800">
+                  Bấm nút bên cạnh để xem chi tiết nội dung bác sĩ phản ánh và gửi giải trình kèm ảnh bằng chứng trực tiếp cho Ban quản trị.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('doctor_reports');
+                  void openComplaintDetail(
+                    pendingDoctorComplaints[0].id,
+                    pendingDoctorComplaints[0],
+                  );
+                }}
+                className="shrink-0 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-xs transition-colors cursor-pointer"
+              >
+                Xem &amp; Gửi giải trình ngay
+              </button>
+            </div>
+          )}
         </header>
 
         {activeTab === 'reviews' && (
@@ -562,15 +746,22 @@ export function FamilyFeedbackView() {
           />
         )}
 
-        {activeTab === 'disputes' && (
+        {(activeTab === 'disputes' || activeTab === 'doctor_reports') && (
           <FamilyComplaintsTab
-            complaints={complaints}
-            complaintsTotal={complaintsTotal}
+            complaints={
+              activeTab === 'doctor_reports' ? doctorComplaints : complaints
+            }
+            complaintsTotal={
+              activeTab === 'doctor_reports'
+                ? doctorComplaints.length
+                : complaintsTotal
+            }
             complaintsPage={complaintsPage}
             complaintsStatus={complaintsStatus}
             complaintsLoading={complaintsLoading}
             complaintsError={complaintsError}
             complaintSupportCases={complaintSupportCases}
+            mode={activeTab === 'doctor_reports' ? 'doctor_reports' : 'all'}
             onStatusChange={setComplaintsStatus}
             onPageChange={setComplaintsPage}
             onRefresh={() =>
@@ -587,17 +778,24 @@ export function FamilyFeedbackView() {
 
       <DoctorReviewModal
         encounter={selectedEncounterForReview}
+        mode={reviewModalMode}
+        onSwitchToEdit={() => setReviewModalMode('edit')}
         ratingOverall={ratingOverall}
         ratingExpertise={ratingExpertise}
         ratingManner={ratingManner}
         ratingPunctuality={ratingPunctuality}
         reviewComment={reviewComment}
-        onChangeOverall={setRatingOverall}
-        onChangeExpertise={setRatingExpertise}
-        onChangeManner={setRatingManner}
-        onChangePunctuality={setRatingPunctuality}
+        submitting={reviewSubmitting}
+        submitError={reviewSubmitError}
+        onChangeOverall={handleChangeOverall}
+        onChangeExpertise={handleChangeExpertise}
+        onChangeManner={handleChangeManner}
+        onChangePunctuality={handleChangePunctuality}
         onChangeComment={setReviewComment}
-        onClose={() => setSelectedEncounterForReview(null)}
+        onClose={() => {
+          setSelectedEncounterForReview(null);
+          setReviewSubmitError('');
+        }}
         onSubmit={handleSubmitReview}
       />
 
@@ -608,13 +806,19 @@ export function FamilyFeedbackView() {
         contractId={disputeContractId}
         category={disputeCategory}
         description={disputeDescription}
-        evidenceFile={evidenceFile}
+        evidenceFiles={evidenceFiles}
         submitError={disputeSubmitError}
-        onOpenChange={setShowCreateDisputeModal}
+        onOpenChange={(nextOpen) => {
+          setShowCreateDisputeModal(nextOpen);
+          if (!nextOpen) {
+            setEvidenceFiles([]);
+            setDisputeSubmitError('');
+          }
+        }}
         onContractChange={setDisputeContractId}
         onCategoryChange={setDisputeCategory}
         onDescriptionChange={setDisputeDescription}
-        onEvidenceFileChange={setEvidenceFile}
+        onEvidenceFilesChange={setEvidenceFiles}
         onErrorChange={setDisputeSubmitError}
         onSubmit={handleCreateDispute}
       />
@@ -629,17 +833,34 @@ export function FamilyFeedbackView() {
         caseDetailLoading={caseDetailLoading}
         composerMode={composerMode}
         composerMessage={composerMessage}
-        composerFile={composerFile}
+        composerFiles={composerFiles}
         composerError={composerError}
         composerSubmitting={composerSubmitting}
+        closingComplaint={closingComplaint}
+        familyExplainNotes={familyExplainNotes}
+        familyExplainFiles={familyExplainFiles}
+        familyExplainError={familyExplainError}
+        familyExplainSubmitting={familyExplainSubmitting}
         onClose={() => {
           setSelectedComplaintId(null);
           setComplaintDetail(null);
           setDetailError('');
+          setComposerMode(null);
+          setComposerMessage('');
+          setComposerFiles([]);
+          setComposerError('');
+          setFamilyExplainNotes('');
+          setFamilyExplainFiles([]);
+          setFamilyExplainError('');
         }}
+        onConfirmCloseComplaint={() => void handleConfirmCloseComplaint()}
+        onFamilyExplainNotesChange={setFamilyExplainNotes}
+        onFamilyExplainFilesChange={setFamilyExplainFiles}
+        onFamilyExplainErrorChange={setFamilyExplainError}
+        onSubmitFamilyExplanation={handleSubmitFamilyExplanation}
         onComposerModeChange={setComposerMode}
         onComposerMessageChange={setComposerMessage}
-        onComposerFileChange={setComposerFile}
+        onComposerFilesChange={setComposerFiles}
         onComposerErrorChange={setComposerError}
         onSubmitSupportCase={handleSubmitComplaintSupportCase}
         onLoadSupportCaseDetail={loadSupportCaseDetail}

@@ -66,6 +66,10 @@ function formatDate(value?: string | null): string {
     : value;
 }
 
+function isAddendumInvoice(item: FamilyPaymentRequestItem): boolean {
+  return Boolean(item.addendumId || item.addendumNumber);
+}
+
 export function FamilyBillingView() {
   const router = useRouter();
   const search = useSearchParams();
@@ -188,16 +192,53 @@ export function FamilyBillingView() {
     setDialogOpen(true);
   };
 
-  const paidRequests = useMemo(
-    () => requests.filter((item) => item.status === 'PAID'),
+  // Chỉ hiển thị hóa đơn của Hợp đồng gốc ở bảng ngoài; các phụ lục đi kèm xem bên trong chi tiết hợp đồng.
+  const baseRequests = useMemo(
+    () => requests.filter((item) => !isAddendumInvoice(item)),
     [requests],
+  );
+
+  const addendaByContractId = useMemo(() => {
+    const map = new Map<string, FamilyPaymentRequestItem[]>();
+    const addenda = requests.filter(isAddendumInvoice);
+    for (const item of addenda) {
+      const list = map.get(item.contractId) ?? [];
+      list.push(item);
+      map.set(item.contractId, list);
+    }
+    // Ưu tiên giữ các phụ lục đang hiệu lực (PAID / PENDING); nếu 1 phụ lục đã có hóa đơn PAID thì bỏ qua QR hết hạn/hủy trùng lặp.
+    const cleaned = new Map<string, FamilyPaymentRequestItem[]>();
+    for (const [cid, list] of map.entries()) {
+      const paidAddendumIds = new Set(
+        list
+          .filter((a) => a.status === 'PAID' && a.addendumId)
+          .map((a) => a.addendumId as string),
+      );
+      const filtered = list.filter((a) => {
+        if (
+          (a.status === 'EXPIRED' || a.status === 'CANCELLED') &&
+          a.addendumId &&
+          paidAddendumIds.has(a.addendumId)
+        ) {
+          return false;
+        }
+        return true;
+      });
+      cleaned.set(cid, filtered);
+    }
+    return cleaned;
+  }, [requests]);
+
+  const paidRequests = useMemo(
+    () => baseRequests.filter((item) => item.status === 'PAID'),
+    [baseRequests],
   );
   const archivedRequests = useMemo(
     () =>
-      requests.filter(
+      baseRequests.filter(
         (item) => item.status === 'EXPIRED' || item.status === 'CANCELLED',
       ),
-    [requests],
+    [baseRequests],
   );
   const hasAttentionArchivedItem = useMemo(
     () =>
@@ -216,22 +257,29 @@ export function FamilyBillingView() {
   const visibleRequests = useMemo(() => {
     const byContract =
       selectedContractFilter === 'ALL'
-        ? requests
-        : requests.filter((item) => item.contractId === selectedContractFilter);
+        ? baseRequests
+        : baseRequests.filter(
+            (item) => item.contractId === selectedContractFilter,
+          );
     if (!shouldCollapseArchived || showArchivedQrs) {
       return byContract;
     }
     return byContract.filter(
       (item) => item.status !== 'EXPIRED' && item.status !== 'CANCELLED',
     );
-  }, [requests, selectedContractFilter, shouldCollapseArchived, showArchivedQrs]);
+  }, [
+    baseRequests,
+    selectedContractFilter,
+    shouldCollapseArchived,
+    showArchivedQrs,
+  ]);
 
   const distinctContractOptions = useMemo(() => {
     const map = new Map<string, string>();
-    for (const r of requests) {
+    for (const r of baseRequests) {
       if (!r.contractId) continue;
       if (!map.has(r.contractId)) {
-        const careGroup = contractNameById.get(r.contractId);
+        const careGroup = r.careGroupName || contractNameById.get(r.contractId);
         map.set(
           r.contractId,
           careGroup ? `${careGroup} (#${r.contractNumber})` : `#${r.contractNumber}`,
@@ -239,10 +287,14 @@ export function FamilyBillingView() {
       }
     }
     return Array.from(map.entries());
-  }, [contractNameById, requests]);
+  }, [baseRequests, contractNameById]);
 
   const collapsedArchivedCount = shouldCollapseArchived
-    ? archivedRequests.length
+    ? archivedRequests.filter((item) =>
+        selectedContractFilter === 'ALL'
+          ? true
+          : item.contractId === selectedContractFilter,
+      ).length
     : 0;
 
   return (
@@ -288,7 +340,7 @@ export function FamilyBillingView() {
               <span>Hóa đơn, Biên lai &amp; Thanh toán</span>
             </h1>
             <p className="text-xs text-slate-600">
-              Bấm vào một dòng để xem chi tiết biên lai điện tử hoặc đối soát chuyển khoản.
+              Chỉ hiển thị hóa đơn Hợp đồng gốc. Bấm vào một dòng để xem chi tiết biên lai, giá gói, quyền lợi gói và các phụ lục đi kèm.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -386,6 +438,11 @@ export function FamilyBillingView() {
                     };
                     const isReviewTx =
                       item.latestTransaction?.outcome === 'REVIEW_REQUIRED';
+                    const attachedAddenda =
+                      addendaByContractId.get(item.contractId) ?? [];
+                    const pendingAddendaCount = attachedAddenda.filter(
+                      (a) => a.status === 'PENDING',
+                    ).length;
 
                     return (
                       <tr
@@ -416,14 +473,30 @@ export function FamilyBillingView() {
                               variant="outline"
                               className="border-slate-200 bg-slate-50 text-slate-700 text-[10px] font-semibold"
                             >
-                              {item.addendumId || item.addendumNumber
-                                ? `Phụ lục ${item.addendumNumber ? `#${item.addendumNumber}` : ''}`.trim()
-                                : 'HĐ Gốc'}
+                              HĐ Gốc
                             </Badge>
                             <span className="font-medium text-slate-900">
                               {item.packageName}
                             </span>
                           </div>
+                          {attachedAddenda.length > 0 && (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                              <Badge
+                                variant="outline"
+                                className="border-indigo-200 bg-indigo-50 text-indigo-800 text-[10px] font-semibold"
+                              >
+                                +{attachedAddenda.length} phụ lục đi kèm
+                              </Badge>
+                              {pendingAddendaCount > 0 && (
+                                <Badge
+                                  variant="outline"
+                                  className="border-amber-300 bg-amber-50 text-amber-900 text-[10px] font-semibold"
+                                >
+                                  {pendingAddendaCount} chờ thanh toán
+                                </Badge>
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3.5 align-top font-semibold text-slate-700 tabular-nums">
                           <div>#{item.contractNumber}</div>

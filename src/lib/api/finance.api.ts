@@ -150,6 +150,9 @@ export interface FacilityBusinessDto {
 
 export interface FinanceAnalyticsDto {
   settlementFrequency?: 'MONTHLY';
+  settlementDayOfMonth?: number;
+  settlementEligibleFrom?: string;
+  isSettlementEligible?: boolean;
   year: number;
   month: number;
   environment: 'TEST' | 'LIVE';

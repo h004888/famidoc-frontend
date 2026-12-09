@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog, EmptyState, PageHeader } from '@/components/shared';
+import { AdminPageNavigation } from '@/components/shared/admin-page-navigation';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -110,6 +111,8 @@ function resolveStatusBadgeClass(status: TrainingStatus): string {
   }
 }
 
+const TRAINING_PAGE_SIZE = 10;
+
 export function AdminTrainingView() {
   const [courses, setCourses] = useState<TrainingCourse[]>(INITIAL_TRAINING_COURSES);
   const [activeTab, setActiveTab] = useState<'list' | 'publish'>('list');
@@ -117,6 +120,7 @@ export function AdminTrainingView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [audienceFilter, setAudienceFilter] = useState<'ALL_FILTER' | TrainingTargetAudience>('ALL_FILTER');
   const [statusFilter, setStatusFilter] = useState<'ALL' | TrainingStatus>('ALL');
+  const [page, setPage] = useState(1);
 
   const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
   const [form, setForm] = useState<TrainingFormState>(createEmptyForm);
@@ -437,14 +441,20 @@ export function AdminTrainingView() {
                     aria-label="Tìm kiếm khóa đào tạo"
                     placeholder="Tìm theo tên khóa học, mã CME, giảng viên, chuyên mục..."
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setPage(1);
+                    }}
                     className="rounded-xl bg-muted/40 pl-10 pr-9 text-xs sm:text-sm"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       aria-label="Xóa từ khóa tìm kiếm"
-                      onClick={() => setSearchQuery('')}
+                      onClick={() => {
+                        setSearchQuery('');
+                        setPage(1);
+                      }}
                       className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                     >
                       <X className="size-3.5" aria-hidden="true" />
@@ -456,9 +466,10 @@ export function AdminTrainingView() {
                   <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">Đối tượng:</span>
                   <Select
                     value={audienceFilter}
-                    onValueChange={(val) =>
-                      setAudienceFilter(val as 'ALL_FILTER' | TrainingTargetAudience)
-                    }
+                    onValueChange={(val) => {
+                      setAudienceFilter(val as 'ALL_FILTER' | TrainingTargetAudience);
+                      setPage(1);
+                    }}
                   >
                     <SelectTrigger className="w-[210px] rounded-xl text-xs font-medium">
                       <SelectValue placeholder="Tất cả đối tượng" />
@@ -519,7 +530,14 @@ export function AdminTrainingView() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredCourses.map((course) => {
+                    {(() => {
+                      const totalPages = Math.max(1, Math.ceil(filteredCourses.length / TRAINING_PAGE_SIZE));
+                      const safePage = Math.min(page, totalPages);
+                      const paginatedCourses = filteredCourses.slice(
+                        (safePage - 1) * TRAINING_PAGE_SIZE,
+                        safePage * TRAINING_PAGE_SIZE,
+                      );
+                      return paginatedCourses.map((course) => {
                       const totalMins = course.modules.reduce((s, m) => s + m.durationMinutes, 0);
                       return (
                         <TableRow key={course.id}>
@@ -597,14 +615,30 @@ export function AdminTrainingView() {
                           </TableCell>
                         </TableRow>
                       );
-                    })}
+                    });
+                    })()}
                   </TableBody>
                 </Table>
+                <div className="border-t border-border/60">
+                  <AdminPageNavigation
+                    page={Math.min(page, Math.max(1, Math.ceil(filteredCourses.length / TRAINING_PAGE_SIZE)))}
+                    total={filteredCourses.length}
+                    limit={TRAINING_PAGE_SIZE}
+                    onPage={setPage}
+                  />
+                </div>
               </Card>
 
               {/* Mobile Cards */}
               <div className="space-y-3 md:hidden">
-                {filteredCourses.map((course) => (
+                {filteredCourses
+                  .slice(
+                    (Math.min(page, Math.max(1, Math.ceil(filteredCourses.length / TRAINING_PAGE_SIZE))) - 1) *
+                      TRAINING_PAGE_SIZE,
+                    Math.min(page, Math.max(1, Math.ceil(filteredCourses.length / TRAINING_PAGE_SIZE))) *
+                      TRAINING_PAGE_SIZE,
+                  )
+                  .map((course) => (
                   <Card key={course.id} className="rounded-2xl p-4 space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -631,6 +665,14 @@ export function AdminTrainingView() {
                     </div>
                   </Card>
                 ))}
+                <Card className="rounded-2xl border-border/80">
+                  <AdminPageNavigation
+                    page={Math.min(page, Math.max(1, Math.ceil(filteredCourses.length / TRAINING_PAGE_SIZE)))}
+                    total={filteredCourses.length}
+                    limit={TRAINING_PAGE_SIZE}
+                    onPage={setPage}
+                  />
+                </Card>
               </div>
             </>
           )}

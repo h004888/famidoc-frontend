@@ -154,8 +154,9 @@ describe('AdminFacilitiesView - Quản trị & Thẩm định Cơ sở Y tế (A
 
     await waitFor(() => {
       expect(screen.getByText('Quản trị hệ thống')).toBeInTheDocument();
-      expect(screen.getAllByText(/Quản trị & Thẩm định Cơ sở Y tế/i).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByText(/Quy trình hợp tác nền tảng B2B/i)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: /Quản trị & Thẩm định Cơ sở Y tế/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Tạo Cơ sở Y tế mới/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Làm mới/i })).toBeInTheDocument();
     });
   });
 

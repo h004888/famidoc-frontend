@@ -81,6 +81,7 @@ export interface SupportCaseSummary {
     contractNumber: string;
     contractStatus: string;
     facilityName: string;
+    doctorName?: string | null;
     packageName: string;
   };
   complaint: {

@@ -21,6 +21,7 @@ describe('"Xem chi tiết" opens the exact record the notification refers to', (
     ['admin', 'FACILITY_LEGAL_PROFILE_SUBMITTED', '/admin/facilities/ref-1'],
     ['admin', 'STAFFING_CONTRACT_CREATED', '/admin/contracts/staffing/ref-1'],
     ['admin', 'CONTRACT', '/admin/contracts/ref-1/review'],
+    ['admin', 'RENEWAL_ACTIVATION_BLOCKED', '/admin/contracts/ref-1/review'],
   ])('%s %s → %s', (role, type, href) => {
     expect(getNotificationDetailHref(role, n(type), '/fallback')).toBe(href);
   });
@@ -31,6 +32,8 @@ describe('"Xem chi tiết" opens the exact record the notification refers to', (
       '/family/subscription',
     );
     expect(getNotificationDetailHref('admin', n('DOCTOR_QUOTA_PROPOSAL'), '/admin/doctors')).toBe('/admin/doctors');
+    expect(getNotificationDetailHref('admin', n('DOCTOR_INCIDENT_REPORTED'), '/admin/contracts')).toBe('/admin/contracts');
+    expect(getNotificationDetailHref('admin', n('DOCTOR_REPLACEMENT_COMPLETED'), '/admin/contracts')).toBe('/admin/contracts');
   });
 
   it('never links back to the notification center itself', () => {

@@ -41,7 +41,15 @@ export interface TelehealthEncounterItem {
   rescheduledFromTime?: string | null;
   rescheduleReason?: string | null;
   contract?: {
+    id?: string;
     contractNumber?: string;
+    contractStatus?: string;
+    startDate?: string | null;
+    endDate?: string | null;
+    memberCount?: number;
+    remainingHomeVisits?: number;
+    remainingTelehealth?: number;
+    heldTelehealth?: number;
     careGroupName?: string | null;
     isProxyRegistration?: boolean;
     homeVisitAddress?: string | null;
@@ -49,20 +57,44 @@ export interface TelehealthEncounterItem {
     onSiteContactPhone?: string | null;
     onSiteContactRelation?: string | null;
     familyUnit?: {
+      id?: string;
       representativeUser?: {
         fullName?: string;
         phone?: string;
         email?: string;
       };
       homeAddress?: string;
+      emergencyPhone?: string;
     };
     servicePackage?: {
+      id?: string;
+      packageCode?: string;
       packageName?: string;
       name?: string;
       code?: string;
+      durationMonths?: number;
+      periodicVisitsQuota?: number;
+      telehealthQuota?: number;
+      videoQuotaPolicy?: string;
+      quotaPeriod?: string;
+      maxMembers?: number;
     };
+    doctor?: {
+      id?: string;
+      doctorName?: string;
+      specialty?: string;
+      user?: {
+        fullName?: string;
+        phone?: string;
+      };
+    } | null;
     facility?: {
+      id?: string;
       facilityName?: string;
+      address?: string;
+      hotline?: string;
+      facilityTier?: string;
+      contactEmail?: string | null;
     };
   };
   participants?: EncounterParticipant[];
@@ -84,7 +116,12 @@ export interface TelehealthEncounterItem {
       avatarUrl?: string;
     };
     facility?: {
+      id?: string;
       facilityName?: string;
+      address?: string;
+      hotline?: string;
+      facilityTier?: string;
+      contactEmail?: string | null;
     };
   };
   createdAt?: string;
@@ -410,6 +447,15 @@ export const telehealthApi = {
     }
   },
 
+  getAdminEncounterDetail: async (id: string): Promise<AdminEncounterDetailDto> => {
+    const res = await httpClient.get<AdminEncounterDetailDto>(
+      `/api/v1/encounters/admin/${id}/detail`,
+      undefined,
+      { cache: 'no-store' },
+    );
+    return unwrapApiEnvelope<AdminEncounterDetailDto>(res);
+  },
+
   issueSessionToken: async (encounterId: string): Promise<TelehealthTokenResponse> => {
     const res = await httpClient.post<any>(`/api/v1/telehealth/sessions/${encounterId}/token`, {});
     return unwrapApiEnvelope<TelehealthTokenResponse>(res);
@@ -612,6 +658,223 @@ export interface TelehealthMessageDto {
   attachmentMimeType: string | null;
   attachmentSizeBytes: number | null;
   createdAt: string;
+}
+
+export interface AdminEncounterPrescriptionDetailDto {
+  id: string;
+  medicationName: string;
+  medicationCode?: string | null;
+  activeIngredient?: string | null;
+  medicationType?: string | null;
+  strength?: string | null;
+  administrationRoute?: string | null;
+  lineNumber?: number;
+  dosage: string;
+  quantity: number;
+  unit: string;
+  frequency: string;
+  durationDays: number;
+  changeType?: string | null;
+}
+
+export interface AdminEncounterPrescriptionDto {
+  id: string;
+  emrId?: string;
+  prescriptionCode: string;
+  status: string;
+  prescribedDate: string;
+  validUntil?: string | null;
+  instructions?: string | null;
+  hasDoctorSignature?: boolean;
+  cancelledAt?: string | null;
+  replacementReason?: string | null;
+  createdAt?: string;
+  details: AdminEncounterPrescriptionDetailDto[];
+}
+
+export interface AdminEncounterVitalSignDto {
+  id: string;
+  systolicBp?: number | null;
+  diastolicBp?: number | null;
+  heartRate?: number | null;
+  temperature?: number | string | null;
+  spo2?: number | null;
+  respiratoryRate?: number | null;
+  weightKg?: number | string | null;
+  heightCm?: number | string | null;
+  bloodGlucose?: number | string | null;
+  glucoseContext?: string | null;
+  measurementState?: string | null;
+  notes?: string | null;
+  isAbnormalAlert?: boolean;
+  recordedAt?: string;
+}
+
+export interface AdminEncounterDiagnosisDto {
+  id: string;
+  icd10Code: string;
+  nameSnapshot: string;
+  isPrimary: boolean;
+  lineNumber: number;
+}
+
+export interface AdminEncounterHomeMedicationDto {
+  id: string;
+  medicationName: string;
+  source: string;
+  assessment: string;
+  notes?: string | null;
+  lineNumber: number;
+}
+
+export interface AdminEncounterReferralOrderDto {
+  id: string;
+  referralCode: string;
+  targetFacilityName: string;
+  reasonForReferral: string;
+  clinicalSummary: string;
+  transportationMethod?: string | null;
+  status: string;
+  patientProgress?: string | null;
+  patientNote?: string | null;
+  issuedAt?: string;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
+}
+
+export interface AdminEncounterPatientRefDto {
+  id: string;
+  fullName: string;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  relationshipToHead?: string | null;
+}
+
+export interface AdminEncounterClinicalEmrDto {
+  id: string;
+  encounterId?: string;
+  patientId: string;
+  chiefComplaint?: string | null;
+  anamnesis?: string | null;
+  informantName?: string | null;
+  informantRelation?: string | null;
+  personalHistory?: string | null;
+  familyHistory?: string | null;
+  medicationAdherence?: string | null;
+  patientAdherenceStatus?: string | null;
+  patientAdherenceNote?: string | null;
+  generalExam?: string | null;
+  clinicalFindings?: string | null;
+  icd10Code?: string | null;
+  icd10Diagnosis?: string | null;
+  treatmentPlan?: string | null;
+  selfCareNotes?: string | null;
+  progression?: string | null;
+  followUpDate?: string | null;
+  isFinalized: boolean;
+  finalizedAt?: string | null;
+  hasDoctorSignature?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  patient?: AdminEncounterPatientRefDto | null;
+  diagnoses?: AdminEncounterDiagnosisDto[];
+  vitalSigns?: AdminEncounterVitalSignDto[];
+  homeMedications?: AdminEncounterHomeMedicationDto[];
+  referralOrder?: AdminEncounterReferralOrderDto | null;
+  prescriptions?: AdminEncounterPrescriptionDto[];
+}
+
+export interface AdminEncounterConsultNoteDto {
+  id: string;
+  patientId: string;
+  conditionSummary: string;
+  medicationAdvice?: string | null;
+  dietAdvice?: string | null;
+  exerciseAdvice?: string | null;
+  warningSigns?: string | null;
+  followUpAdvice?: string | null;
+  sharedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+  patient?: AdminEncounterPatientRefDto | null;
+}
+
+export interface AdminEncounterHomeEnvironmentDto {
+  id: string;
+  visitAddress?: string | null;
+  primaryInformantName?: string | null;
+  housingNotes?: string | null;
+  fallRisk?: boolean | null;
+  waterSource?: string | null;
+  smokingInHouse?: boolean | null;
+  pets?: string | null;
+  notes?: string | null;
+  updatedAt?: string;
+}
+
+export interface AdminEncounterSummaryDto {
+  hasHomeEnvironment: boolean;
+  hasClinicalEmr: boolean;
+  emrCount: number;
+  finalizedEmrCount: number;
+  hasConsultNotes: boolean;
+  consultNoteCount: number;
+  hasPrescription: boolean;
+  prescriptionCount: number;
+  activePrescriptionCount: number;
+  hasReferralOrder: boolean;
+  referralOrderCount: number;
+  hasVitalSigns: boolean;
+  hasHomeMedications: boolean;
+  telehealthMessageCount: number;
+  examinedItems: string[];
+}
+
+export interface AdminEncounterDetailDto extends TelehealthEncounterItem {
+  visitScope?: 'FAMILY' | 'INDIVIDUAL' | string;
+  slotWindow?: string | null;
+  quickTags?: string[];
+  displayNotes?: string | null;
+  cancelReason?: string | null;
+  onTheWayAt?: string | null;
+  arrivedAt?: string | null;
+  familyConfirmedArrivalAt?: string | null;
+  doctorCompletedAt?: string | null;
+  confirmedAt?: string | null;
+  homeEnvironment?: AdminEncounterHomeEnvironmentDto | null;
+  telehealthSession?: (TelehealthSessionDto & {
+    doctorJoinedAt?: string | null;
+    familyJoinedAt?: string | null;
+    closedByRole?: string | null;
+    messageCount?: number;
+  }) | null;
+  consultNotes?: AdminEncounterConsultNoteDto[];
+  clinicalEmrs?: AdminEncounterClinicalEmrDto[];
+  doctorReview?: {
+    id: string;
+    ratingStars: number;
+    reviewComment?: string | null;
+    createdAt?: string;
+  } | null;
+  adminSummary?: AdminEncounterSummaryDto;
+  doctor?: TelehealthEncounterItem['doctor'] & {
+    academicTitle?: string | null;
+    experienceYears?: number;
+    user?: {
+      fullName?: string;
+      phone?: string;
+      email?: string;
+      avatarUrl?: string;
+    };
+    facility?: {
+      id?: string;
+      facilityName?: string;
+      address?: string;
+      hotline?: string;
+      facilityTier?: string;
+      contactEmail?: string | null;
+    };
+  };
 }
 
 export const getFamilyClinicalSnapshot = (encounterId: string): Promise<FamilyClinicalSnapshotDto> =>

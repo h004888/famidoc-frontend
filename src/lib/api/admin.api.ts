@@ -44,18 +44,35 @@ export interface AdminComplaint {
   contractId: string;
   /** Ca khám liên quan (nếu khiếu nại gắn với một ca cụ thể). */
   encounterId?: string | null;
+  evidenceAttachments?: string[] | null;
+  doctorResponse?: string | null;
+  doctorEvidenceAttachments?: string[] | null;
+  doctorRespondedAt?: string | null;
+  familyResponse?: string | null;
+  familyEvidenceAttachments?: string[] | null;
+  familyRespondedAt?: string | null;
   facilityReviewedAt?: string | null;
-  complainantUser?: { fullName: string };
+  complainantUser?: { fullName: string; role?: string };
   contract?: {
     id?: string;
     contractNumber: string;
     careGroupName?: string | null;
     homeVisitAddress?: string | null;
     facility?: { facilityName: string };
+    doctor?: { doctorName: string } | null;
+    familyUnit?: {
+      representativeUser?: { id?: string; fullName?: string | null } | null;
+    } | null;
   };
 }
 
 export interface AdminComplaintDetail extends AdminComplaint {
+  doctorResponse?: string | null;
+  doctorEvidenceAttachments?: string[] | null;
+  doctorRespondedAt?: string | null;
+  familyResponse?: string | null;
+  familyEvidenceAttachments?: string[] | null;
+  familyRespondedAt?: string | null;
   facilityResponse?: string | null;
   resolutionOutcome?: ComplaintOutcome | null;
   resolutionNotes?: string | null;
@@ -82,11 +99,34 @@ export interface AdminFinanceReport {
 }
 
 export const complaintStatusLabel: Record<ComplaintStatus, string> = {
-  SUBMITTED: 'Chờ thụ lý', INVESTIGATING: 'Đang xác minh', RESOLVED: 'Đã kết luận', CLOSED: 'Đã đóng',
+  SUBMITTED: 'Chờ Admin xác nhận', INVESTIGATING: 'Đang xác minh', RESOLVED: 'Đã giải quyết', CLOSED: 'Đã đóng',
+};
+
+export type ComplaintSortOption = 'newest' | 'oldest' | 'code_asc' | 'code_desc' | 'status';
+
+export const complaintSortLabel: Record<ComplaintSortOption, string> = {
+  newest: 'Mới nhất trước',
+  oldest: 'Cũ nhất trước',
+  code_asc: 'Theo mã / Gia đình (A → Z)',
+  code_desc: 'Theo mã / Gia đình (Z → A)',
+  status: 'Ưu tiên chưa xử lý',
 };
 
 async function get<T>(path: string, params?: Record<string, string | number | undefined>): Promise<T> {
   return unwrapApiEnvelope(await httpClient.get(path, params, { cache: 'no-store' }));
+}
+
+export interface AdminFamilyOption {
+  id: string;
+  homeAddress: string | null;
+  representativeName: string;
+  representativePhone: string;
+  representativeEmail: string;
+  patients: Array<{
+    id: string;
+    fullName: string;
+    relationship: string | null;
+  }>;
 }
 
 export interface AdminRevenueConfig {
@@ -104,6 +144,8 @@ export const adminApi = {
     get<AdminFinanceReport>('/api/v1/admin/finance-report', { year, environment }),
   users: (params: { page: number; limit?: number; role?: AdminUserRole; q?: string }) =>
     get<AdminPage<AdminUser>>('/api/v1/admin/users', params),
+  families: (params?: { q?: string }) =>
+    get<{ items: AdminFamilyOption[] }>('/api/v1/admin/families', params),
   auditLogs: (params: {
     page: number;
     limit?: number;
@@ -114,11 +156,26 @@ export const adminApi = {
   }) => get<AdminPage<AdminAuditLog>>('/api/v1/admin/audit-logs', params),
   changeUserStatus: async (id: string, status: 'SUSPENDED' | 'ACTIVE', reason: string): Promise<AdminUser> =>
     unwrapApiEnvelope(await httpClient.patch(`/api/v1/admin/users/${id}/status`, { status, reason })),
-  complaints: (params: { page: number; status?: ComplaintStatus; complainantRole?: ComplaintSenderRole }) =>
+  complaints: (params: {
+    page: number;
+    status?: ComplaintStatus;
+    complainantRole?: ComplaintSenderRole;
+    sort?: ComplaintSortOption;
+    q?: string;
+  }) =>
     get<AdminPage<AdminComplaint>>('/api/v1/admin/complaints', params),
-  facilityComplaints: (params: { page: number; status?: ComplaintStatus }) =>
+  facilityComplaints: (params: {
+    page: number;
+    status?: ComplaintStatus;
+    sort?: ComplaintSortOption;
+    q?: string;
+  }) =>
     get<AdminPage<AdminComplaint>>('/api/v1/facilities/me/complaints', params),
   complaint: (id: string) => get<AdminComplaintDetail>(`/api/v1/complaints/${id}`),
+  downloadComplaintEvidenceBlob: (complaintId: string, key: string): Promise<Blob> =>
+    httpClient.getBlob(
+      `/api/v1/complaints/${encodeURIComponent(complaintId)}/evidence?key=${encodeURIComponent(key)}`,
+    ),
   updateComplaint: async (id: string, payload: { action: 'INVESTIGATE' | 'CLOSE' } | {
     action: 'RESOLVE'; outcome: ComplaintOutcome; notes: string;
   } | {

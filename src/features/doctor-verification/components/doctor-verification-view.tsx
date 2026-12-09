@@ -344,7 +344,7 @@ export function DoctorVerificationView() {
               ) : null}{' '}
               • Định mức Panel:{' '}
               <span className="font-semibold text-slate-800 tabular-nums">
-                {profile?.activePanelCount ?? 0} / {profile?.maxPanelCapacity ?? 30} hộ gia đình
+                {profile?.activePanelCount ?? 0} / {profile?.maxPanelCapacity ?? 5} hộ gia đình
               </span>
             </p>
           </div>
@@ -405,7 +405,7 @@ export function DoctorVerificationView() {
               </p>
               <p className="text-emerald-700 text-xs">
                 Hồ sơ đã được khóa để đảm bảo tính pháp lý; bạn có thể nhận tối đa{' '}
-                {profile?.maxPanelCapacity ?? 30} hộ gia đình.
+                {profile?.maxPanelCapacity ?? 5} hộ gia đình.
               </p>
             </div>
           </div>
@@ -510,7 +510,7 @@ export function DoctorVerificationView() {
               </div>
               <p className="text-[11px] leading-snug text-slate-700">
                 {isLevel2Approved
-                  ? `Đã kích hoạt với định mức ${profile?.maxPanelCapacity ?? 30} hộ gia đình.`
+                  ? `Đã kích hoạt với định mức ${profile?.maxPanelCapacity ?? 5} hộ gia đình.`
                   : 'Hậu kiểm CSDL Quốc gia sau khi CSYT hoàn tất duyệt Cấp 1.'}
               </p>
             </div>

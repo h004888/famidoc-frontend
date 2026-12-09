@@ -327,6 +327,32 @@ export function AdminFourPartyReviewView({
           )}
         </div>
 
+        {/* Tóm tắt Mã hợp đồng & Ngày tạo */}
+        <Card className="gap-0 rounded-2xl border-slate-200 bg-white px-4 py-3 shadow-xs sm:px-5">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+            <div>
+              <span className="text-slate-500">Mã hợp đồng: </span>
+              <span className="font-bold tabular-nums text-slate-900 break-words">
+                {currentContract.contractNumber}
+              </span>
+            </div>
+            <div>
+              <span className="text-slate-500">Ngày tạo: </span>
+              <span className="font-semibold tabular-nums text-slate-800">
+                {currentContract.createdAt
+                  ? new Date(currentContract.createdAt).toLocaleDateString('vi-VN')
+                  : '—'}
+              </span>
+            </div>
+            {currentContract.packageName && (
+              <div>
+                <span className="text-slate-500">Gói dịch vụ: </span>
+                <span className="font-semibold text-slate-800">{currentContract.packageName}</span>
+              </div>
+            )}
+          </div>
+        </Card>
+
         {/* Trạng thái 0: Chờ BS thẩm định hoặc đã đóng -> KHÔNG mount Documenso */}
         {isPendingClinicalReview && (
           <Card

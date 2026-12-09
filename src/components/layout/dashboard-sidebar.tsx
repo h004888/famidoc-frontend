@@ -91,7 +91,7 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
       },
       {
         href: '/admin/telehealth',
-        label: 'Lịch khám',
+        label: 'Quản lý lịch khám',
         shortLabel: 'Lịch khám',
         icon: 'videocam',
       },
@@ -206,6 +206,13 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
         label: 'Hợp đồng chăm sóc',
         shortLabel: 'Hợp đồng',
         icon: 'assignment_turned_in',
+      },
+      {
+        group: 'Bệnh nhân của tôi',
+        href: '/doctor/complaints',
+        label: 'Khiếu nại & Giải trình',
+        shortLabel: 'Khiếu nại',
+        icon: 'gavel',
       },
       {
         group: 'Tài khoản',

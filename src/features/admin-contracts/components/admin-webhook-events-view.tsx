@@ -49,7 +49,7 @@ export function AdminWebhookEventsView() {
   const [status, setStatus] = useState<SePayWebhookEvent['status'] | ''>('');
   const [page, setPage] = useState(1);
   const load = useCallback(
-    () => paymentsApi.listWebhookEvents({ environment, page, status: status || undefined }),
+    () => paymentsApi.listWebhookEvents({ environment, page, limit: 10, status: status || undefined }),
     [environment, page, status],
   );
   const { data, error, loading, refresh } = useAdminQuery(load);

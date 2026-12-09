@@ -1,12 +1,12 @@
 'use client';
 
-import { RefreshCw } from 'lucide-react';
+import { Eye, Pencil, RefreshCw } from 'lucide-react';
 import type { DoctorEncounterReview } from './family-feedback.utils';
 
 interface FamilyReviewsTabProps {
   encounters: DoctorEncounterReview[];
   encountersLoading: boolean;
-  onOpenReview: (enc: DoctorEncounterReview) => void;
+  onOpenReview: (enc: DoctorEncounterReview, mode?: 'view' | 'edit') => void;
 }
 
 export function FamilyReviewsTab({
@@ -14,16 +14,43 @@ export function FamilyReviewsTab({
   encountersLoading,
   onOpenReview,
 }: FamilyReviewsTabProps) {
+  const reviewedEncounters = encounters.filter(
+    (e) => e.status === 'reviewed' && typeof e.overallRating === 'number',
+  );
+  const averageRatingLabel =
+    reviewedEncounters.length > 0
+      ? `${(
+          reviewedEncounters.reduce(
+            (sum, e) => sum + (e.overallRating ?? 0),
+            0,
+          ) / reviewedEncounters.length
+        ).toFixed(1)} / 5.0`
+      : '— / 5.0';
+  const satisfactionRateLabel =
+    reviewedEncounters.length > 0
+      ? `${Math.round(
+          (reviewedEncounters.filter((e) => (e.overallRating ?? 0) >= 4)
+            .length /
+            reviewedEncounters.length) *
+            100,
+        )}%`
+      : '—';
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-200">
-            <span className="material-symbols-outlined text-2xl">star</span>
+            <span
+              className="material-symbols-outlined text-2xl"
+              style={{ fontVariationSettings: "'FILL' 1" }}
+            >
+              star
+            </span>
           </div>
           <div>
             <div className="text-2xl font-bold tabular-nums text-slate-900">
-              4.9 / 5.0
+              {averageRatingLabel}
             </div>
             <div className="text-xs text-slate-500 mt-0.5">
               Điểm hài lòng trung bình toàn hộ
@@ -39,8 +66,7 @@ export function FamilyReviewsTab({
           </div>
           <div>
             <div className="text-2xl font-bold tabular-nums text-slate-900">
-              {encounters.filter((e) => e.status === 'reviewed').length} /{' '}
-              {encounters.length}
+              {reviewedEncounters.length} / {encounters.length}
             </div>
             <div className="text-xs text-slate-500 mt-0.5">
               Lượt khám đã gửi phản hồi
@@ -54,10 +80,10 @@ export function FamilyReviewsTab({
           </div>
           <div>
             <div className="text-2xl font-bold tabular-nums text-slate-900">
-              100%
+              {satisfactionRateLabel}
             </div>
             <div className="text-xs text-slate-500 mt-0.5">
-              Bác sĩ đạt tiêu chuẩn SLA y tế
+              Lượt khám đạt hài lòng (≥ 4 sao)
             </div>
           </div>
         </div>
@@ -165,7 +191,7 @@ export function FamilyReviewsTab({
                   {enc.status === 'pending' ? (
                     <button
                       type="button"
-                      onClick={() => onOpenReview(enc)}
+                      onClick={() => onOpenReview(enc, 'edit')}
                       className="px-4 py-2 bg-[#2E37A4] hover:bg-[#222982] text-white rounded-xl text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-[16px]">
@@ -174,28 +200,51 @@ export function FamilyReviewsTab({
                       <span>Đánh giá ca khám</span>
                     </button>
                   ) : (
-                    <div className="flex items-center gap-2">
-                      <div className="flex items-center text-amber-500">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <span
-                            key={star}
-                            className={`material-symbols-outlined text-[18px] ${
-                              star <= (enc.overallRating || 5)
-                                ? 'fill-amber-400 text-amber-400'
-                                : 'text-slate-200'
-                            }`}
-                          >
-                            star
-                          </span>
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onOpenReview(enc)}
-                        className="text-xs text-[#2E37A4] hover:underline font-semibold ml-2 cursor-pointer"
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <div
+                        className="flex items-center text-amber-500"
+                        aria-label={`${enc.overallRating ?? 0} trên 5 sao`}
                       >
-                        Xem / Sửa
-                      </button>
+                        {[1, 2, 3, 4, 5].map((star) => {
+                          const filled = star <= (enc.overallRating ?? 0);
+                          return (
+                            <span
+                              key={star}
+                              style={
+                                filled
+                                  ? { fontVariationSettings: "'FILL' 1" }
+                                  : undefined
+                              }
+                              className={`material-symbols-outlined text-[18px] ${
+                                filled ? 'text-amber-400' : 'text-slate-200'
+                              }`}
+                            >
+                              star
+                            </span>
+                          );
+                        })}
+                        <span className="ml-1.5 text-xs font-bold tabular-nums text-slate-700">
+                          {enc.overallRating ?? 0}/5
+                        </span>
+                      </div>
+                      <div className="ml-1 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onOpenReview(enc, 'view')}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                        >
+                          <Eye className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                          <span>Xem</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onOpenReview(enc, 'edit')}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#2E37A4]/25 bg-blue-50/70 px-2.5 py-1.5 text-xs font-semibold text-[#2E37A4] hover:bg-blue-100/80 transition-colors cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Sửa</span>
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>

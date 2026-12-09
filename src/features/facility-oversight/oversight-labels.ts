@@ -46,7 +46,7 @@ export const recordStateMeta: Record<Exclude<RecordState, null>, { label: string
 export const complaintStatusText: Record<string, string> = {
   SUBMITTED: 'Mới gửi',
   INVESTIGATING: 'Đang xử lý',
-  RESOLVED: 'Đã phán quyết',
+  RESOLVED: 'Đã giải quyết',
   CLOSED: 'Đã đóng',
 };
 

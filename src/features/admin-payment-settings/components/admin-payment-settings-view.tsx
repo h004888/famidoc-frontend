@@ -301,7 +301,6 @@ export function AdminPaymentSettingsView() {
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="Cấu hình thanh toán"
-        description="Quản lý tài khoản nhận tiền, kết nối SePay và kiểm tra nhận giao dịch."
       />
       <RevenueShareCard />
       <Card className="gap-0 overflow-hidden p-0">

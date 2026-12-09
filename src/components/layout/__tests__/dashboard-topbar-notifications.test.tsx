@@ -300,9 +300,63 @@ describe('DashboardTopbarNotifications - Nút thông báo tiếp nhận 2 loại
 
     expect(await screen.findByText('Sự cố bác sĩ bất khả kháng mới')).toBeInTheDocument();
     expect(screen.getByText(/Sự cố bác sĩ/i, { selector: 'strong' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Xử lý sự cố bác sĩ/i })).toHaveAttribute(
-      'href',
-      '/admin/contracts',
+    expect(
+      screen.getByRole('link', { name: /Xem chi tiết: Sự cố bác sĩ bất khả kháng mới/i }),
+    ).toHaveAttribute('href', '/admin/contracts');
+  });
+
+  it('supports quick pagination inside the topbar dropdown when total exceeds 8 notifications', async () => {
+    mockUseAuth.mockReturnValue({
+      role: 'ADMIN',
+      isAuthenticated: true,
+      user: { id: 'admin-page-user', name: 'Super Admin' },
+    });
+
+    vi.mocked(httpClient.get).mockImplementation(async (_url, params) => {
+      const p = (params ?? {}) as { page?: number };
+      const page = p.page ?? 1;
+      return {
+        items: [
+          {
+            id: `topbar-adm-${page}`,
+            title: `Thông báo chuông trang ${page}`,
+            content: 'Nội dung tóm tắt.',
+            type: 'SYSTEM',
+            referenceId: null,
+            isRead: false,
+            createdAt: '2026-12-08T10:00:00.000Z',
+          },
+        ],
+        total: 18,
+        unreadCount: 18,
+      };
+    });
+
+    render(<DashboardTopbarNotifications />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Thông báo hệ thống/i }));
+
+    expect(await screen.findByText('Thông báo chuông trang 1')).toBeInTheDocument();
+    const quickPagination = screen.getByRole('navigation', { name: 'Phân trang thông báo nhanh' });
+    expect(quickPagination).toHaveTextContent('Trang 1 / 3 (18)');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trang thông báo tiếp theo' }));
+    expect(await screen.findByText('Thông báo chuông trang 2')).toBeInTheDocument();
+    expect(httpClient.get).toHaveBeenLastCalledWith(
+      '/api/v1/notifications',
+      expect.objectContaining({ page: 2, limit: 8 }),
+      expect.any(Object),
+    );
+    expect(screen.getByRole('navigation', { name: 'Phân trang thông báo nhanh' })).toHaveTextContent(
+      'Trang 2 / 3 (18)',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trang thông báo trước' }));
+    expect(await screen.findByText('Thông báo chuông trang 1')).toBeInTheDocument();
+    expect(httpClient.get).toHaveBeenLastCalledWith(
+      '/api/v1/notifications',
+      expect.objectContaining({ page: 1, limit: 8 }),
+      expect.any(Object),
     );
   });
 });

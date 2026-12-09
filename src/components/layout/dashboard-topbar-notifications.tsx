@@ -58,13 +58,15 @@ interface RoleFeed {
   key: NotificationRole;
   title: string;
   feed: {
-    data?: { items: NotificationItem[]; unreadCount: number };
+    data?: { items: NotificationItem[]; total: number; unreadCount: number };
     error?: string;
     reload: () => void;
   };
   toItem: (item: NotificationItem) => TopbarNotificationItem;
   markRead: (ids: string[]) => Promise<void>;
 }
+
+const TOPBAR_PAGE_SIZE = 8;
 
 function baseItem(
   role: NotificationRole,
@@ -90,14 +92,15 @@ export interface DashboardTopbarNotificationsProps {
 }
 
 export function DashboardTopbarNotifications({ compact = false }: DashboardTopbarNotificationsProps = {}) {
+  const [page, setPage] = useState(1);
   const familyOwner = useFamilyNotificationOwner();
-  const familyNotifications = useFamilyNotifications(familyOwner, 1, 8);
+  const familyNotifications = useFamilyNotifications(familyOwner, page, TOPBAR_PAGE_SIZE);
   const facilityOwner = useFacilityNotificationOwner();
-  const facilityNotifications = useFacilityNotifications(facilityOwner, 1, 8);
+  const facilityNotifications = useFacilityNotifications(facilityOwner, page, TOPBAR_PAGE_SIZE);
   const doctorOwner = useDoctorNotificationOwner();
-  const doctorNotifications = useDoctorNotifications(doctorOwner, 1, 8);
+  const doctorNotifications = useDoctorNotifications(doctorOwner, page, TOPBAR_PAGE_SIZE);
   const adminOwner = useAdminNotificationOwner();
-  const adminNotifications = useAdminNotifications(adminOwner, 1, 8);
+  const adminNotifications = useAdminNotifications(adminOwner, page, TOPBAR_PAGE_SIZE);
   const [isOpen, setIsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -209,8 +212,16 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
           : null;
 
   const visibleNotifications = role ? (role.feed.data?.items ?? []).map(role.toItem) : [];
+  const totalCount = role?.feed.data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / TOPBAR_PAGE_SIZE));
+  const showDropdownPagination = totalCount > TOPBAR_PAGE_SIZE || page > 1;
   const unreadCount = role?.feed.data?.unreadCount ?? 0;
   const hasVisibleUnread = visibleNotifications.some((item) => !item.isRead);
+
+  const handlePageChange = (nextPage: number) => {
+    setExpandedId(null);
+    setPage(Math.max(1, Math.min(nextPage, totalPages)));
+  };
 
   function markRead(ids: string[]) {
     if (!role || ids.length === 0) return;
@@ -408,6 +419,45 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
               ))
             )}
           </div>
+
+          {/* Phân trang nhanh trong menu thông báo */}
+          {showDropdownPagination && (
+            <nav
+              aria-label="Phân trang thông báo nhanh"
+              className="flex items-center justify-between gap-2 border-t border-slate-100 bg-white px-3.5 py-2"
+            >
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => handlePageChange(page - 1)}
+                aria-label="Trang thông báo trước"
+                className="inline-flex h-7 items-center gap-0.5 rounded-lg border border-slate-200 px-2 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                  chevron_left
+                </span>
+                <span>Trước</span>
+              </button>
+
+              <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+                Trang <strong className="font-semibold text-slate-800">{Math.min(page, totalPages)}</strong> /{' '}
+                {totalPages} ({totalCount})
+              </span>
+
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => handlePageChange(page + 1)}
+                aria-label="Trang thông báo tiếp theo"
+                className="inline-flex h-7 items-center gap-0.5 rounded-lg border border-slate-200 px-2 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+              >
+                <span>Sau</span>
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                  chevron_right
+                </span>
+              </button>
+            </nav>
+          )}
 
           {/* Footer */}
           <div className="p-2.5 bg-slate-50 border-t border-slate-100 text-center">

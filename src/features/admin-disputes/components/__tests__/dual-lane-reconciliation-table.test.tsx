@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EncounterItem } from '@/lib/api/encounters.api';
+import { toast } from 'sonner';
 import { encountersApi } from '@/lib/api/encounters.api';
 import { adminApi } from '@/lib/api/admin.api';
 import { DualLaneReconciliationTable } from '@/features/admin-disputes/components/dual-lane-reconciliation-table';
@@ -53,7 +54,7 @@ const sampleEncounters: EncounterItem[] = [
     scheduledTime: '14:00',
     encounterType: 'HOME_VISIT',
     category: 'PERIODIC_ROUTINE',
-    encounterStatus: 'NO_SHOW',
+    encounterStatus: 'DISPUTED',
     familyConfirmedArrivalAt: null,
     clinicalEmrs: [{ id: 'emr-104', patientId: 'p-1', isFinalized: false }],
     patient: { id: 'p-1', fullName: 'Hộ Phạm D' },
@@ -103,7 +104,7 @@ describe('DualLaneReconciliationTable (O1) & AdminDisputesView integration', () 
     } as any);
   });
 
-  it('O1: renders 3 filters, parallel 2-lane columns, remind action for PENDING_RECORD, and dispute action for NO_SHOW', async () => {
+  it('O1: renders 3 filters, parallel 2-lane columns, remind action for PENDING_RECORD, and dispute action for DISPUTED', async () => {
     const user = userEvent.setup();
     const onInspectDispute = vi.fn();
 
@@ -172,5 +173,55 @@ describe('DualLaneReconciliationTable (O1) & AdminDisputesView integration', () 
       expect(screen.getByText(/Hộ Phạm D/i)).toBeInTheDocument();
     });
     expect(encountersApi.getFacilityScheduleBoard).toHaveBeenCalledTimes(2);
+  });
+
+  it('B8 & UI: ca NO_SHOW đã xử lý không còn nút Xử lý đối soát, và remindWrapUp báo toast lỗi khi fail', async () => {
+    const user = userEvent.setup();
+    vi.mocked(encountersApi.remindWrapUp).mockRejectedValueOnce(
+      new Error('Không gửi được nhắc nhở'),
+    );
+    const resolvedNoShowEncounter: EncounterItem = {
+      ...sampleEncounters[0],
+      id: 'ec-105',
+      encounterStatus: 'NO_SHOW',
+      patient: { id: 'p-5', fullName: 'Hộ Trần E' },
+    };
+
+    render(
+      <DualLaneReconciliationTable
+        encounters={[...sampleEncounters, resolvedNoShowEncounter]}
+        now={new Date('2026-11-25T10:00:00+07:00')}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: /Cần xử lý: Tranh chấp \/ Vắng mặt \(1\)/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Vắng mặt (đã xử lý)')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Xử lý đối soát/i })).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: /Gửi nhắc bác sĩ/i }));
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith('Không gửi được nhắc nhở');
+    });
+  });
+
+  it('AdminDisputesView: bấm Xử lý đối soát ở tab Đối soát ca khám sẽ chuyển sang xử lý khiếu nại', async () => {
+    const user = userEvent.setup();
+    render(<AdminDisputesView />);
+
+    await user.click(screen.getByRole('tab', { name: /Đối soát ca khám/i }));
+    const inspectBtn = await screen.findByRole('button', { name: /Xử lý đối soát/i });
+    await user.click(inspectBtn);
+
+    await waitFor(() => {
+      expect(adminApi.complaints).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, complainantRole: 'FAMILY_REP' }),
+      );
+      expect(screen.getByRole('tab', { name: /Gia đình/i })).toHaveAttribute(
+        'data-state',
+        'active',
+      );
+    });
   });
 });

@@ -264,6 +264,33 @@ export function FamilyVisitConfirmModal({
             </DialogHeader>
 
             <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-slate-50/80 p-3 text-xs sm:grid-cols-2">
+                <div>
+                  <div className="text-[11px] font-medium text-slate-500">
+                    Gia đình khiếu nại
+                  </div>
+                  <div className="mt-0.5 font-semibold text-slate-900">
+                    {encounter.contract?.familyUnit?.representativeUser?.fullName ||
+                      encounter.contract?.familyRepresentativeName ||
+                      encounter.contract?.careGroupName ||
+                      'Đại diện hộ gia đình'}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-medium text-slate-500">
+                    Bác sĩ phụ trách (thuộc CSYT)
+                  </div>
+                  <div className="mt-0.5 font-semibold text-slate-900">
+                    {encounter.doctor?.doctorName ||
+                      encounter.doctor?.user?.name ||
+                      'Bác sĩ phụ trách'}
+                  </div>
+                  <div className="text-[11px] text-slate-600">
+                    Thuộc: {encounter.doctor?.facility?.facilityName || 'Cơ sở y tế phụ trách'}
+                  </div>
+                </div>
+              </div>
+
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                 Lưu ý: Ca khám sẽ tạm khóa để Vận hành liên hệ xác minh với cả hai bên và không hiện
                 mục đánh giá sao thông thường.

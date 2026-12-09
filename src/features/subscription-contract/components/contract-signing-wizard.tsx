@@ -79,8 +79,8 @@ export const DOCTOR_OPTIONS: DoctorOption[] = [
     experienceYears: 18,
     rating: 4.95,
     reviewCount: 142,
-    activePanelCount: 18,
-    maxPanelCapacity: 30,
+    activePanelCount: 3,
+    maxPanelCapacity: 5,
     avatarBg: 'bg-blue-100 text-[#2563eb]',
     initials: 'TM',
     slaMinutes: 30,
@@ -95,8 +95,8 @@ export const DOCTOR_OPTIONS: DoctorOption[] = [
     experienceYears: 12,
     rating: 4.92,
     reviewCount: 98,
-    activePanelCount: 24,
-    maxPanelCapacity: 30,
+    activePanelCount: 4,
+    maxPanelCapacity: 5,
     avatarBg: 'bg-emerald-100 text-emerald-700',
     initials: 'LN',
     slaMinutes: 35,
@@ -111,8 +111,8 @@ export const DOCTOR_OPTIONS: DoctorOption[] = [
     experienceYears: 15,
     rating: 4.88,
     reviewCount: 86,
-    activePanelCount: 20,
-    maxPanelCapacity: 30,
+    activePanelCount: 3,
+    maxPanelCapacity: 5,
     avatarBg: 'bg-indigo-100 text-indigo-700',
     initials: 'HN',
     slaMinutes: 30,
@@ -127,8 +127,8 @@ export const DOCTOR_OPTIONS: DoctorOption[] = [
     experienceYears: 16,
     rating: 4.98,
     reviewCount: 156,
-    activePanelCount: 27,
-    maxPanelCapacity: 30,
+    activePanelCount: 4,
+    maxPanelCapacity: 5,
     avatarBg: 'bg-teal-100 text-teal-700',
     initials: 'TH',
     slaMinutes: 25,
@@ -462,7 +462,7 @@ export function ContractSigningWizard({
                           <span className="text-[11px] text-slate-500 font-medium tabular-nums">{doc.experienceYears} năm KN</span>
                         </div>
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          Còn {remainingQuota}/30 hộ
+                          Còn {remainingQuota}/{doc.maxPanelCapacity} hộ
                         </span>
                       </div>
                     </div>

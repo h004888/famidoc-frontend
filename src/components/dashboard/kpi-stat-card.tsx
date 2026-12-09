@@ -64,12 +64,12 @@ export function KpiStatCard({
           )}
         </div>
 
-        <div>
-          <p className="text-xs font-medium text-slate-500">{title}</p>
-          <div className="mt-0.5 text-xl font-bold tracking-tight text-slate-900 tabular-nums @[220px]/card:text-2xl">
+        <div className="min-w-0">
+          <p className="break-words text-xs font-medium text-slate-500">{title}</p>
+          <div className="mt-0.5 break-words text-xl font-bold tracking-tight text-slate-900 tabular-nums @[220px]/card:text-2xl">
             {value}
           </div>
-          {subtitle && <p className="mt-1 text-[11px] text-slate-500">{subtitle}</p>}
+          {subtitle && <p className="mt-1 break-words text-[11px] text-slate-500">{subtitle}</p>}
           {footer && <div className="mt-2">{footer}</div>}
         </div>
       </CardContent>

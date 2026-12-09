@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Bell, ShieldAlert } from 'lucide-react';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -24,6 +25,7 @@ type ReconciliationFilter = 'ALL' | 'DISPUTED' | 'PENDING_RECORD';
 
 const RECONCILED_STATUS_LABELS: Record<string, string> = {
   DISPUTED: 'Tranh chấp / Vắng mặt',
+  NO_SHOW: 'Vắng mặt (đã xử lý)',
   PENDING_RECORD: 'Chờ ghi bệnh án',
   COMPLETED: 'Đã hoàn thành',
   ACTIVE: 'Đang diễn ra',
@@ -104,6 +106,11 @@ export function DualLaneReconciliationTable({
     try {
       await encountersApi.remindWrapUp(encounterId);
       setRemindedIds((prev) => ({ ...prev, [encounterId]: true }));
+      toast.success('Đã gửi nhắc nhở hoàn tất hồ sơ cho bác sĩ.');
+    } catch (error: unknown) {
+      toast.error(
+        extractErrorMessage(error, 'Không gửi được nhắc nhở cho bác sĩ.'),
+      );
     } finally {
       setRemindingId(null);
     }
@@ -244,9 +251,11 @@ export function DualLaneReconciliationTable({
                       className={
                         lane.reconciledStatus === 'DISPUTED'
                           ? 'border-red-300 bg-red-50 text-red-800'
-                          : lane.reconciledStatus === 'PENDING_RECORD'
-                            ? 'border-amber-300 bg-amber-50 text-amber-900'
-                            : 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                          : lane.reconciledStatus === 'NO_SHOW'
+                            ? 'border-slate-300 bg-slate-100 text-slate-700'
+                            : lane.reconciledStatus === 'PENDING_RECORD'
+                              ? 'border-amber-300 bg-amber-50 text-amber-900'
+                              : 'border-emerald-300 bg-emerald-50 text-emerald-800'
                       }
                     >
                       {statusLabel}
