@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { maskPaymentAccount } from "../payment-settings-form";
 import { usePaymentTestPolling } from "../use-payment-test-polling";
+import { Check, Copy } from "lucide-react";
 
 const statuses = {
   PENDING: "Chờ chuyển khoản và nhận webhook",
@@ -26,14 +27,20 @@ const statuses = {
 export function PaymentTestDialog({
   settings,
   onClose,
+  onVerified,
 }: {
   settings: PaymentSettings;
   onClose: () => void;
+  onVerified?: () => void;
 }) {
   const [amount, setAmount] = useState("1000"),
     [confirmed, setConfirmed] = useState(false),
     [creating, setCreating] = useState(false),
-    [createError, setCreateError] = useState("");
+    [createError, setCreateError] = useState(""),
+    [copiedCode, setCopiedCode] = useState(false),
+    [copyNotice, setCopyNotice] = useState("");
+  const codeRef = useRef<HTMLElement | null>(null);
+  const notifiedVerified = useRef(false);
   const [requestId] = useState(() => crypto.randomUUID());
   const alive = useRef(true),
     busy = useRef(false);
@@ -44,6 +51,31 @@ export function PaymentTestDialog({
     };
   }, []);
   const { session, accept, error, reading, refresh } = usePaymentTestPolling();
+  useEffect(() => {
+    if (session?.status === "SUCCEEDED" && !notifiedVerified.current) {
+      notifiedVerified.current = true;
+      onVerified?.();
+    }
+  }, [session?.status, onVerified]);
+  async function copyCode(code: string) {
+    setCopyNotice("");
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(true);
+      setTimeout(() => {
+        if (alive.current) setCopiedCode(false);
+      }, 2000);
+    } catch {
+      if (codeRef.current && typeof window !== "undefined") {
+        const range = document.createRange();
+        range.selectNodeContents(codeRef.current);
+        const sel = window.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+      }
+      setCopyNotice("Không thể tự sao chép — nhấn Ctrl+C để chép.");
+    }
+  }
   const amountValid =
     /^\d+$/.test(amount) && Number(amount) >= 1000 && Number(amount) <= 100000;
   async function create() {
@@ -165,7 +197,35 @@ export function PaymentTestDialog({
                 {session.amountVnd.toLocaleString("vi-VN")} VND
               </dd>
               <dt>Nội dung</dt>
-              <dd className="break-all font-medium">{session.code}</dd>
+              <dd className="flex flex-wrap items-center gap-2 font-medium">
+                <span ref={codeRef} className="break-all">
+                  {session.code}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-8 gap-1.5"
+                  onClick={() => void copyCode(session.code)}
+                >
+                  {copiedCode ? (
+                    <>
+                      <Check className="size-3.5" aria-hidden="true" />
+                      Đã chép
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="size-3.5" aria-hidden="true" />
+                      Sao chép
+                    </>
+                  )}
+                </Button>
+                {copyNotice && (
+                  <span role="status" aria-live="polite" className="text-xs text-slate-600">
+                    {copyNotice}
+                  </span>
+                )}
+              </dd>
               <dt>Hạn QR</dt>
               <dd>{new Date(session.expiresAt).toLocaleString("vi-VN")}</dd>
               <dt>Chờ webhook tới</dt>
@@ -205,11 +265,12 @@ export function PaymentTestDialog({
           </p>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" className="min-h-11" onClick={onClose}>
             Đóng
           </Button>
           {!session ? (
             <Button
+              className="min-h-11"
               disabled={
                 creating ||
                 !amountValid ||
@@ -222,6 +283,7 @@ export function PaymentTestDialog({
           ) : (
             !["SUCCEEDED", "EXPIRED"].includes(session.status) && (
               <Button
+                className="min-h-11"
                 disabled={reading}
                 onClick={() => void refresh(session.id)}
               >

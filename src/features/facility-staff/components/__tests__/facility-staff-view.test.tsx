@@ -15,6 +15,12 @@ vi.mock('@/components/layout/facility-verification-gate', () => ({
   useFacilityVerificationGateState: () => mockFacilityGateState,
 }));
 
+vi.mock('@/features/facility-coordination/components/facility-doctor-incidents-panel', () => ({
+  FacilityDoctorIncidentsPanel: () => (
+    <div data-testid="mock-facility-doctor-incidents-panel" />
+  ),
+}));
+
 vi.mock('@/lib/api/doctors.api', () => ({
   doctorsApi: {
     getFacilityDoctors: vi.fn(),

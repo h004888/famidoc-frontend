@@ -1,11 +1,36 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  FileWarning,
+  Mail,
+  MapPin,
+  Phone,
+  ShieldCheck,
+  SlidersHorizontal,
+  XCircle,
+} from 'lucide-react';
 import { doctorsApi, type DoctorProfileDto } from '@/lib/api/doctors.api';
 import { extractErrorMessage } from '@/lib/api';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   DashboardPageShell,
   DoctorCredentialsList,
@@ -16,20 +41,122 @@ interface AdminDoctorDetailViewProps {
   doctorId: string;
 }
 
+const CLINICAL_TIER_LABELS: Record<string, string> = {
+  JUNIOR: 'Cơ bản',
+  STANDARD: 'Tiêu chuẩn',
+  ADVANCED: 'Nâng cao',
+  SENIOR: 'Chuyên gia',
+  EXPERT: 'Chuyên gia',
+};
+
+const REQUIRED_APPROVAL_CREDENTIALS: Array<{
+  type: 'PRACTICE_LICENSE_CCHN' | 'DEGREE' | 'FAMILY_MEDICINE_CERT';
+  shortLabel: string;
+}> = [
+  {
+    type: 'PRACTICE_LICENSE_CCHN',
+    shortLabel: 'Chứng chỉ / Giấy phép hành nghề (CCHN/GPHN)',
+  },
+  { type: 'DEGREE', shortLabel: 'Bằng chuyên môn' },
+  { type: 'FAMILY_MEDICINE_CERT', shortLabel: 'Chứng chỉ Y học gia đình' },
+];
+
+function renderStatusBadge(status: string) {
+  switch (status) {
+    case 'FACILITY_VERIFIED':
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+          <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Chờ Admin duyệt Cấp 2</span>
+        </span>
+      );
+    case 'ACTIVE':
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Đang hoạt động</span>
+        </span>
+      );
+    case 'PENDING_FACILITY_REVIEW':
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-800">
+          <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Chờ CSYT duyệt Cấp 1</span>
+        </span>
+      );
+    case 'PENDING_SUBMISSION':
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+          <FileWarning className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Chưa nộp hồ sơ</span>
+        </span>
+      );
+    case 'SUSPENDED':
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-800">
+          <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Tạm đình chỉ</span>
+        </span>
+      );
+    default:
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+          <span>Chưa xác định</span>
+        </span>
+      );
+  }
+}
+
 export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) {
   const router = useRouter();
   const [doctor, setDoctor] = useState<DoctorProfileDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isActionLoading, setIsActionLoading] = useState(false);
 
-  // Modal Từ chối
+  // Modal Phê duyệt Cấp 2 (DEC-02)
+  const [showApproveModal, setShowApproveModal] = useState(false);
+  const [approveConfirmed, setApproveConfirmed] = useState(false);
+  const [approveError, setApproveError] = useState<string | null>(null);
+
+  // Modal Từ chối (validate >= 5 ký tự)
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
+  const [rejectError, setRejectError] = useState<string | null>(null);
+
+  // Modal Điều chỉnh hạn mức 1 - 10 hộ (IA-08)
+  const [showQuotaModal, setShowQuotaModal] = useState(false);
+  const [quotaInput, setQuotaInput] = useState('5');
+  const [quotaReason, setQuotaReason] = useState('');
+  const [quotaError, setQuotaError] = useState<string | null>(null);
+  const [savingQuota, setSavingQuota] = useState(false);
+
+  // Thu gọn / mở rộng giới thiệu chuyên môn (IA-09 P2)
+  const [bioExpanded, setBioExpanded] = useState(false);
+
+  const loadDoctor = async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const data = await doctorsApi.getDoctorById(doctorId);
+      if (data && (data.doctorName || data.id)) {
+        setDoctor(data);
+      } else {
+        setDoctor(null);
+      }
+    } catch (err) {
+      setLoadError(extractErrorMessage(err, 'Không thể tải hồ sơ bác sĩ.'));
+      setDoctor(null);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
-    async function loadDoctor() {
+    async function init() {
       setIsLoading(true);
+      setLoadError(null);
       try {
         const data = await doctorsApi.getDoctorById(doctorId);
         if (isMounted) {
@@ -40,307 +167,529 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
           }
         }
       } catch (err) {
-        console.warn('Lỗi tải chi tiết bác sĩ:', err);
-        if (isMounted) setDoctor(null);
+        if (isMounted) {
+          setLoadError(extractErrorMessage(err, 'Không thể tải hồ sơ bác sĩ.'));
+          setDoctor(null);
+        }
       } finally {
         if (isMounted) setIsLoading(false);
       }
     }
-    loadDoctor();
+    void init();
     return () => {
       isMounted = false;
     };
   }, [doctorId]);
 
-  // Admin Phê duyệt Platform (Tầng 2)
-  const handlePlatformApprove = async () => {
+  const handleOpenApproveModal = () => {
+    setApproveConfirmed(false);
+    setApproveError(null);
+    setShowApproveModal(true);
+  };
+
+  const handlePlatformApprove = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!doctor) return;
+    if (missingCredentials.length > 0) {
+      setApproveError(
+        `Hồ sơ chưa đủ 3/3 chứng chỉ bắt buộc (thiếu: ${missingCredentials.map((m) => m.shortLabel).join(', ')}).`,
+      );
+      return;
+    }
+    if (!approveConfirmed) {
+      setApproveError(
+        'Vui lòng xác nhận đã kiểm tra đủ 3 bản scan chứng chỉ hợp lệ và đã đối soát CCHN trên CSDL Quốc gia.',
+      );
+      return;
+    }
+    setApproveError(null);
     setIsActionLoading(true);
     try {
       const updated = await doctorsApi.platformApproveCredentials(doctor.id, {
         approved: true,
+        backgroundCheckConsent: true,
       });
       setDoctor(updated);
+      setShowApproveModal(false);
       toast.success(
-        `Đã ghi nhận phê duyệt CCHN. Bác sĩ ${doctor.doctorName} đã được kích hoạt ACTIVE trên toàn nền tảng.`
+        `Đã phê duyệt và kích hoạt bác sĩ ${doctor.doctorName} hoạt động trên nền tảng.`,
       );
     } catch (err) {
-      toast.error(extractErrorMessage(err, 'Không thể phê duyệt Platform.'));
+      const msg = extractErrorMessage(err, 'Không thể phê duyệt hồ sơ bác sĩ.');
+      setApproveError(msg);
+      toast.error(msg);
     } finally {
       setIsActionLoading(false);
     }
   };
 
-  // Admin Từ chối
-  const handleReject = async () => {
-    if (!doctor || !rejectReason.trim()) return;
+  const handleOpenRejectModal = () => {
+    setRejectReason('');
+    setRejectError(null);
+    setShowRejectModal(true);
+  };
+
+  const handleReject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!doctor) return;
+    const trimmed = rejectReason.trim();
+    if (trimmed.length < 5) {
+      setRejectError('Vui lòng nhập lý do từ chối cụ thể (tối thiểu 5 ký tự).');
+      return;
+    }
+    setRejectError(null);
     setIsActionLoading(true);
     try {
       const updated = await doctorsApi.platformApproveCredentials(doctor.id, {
         approved: false,
-        rejectionReason: rejectReason.trim(),
+        rejectionReason: trimmed,
       });
       setDoctor(updated);
-      toast.success('Đã gửi thông báo từ chối hồ sơ chuyên môn tới CSYT và Bác sĩ.');
       setRejectReason('');
       setShowRejectModal(false);
+      toast.success(
+        'Đã gửi thông báo từ chối hồ sơ chuyên môn tới Cơ sở Y tế và Bác sĩ.',
+      );
     } catch (err) {
-      toast.error(extractErrorMessage(err, 'Không thể từ chối hồ sơ.'));
+      const msg = extractErrorMessage(err, 'Không thể từ chối hồ sơ.');
+      setRejectError(msg);
+      toast.error(msg);
     } finally {
       setIsActionLoading(false);
+    }
+  };
+
+  const handleOpenQuotaModal = () => {
+    if (!doctor) return;
+    const current =
+      typeof doctor.maxPanelCapacity === 'number' ? doctor.maxPanelCapacity : 5;
+    setQuotaInput(String(Math.min(10, Math.max(1, current))));
+    setQuotaReason('');
+    setQuotaError(null);
+    setShowQuotaModal(true);
+  };
+
+  const handleSaveQuota = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!doctor) return;
+    const parsed = Number(quotaInput);
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 10) {
+      setQuotaError('Hạn mức hộ gia đình phải là số nguyên từ 1 đến 10.');
+      return;
+    }
+    const trimmedReason = quotaReason.trim();
+    if (trimmedReason.length < 5) {
+      setQuotaError('Vui lòng nhập lý do điều chỉnh (tối thiểu 5 ký tự).');
+      return;
+    }
+    setQuotaError(null);
+    setSavingQuota(true);
+    try {
+      const updated = await doctorsApi.updateDoctorPanelCapacity(doctor.id, {
+        maxPanelCapacity: parsed,
+        reason: trimmedReason,
+      });
+      setDoctor((prev) =>
+        prev
+          ? {
+              ...prev,
+              maxPanelCapacity: updated.maxPanelCapacity,
+              activePanelCount: updated.activePanelCount,
+            }
+          : prev,
+      );
+      setShowQuotaModal(false);
+      toast.success(
+        `Đã cập nhật hạn mức của ${doctor.doctorName} thành ${parsed} hộ.`,
+      );
+    } catch (err) {
+      const msg = extractErrorMessage(err, 'Không thể cập nhật hạn mức bác sĩ.');
+      setQuotaError(msg);
+      toast.error(msg);
+    } finally {
+      setSavingQuota(false);
     }
   };
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] text-slate-500 gap-3">
-        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-        <p className="text-sm">Đang tải hồ sơ Bác sĩ...</p>
-      </div>
+      <DashboardPageShell containerClassName="pb-16">
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex min-h-[360px] flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-8 text-slate-600"
+        >
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          <p className="text-sm font-medium">Đang tải hồ sơ bác sĩ...</p>
+        </div>
+      </DashboardPageShell>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <DashboardPageShell containerClassName="pb-16">
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-rose-200 bg-white p-10 text-center"
+        >
+          <AlertCircle className="h-8 w-8 text-rose-600" aria-hidden="true" />
+          <p className="text-sm font-semibold text-slate-900">{loadError}</p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void loadDoctor()}
+              className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90 cursor-pointer"
+            >
+              Thử tải lại
+            </button>
+            <Link
+              href="/admin/doctors"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Quay lại danh sách
+            </Link>
+          </div>
+        </div>
+      </DashboardPageShell>
     );
   }
 
   if (!doctor) {
     return (
-      <div className="p-8 text-center bg-white rounded-2xl border border-slate-200">
-        <p className="text-slate-600 font-medium">Không tìm thấy thông tin bác sĩ {doctorId}.</p>
-        <Link
-          href="/admin/doctors"
-          className="inline-flex items-center gap-2 mt-4 px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-medium"
-        >
-          Quay lại danh sách
-        </Link>
-      </div>
+      <DashboardPageShell containerClassName="pb-16">
+        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-10 text-center">
+          <FileWarning className="h-8 w-8 text-slate-400" aria-hidden="true" />
+          <p className="text-sm font-semibold text-slate-900">
+            Không tìm thấy hồ sơ bác sĩ này.
+          </p>
+          <p className="text-xs text-slate-600">
+            Hồ sơ không tồn tại hoặc đã bị gỡ khỏi hệ thống.
+          </p>
+          <Link
+            href="/admin/doctors"
+            className="mt-1 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Quay lại Danh sách bác sĩ</span>
+          </Link>
+        </div>
+      </DashboardPageShell>
     );
   }
 
   const isFacilityReviewComplete =
-    doctor.onboardingStatus === 'FACILITY_VERIFIED' || doctor.onboardingStatus === 'ACTIVE';
+    doctor.onboardingStatus === 'FACILITY_VERIFIED' ||
+    doctor.onboardingStatus === 'ACTIVE';
+  const clinicalTierLabel =
+    (doctor.clinicalTier && CLINICAL_TIER_LABELS[doctor.clinicalTier]) ||
+    'Tiêu chuẩn';
+  const maxPanelCapacity =
+    typeof doctor.maxPanelCapacity === 'number' ? doctor.maxPanelCapacity : 5;
+  const activePanelCount =
+    typeof doctor.activePanelCount === 'number' ? doctor.activePanelCount : 0;
+  const bioText = doctor.bio?.trim() ?? '';
+  const isLongBio = bioText.length > 160;
+  const displayedBio =
+    isLongBio && !bioExpanded ? `${bioText.slice(0, 160).trim()}...` : bioText;
+
+  const credentialChecklist = REQUIRED_APPROVAL_CREDENTIALS.map((def) => {
+    const found = (doctor.credentials || []).find(
+      (c) => c.credentialType === def.type,
+    );
+    const hasFile = Boolean(found && found.fileUrl?.trim());
+    return {
+      ...def,
+      found,
+      isComplete: hasFile,
+      statusText: !found
+        ? 'Chưa nộp'
+        : hasFile
+          ? 'Đã đủ hồ sơ'
+          : 'Thiếu tệp scan',
+    };
+  });
+  const missingCredentials = credentialChecklist.filter((c) => !c.isComplete);
+  const allCredentialsComplete = missingCredentials.length === 0;
 
   return (
-    <DashboardPageShell containerClassName="pb-16">
+    <DashboardPageShell containerClassName="pb-16 space-y-6">
+      {/* Header (IA-01, IA-04) — Không breadcrumb UUID, đưa nút duyệt lên thẳng Header */}
+      <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => router.push('/admin/doctors')}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-primary transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Danh sách bác sĩ</span>
+          </button>
 
-      {/* Breadcrumb & Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-            <Link href="/admin" className="hover:text-primary transition-colors">Quản trị hệ thống</Link>
-            <span>/</span>
-            <Link href="/admin/doctors" className="hover:text-primary transition-colors">Bác sĩ</Link>
-            <span>/</span>
-            <span className="text-slate-900 font-semibold">{doctor.id}</span>
-          </div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               {doctor.doctorName}
             </h1>
-            {doctor.onboardingStatus === 'FACILITY_VERIFIED' && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                Chờ duyệt Tầng 2 (Platform Approve)
-              </span>
-            )}
-            {doctor.onboardingStatus === 'PENDING_FACILITY_REVIEW' && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-200">
-                Chờ CSYT duyệt Cấp 1
-              </span>
-            )}
-            {doctor.onboardingStatus === 'PENDING_SUBMISSION' && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                Chờ Bác sĩ nộp đủ hồ sơ
-              </span>
-            )}
-            {doctor.onboardingStatus === 'ACTIVE' && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                Đã kích hoạt hành nghề (ACTIVE)
-              </span>
-            )}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => router.push('/admin/doctors')}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors shadow-sm self-start"
-        >
-          <span className="material-symbols-outlined text-sm">arrow_back</span>
-          Danh sách Bác sĩ
-        </button>
-      </div>
-
-      {/* Verification Notice Bar */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-slate-800">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <p className="text-xs uppercase tracking-wider text-amber-400 font-semibold flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-sm">verified</span>
-              Thẩm định CCHN Tầng 2 (Dual-Tier Verification - Flow 2.1)
-            </p>
-            <p className="text-sm text-slate-200">
-              {doctor.onboardingStatus === 'FACILITY_VERIFIED'
-                ? 'Hồ sơ đã được Cơ sở Y tế sơ duyệt Cấp 1. Admin FamiDoc đối chiếu 3 chứng chỉ và phê duyệt kích hoạt.'
-                : doctor.onboardingStatus === 'ACTIVE'
-                ? 'Bác sĩ đã hoàn tất thẩm định 2 tầng và đang hoạt động khám chữa bệnh gia đình.'
-                : doctor.onboardingStatus === 'PENDING_FACILITY_REVIEW'
-                ? 'Bác sĩ đã nộp đủ 3 chứng chỉ và đang chờ Cơ sở Y tế thẩm định Cấp 1.'
-                : 'Bác sĩ đang ở trạng thái chờ nộp / bổ sung hồ sơ chuyên môn.'}
-            </p>
+            {renderStatusBadge(doctor.onboardingStatus)}
           </div>
 
-          {doctor.onboardingStatus === 'FACILITY_VERIFIED' && (
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setShowRejectModal(true)}
-                className="px-4 py-2 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 rounded-xl text-xs sm:text-sm font-medium transition-colors"
-              >
-                Từ chối CCHN
-              </button>
-              <button
-                type="button"
-                disabled={isActionLoading}
-                onClick={handlePlatformApprove}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-md transition-colors disabled:opacity-50"
-              >
-                <span className="material-symbols-outlined text-sm">verified_user</span>
-                Phê duyệt Platform
-              </button>
-            </div>
-          )}
+          <p className="text-sm text-slate-600">
+            {doctor.specialty} · Hạng: {clinicalTierLabel} ·{' '}
+            {doctor.experienceYears ?? 0} năm kinh nghiệm
+          </p>
         </div>
-      </div>
 
-      {/* Main Grid Info */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column: Doctor Profile & Facility Info */}
+        {doctor.onboardingStatus === 'FACILITY_VERIFIED' && (
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              disabled={isActionLoading}
+              onClick={handleOpenRejectModal}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-4 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50 cursor-pointer"
+            >
+              <XCircle className="h-4 w-4" aria-hidden="true" />
+              <span>Từ chối</span>
+            </button>
+            <button
+              type="button"
+              disabled={isActionLoading}
+              onClick={handleOpenApproveModal}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+            >
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              <span>Phê duyệt &amp; Kích hoạt</span>
+            </button>
+          </div>
+        )}
+      </header>
+
+      {/* Main Grid */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Left Column: Thông tin đối chiếu & Liên hệ */}
         <div className="space-y-6">
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-              Thông tin Bác sĩ
-            </h3>
-            <div className="space-y-3">
+          {/* Hồ sơ chuyên môn (IA-02, IA-09) */}
+          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Hồ sơ chuyên môn
+            </h2>
+            <dl className="space-y-3 text-xs">
               <div>
-                <label className="text-xs text-slate-500 block">Học hàm / Học vị</label>
-                <p className="text-sm font-semibold text-slate-900 mt-0.5">{doctor.academicTitle || 'Bác sĩ'}</p>
+                <dt className="text-slate-500">Học hàm / Học vị</dt>
+                <dd className="mt-0.5 text-sm font-semibold text-slate-900">
+                  {doctor.academicTitle || 'Bác sĩ'}
+                </dd>
               </div>
               <div>
-                <label className="text-xs text-slate-500 block">Chuyên khoa đăng ký</label>
-                <p className="text-sm font-medium text-slate-900 mt-0.5">{doctor.specialty}</p>
+                <dt className="text-slate-500">Chuyên khoa đăng ký</dt>
+                <dd className="mt-0.5 text-sm font-medium text-slate-900">
+                  {doctor.specialty}
+                </dd>
               </div>
               <div>
-                <label className="text-xs text-slate-500 block">Kinh nghiệm lâm sàng</label>
-                <p className="text-sm font-medium text-slate-900 mt-0.5">{doctor.experienceYears ?? 0} năm</p>
+                <dt className="text-slate-500">Hạng lâm sàng</dt>
+                <dd className="mt-0.5 text-sm font-medium text-slate-900">
+                  {clinicalTierLabel}
+                </dd>
               </div>
-              {doctor.bio && (
+              <div>
+                <dt className="text-slate-500">Kinh nghiệm lâm sàng</dt>
+                <dd className="mt-0.5 text-sm font-medium text-slate-900">
+                  {doctor.experienceYears ?? 0} năm
+                </dd>
+              </div>
+              {doctor.email && (
                 <div>
-                  <label className="text-xs text-slate-500 block">Giới thiệu chuyên môn</label>
-                  <p className="text-xs text-slate-700 mt-0.5 leading-relaxed">{doctor.bio}</p>
+                  <dt className="text-slate-500">Email liên hệ</dt>
+                  <dd className="mt-0.5 flex items-center gap-1.5 font-medium text-slate-800">
+                    <Mail className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                    <span>{doctor.email}</span>
+                  </dd>
+                </div>
+              )}
+              {doctor.phone && (
+                <div>
+                  <dt className="text-slate-500">Số điện thoại</dt>
+                  <dd className="mt-0.5 flex items-center gap-1.5 font-medium text-slate-800 tabular-nums">
+                    <Phone className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                    <span>{doctor.phone}</span>
+                  </dd>
                 </div>
               )}
               <div>
-                <label className="text-xs text-slate-500 block">Định mức dung lượng Panel (BR-04)</label>
-                <p className="text-xs font-semibold text-primary bg-primary/10 px-2.5 py-1 rounded inline-block mt-1">
-                  Đang phụ trách {doctor.activePanelCount || 0} / Tối đa {doctor.maxPanelCapacity || 5} Hộ gia đình
-                </p>
-              </div>
-              <div>
-                <label className="text-xs text-slate-500 block">Điểm đánh giá từ hộ gia đình</label>
-                <div className="flex items-center gap-1.5 mt-1">
+                <dt className="text-slate-500">Điểm đánh giá từ hộ gia đình</dt>
+                <dd className="mt-0.5 flex items-center gap-1.5 font-medium text-slate-800 tabular-nums">
                   <span
                     className="material-symbols-outlined text-[16px] text-amber-400"
                     style={{ fontVariationSettings: "'FILL' 1" }}
                   >
                     star
                   </span>
-                  <span className="text-sm font-semibold text-slate-900 tabular-nums">
+                  <span>
                     {typeof doctor.ratingAvg === 'number' && (doctor.totalReviews ?? 0) > 0
                       ? `${doctor.ratingAvg.toFixed(1)} / 5.0`
                       : 'Chưa có đánh giá'}
                   </span>
                   {(doctor.totalReviews ?? 0) > 0 && (
-                    <span className="text-xs text-slate-500 tabular-nums">
-                      ({doctor.totalReviews} lượt)
-                    </span>
+                    <span className="text-slate-500">({doctor.totalReviews} lượt)</span>
                   )}
+                </dd>
+              </div>
+            </dl>
+
+            {bioText && (
+              <div className="border-t border-slate-100 pt-3 space-y-1.5">
+                <p className="text-xs font-semibold text-slate-700">
+                  Giới thiệu chuyên môn
+                </p>
+                <p className="text-xs leading-relaxed text-slate-600">
+                  {displayedBio}
+                </p>
+                {isLongBio && (
+                  <button
+                    type="button"
+                    onClick={() => setBioExpanded((prev) => !prev)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    <span>
+                      {bioExpanded ? 'Thu gọn' : 'Xem toàn bộ giới thiệu'}
+                    </span>
+                    {bioExpanded ? (
+                      <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Tải hộ gia đình & Lịch sử từ chối (IA-08) */}
+          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Tải nhận hộ gia đình
+            </h2>
+            <p className="text-sm font-semibold text-slate-900 tabular-nums">
+              Đang phụ trách {activePanelCount} / {maxPanelCapacity} hộ gia đình
+            </p>
+            <button
+              type="button"
+              onClick={handleOpenQuotaModal}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Điều chỉnh hạn mức (1 - 10 hộ)</span>
+            </button>
+
+            {doctor.rejectionReason && (
+              <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 space-y-1">
+                <p className="font-bold text-rose-800">
+                  Lý do từ chối gần nhất
+                </p>
+                <p className="leading-relaxed">{doctor.rejectionReason}</p>
+              </div>
+            )}
+          </section>
+
+          {/* Cơ sở Y tế trực thuộc (IA-06) — Không hiện UUID */}
+          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Cơ sở Y tế trực thuộc
+            </h2>
+            <div className="space-y-2 text-xs">
+              <div className="flex items-start gap-2">
+                <Building2
+                  className="mt-0.5 h-4 w-4 shrink-0 text-slate-400"
+                  aria-hidden="true"
+                />
+                <span className="text-sm font-semibold text-slate-900">
+                  {doctor.facility?.facilityName ||
+                    doctor.facilityName ||
+                    'Cơ sở Y tế Đối tác'}
+                </span>
+              </div>
+              {doctor.facility?.address && (
+                <div className="flex items-start gap-2 text-slate-600">
+                  <MapPin
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <span>{doctor.facility.address}</span>
                 </div>
-              </div>
-            </div>
-          </div>
-
-          {doctor.rejectionReason && (
-            <div className="bg-rose-50 p-4 rounded-2xl border border-rose-200 text-xs text-rose-900 space-y-1">
-              <p className="font-bold text-rose-800">Lý do từ chối / yêu cầu bổ sung gần nhất</p>
-              <p className="leading-relaxed">{doctor.rejectionReason}</p>
-            </div>
-          )}
-
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-              Cơ sở Y tế công tác
-            </h3>
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs text-slate-500 block">Tên cơ sở y tế</label>
-                <p className="text-sm font-semibold text-slate-900 mt-0.5">
-                  {doctor.facilityName || doctor.facility?.facilityName || 'Cơ sở Y tế Đối tác'}
-                </p>
-              </div>
-              <div>
-                <label className="text-xs text-slate-500 block">Mã CSYT trực thuộc</label>
-                <p className="text-xs tabular-nums font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded inline-block mt-0.5">
-                  {doctor.facilityId}
-                </p>
-              </div>
-              <div>
+              )}
+              {doctor.facility?.hotline && (
+                <div className="flex items-center gap-2 text-slate-600 tabular-nums">
+                  <Phone
+                    className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <span>Hotline: {doctor.facility.hotline}</span>
+                </div>
+              )}
+              <div className="pt-1">
                 <Link
                   href={`/admin/facilities/${doctor.facilityId}`}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline mt-1"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
                 >
-                  Xem chi tiết hồ sơ CSYT này
-                  <span className="material-symbols-outlined text-xs">arrow_forward</span>
+                  <span>Xem chi tiết Cơ sở Y tế</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
             </div>
-          </div>
+          </section>
         </div>
 
-        {/* Right Column: Credentials & Documents */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        {/* Right Column: Bộ 3 chứng chỉ & Tiến trình 2 cấp */}
+        <div className="space-y-6 lg:col-span-2">
+          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-700">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-700">
                 Bộ 3 Chứng chỉ Hành nghề &amp; Văn bằng Bắt buộc
-              </h3>
-              <span className="text-xs bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded font-semibold">
+              </h2>
+              <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 tabular-nums">
                 {(doctor.credentials || []).length} / 3 loại
               </span>
             </div>
 
-            <DoctorCredentialsList doctorId={doctor.id} credentials={doctor.credentials} />
-          </div>
+            <DoctorCredentialsList
+              doctorId={doctor.id}
+              credentials={doctor.credentials}
+            />
+          </section>
 
-          {/* Dual-Tier Timeline */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-700">
-              Tiến trình thẩm định Dual-Tier (Flow 2.1)
-            </h3>
+          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-700">
+                Tiến trình thẩm định 2 cấp
+              </h2>
+              {doctor.credentialsSubmittedAt && (
+                <span className="text-xs text-slate-500 tabular-nums">
+                  Nộp hồ sơ:{' '}
+                  {new Date(doctor.credentialsSubmittedAt).toLocaleDateString(
+                    'vi-VN',
+                  )}
+                </span>
+              )}
+            </div>
+
             <div className="space-y-4 text-xs">
               <div className="flex items-start gap-3">
                 <div
-                  className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 font-bold ${
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-bold ${
                     isFacilityReviewComplete
                       ? 'bg-emerald-100 text-emerald-700'
                       : doctor.onboardingStatus === 'PENDING_FACILITY_REVIEW'
-                        ? 'bg-amber-100 text-amber-700 animate-pulse'
+                        ? 'bg-amber-100 text-amber-700'
                         : 'bg-slate-100 text-slate-500'
                   }`}
                 >
                   {isFacilityReviewComplete ? '✓' : '1'}
                 </div>
                 <div>
-                  <p className="font-semibold text-slate-900">Tầng 1: Thẩm định nội bộ Cơ sở Y tế (FACILITY_VERIFIED)</p>
-                  <p className="text-slate-500 mt-0.5">
+                  <p className="font-semibold text-slate-900">
+                    Bước 1: Thẩm định nội bộ Cơ sở Y tế
+                  </p>
+                  <p className="mt-0.5 text-slate-600">
                     {isFacilityReviewComplete
                       ? 'Đại diện CSYT đã đối chiếu văn bằng gốc, xác nhận bác sĩ trực thuộc và đề xuất kích hoạt lên FamiDoc.'
                       : doctor.onboardingStatus === 'PENDING_FACILITY_REVIEW'
@@ -352,11 +701,11 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
 
               <div className="flex items-start gap-3">
                 <div
-                  className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 font-bold ${
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-bold ${
                     doctor.onboardingStatus === 'ACTIVE'
                       ? 'bg-emerald-100 text-emerald-700'
                       : doctor.onboardingStatus === 'FACILITY_VERIFIED'
-                        ? 'bg-amber-100 text-amber-700 animate-pulse'
+                        ? 'bg-amber-100 text-amber-700'
                         : 'bg-slate-100 text-slate-500'
                   }`}
                 >
@@ -364,9 +713,9 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
                 </div>
                 <div>
                   <p className="font-semibold text-slate-900">
-                    Tầng 2: Hậu kiểm CSDL Quốc gia FamiDoc (Platform Approval)
+                    Bước 2: Quản trị viên đối soát CSDL Quốc gia &amp; kích hoạt
                   </p>
-                  <p className="text-slate-500 mt-0.5">
+                  <p className="mt-0.5 text-slate-600">
                     {doctor.onboardingStatus === 'ACTIVE'
                       ? 'Admin đã hoàn tất tra cứu CSDL Quốc gia và phê duyệt chính thức.'
                       : doctor.onboardingStatus === 'FACILITY_VERIFIED'
@@ -376,7 +725,7 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
                 </div>
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Đánh giá từ hộ gia đình */}
           <DoctorReviewsSection
@@ -391,50 +740,272 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
         </div>
       </div>
 
-      {/* Modal Từ chối */}
-      {showRejectModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
-              <span className="material-symbols-outlined text-2xl">cancel</span>
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900">
-                Từ chối CCHN Bác sĩ
-              </h3>
-              <p className="text-xs text-slate-600 mt-1">
-                Nhập lý do cụ thể để CSYT và Bác sĩ nắm được và tải lại chứng chỉ hợp lệ.
+      {/* Modal Xác nhận Phê duyệt Cấp 2 (DEC-02) */}
+      <Dialog
+        open={showApproveModal}
+        onOpenChange={(open) => {
+          if (!open) setShowApproveModal(false);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Xác nhận Phê duyệt &amp; Kích hoạt bác sĩ</DialogTitle>
+            <DialogDescription>
+              Bạn chuẩn bị kích hoạt hoạt động cho{' '}
+              <strong>{doctor.doctorName}</strong> tại{' '}
+              {doctor.facility?.facilityName ||
+                doctor.facilityName ||
+                'Cơ sở Y tế Đối tác'}
+              .
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            noValidate
+            onSubmit={(e) => void handlePlatformApprove(e)}
+            className="space-y-4"
+          >
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-slate-700">
+                Kiểm tra điều kiện đủ 3/3 chứng chỉ bắt buộc:
               </p>
+              <ul className="space-y-1.5" aria-label="Danh sách kiểm tra 3 chứng chỉ">
+                {credentialChecklist.map((item) => (
+                  <li
+                    key={item.type}
+                    className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                      item.isComplete
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                        : 'border-rose-200 bg-rose-50 text-rose-900'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 font-medium">
+                      {item.isComplete ? (
+                        <CheckCircle2
+                          className="h-4 w-4 shrink-0 text-emerald-600"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <XCircle
+                          className="h-4 w-4 shrink-0 text-rose-600"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{item.shortLabel}</span>
+                    </span>
+                    <span className="shrink-0 font-semibold">
+                      {item.statusText}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div>
-              <textarea
-                rows={3}
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="Ví dụ: Số CCHN không khớp với họ tên trên Cổng dịch vụ công..."
-                className="w-full text-xs sm:text-sm border border-slate-300 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-              />
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-1">
+
+            {!allCredentialsComplete ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 space-y-1"
+              >
+                <p className="font-semibold">
+                  Chưa đủ điều kiện phê duyệt kích hoạt
+                </p>
+                <p>
+                  Bác sĩ bắt buộc phải nộp đủ 3/3 chứng chỉ kèm bản scan hợp lệ
+                  trước khi kích hoạt.
+                </p>
+              </div>
+            ) : (
+              <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={approveConfirmed}
+                  onChange={(e) => {
+                    setApproveConfirmed(e.target.checked);
+                    if (e.target.checked) setApproveError(null);
+                  }}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary"
+                />
+                <span className="leading-relaxed">
+                  Tôi xác nhận đã kiểm tra đủ 3 bản scan chứng chỉ hợp lệ và đã
+                  đối soát thông tin CCHN trên Cổng dịch vụ công / CSDL Quốc gia. *
+                </span>
+              </label>
+            )}
+
+            {approveError && (
+              <p role="alert" className="text-xs font-medium text-rose-600">
+                {approveError}
+              </p>
+            )}
+
+            <DialogFooter className="flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => setShowRejectModal(false)}
-                className="px-4 py-2 text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl"
+                onClick={() => setShowApproveModal(false)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 Hủy
               </button>
               <button
+                type="submit"
+                disabled={
+                  isActionLoading || !allCredentialsComplete || !approveConfirmed
+                }
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {isActionLoading ? 'Đang kích hoạt...' : 'Xác nhận kích hoạt'}
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Từ chối hồ sơ (validate >= 5 ký tự) */}
+      <Dialog
+        open={showRejectModal}
+        onOpenChange={(open) => {
+          if (!open) setShowRejectModal(false);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Từ chối hồ sơ chuyên môn</DialogTitle>
+            <DialogDescription>
+              Nhập lý do cụ thể để Cơ sở Y tế và Bác sĩ nắm được và tải lại
+              chứng chỉ hợp lệ.
+            </DialogDescription>
+          </DialogHeader>
+          <form noValidate onSubmit={(e) => void handleReject(e)} className="space-y-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="reject-reason-input"
+                className="text-xs font-semibold text-slate-800"
+              >
+                Lý do từ chối (tối thiểu 5 ký tự) *
+              </label>
+              <textarea
+                id="reject-reason-input"
+                rows={3}
+                value={rejectReason}
+                onChange={(e) => {
+                  setRejectReason(e.target.value);
+                  if (e.target.value.trim().length >= 5) setRejectError(null);
+                }}
+                placeholder="Ví dụ: Số CCHN không khớp với họ tên trên Cổng dịch vụ công..."
+                className="w-full rounded-xl border border-slate-200 p-3 text-xs text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                required
+              />
+            </div>
+
+            {rejectError && (
+              <p role="alert" className="text-xs font-medium text-rose-600">
+                {rejectError}
+              </p>
+            )}
+
+            <DialogFooter>
+              <button
                 type="button"
-                disabled={isActionLoading || !rejectReason.trim()}
-                onClick={handleReject}
-                className="px-4 py-2 text-xs sm:text-sm font-semibold bg-rose-600 text-white rounded-xl hover:bg-rose-700 disabled:opacity-50"
+                onClick={() => setShowRejectModal(false)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isActionLoading || rejectReason.trim().length < 5}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 {isActionLoading ? 'Đang gửi...' : 'Xác nhận từ chối'}
               </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Điều chỉnh hạn mức hộ gia đình 1 - 10 hộ (IA-08) */}
+      <Dialog
+        open={showQuotaModal}
+        onOpenChange={(open) => {
+          if (!open) setShowQuotaModal(false);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Điều chỉnh hạn mức hộ gia đình</DialogTitle>
+            <DialogDescription>
+              Bác sĩ: <strong>{doctor.doctorName}</strong> (đang phụ trách{' '}
+              {activePanelCount} hộ)
+            </DialogDescription>
+          </DialogHeader>
+          <form noValidate onSubmit={(e) => void handleSaveQuota(e)} className="space-y-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="detail-quota-input"
+                className="text-xs font-semibold text-slate-800"
+              >
+                Hạn mức tối đa mới (1 - 10 hộ) *
+              </label>
+              <input
+                id="detail-quota-input"
+                type="number"
+                min={1}
+                max={10}
+                value={quotaInput}
+                onChange={(e) => {
+                  setQuotaInput(e.target.value);
+                  setQuotaError(null);
+                }}
+                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                required
+              />
             </div>
-          </div>
-        </div>
-      )}
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="detail-quota-reason"
+                className="text-xs font-semibold text-slate-800"
+              >
+                Lý do điều chỉnh (tối thiểu 5 ký tự - lưu vết kiểm toán) *
+              </label>
+              <textarea
+                id="detail-quota-reason"
+                rows={3}
+                value={quotaReason}
+                onChange={(e) => {
+                  setQuotaReason(e.target.value);
+                  if (e.target.value.trim().length >= 5) setQuotaError(null);
+                }}
+                placeholder="Nhập lý do Admin điều chỉnh hạn mức..."
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                required
+              />
+            </div>
+
+            {quotaError && (
+              <p role="alert" className="text-xs font-medium text-rose-600">
+                {quotaError}
+              </p>
+            )}
+
+            <DialogFooter>
+              <button
+                type="button"
+                onClick={() => setShowQuotaModal(false)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={savingQuota || quotaReason.trim().length < 5}
+                className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {savingQuota ? 'Đang lưu...' : 'Lưu hạn mức'}
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </DashboardPageShell>
   );
 }

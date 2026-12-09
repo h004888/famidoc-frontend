@@ -37,13 +37,42 @@ export const authHandlers = [
   }),
 
   http.post(`${API_URL}/api/v1/auth/forgot-password`, async ({ request }) => {
-    const body = (await request.json()) as { email?: string; phone?: string };
-    if (!body.email && !body.phone) {
-      return HttpResponse.json({ message: 'Vui lòng cung cấp email hoặc số điện thoại' }, { status: 400 });
+    const body = (await request.json()) as { email?: string };
+    if (!body.email) {
+      return HttpResponse.json({ message: 'Vui lòng cung cấp email' }, { status: 400 });
     }
     return HttpResponse.json({
-      message: 'Mã xác thực OTP đã được gửi đến phương thức liên hệ của bạn',
-      expiresInSeconds: 300,
+      message: `A confirmation email has been sent to ${body.email}`,
+      success: true,
+      devOtp: '123456',
+    }, { status: 201 });
+  }),
+
+  http.post(`${API_URL}/api/v1/auth/verify-reset-otp`, async ({ request }) => {
+    const body = (await request.json()) as { email?: string; otp?: string };
+    if (!body.email || !body.otp) {
+      return HttpResponse.json({ message: 'Dữ liệu không hợp lệ' }, { status: 400 });
+    }
+    if (body.otp !== '123456') {
+      return HttpResponse.json({ message: 'Invalid or expired OTP' }, { status: 401 });
+    }
+    return HttpResponse.json({
+      message: 'OTP verified successfully',
+      success: true,
+    }, { status: 200 });
+  }),
+
+  http.post(`${API_URL}/api/v1/auth/reset-password`, async ({ request }) => {
+    const body = (await request.json()) as { email?: string; otp?: string; newPassword?: string };
+    if (!body.email || !body.otp || !body.newPassword) {
+      return HttpResponse.json({ message: 'Dữ liệu không hợp lệ' }, { status: 400 });
+    }
+    if (body.otp !== '123456') {
+      return HttpResponse.json({ message: 'Invalid or expired OTP' }, { status: 401 });
+    }
+    return HttpResponse.json({
+      message: 'Update password successfully',
+      success: true,
     }, { status: 200 });
   }),
 ];

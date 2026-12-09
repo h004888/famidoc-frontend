@@ -2,6 +2,8 @@ import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { FacilityUnifiedContractsView } from '@/features/facility-contracts';
 
+export const instant = false;
+
 export const metadata: Metadata = {
   title: 'Quản lý Hợp đồng | Cơ sở Y tế FamiDoc',
   description:

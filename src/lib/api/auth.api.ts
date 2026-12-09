@@ -15,6 +15,33 @@ export interface VerifyOtpDto {
   otp: string;
 }
 
+export interface ForgotPasswordDto {
+  email: string;
+}
+
+export interface ForgotPasswordResponseData {
+  message: string;
+  success?: boolean;
+  devOtp?: string;
+}
+
+export interface ResetPasswordDto {
+  email: string;
+  otp: string;
+  newPassword: string;
+}
+
+export function extractCooldownSeconds(error: unknown): number | null {
+  if (!(error instanceof ApiError)) return null;
+  const details =
+    error.details && typeof error.details === 'object'
+      ? (error.details as { error?: { detail?: string }; message?: string })
+      : undefined;
+  const raw = details?.error?.detail || details?.message || error.message || '';
+  const match = /wait\s+(\d+)\s+seconds/i.exec(raw);
+  return match ? Number(match[1]) : null;
+}
+
 export interface LoginDto {
   email: string;
   password?: string;
@@ -162,6 +189,45 @@ export const authApi = {
     return httpClient.post<{ message: string }>('/api/v1/auth/resend-email-otp', { email });
   },
 
+  forgotPassword: async (dto: ForgotPasswordDto): Promise<ForgotPasswordResponseData> => {
+    const res = await httpClient.post<
+      UnifiedResponse<ForgotPasswordResponseData> | ForgotPasswordResponseData
+    >('/api/v1/auth/forgot-password', {
+      email: dto.email.trim().toLowerCase(),
+    });
+    if (res && typeof res === 'object' && 'data' in res && res.data) {
+      return res.data;
+    }
+    return res as ForgotPasswordResponseData;
+  },
+
+  verifyResetOtp: async (dto: VerifyOtpDto): Promise<{ message: string; success?: boolean }> => {
+    const res = await httpClient.post<
+      UnifiedResponse<{ message: string; success?: boolean }> | { message: string; success?: boolean }
+    >('/api/v1/auth/verify-reset-otp', {
+      email: dto.email.trim().toLowerCase(),
+      otp: dto.otp.trim(),
+    });
+    if (res && typeof res === 'object' && 'data' in res && res.data) {
+      return res.data;
+    }
+    return res as { message: string; success?: boolean };
+  },
+
+  resetPassword: async (dto: ResetPasswordDto): Promise<{ message: string; success?: boolean }> => {
+    const res = await httpClient.post<
+      UnifiedResponse<{ message: string; success?: boolean }> | { message: string; success?: boolean }
+    >('/api/v1/auth/reset-password', {
+      email: dto.email.trim().toLowerCase(),
+      otp: dto.otp.trim(),
+      newPassword: dto.newPassword,
+    });
+    if (res && typeof res === 'object' && 'data' in res && res.data) {
+      return res.data;
+    }
+    return res as { message: string; success?: boolean };
+  },
+
   login: async (dto: LoginDto): Promise<LoginResponseData> => {
     const email = (dto.email || dto.identifier || '').trim();
     const payload = {
@@ -214,8 +280,37 @@ export const authApi = {
       refreshToken ? { refreshToken } : undefined,
       {
         keepalive: true,
+        credentials: 'include',
         headers,
       },
     );
+  },
+
+  loginWithGoogleToken: async (
+    idToken: string,
+    rememberMe = true,
+  ): Promise<LoginResponseData> => {
+    const res = await httpClient.post<UnifiedResponse<LoginResponseData> | LoginResponseData>(
+      '/api/v1/auth/google/token',
+      { idToken, rememberMe },
+    );
+    if (res && typeof res === 'object' && 'data' in res && res.data) {
+      return res.data;
+    }
+    return res as LoginResponseData;
+  },
+
+  getGoogleAuthUrl: (
+    origin: string,
+    redirect = '/',
+    rememberMe = true,
+  ): string => {
+    const base =
+      process.env.NEXT_PUBLIC_API_URL || 'https://api.famidoc.online';
+    const url = new URL('/api/v1/auth/google', base);
+    url.searchParams.set('origin', origin);
+    url.searchParams.set('redirect', redirect);
+    url.searchParams.set('rememberMe', String(rememberMe));
+    return url.toString();
   },
 };

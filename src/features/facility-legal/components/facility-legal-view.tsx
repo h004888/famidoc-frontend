@@ -1,14 +1,233 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
-import { FacilityTierDeclareCard } from '@/features/pricing-tiers';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { facilitiesApi, type AdminFacilityItem } from '@/lib/api/facilities.api';
 import { FACILITY_GATE_REFRESH_EVENT } from '@/components/layout/facility-verification-gate';
 import { extractErrorMessage } from '@/lib/api';
 import { getTodayInVietnamYmd, isValidPastOrTodayVietnamDate } from '@/lib/date-vn';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+
+function formatIsoDateToVnDisplay(raw: string): string {
+  const trimmed = raw.trim();
+  const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+  if (ymdMatch) {
+    return `${ymdMatch[3]}/${ymdMatch[2]}/${ymdMatch[1]}`;
+  }
+  const parsed = new Date(trimmed);
+  if (!Number.isNaN(parsed.getTime())) {
+    const iso = parsed.toISOString().slice(0, 10);
+    const [year, month, day] = iso.split('-');
+    return `${day}/${month}/${year}`;
+  }
+  return trimmed;
+}
+
+function formatVnDateMask(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
+function parseVnDateInputToIso(raw: string): string | null {
+  const trimmed = raw.trim();
+  const dmyMatch = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(trimmed);
+  if (dmyMatch) {
+    const day = Number(dmyMatch[1]);
+    const month = Number(dmyMatch[2]);
+    const year = Number(dmyMatch[3]);
+    if (year < 1900 || month < 1 || month > 12 || day < 1 || day > 31) {
+      return null;
+    }
+    const utcDate = new Date(Date.UTC(year, month - 1, day));
+    if (
+      utcDate.getUTCFullYear() !== year ||
+      utcDate.getUTCMonth() !== month - 1 ||
+      utcDate.getUTCDate() !== day
+    ) {
+      return null;
+    }
+    return `${dmyMatch[3]}-${dmyMatch[2]}-${dmyMatch[1]}`;
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
+}
+
+const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+function VnDateCalendarPicker({
+  valueIso,
+  maxIso,
+  disabled,
+  onSelectDate,
+}: {
+  valueIso: string | null;
+  maxIso: string;
+  disabled: boolean;
+  onSelectDate: (dmy: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const anchorIso = valueIso && valueIso <= maxIso ? valueIso : maxIso;
+  const [anchorYear, anchorMonth] = anchorIso.split('-').map(Number);
+  const [viewYear, setViewYear] = useState(anchorYear);
+  const [viewMonth, setViewMonth] = useState(anchorMonth); // 1..12
+
+  const maxYear = Number(maxIso.slice(0, 4));
+  const years = useMemo(() => {
+    const list: number[] = [];
+    for (let y = maxYear; y >= 1950; y -= 1) {
+      list.push(y);
+    }
+    return list;
+  }, [maxYear]);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (nextOpen) {
+      const targetIso = valueIso && valueIso <= maxIso ? valueIso : maxIso;
+      const [y, m] = targetIso.split('-').map(Number);
+      setViewYear(y);
+      setViewMonth(m);
+    }
+    setOpen(nextOpen);
+  };
+
+  const goPrevMonth = () => {
+    if (viewMonth === 1) {
+      if (viewYear > 1950) {
+        setViewYear((y) => y - 1);
+        setViewMonth(12);
+      }
+    } else {
+      setViewMonth((m) => m - 1);
+    }
+  };
+
+  const goNextMonth = () => {
+    if (viewMonth === 12) {
+      if (viewYear < maxYear) {
+        setViewYear((y) => y + 1);
+        setViewMonth(1);
+      }
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  };
+
+  const daysInMonth = new Date(Date.UTC(viewYear, viewMonth, 0)).getUTCDate();
+  const firstDayJs = new Date(Date.UTC(viewYear, viewMonth - 1, 1)).getUTCDay(); // 0=Sun..6=Sat
+  const leadingEmpty = (firstDayJs + 6) % 7; // Monday-first offset
+
+  const cells: Array<number | null> = [
+    ...Array.from({ length: leadingEmpty }, () => null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+  ];
+
+  return (
+    <Popover open={open} onOpenChange={handleOpenChange}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label="Chọn ngày cấp trên lịch"
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+        >
+          <CalendarIcon className="h-4 w-4" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-72 rounded-2xl border-slate-200 p-3 shadow-lg">
+        <div className="mb-2.5 flex items-center justify-between gap-1.5">
+          <button
+            type="button"
+            onClick={goPrevMonth}
+            aria-label="Tháng trước"
+            className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <div className="flex items-center gap-1">
+            <select
+              aria-label="Chọn tháng"
+              value={viewMonth}
+              onChange={(e) => setViewMonth(Number(e.target.value))}
+              className="rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-xs font-semibold text-slate-800"
+            >
+              {Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => (
+                <option key={m} value={m}>
+                  Tháng {m}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Chọn năm"
+              value={viewYear}
+              onChange={(e) => setViewYear(Number(e.target.value))}
+              className="rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-xs font-semibold text-slate-800 tabular-nums"
+            >
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="button"
+            onClick={goNextMonth}
+            aria-label="Tháng sau"
+            className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="mb-1 grid grid-cols-7 text-center text-[11px] font-semibold text-slate-400">
+          {WEEKDAY_LABELS.map((w) => (
+            <div key={w} className="py-1">
+              {w}
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-0.5 text-center text-xs">
+          {cells.map((day, idx) => {
+            if (day === null) {
+              return <div key={`empty-${idx}`} />;
+            }
+            const mm = String(viewMonth).padStart(2, '0');
+            const dd = String(day).padStart(2, '0');
+            const iso = `${viewYear}-${mm}-${dd}`;
+            const isFuture = iso > maxIso;
+            const isSelected = valueIso === iso;
+            return (
+              <button
+                key={iso}
+                type="button"
+                disabled={isFuture}
+                onClick={() => {
+                  onSelectDate(`${dd}/${mm}/${viewYear}`);
+                  setOpen(false);
+                }}
+                className={`h-8 w-full rounded-lg text-xs font-medium tabular-nums transition-colors ${
+                  isSelected
+                    ? 'bg-primary font-bold text-white'
+                    : isFuture
+                      ? 'cursor-not-allowed text-slate-300'
+                      : 'text-slate-700 hover:bg-slate-100 cursor-pointer'
+                }`}
+              >
+                {day}
+              </button>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
 import { useVietQrBanks } from '@/hooks/use-vietqr-banks';
 import {
   buildVietQrQuickLinkUrl,
@@ -47,6 +266,23 @@ export function FacilityLegalView() {
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState<{
+    title: string;
+    fileName: string;
+    url: string;
+    isImage: boolean;
+  } | null>(null);
+  const [isLoadingPreview, setIsLoadingPreview] = useState<'operating' | 'business' | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -67,11 +303,7 @@ export function FacilityLegalView() {
           setBankAccountHolder(data.bankAccountHolder || '');
           if (data.licenseIssuer) setLicenseIssuer(data.licenseIssuer);
           if (data.licenseDate) {
-            try {
-              setLicenseDate(new Date(data.licenseDate).toISOString().slice(0, 10));
-            } catch {
-              setLicenseDate(data.licenseDate);
-            }
+            setLicenseDate(formatIsoDateToVnDisplay(data.licenseDate));
           }
           if (data.phone) setHotline(data.phone);
           setHasExistingOperatingDoc(Boolean(data.hasOperatingLicense ?? data.hasLegalDocument));
@@ -138,60 +370,128 @@ export function FacilityLegalView() {
     }
   };
 
-  const handlePreviewExistingDoc = async (docType: 'operating' | 'business') => {
+  const closePreviewModal = () => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+    setPreviewDoc(null);
+  };
+
+  const handlePreviewDoc = async (docType: 'operating' | 'business') => {
+    const localFile = docType === 'operating' ? operatingLicenseFile : businessLicenseFile;
+    const defaultTitle =
+      docType === 'operating'
+        ? 'Giấy phép hoạt động KBCB (GPHĐ)'
+        : 'Giấy phép kinh doanh';
+
+    if (localFile) {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
+      const url = URL.createObjectURL(localFile);
+      previewUrlRef.current = url;
+      const isImage =
+        localFile.type.startsWith('image/') || /\.(png|jpe?g)$/i.test(localFile.name);
+      setPreviewDoc({
+        title: defaultTitle,
+        fileName: localFile.name,
+        url,
+        isImage,
+      });
+      return;
+    }
+
     if (!facility?.id) return;
+    setIsLoadingPreview(docType);
     try {
       const url = await facilitiesApi.fetchLegalDocumentBlobUrl(facility.id, docType);
-      window.open(url, '_blank', 'noopener,noreferrer');
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
+      previewUrlRef.current = url;
+      setPreviewDoc({
+        title: defaultTitle,
+        fileName: `${docType === 'operating' ? 'gphd-kbcb' : 'giay-phep-kinh-doanh'}`,
+        url,
+        isImage: false,
+      });
     } catch (err) {
       toast.error(extractErrorMessage(err, 'Không thể tải tài liệu pháp lý hiện có.'));
+    } finally {
+      setIsLoadingPreview(null);
     }
+  };
+
+  const clearFieldError = (field: string) => {
+    setErrors((prev) => {
+      if (!(field in prev)) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const newErrors: Record<string, string> = {};
 
-    const cleanFacilityName = facilityName.trim();
-    if (cleanFacilityName.length > 255) {
-      newErrors.facilityName = 'Tên pháp nhân cơ sở y tế tối đa 255 ký tự';
+    const cleanFacilityName = (isFacilityNameLocked ? facility?.facilityName || '' : facilityName).trim();
+    if (!isFacilityNameLocked) {
+      if (!cleanFacilityName) {
+        newErrors.facilityName = 'Tên pháp nhân cơ sở y tế không được để trống';
+      } else if (cleanFacilityName.length < 3) {
+        newErrors.facilityName = 'Tên pháp nhân cơ sở y tế tối thiểu 3 ký tự';
+      } else if (cleanFacilityName.length > 255) {
+        newErrors.facilityName = 'Tên pháp nhân cơ sở y tế tối đa 255 ký tự';
+      }
     }
     const cleanLicenseNumber = licenseNumber.trim();
     if (!cleanLicenseNumber) {
       newErrors.licenseNumber = 'Vui lòng nhập số Giấy phép hoạt động (GPHĐ) do Bộ/Sở Y Tế cấp';
     } else if (cleanLicenseNumber.length < 3 || cleanLicenseNumber.length > 50) {
       newErrors.licenseNumber = 'Số giấy phép hoạt động phải từ 3 đến 50 ký tự';
+    } else if (!/\d/.test(cleanLicenseNumber)) {
+      newErrors.licenseNumber = 'Số giấy phép hoạt động phải chứa ít nhất 1 chữ số';
     }
     const cleanLicenseIssuer = licenseIssuer.trim();
     if (!cleanLicenseIssuer) {
       newErrors.licenseIssuer = 'Vui lòng nhập Cơ quan cấp Giấy phép hoạt động';
+    } else if (cleanLicenseIssuer.length < 2) {
+      newErrors.licenseIssuer = 'Cơ quan cấp giấy phép tối thiểu 2 ký tự';
     } else if (cleanLicenseIssuer.length > 255) {
       newErrors.licenseIssuer = 'Cơ quan cấp giấy phép tối đa 255 ký tự';
     }
-    const cleanLicenseDate = licenseDate.trim();
-    if (!cleanLicenseDate) {
-      newErrors.licenseDate = 'Vui lòng chọn Ngày cấp Giấy phép hoạt động';
-    } else if (!isValidPastOrTodayVietnamDate(cleanLicenseDate)) {
-      newErrors.licenseDate = 'Ngày cấp giấy phép không hợp lệ hoặc nằm trong tương lai';
+    const cleanLicenseDateRaw = licenseDate.trim();
+    const parsedLicenseDateIso = parseVnDateInputToIso(cleanLicenseDateRaw);
+    if (!cleanLicenseDateRaw) {
+      newErrors.licenseDate = 'Vui lòng nhập Ngày cấp Giấy phép hoạt động (dd/mm/yyyy)';
+    } else if (!parsedLicenseDateIso || !isValidPastOrTodayVietnamDate(parsedLicenseDateIso)) {
+      newErrors.licenseDate =
+        'Ngày cấp giấy phép không hợp lệ (dd/mm/yyyy) hoặc nằm trong tương lai';
     }
+    const cleanLicenseDate = parsedLicenseDateIso ?? '';
     const cleanTax = taxCode.trim();
     if (!cleanTax) {
       newErrors.taxCode = 'Vui lòng nhập Mã số thuế doanh nghiệp';
-    } else if (cleanTax.length < 10 || cleanTax.length > 20) {
-      newErrors.taxCode = 'Mã số thuế phải từ 10 đến 20 ký tự';
+    } else if (!/^\d{10}(-\d{3}|\d{3})?$/.test(cleanTax)) {
+      newErrors.taxCode =
+        'Mã số thuế phải gồm đúng 10 chữ số hoặc 13 chữ số (10 số hoặc XXXXXXXXXX-XXX)';
     }
-    const cleanHotline = hotline.trim();
+    const cleanHotline = hotline.replace(/[\s.-]+/g, '').trim();
     if (!cleanHotline) {
       newErrors.hotline = 'Vui lòng nhập số đường dây nóng cấp cứu / tiếp nhận y tế';
-    } else if (cleanHotline.length > 15) {
-      newErrors.hotline = 'Hotline tối đa 15 ký tự';
+    } else if (!/^(?:(?:\+?84|0)[2-9]\d{7,9}|1[89]00\d{4,6})$/.test(cleanHotline)) {
+      newErrors.hotline =
+        'Hotline phải là số điện thoại hoặc tổng đài Việt Nam hợp lệ (8–15 chữ số)';
     }
-    const cleanAddress = address.trim();
-    if (!cleanAddress || cleanAddress.length < 5) {
-      newErrors.address = 'Vui lòng nhập đầy đủ Địa chỉ trụ sở theo Giấy phép';
-    } else if (cleanAddress.length > 500) {
-      newErrors.address = 'Địa chỉ trụ sở tối đa 500 ký tự';
+    const cleanAddress = (isAddressLocked ? facility?.address || '' : address).trim();
+    if (!isAddressLocked) {
+      if (!cleanAddress || cleanAddress.length < 5) {
+        newErrors.address = 'Vui lòng nhập đầy đủ Địa chỉ trụ sở theo Giấy phép';
+      } else if (cleanAddress.length > 500) {
+        newErrors.address = 'Địa chỉ trụ sở tối đa 500 ký tự';
+      }
     }
     const cleanBankName = bankName.trim();
     if (!cleanBankName) {
@@ -319,6 +619,10 @@ export function FacilityLegalView() {
   const isWaitingReview = facility?.onboardingStatus === 'LEGAL_SUBMITTED';
   const isRejected = facility?.onboardingStatus === 'REJECTED';
   const isFormLocked = isVerifiedActive || isWaitingReview;
+  const isFacilityNameLocked = Boolean(facility?.facilityName?.trim());
+  const isAddressLocked = Boolean(
+    facility?.address?.trim() && facility.address.trim() !== 'Chưa cập nhật địa chỉ',
+  );
 
   const selectedBank = useMemo(
     () =>
@@ -387,7 +691,12 @@ export function FacilityLegalView() {
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                 Hồ Sơ Pháp Lý &amp; Giấy Phép Hoạt Động
               </h1>
-              {isVerifiedActive ? null : isWaitingReview ? (
+              {isVerifiedActive ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  Đã thẩm định
+                </span>
+              ) : isWaitingReview ? (
                 <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
                   Đã nộp hồ sơ · Chờ Admin đối soát CSDL Quốc gia
@@ -408,9 +717,21 @@ export function FacilityLegalView() {
           </div>
         </div>
 
-        <FacilityTierDeclareCard />
-
         {/* Warning / Status Banners */}
+        {isVerifiedActive && (
+          <div className="p-4 bg-emerald-50/80 border border-emerald-200 rounded-xl text-xs sm:text-sm text-emerald-950 flex items-start gap-3 shadow-2xs">
+            <span className="material-symbols-outlined text-xl text-emerald-600 shrink-0 mt-0.5">verified_user</span>
+            <div className="space-y-1">
+              <p className="font-bold text-emerald-950">
+                Hồ sơ pháp lý đã được thẩm định và khóa chỉnh sửa
+              </p>
+              <p className="text-emerald-900 text-xs leading-relaxed">
+                Hồ sơ đã được khóa chỉnh sửa sau khi thẩm định. Vui lòng liên hệ Quản trị viên FamiDoc nếu cần thay đổi thông tin.
+              </p>
+            </div>
+          </div>
+        )}
+
         {isWaitingReview && (
           <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-xl text-xs sm:text-sm text-indigo-900 flex items-start gap-3 shadow-2xs">
             <span className="material-symbols-outlined text-xl text-indigo-600 shrink-0 mt-0.5">hourglass_top</span>
@@ -461,12 +782,22 @@ export function FacilityLegalView() {
                 </label>
                 <input
                   type="text"
-                  disabled={isFormLocked}
+                  disabled={isFormLocked || isFacilityNameLocked}
                   value={facilityName}
-                  onChange={(e) => setFacilityName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed"
+                  onChange={(e) => {
+                    setFacilityName(e.target.value);
+                    clearFieldError('facilityName');
+                  }}
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.facilityName ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                    }`}
                   placeholder="Ví dụ: Bệnh viện Đa khoa Quốc tế FamiCare"
                 />
+                {!isFormLocked && isFacilityNameLocked && (
+                  <p className="text-[11px] text-slate-500">
+                    Thông tin do Quản trị viên khởi tạo (không thể tự chỉnh sửa).
+                  </p>
+                )}
+                {errors.facilityName && <p className="text-xs text-rose-600 font-medium">{errors.facilityName}</p>}
               </div>
 
               <div className="space-y-1.5">
@@ -477,7 +808,10 @@ export function FacilityLegalView() {
                   type="text"
                   disabled={isFormLocked}
                   value={licenseNumber}
-                  onChange={(e) => setLicenseNumber(e.target.value)}
+                  onChange={(e) => {
+                    setLicenseNumber(e.target.value);
+                    clearFieldError('licenseNumber');
+                  }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.licenseNumber ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
                   placeholder="Ví dụ: 08921/BYT-GPHĐ hoặc 01293/SYT-GPHĐ"
@@ -493,7 +827,10 @@ export function FacilityLegalView() {
                   type="text"
                   disabled={isFormLocked}
                   value={licenseIssuer}
-                  onChange={(e) => setLicenseIssuer(e.target.value)}
+                  onChange={(e) => {
+                    setLicenseIssuer(e.target.value);
+                    clearFieldError('licenseIssuer');
+                  }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.licenseIssuer ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
                   placeholder="Ví dụ: Bộ Y Tế - Cục Quản lý Khám chữa bệnh"
@@ -505,15 +842,31 @@ export function FacilityLegalView() {
                 <label className="block text-xs font-semibold text-slate-700">
                   Ngày Cấp Phép GPHĐ <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="date"
-                  max={getTodayInVietnamYmd()}
-                  disabled={isFormLocked}
-                  value={licenseDate}
-                  onChange={(e) => setLicenseDate(e.target.value)}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.licenseDate ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
-                    }`}
-                />
+                <div className="relative">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={10}
+                    disabled={isFormLocked}
+                    value={licenseDate}
+                    onChange={(e) => {
+                      setLicenseDate(formatVnDateMask(e.target.value));
+                      clearFieldError('licenseDate');
+                    }}
+                    className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 tabular-nums focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.licenseDate ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                      }`}
+                    placeholder="dd/mm/yyyy"
+                  />
+                  <VnDateCalendarPicker
+                    valueIso={parseVnDateInputToIso(licenseDate)}
+                    maxIso={getTodayInVietnamYmd()}
+                    disabled={isFormLocked}
+                    onSelectDate={(dmy) => {
+                      setLicenseDate(dmy);
+                      clearFieldError('licenseDate');
+                    }}
+                  />
+                </div>
                 {errors.licenseDate && <p className="text-xs text-rose-600 font-medium">{errors.licenseDate}</p>}
               </div>
 
@@ -525,10 +878,13 @@ export function FacilityLegalView() {
                   type="text"
                   disabled={isFormLocked}
                   value={taxCode}
-                  onChange={(e) => setTaxCode(e.target.value)}
+                  onChange={(e) => {
+                    setTaxCode(e.target.value);
+                    clearFieldError('taxCode');
+                  }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.taxCode ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
-                  placeholder="Ví dụ: 0315892019 (10 hoặc 13 chữ số)"
+                  placeholder="Ví dụ: 0102030405 hoặc 0102030405-001"
                 />
                 {errors.taxCode && <p className="text-xs text-rose-600 font-medium">{errors.taxCode}</p>}
               </div>
@@ -541,7 +897,10 @@ export function FacilityLegalView() {
                   type="text"
                   disabled={isFormLocked}
                   value={hotline}
-                  onChange={(e) => setHotline(e.target.value)}
+                  onChange={(e) => {
+                    setHotline(e.target.value);
+                    clearFieldError('hotline');
+                  }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.hotline ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
                   placeholder="Ví dụ: 1900 8821 hoặc 028 3822 9999"
@@ -555,13 +914,21 @@ export function FacilityLegalView() {
                 </label>
                 <input
                   type="text"
-                  disabled={isFormLocked}
+                  disabled={isFormLocked || isAddressLocked}
                   value={address}
-                  onChange={(e) => setAddress(e.target.value)}
+                  onChange={(e) => {
+                    setAddress(e.target.value);
+                    clearFieldError('address');
+                  }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.address ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
                   placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành phố"
                 />
+                {!isFormLocked && isAddressLocked && (
+                  <p className="text-[11px] text-slate-500">
+                    Thông tin do Quản trị viên khởi tạo (không thể tự chỉnh sửa).
+                  </p>
+                )}
                 {errors.address && <p className="text-xs text-rose-600 font-medium">{errors.address}</p>}
               </div>
             </div>
@@ -595,12 +962,7 @@ export function FacilityLegalView() {
                     setBankName(formatFacilityBankName(bank));
                     setBankBin(bank.bin);
                     setBankCode(bank.code);
-                    setErrors((prev) => {
-                      if (!prev.bankName) return prev;
-                      const next = { ...prev };
-                      delete next.bankName;
-                      return next;
-                    });
+                    clearFieldError('bankName');
                   }}
                 />
                 {errors.bankName && <p className="text-xs text-rose-600 font-medium">{errors.bankName}</p>}
@@ -614,9 +976,10 @@ export function FacilityLegalView() {
                   type="text"
                   disabled={isFormLocked}
                   value={bankAccountNumber}
-                  onChange={(e) =>
-                    setBankAccountNumber(e.target.value.replace(/\s+/g, '').slice(0, 19))
-                  }
+                  onChange={(e) => {
+                    setBankAccountNumber(e.target.value.replace(/\s+/g, '').slice(0, 19));
+                    clearFieldError('bankAccountNumber');
+                  }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 tracking-wide focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.bankAccountNumber ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
                   placeholder="Ví dụ: 0071000889922"
@@ -632,7 +995,10 @@ export function FacilityLegalView() {
                   type="text"
                   disabled={isFormLocked}
                   value={bankAccountHolder}
-                  onChange={(e) => setBankAccountHolder(e.target.value.toUpperCase())}
+                  onChange={(e) => {
+                    setBankAccountHolder(e.target.value.toUpperCase());
+                    clearFieldError('bankAccountHolder');
+                  }}
                   onBlur={() => setBankAccountHolder((prev) => normalizeVietQrAccountHolder(prev))}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 uppercase focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.bankAccountHolder ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
@@ -734,13 +1100,14 @@ export function FacilityLegalView() {
                       </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      {hasExistingOperatingDoc && !operatingLicenseFile && facility?.id && (
+                      {(operatingLicenseFile || (hasExistingOperatingDoc && facility?.id)) && (
                         <button
                           type="button"
-                          onClick={() => handlePreviewExistingDoc('operating')}
-                          className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                          onClick={() => handlePreviewDoc('operating')}
+                          disabled={isLoadingPreview === 'operating'}
+                          className="text-xs font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
                         >
-                          Xem lại
+                          {isLoadingPreview === 'operating' ? 'Đang mở...' : 'Xem lại'}
                         </button>
                       )}
                       {!isFormLocked && (
@@ -811,13 +1178,14 @@ export function FacilityLegalView() {
                       </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      {hasExistingBusinessDoc && !businessLicenseFile && facility?.id && (
+                      {(businessLicenseFile || (hasExistingBusinessDoc && facility?.id)) && (
                         <button
                           type="button"
-                          onClick={() => handlePreviewExistingDoc('business')}
-                          className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                          onClick={() => handlePreviewDoc('business')}
+                          disabled={isLoadingPreview === 'business'}
+                          className="text-xs font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
                         >
-                          Xem lại
+                          {isLoadingPreview === 'business' ? 'Đang mở...' : 'Xem lại'}
                         </button>
                       )}
                       {!isFormLocked && (
@@ -867,6 +1235,72 @@ export function FacilityLegalView() {
           )}
         </form>
       </main>
+
+      {previewDoc && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Xem lại ${previewDoc.title}`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+          onClick={closePreviewModal}
+        >
+          <div
+            className="flex w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+              <div className="min-w-0">
+                <h3 className="truncate text-sm font-bold text-slate-900">{previewDoc.title}</h3>
+                <p className="truncate text-xs text-slate-500">{previewDoc.fileName}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={previewDoc.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <span className="material-symbols-outlined text-sm">open_in_new</span>
+                  <span>Mở tab mới</span>
+                </a>
+                <a
+                  href={previewDoc.url}
+                  download={previewDoc.fileName}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <span className="material-symbols-outlined text-sm">download</span>
+                  <span>Tải xuống</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={closePreviewModal}
+                  aria-label="Đóng xem trước"
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
+                >
+                  <span>Đóng</span>
+                </button>
+              </div>
+            </div>
+            <div className="bg-slate-100 p-4">
+              {previewDoc.isImage ? (
+                <div className="flex max-h-[75vh] items-center justify-center overflow-auto">
+                  <img
+                    src={previewDoc.url}
+                    alt={previewDoc.title}
+                    className="max-h-[72vh] w-auto rounded-lg object-contain shadow-xs"
+                  />
+                </div>
+              ) : (
+                <iframe
+                  src={previewDoc.url}
+                  title={previewDoc.title}
+                  className="h-[75vh] w-full rounded-xl border border-slate-200 bg-white"
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

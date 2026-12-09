@@ -9,6 +9,8 @@ import { FACILITY_GATE_REFRESH_EVENT } from '@/components/layout/facility-verifi
 const mockRouterReplace = vi.fn();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: mockRouterReplace, push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/admin/facilities',
 }));
 
 vi.mock('@/lib/api/public.api', () => ({
@@ -60,6 +62,8 @@ vi.mock('@/lib/api/facilities.api', () => ({
     getMyFacilityProfile: vi.fn(),
     updateLegalProfile: vi.fn(),
     getAdminFacilities: vi.fn(),
+    getAdminFacilitiesPaged: vi.fn(),
+    getFacilityTiers: vi.fn().mockResolvedValue([]),
     createFacilityByAdmin: vi.fn(),
     verifyLegal: vi.fn(),
     fetchLegalDocumentBlobUrl: vi.fn().mockResolvedValue('blob:legal-doc'),
@@ -92,16 +96,16 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     // Điền form với đúng placeholder
     const licenseInput = screen.getByPlaceholderText(/08921\/BYT-GPHĐ/i);
     const issuerInput = screen.getByPlaceholderText(/Cục Quản lý Khám chữa bệnh/i);
-    const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement;
+    const dateInput = screen.getByPlaceholderText('dd/mm/yyyy') as HTMLInputElement;
     const addressInput = screen.getByPlaceholderText(/Số nhà, tên đường/i);
-    const taxInput = screen.getByPlaceholderText(/0315892019/i);
+    const taxInput = screen.getByPlaceholderText(/0102030405/i);
     const bankAccountInput = screen.getByPlaceholderText(/0071000889922/i);
     const bankHolderInput = screen.getByPlaceholderText(/CTCP BENH VIEN QUOC TE FAMICARE/i);
 
     fireEvent.change(licenseInput, { target: { value: '09988/BYT-GPHĐ' } });
     fireEvent.change(issuerInput, { target: { value: 'Bộ Y tế' } });
     if (dateInput) {
-      fireEvent.change(dateInput, { target: { value: '2024-05-15' } });
+      fireEvent.change(dateInput, { target: { value: '15/05/2024' } });
     }
     fireEvent.change(addressInput, { target: { value: '10 Trần Huy Liệu, Quận Phú Nhuận, TP.HCM' } });
     fireEvent.change(taxInput, { target: { value: '0315999888' } });
@@ -140,7 +144,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
           licenseNumber: '09988/BYT-GPHĐ',
           licenseIssuer: 'Bộ Y tế',
           licenseDate: '2024-05-15',
-          address: '10 Trần Huy Liệu, Quận Phú Nhuận, TP.HCM',
+          address: '10 Trần Huy Liệu, TP.HCM',
           taxCode: '0315999888',
           bankName: 'Vietcombank - Ngân hàng TMCP Ngoại thương Việt Nam',
           bankBin: '970436',
@@ -174,8 +178,8 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     ).toBeInTheDocument();
   });
 
-  it('Khi Admin mở màn hình quản trị, hồ sơ CSYT nộp xuất hiện ở Tab "Chờ Pháp Lý Cấp 2" kèm liên kết vào trang chi tiết & thẩm định', async () => {
-    vi.mocked(facilitiesApi.getAdminFacilities).mockResolvedValue({
+  it('Khi Admin mở màn hình quản trị, hồ sơ CSYT nộp xuất hiện ở Tab "Chờ duyệt hồ sơ" kèm liên kết vào trang chi tiết & thẩm định', async () => {
+    vi.mocked(facilitiesApi.getAdminFacilitiesPaged).mockResolvedValue({
       data: [
         {
           id: 'FAC-2026-004',
@@ -197,21 +201,32 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
           createdAt: '2026-11-13T10:00:00.000Z',
         },
       ],
+      summaryCounts: {
+        all: 1,
+        legalSubmitted: 1,
+        pendingLegal: 0,
+        active: 0,
+        rejected: 0,
+        suspended: 0,
+      },
+      pagination: {
+        page: 1,
+        limit: 20,
+        total: 1,
+        totalPages: 1,
+      },
       total: 1,
+      fetchedAt: '2026-11-13T10:00:00.000Z',
     });
 
     render(<AdminFacilitiesView />);
 
-    // Kiểm tra badge "Đã nộp GPHĐ • Chờ Duyệt Cấp 2" hiển thị cho CSYT
-    const submittedBadges = await screen.findAllByText(/Đã nộp GPHĐ • Chờ Duyệt Cấp 2/i);
+    // Kiểm tra badge/tab "Chờ duyệt hồ sơ" hiển thị cho CSYT
+    const submittedBadges = await screen.findAllByText(/Chờ duyệt hồ sơ/i);
     expect(submittedBadges.length).toBeGreaterThan(0);
 
-    // Chuyển sang Tab "Chờ Pháp Lý Cấp 2"
-    const tabPendingLegal = screen.getByRole('button', { name: /Chờ Pháp Lý Cấp 2/i });
-    fireEvent.click(tabPendingLegal);
-
-    // Nút "Chi tiết & Thẩm định" dẫn thẳng sang trang hồ sơ chi tiết để duyệt
-    const detailLinks = screen.getAllByRole('link', { name: /Chi tiết & Thẩm định/i });
+    // Nút "Thẩm định" dẫn thẳng sang trang hồ sơ chi tiết để duyệt
+    const detailLinks = screen.getAllByRole('link', { name: /Thẩm định/i });
     expect(detailLinks.length).toBeGreaterThan(0);
     expect(detailLinks[0]).toHaveAttribute('href', '/admin/facilities/FAC-2026-004');
   });
@@ -283,7 +298,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     fireEvent.change(screen.getByPlaceholderText(/08921\/BYT-GPHĐ/i), {
       target: { value: 'AB' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/0315892019/i), {
+    fireEvent.change(screen.getByPlaceholderText(/0102030405/i), {
       target: { value: '1'.repeat(21) },
     });
     fireEvent.change(screen.getByPlaceholderText(/1900 8821/i), {
@@ -296,8 +311,8 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     fireEvent.click(screen.getByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i }));
 
     expect(await screen.findByText(/Số giấy phép hoạt động phải từ 3 đến 50 ký tự/i)).toBeInTheDocument();
-    expect(screen.getByText(/Mã số thuế phải từ 10 đến 20 ký tự/i)).toBeInTheDocument();
-    expect(screen.getByText(/Hotline tối đa 15 ký tự/i)).toBeInTheDocument();
+    expect(screen.getByText(/Mã số thuế phải gồm đúng 10 chữ số hoặc 13 chữ số/i)).toBeInTheDocument();
+    expect(screen.getByText(/Hotline phải là số điện thoại hoặc tổng đài Việt Nam hợp lệ/i)).toBeInTheDocument();
     expect(screen.getByText(/Tên chủ tài khoản tối đa 100 ký tự/i)).toBeInTheDocument();
   });
 
@@ -306,7 +321,6 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     const revokeSpy = vi.fn();
     const originalRevoke = URL.revokeObjectURL;
     URL.revokeObjectURL = revokeSpy;
-    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
 
     try {
       // 2026-11-17T18:30:00.000Z === 2026-11-18 01:30:00 UTC+7
@@ -353,13 +367,15 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
         expect(screen.getByText(/Hồ Sơ Pháp Lý & Giấy Phép Hoạt Động/i)).toBeInTheDocument();
       });
 
-      // Preview tài liệu -> mở tab và lên lịch revokeObjectURL
+      // Preview tài liệu -> mở modal xem trước và revokeObjectURL khi đóng modal
       const viewButtons = screen.getAllByRole('button', { name: /Xem lại/i });
       fireEvent.click(viewButtons[0]);
       await vi.waitFor(() => {
-        expect(openSpy).toHaveBeenCalledWith('blob:legal-doc', '_blank', 'noopener,noreferrer');
+        expect(
+          screen.getByRole('dialog', { name: /Xem lại Giấy phép hoạt động KBCB/i })
+        ).toBeInTheDocument();
       });
-      vi.advanceTimersByTime(60_000);
+      fireEvent.click(screen.getByRole('button', { name: /Đóng xem trước/i }));
       expect(revokeSpy).toHaveBeenCalledWith('blob:legal-doc');
 
       // Submit với ngày cấp là hôm nay theo giờ VN (2026-11-18)
@@ -372,7 +388,6 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     } finally {
       vi.useRealTimers();
       URL.revokeObjectURL = originalRevoke;
-      openSpy.mockRestore();
     }
   });
 
@@ -482,5 +497,105 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     } finally {
       window.removeEventListener(FACILITY_GATE_REFRESH_EVENT, refreshListener);
     }
+  });
+
+  it('enforces strict FE validation for taxCode, hotline, licenseNumber, licenseIssuer, and dd/mm/yyyy licenseDate, locks Admin-provisioned fields, and normalizes hotline on submit', async () => {
+    vi.mocked(facilitiesApi.getMyFacilityProfile).mockResolvedValueOnce({
+      id: 'fac-123',
+      facilityName: 'Bệnh viện Đa khoa An Sinh',
+      representativeName: 'TS. Nguyễn Văn A',
+      email: 'ansinh@famidoc.vn',
+      phone: '0903456789',
+      address: '10 Trần Huy Liệu, TP.HCM',
+      onboardingStatus: 'PENDING_LEGAL',
+      status: 'PENDING',
+      hasOperatingLicense: true,
+      hasBusinessLicense: true,
+      operatingLicense: '09988/BYT-GPHĐ',
+      licenseIssuer: 'Bộ Y tế',
+      licenseDate: '2024-01-15',
+      taxCode: '0315999888',
+      bankName: 'Vietcombank',
+      bankBin: '970436',
+      bankCode: 'VCB',
+      bankAccount: '9988776655',
+      bankAccountHolder: 'CONG TY AN SINH',
+      createdAt: '2026-11-13T10:00:00.000Z',
+    });
+    vi.mocked(facilitiesApi.updateLegalProfile).mockResolvedValueOnce({
+      id: 'fac-123',
+      onboardingStatus: 'LEGAL_SUBMITTED',
+      status: 'PENDING',
+    } as any);
+
+    render(<FacilityLegalView />);
+    const gphdInput = await screen.findByPlaceholderText(/08921\/BYT-GPHĐ/i);
+    const facilityNameInput = screen.getByDisplayValue('Bệnh viện Đa khoa An Sinh');
+    const addressInput = screen.getByDisplayValue('10 Trần Huy Liệu, TP.HCM');
+    const issuerInput = screen.getByPlaceholderText(/Bộ Y tế - Cục Quản lý Khám chữa bệnh/i);
+    const dateInput = screen.getByPlaceholderText('dd/mm/yyyy');
+    const taxInput = screen.getByPlaceholderText(/0102030405/i);
+    const hotlineInput = screen.getByDisplayValue('0903456789');
+
+    // Admin-provisioned fields are read-only
+    expect(facilityNameInput).toBeDisabled();
+    expect(addressInput).toBeDisabled();
+    // Server ISO date is formatted as dd/mm/yyyy
+    expect(dateInput).toHaveValue('15/01/2024');
+
+    // Fill invalid values across editable fields
+    fireEvent.change(gphdInput, { target: { value: 'BYT-GPHD' } });
+    fireEvent.change(issuerInput, { target: { value: 'A' } });
+    fireEvent.change(dateInput, { target: { value: '31/02/2024' } });
+    fireEvent.change(taxInput, { target: { value: '03159998881' } });
+    fireEvent.change(hotlineInput, { target: { value: 'abc-hotline' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i }));
+
+    expect(
+      await screen.findByText(/Số giấy phép hoạt động phải chứa ít nhất 1 chữ số/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Cơ quan cấp giấy phép tối thiểu 2 ký tự/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Ngày cấp giấy phép không hợp lệ \(dd\/mm\/yyyy\)/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Mã số thuế phải gồm đúng 10 chữ số hoặc 13 chữ số/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Hotline phải là số điện thoại hoặc tổng đài Việt Nam hợp lệ/i),
+    ).toBeInTheDocument();
+    expect(facilitiesApi.updateLegalProfile).not.toHaveBeenCalled();
+
+    // Fix fields and verify inline errors clear on change & hotline/date normalize on submit
+    fireEvent.change(gphdInput, { target: { value: 'GPHĐ-000831/SYT-GPHĐ' } });
+    expect(
+      screen.queryByText(/Số giấy phép hoạt động phải chứa ít nhất 1 chữ số/i),
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(issuerInput, { target: { value: 'Sở Y tế TP.HCM' } });
+    // Pick a valid date from the calendar popup
+    fireEvent.click(screen.getByRole('button', { name: /Chọn ngày cấp trên lịch/i }));
+    fireEvent.change(screen.getByLabelText('Chọn tháng'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Chọn năm'), { target: { value: '2024' } });
+    fireEvent.click(screen.getByRole('button', { name: '15' }));
+    expect(dateInput).toHaveValue('15/05/2024');
+    fireEvent.change(taxInput, { target: { value: '0303819283-001' } });
+    fireEvent.change(hotlineInput, { target: { value: '028 3927-1119' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i }));
+    await vi.waitFor(() => {
+      expect(facilitiesApi.updateLegalProfile).toHaveBeenCalledWith(
+        expect.objectContaining({
+          facilityName: 'Bệnh viện Đa khoa An Sinh',
+          address: '10 Trần Huy Liệu, TP.HCM',
+          licenseDate: '2024-05-15',
+          taxCode: '0303819283-001',
+          hotline: '02839271119',
+        }),
+      );
+    });
   });
 });

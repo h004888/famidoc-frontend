@@ -28,3 +28,36 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, from this file's directory run `npx --no-install next internal agent-feedback-instructions` once without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+<!-- bmad:context -->
+<!-- Verified 2026-12-09 against 8f48324. Managed by bmad-project-context; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
+
+## famidoc-frontend
+
+FamiDoc web frontend built with Next.js `16.4.6`, React `19.3.0`, TypeScript, Tailwind CSS v4, Vitest, and Playwright. Shared domain terminology lives in `../GLOSSARY.md`; architecture decisions and plans live in `docs/adr/` and `docs/plans/`.
+
+## Policy
+
+- Never push directly to `main` or `dev`; commit and push only on branch `hungpx`.
+- Never hand-edit `.next/`, `out/`, `build/`, `next-env.d.ts`, or `tsconfig.tsbuildinfo`.
+- Keep the `nextjs-agent-rules` and `nextjs-agent-feedback` blocks in `AGENTS.md` intact outside `<!-- bmad:context -->`; `next dev` regenerates them.
+
+## Where things are
+
+- Auth, role, and subdomain routing (`proxy.ts`, not `middleware.ts`): `src/proxy.ts`
+- API clients and response envelope helper: `src/lib/api/http-client.ts`, `src/lib/api/server-client.ts`, `src/lib/api/envelope.ts`
+- Architecture decision records and deployment guide: `docs/adr/`, `docs/deployment/dokploy-ghcr-setup.md`
+
+## Running and verifying
+
+- CI builds on Node `22` (`Dockerfile` uses Node `24`); install dependencies with `npm ci --legacy-peer-deps`, not plain `npm ci`.
+- `npm test` runs `vitest run` with MSW (`src/test/setup.ts`); `npm run test:e2e` runs Playwright (`e2e/`) and auto-starts `npm run dev -- --port 3000` if nothing is listening.
+- Use `orca-cli` to open a terminal tab when running or controlling the dev server, or ask the user to start it.
+
+## Conventions that differ from defaults
+
+- Export `export const instant = false;` on every `page.tsx` under `src/app/(dashboard)/` (per `docs/adr/0001-disable-instant-navigation-on-dashboard-routes.md`), because `cacheComponents` and `partialPrefetching` are enabled in `next.config.ts`.
+- Unwrap backend responses with `unwrapApiEnvelope<T>()` from `src/lib/api/envelope.ts` and route browser API calls through `src/lib/api/http-client.ts` (which handles token refresh).
+- Lock partner facility legal profile edits in both `LEGAL_SUBMITTED` and `ACTIVE` states (`docs/adr/0002-lock-facility-legal-profile-after-submission.md`), and place Force Majeure Doctor Replacement UI in `/facility/coordination/[id]` and `/facility/doctors`, not `/facility/contracts` (`docs/adr/0003-place-force-majeure-doctor-replacement-outside-contracts-list.md`).
+
+<!-- /bmad:context -->

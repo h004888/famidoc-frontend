@@ -98,6 +98,7 @@ export function AdminQuotaProposalsPanel() {
 
   return (
     <Card
+      id="admin-quota-proposals"
       data-testid="admin-quota-proposals-panel"
       className="rounded-2xl border-slate-200/80 bg-white shadow-xs"
     >

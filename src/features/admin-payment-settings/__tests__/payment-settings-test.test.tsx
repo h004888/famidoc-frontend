@@ -143,4 +143,25 @@ describe("Payment test dialog lifecycle", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
     expect(paymentSettingsApi.getSession).toHaveBeenCalledTimes(beforeUnmountCalls);
   });
+  it("hides LIVE confirmation checkbox in TEST and allows copying test code", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    render(
+      <PaymentTestDialog
+        settings={{ ...settings, environment: "TEST" }}
+        onClose={() => {}}
+      />,
+    );
+    expect(
+      screen.queryByLabelText(/Tôi xác nhận chuyển tiền thật/),
+    ).not.toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Tạo mã test" }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Sao chép" }));
+    });
+    expect(writeText).toHaveBeenCalledWith(session.code);
+    expect(screen.getByRole("button", { name: "Đã chép" })).toBeInTheDocument();
+  });
 });

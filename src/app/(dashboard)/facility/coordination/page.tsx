@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation';
 
+export const instant = false;
+
 export const metadata = {
   title: 'Quản lý Hợp đồng | Cơ sở Y tế FamiDoc',
   description:

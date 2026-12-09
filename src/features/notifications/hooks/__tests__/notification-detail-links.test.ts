@@ -48,7 +48,7 @@ describe('"Xem chi tiết" opens the exact record the notification refers to', (
     expect(getNotificationDetailHref('family', n('CONTRACT', null), '/family/subscription')).toBe(
       '/family/subscription',
     );
-    expect(getNotificationDetailHref('admin', n('DOCTOR_QUOTA_PROPOSAL'), '/admin/doctors')).toBe('/admin/doctors');
+    expect(getNotificationDetailHref('admin', n('DOCTOR_QUOTA_PROPOSAL'), '/admin/doctors')).toBe('/admin#admin-quota-proposals');
     expect(getNotificationDetailHref('admin', n('DOCTOR_INCIDENT_REPORTED'), '/admin/contracts')).toBe('/admin/contracts');
     expect(getNotificationDetailHref('admin', n('DOCTOR_REPLACEMENT_COMPLETED'), '/admin/contracts')).toBe('/admin/contracts');
     expect(getNotificationDetailHref('admin', n('DOCTOR_INCIDENT_REPORTED', 'inc-1'), '/admin/contracts')).toBe(

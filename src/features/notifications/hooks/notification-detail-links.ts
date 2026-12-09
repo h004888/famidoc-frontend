@@ -92,6 +92,7 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
       if (type === 'COMPLAINT' || type.startsWith('COMPLAINT_')) {
         return `/admin/disputes?complaintId=${ref}`;
       }
+      if (type.startsWith('DOCTOR_QUOTA')) return '/admin#admin-quota-proposals';
       if (isDoctorProfileType(type)) return `/admin/doctors/${ref}`;
       if (type.startsWith('FACILITY_')) return `/admin/facilities/${ref}`;
       if (type.startsWith('STAFFING_CONTRACT_')) return `/admin/contracts/staffing/${ref}`;

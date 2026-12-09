@@ -5,6 +5,18 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Download,
+  FileText,
+  Percent,
+  ShieldCheck,
+} from 'lucide-react';
+import {
   contractsApi,
   type StaffingContractItem,
   normalizeStaffingContract,
@@ -25,10 +37,6 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { B2bDocumensoSignPanel } from '@/features/admin-contracts/components/b2b-documenso-sign-panel';
-import {
-  B2B_LEGAL_BASIS_ITEMS,
-  buildB2bStandardArticles,
-} from '../b2b-standard-terms';
 
 interface FacilityContractDetailViewProps {
   contractId: string;
@@ -45,6 +53,40 @@ function formatDateVi(value?: string): string {
   });
 }
 
+function getHeaderStatusBadge(contract: StaffingContractItem): {
+  label: string;
+  className: string;
+} {
+  if (contract.rawStatus === 'REVISION_REQUESTED') {
+    return {
+      label: 'Chờ điều chỉnh điều khoản',
+      className: 'border-warning/30 bg-warning-subtle text-warning-text',
+    };
+  }
+  if (contract.status === 'TERMINATED') {
+    return {
+      label: 'Đã chấm dứt',
+      className: 'border-destructive/20 bg-destructive-subtle text-destructive',
+    };
+  }
+  if (contract.status === 'ACTIVE') {
+    return {
+      label: 'Đang có hiệu lực',
+      className: 'border-success/25 bg-success-subtle text-success',
+    };
+  }
+  if (contract.facilitySigned) {
+    return {
+      label: 'Chờ Admin ký kích hoạt',
+      className: 'border-warning/30 bg-warning-subtle text-warning-text',
+    };
+  }
+  return {
+    label: 'Chờ CSYT ký xác nhận',
+    className: 'border-primary/20 bg-primary-soft text-primary',
+  };
+}
+
 export function FacilityContractDetailView({
   contractId,
 }: FacilityContractDetailViewProps) {
@@ -57,6 +99,10 @@ export function FacilityContractDetailView({
   const [rejectionReason, setRejectionReason] = useState('');
   const [showTermReqModal, setShowTermReqModal] = useState(false);
   const [termReqReason, setTermReqReason] = useState('');
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+  const [isLoadingPdfPreview, setIsLoadingPdfPreview] = useState(false);
+  const [pdfPreviewError, setPdfPreviewError] = useState<string | null>(null);
+  const [pdfRetryCount, setPdfRetryCount] = useState(0);
   const requestSeqRef = useRef(0);
 
   const loadContract = useCallback(async () => {
@@ -118,7 +164,9 @@ export function FacilityContractDetailView({
       setShowRejectModal(false);
       setRejectionReason('');
     } catch (err) {
-      toast.error(extractErrorMessage(err, 'Không thể gửi yêu cầu chỉnh sửa hợp đồng.'));
+      toast.error(
+        extractErrorMessage(err, 'Không thể gửi yêu cầu chỉnh sửa hợp đồng.')
+      );
     } finally {
       setIsSigning(false);
     }
@@ -139,11 +187,15 @@ export function FacilityContractDetailView({
             }
           : null
       );
-      toast.success('Đã gửi đề nghị chấm dứt hợp đồng B2B tới Quản trị viên.');
+      toast.success(
+        'Đã gửi đề nghị chấm dứt hợp đồng B2B tới Quản trị viên.'
+      );
       setShowTermReqModal(false);
       setTermReqReason('');
     } catch (err) {
-      toast.error(extractErrorMessage(err, 'Không thể gửi yêu cầu chấm dứt hợp đồng.'));
+      toast.error(
+        extractErrorMessage(err, 'Không thể gửi yêu cầu chấm dứt hợp đồng.')
+      );
     } finally {
       setIsSigning(false);
     }
@@ -156,35 +208,115 @@ export function FacilityContractDetailView({
       window.open(url, '_blank', 'noopener,noreferrer');
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) {
-      toast.error(extractErrorMessage(err, 'Không thể tải PDF hợp đồng đã ký.'));
+      toast.error(
+        extractErrorMessage(err, 'Không thể tải PDF hợp đồng đã ký.')
+      );
     }
   };
+
+  const contractIdValue = contract?.id;
+  const contractStatusValue = contract?.status;
+  const contractSignedPdfUrl = contract?.signedPdfUrl;
+  const contractDocumensoItemId = contract?.documensoItemId;
+
+  useEffect(() => {
+    const hasExternalUrl =
+      Boolean(contractSignedPdfUrl) &&
+      /^https?:\/\//i.test(contractSignedPdfUrl ?? '');
+    if (
+      !contractIdValue ||
+      contractStatusValue !== 'ACTIVE' ||
+      hasExternalUrl ||
+      !contractDocumensoItemId
+    ) {
+      setPdfBlobUrl(null);
+      setIsLoadingPdfPreview(false);
+      setPdfPreviewError(null);
+      return;
+    }
+
+    let cancelled = false;
+    let createdUrl: string | null = null;
+    setPdfBlobUrl(null);
+    setIsLoadingPdfPreview(true);
+    setPdfPreviewError(null);
+
+    void contractsApi
+      .fetchStaffingSignedPdfBlobUrl(contractIdValue)
+      .then((url) => {
+        if (cancelled) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        createdUrl = url;
+        setPdfBlobUrl(url);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPdfPreviewError(
+            extractErrorMessage(err, 'Không thể tải bản xem trước PDF hợp đồng.')
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoadingPdfPreview(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl);
+      }
+    };
+  }, [
+    contractIdValue,
+    contractStatusValue,
+    contractSignedPdfUrl,
+    contractDocumensoItemId,
+    pdfRetryCount,
+  ]);
 
   if (isLoading) {
     return (
       <div
         role="status"
         aria-live="polite"
-        className="flex min-h-[400px] flex-col items-center justify-center gap-3 bg-[#f6f7f9] text-[#4a4f63]"
+        className="min-h-screen bg-canvas p-4 sm:p-6 lg:p-8"
       >
-        <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#eaeffa] border-t-[#0037c1]" />
-        <p className="text-sm font-medium">Đang tải hợp đồng hợp tác B2B...</p>
+        <span className="sr-only">Đang tải hợp đồng hợp tác B2B...</span>
+        <div className="mx-auto max-w-6xl space-y-6">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div className="space-y-2">
+              <div className="h-4 w-56 animate-pulse rounded-md bg-muted" />
+              <div className="h-7 w-72 animate-pulse rounded-md bg-muted" />
+            </div>
+            <div className="h-10 w-36 animate-pulse rounded-md bg-muted" />
+          </div>
+          <div className="h-20 animate-pulse rounded-xl bg-muted" />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="h-80 animate-pulse rounded-2xl bg-muted lg:col-span-8" />
+            <div className="h-80 animate-pulse rounded-2xl bg-muted lg:col-span-4" />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (loadError) {
     return (
-      <div className="min-h-screen bg-[#f6f7f9] p-4 sm:p-6 lg:p-8">
+      <div className="min-h-screen bg-canvas p-4 sm:p-6 lg:p-8">
         <div className="mx-auto max-w-3xl space-y-4">
           <Alert
             variant="destructive"
-            className="rounded-xl border-[#ffa39e] bg-[#fff1f0] text-[#93000a]"
+            className="rounded-xl border-destructive/20 bg-destructive-subtle text-destructive"
           >
+            <AlertTriangle className="size-4" strokeWidth={2} />
             <AlertTitle className="text-sm font-semibold">
               Không thể tải hợp đồng hợp tác B2B
             </AlertTitle>
-            <AlertDescription className="mt-1 text-sm text-[#93000a]">
+            <AlertDescription className="mt-1 text-sm text-destructive">
               {loadError}
             </AlertDescription>
           </Alert>
@@ -192,14 +324,14 @@ export function FacilityContractDetailView({
             <Button
               type="button"
               onClick={() => void loadContract()}
-              className="min-h-[44px] cursor-pointer rounded-lg bg-[#0046c0] text-sm font-semibold text-white hover:bg-[#003899]"
+              className="min-h-[44px] cursor-pointer rounded-md bg-primary text-sm font-semibold text-on-primary hover:bg-primary-hover"
             >
               Thử lại
             </Button>
             <Button
               asChild
               variant="outline"
-              className="min-h-[44px] rounded-lg border-[#acc0f3] bg-[#f0fbff] text-sm font-semibold text-[#0037c1]"
+              className="min-h-[44px] rounded-md border-border bg-background text-sm font-semibold text-primary hover:bg-primary-soft"
             >
               <Link href="/facility/contracts">Quay lại danh sách</Link>
             </Button>
@@ -211,15 +343,18 @@ export function FacilityContractDetailView({
 
   if (!contract) {
     return (
-      <div className="min-h-screen bg-[#f6f7f9] p-4 sm:p-6 lg:p-8">
-        <Card className="mx-auto max-w-xl rounded-2xl border-[#e4e8ed] bg-white p-8 text-center shadow-xs">
+      <div className="min-h-screen bg-canvas p-4 sm:p-6 lg:p-8">
+        <Card className="mx-auto max-w-xl rounded-2xl border-border bg-background p-8 text-center shadow-xs">
           <CardContent className="space-y-4 p-0">
-            <p className="text-base font-semibold text-[#20283d]">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
+              <FileText className="size-6" strokeWidth={2} />
+            </div>
+            <p className="text-base font-semibold text-foreground">
               Không tìm thấy hợp đồng B2B được yêu cầu.
             </p>
             <Button
               asChild
-              className="min-h-[44px] rounded-lg bg-[#0046c0] px-5 text-sm font-semibold text-white hover:bg-[#003899]"
+              className="min-h-[44px] rounded-md bg-primary px-5 text-sm font-semibold text-on-primary hover:bg-primary-hover"
             >
               <Link href="/facility/contracts">Quay lại danh sách</Link>
             </Button>
@@ -233,454 +368,421 @@ export function FacilityContractDetailView({
     contract.signedPdfUrl && /^https?:\/\//i.test(contract.signedPdfUrl)
       ? contract.signedPdfUrl
       : null;
+  const hasSignedPdf =
+    contract.status === 'ACTIVE' &&
+    (Boolean(externalPdfHref) || Boolean(contract.documensoItemId));
+
+  const isTerminatedOrRevision =
+    contract.status === 'TERMINATED' ||
+    contract.rawStatus === 'REVISION_REQUESTED';
+
+  const headerStatus = getHeaderStatusBadge(contract);
 
   return (
-    <div className="min-h-screen bg-[#f6f7f9] p-4 font-sans text-[#131b2f] antialiased sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-5xl space-y-6 pb-16">
-        {/* Navigation & Header */}
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div>
+    <div className="min-h-screen bg-canvas p-4 font-sans text-foreground antialiased sm:p-6 lg:p-8">
+      <div className="mx-auto max-w-6xl space-y-5 pb-16">
+        {/* Compact Header */}
+        <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="space-y-1">
             <nav
               aria-label="Đường dẫn trang"
-              className="mb-1.5 flex items-center gap-2 text-xs font-medium text-[#4a4f63]"
+              className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground"
             >
               <Link
                 href="/facility"
-                className="transition-colors hover:text-[#0037c1]"
+                className="transition-colors hover:text-primary"
               >
                 Cổng Cơ sở Y tế
               </Link>
-              <span className="text-[#c4c5d7]">/</span>
+              <span className="text-border-strong">/</span>
               <Link
                 href="/facility/contracts"
-                className="transition-colors hover:text-[#0037c1]"
+                className="transition-colors hover:text-primary"
               >
                 Hợp đồng Hợp tác B2B
               </Link>
-              <span className="text-[#c4c5d7]">/</span>
-              <span className="font-semibold text-[#20283d] tabular-nums">
+            </nav>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                Hợp đồng Hợp tác B2B
+              </h1>
+              <span className="rounded-sm bg-muted px-2 py-0.5 text-xs font-semibold text-foreground-secondary tabular-nums">
                 {contract.contractNumber}
               </span>
-            </nav>
-            <h1 className="text-xl font-semibold tracking-tight text-[#20283d] sm:text-2xl">
-              Chi tiết Hợp đồng Hợp tác B2B
-            </h1>
+              <Badge
+                variant="outline"
+                className={`h-6 rounded-full px-2.5 text-xs font-semibold ${headerStatus.className}`}
+              >
+                {headerStatus.label}
+              </Badge>
+            </div>
           </div>
 
           <Button
             type="button"
             variant="outline"
             onClick={() => router.push('/facility/contracts')}
-            className="min-h-[40px] cursor-pointer self-start rounded-lg border-[#d9dfe5] bg-white px-3.5 text-xs font-semibold text-[#20283d] hover:bg-[#f6f7f9] sm:self-auto"
+            className="min-h-[44px] cursor-pointer self-start rounded-md border-border bg-background px-3.5 text-xs font-semibold text-foreground hover:bg-surface-subtle sm:self-auto"
           >
-            <span className="material-symbols-outlined text-[16px]">
-              arrow_back
-            </span>
+            <ArrowLeft className="size-4" strokeWidth={2} />
             <span>Quay lại danh sách</span>
           </Button>
-        </div>
+        </header>
 
-        {/* 3 Core Terms Cards */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <Card className="rounded-xl border-[#b7eb8f] bg-white p-5 shadow-xs">
-            <CardContent className="space-y-2 p-0">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#039855]">
-                  Tỷ lệ doanh thu CSYT
-                </span>
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f6ffed] text-[#039855]">
-                  <span className="material-symbols-outlined text-lg">
-                    payments
-                  </span>
-                </div>
+        {/* 1-Row Key-Terms Summary Strip */}
+        <Card className="rounded-xl border-border bg-background shadow-xs">
+          <CardContent className="grid grid-cols-1 divide-y divide-border p-0 md:grid-cols-3 md:divide-x md:divide-y-0">
+            <div className="flex items-center gap-3 px-4 py-3.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-success-subtle text-success">
+                <Percent className="size-4" strokeWidth={2} />
               </div>
-              <div className="text-2xl font-bold text-[#20283d] tabular-nums">
-                {contract.facilitySharePercent}% CSYT
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Tỷ lệ phân chia
+                </p>
+                <p className="text-sm font-semibold text-foreground tabular-nums">
+                  {contract.facilitySharePercent}% CSYT /{' '}
+                  {contract.platformSharePercent}% FamiDoc
+                </p>
               </div>
-              <p className="text-xs leading-snug text-[#4a4f63] tabular-nums">
-                Cơ sở Y tế hưởng {contract.facilitySharePercent}% và FamiDoc{' '}
-                {contract.platformSharePercent}% trên tổng doanh thu gói chăm
-                sóc.
-              </p>
-            </CardContent>
-          </Card>
+            </div>
 
-          <Card className="rounded-xl border-[#acc0f3] bg-white p-5 shadow-xs">
-            <CardContent className="space-y-2 p-0">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#0037c1]">
+            <div className="flex items-center gap-3 px-4 py-3.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                <Calendar className="size-4" strokeWidth={2} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-muted-foreground">
                   Kỳ đối soát tự động
-                </span>
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#eaeffa] text-[#0037c1]">
-                  <span className="material-symbols-outlined text-lg">
-                    calendar_month
-                  </span>
-                </div>
+                </p>
+                <p className="text-sm font-semibold text-foreground tabular-nums">
+                  Ngày 01–05 hằng tháng
+                </p>
               </div>
-              <div className="text-2xl font-bold text-[#20283d] tabular-nums">
-                Ngày 01–05 hằng tháng
-              </div>
-              <p className="text-xs leading-snug text-[#4a4f63]">
-                Chốt bảng quyết toán định kỳ và chuyển khoản về tài khoản thụ hưởng của Cơ sở Y tế.
-              </p>
-            </CardContent>
-          </Card>
+            </div>
 
-          <Card className="rounded-xl border-[#e4e8ed] bg-white p-5 shadow-xs">
-            <CardContent className="space-y-2 p-0">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#4a4f63]">
+            <div className="flex items-center gap-3 px-4 py-3.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-primary">
+                <ShieldCheck className="size-4" strokeWidth={2} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-muted-foreground">
                   Thời hạn hiệu lực
-                </span>
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f2f3ff] text-[#0037c1]">
-                  <span className="material-symbols-outlined text-lg">
-                    verified_user
-                  </span>
-                </div>
-              </div>
-              <div className="text-xl font-bold text-[#20283d] tabular-nums">
-                {formatDateVi(contract.validFrom)} –{' '}
-                {formatDateVi(contract.validTo)}
-              </div>
-              <p className="text-xs leading-snug text-[#4a4f63]">
-                Áp dụng cho toàn bộ bác sĩ gia đình thuộc cơ sở y tế đối tác.
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Full Contract Document & 2-Party Seals */}
-        <Card className="rounded-2xl border-[#e4e8ed] bg-white p-6 shadow-xs sm:p-8">
-          <CardContent className="space-y-6 p-0">
-            <div className="flex flex-col justify-between gap-2 border-b border-[#e4e8ed] pb-4 sm:flex-row sm:items-center">
-              <div>
-                <span className="text-xs font-semibold text-[#4a4f63]">
-                  Văn bản hợp đồng điện tử
-                </span>
-                <p className="text-sm font-bold text-[#20283d] tabular-nums">
-                  Số hiệu: {contract.contractNumber}
+                </p>
+                <p className="text-sm font-semibold text-foreground tabular-nums">
+                  {formatDateVi(contract.validFrom)} –{' '}
+                  {formatDateVi(contract.validTo)}
                 </p>
               </div>
-              <Badge
-                variant="outline"
-                className="h-6 w-fit rounded-full border-[#e4e8ed] bg-[#f6f7f9] px-3 text-xs font-semibold text-[#4a4f63]"
-              >
-                Luật Giao dịch điện tử 20/2023/QH15
-              </Badge>
             </div>
+          </CardContent>
+        </Card>
 
-            <div className="max-h-[520px] space-y-4 overflow-y-auto rounded-xl border border-[#e4e8ed] bg-[#f6f7f9] p-6 text-sm leading-relaxed text-[#2f364a]">
-              <div className="space-y-1 border-b border-[#e4e8ed] pb-4 text-center">
-                <p className="text-sm font-bold text-[#20283d]">
-                  CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
-                </p>
-                <p className="text-xs font-semibold text-[#4a4f63]">
-                  Độc lập - Tự do - Hạnh phúc
-                </p>
-                <p className="pt-2 text-base font-bold text-[#00258b]">
-                  HỢP ĐỒNG NGUYÊN TẮC HỢP TÁC CUNG ỨNG NHÂN LỰC &amp; DỊCH VỤ Y TẾ B2B
-                </p>
-                <p className="text-xs text-[#4a4f63]">
-                  Giữa {contract.platformLegal?.companyName || 'FamiDoc - Nền tảng quản lý bác sĩ gia đình và chăm sóc sức khỏe'} và {contract.facilityName}
-                </p>
+        {/* Full-Width Signed PDF Viewer when ACTIVE with PDF */}
+        {hasSignedPdf ? (
+          <div className="space-y-4">
+            {contract.terminationRequestStatus === 'PENDING' && (
+              <div className="rounded-xl border border-warning/30 bg-warning-subtle px-4 py-3 text-xs text-warning-text">
+                <strong>Đã gửi đề nghị chấm dứt hợp đồng</strong> — Đang chờ
+                Quản trị viên xem xét bàn giao. Lý do:{' '}
+                {contract.terminationRequestReason}
               </div>
+            )}
 
-              <div className="rounded-lg border border-[#e4e8ed] bg-white p-3.5 text-xs">
-                <p className="font-bold uppercase text-[#20283d] mb-1.5">Căn cứ pháp lý</p>
-                <ul className="list-disc pl-4 space-y-0.5 text-[#4a4f63]">
-                  {B2B_LEGAL_BASIS_ITEMS.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <div className="rounded-lg border border-[#e4e8ed] bg-white p-3.5 text-xs space-y-1">
-                  <p className="font-bold text-[#20283d]">
-                    BÊN A (NỀN TẢNG CÔNG NGHỆ):{' '}
-                    {contract.platformLegal?.companyName || 'FamiDoc - Nền tảng quản lý bác sĩ gia đình và chăm sóc sức khỏe'}
-                  </p>
-                  <p className="text-[#4a4f63]">
-                    MST: {contract.platformLegal?.taxCode || '0109998888'} · Đại diện:{' '}
-                    {contract.platformLegal?.representative || 'Ban Quản trị Nền tảng FamiDoc'}
-                  </p>
-                  <p className="text-[#4a4f63]">
-                    Địa chỉ: {contract.platformLegal?.address || 'Việt Nam (https://famidoc.online)'}
-                  </p>
-                  <p className="text-[#4a4f63]">
-                    Liên hệ: {contract.platformLegal?.supportContact || 'support@famidoc.online'}
-                  </p>
-                </div>
-
-                <div className="rounded-lg border border-[#e4e8ed] bg-white p-3.5 text-xs space-y-1">
-                  <p className="font-bold text-[#20283d]">
-                    BÊN B (CƠ SỞ Y TẾ ĐỐI TÁC): {contract.facilityName}
-                  </p>
-                  {contract.facilitySummary?.licenseNumber && (
-                    <p className="text-[#4a4f63]">
-                      GPHĐ KBCB: {contract.facilitySummary.licenseNumber}
-                      {contract.facilitySummary.licenseIssuer
-                        ? ` (${contract.facilitySummary.licenseIssuer})`
-                        : ''}
-                    </p>
-                  )}
-                  {contract.facilitySummary?.taxCode && (
-                    <p className="text-[#4a4f63]">MST: {contract.facilitySummary.taxCode}</p>
-                  )}
-                  {contract.facilitySummary?.address && (
-                    <p className="text-[#4a4f63]">Địa chỉ: {contract.facilitySummary.address}</p>
-                  )}
-                  {contract.facilityId && !contract.facilitySummary && (
-                    <p className="text-[#4a4f63] tabular-nums">
-                      Mã định danh cơ sở: {contract.facilityId}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="space-y-2.5 border-t border-[#e4e8ed] pt-3">
-                {buildB2bStandardArticles({
-                  facilitySharePercent: contract.facilitySharePercent,
-                  platformSharePercent: contract.platformSharePercent,
-                  endDateText: formatDateVi(contract.validTo),
-                }).map((article) => (
-                  <div key={article.title} className="text-xs leading-relaxed">
-                    <p className="font-bold text-[#20283d]">{article.title}</p>
-                    <p className="text-[#2f364a]">{article.body}</p>
+            <Card className="overflow-hidden rounded-2xl border-border bg-background shadow-xs">
+              <CardContent className="p-0">
+                {isLoadingPdfPreview ? (
+                  <div
+                    role="status"
+                    aria-label="Đang tải bản PDF hợp đồng đã ký"
+                    className="h-[calc(100vh-220px)] min-h-[760px] w-full animate-pulse bg-muted"
+                  />
+                ) : pdfPreviewError ? (
+                  <div className="p-6">
+                    <Alert
+                      variant="destructive"
+                      className="rounded-xl border border-destructive/20 bg-destructive-subtle text-destructive"
+                    >
+                      <AlertTitle className="text-sm font-semibold">
+                        Không thể hiển thị bản xem trước PDF
+                      </AlertTitle>
+                      <AlertDescription className="mt-1 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <span>{pdfPreviewError}</span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setPdfRetryCount((c) => c + 1)}
+                          className="min-h-[44px] cursor-pointer rounded-md border-destructive/30 bg-background text-xs font-semibold text-destructive hover:bg-destructive/10"
+                        >
+                          Thử lại
+                        </Button>
+                      </AlertDescription>
+                    </Alert>
                   </div>
-                ))}
-              </div>
-
-              <div className="rounded-lg border border-[#d9dfe5] bg-white p-3.5 text-xs space-y-1">
-                <p className="font-bold uppercase text-[#20283d]">
-                  Điều khoản bổ sung / Thỏa thuận đặc thù
-                </p>
-                <p className="whitespace-pre-line text-[#2f364a]">
-                  {contract.contractTerms?.trim() || 'Không có thỏa thuận bổ sung nào khác.'}
-                </p>
-              </div>
-            </div>
-
-            {/* 2 Digital Seals */}
-            <div className="grid grid-cols-1 gap-4 border-t border-[#e4e8ed] pt-5 sm:grid-cols-2">
-              <div
-                className={`space-y-2 rounded-xl border p-4 ${
-                  contract.adminSigned
-                    ? 'border-[#b7eb8f] bg-[#f6ffed]'
-                    : 'border-[#ffd591] bg-[#fff7e6]'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#20283d]">
-                    Đại diện Bên A (FamiDoc)
-                  </span>
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      contract.adminSigned ? 'bg-[#52c41a]' : 'bg-[#fa8c16]'
-                    }`}
+                ) : externalPdfHref || pdfBlobUrl ? (
+                  <iframe
+                    title="Bản PDF Hợp đồng Hợp tác B2B đã ký"
+                    src={externalPdfHref ?? pdfBlobUrl ?? undefined}
+                    className="block h-[calc(100vh-220px)] min-h-[760px] w-full border-0 bg-surface-subtle"
                   />
-                </div>
-                <div className="pt-1">
-                  {contract.adminSigned ? (
-                    <Badge
-                      variant="outline"
-                      className="h-7 rounded-full border-[#b7eb8f] bg-white px-3 text-xs font-semibold text-[#039855]"
-                    >
-                      Đã ký số bởi FamiDoc
-                    </Badge>
-                  ) : (
-                    <Badge
-                      variant="outline"
-                      className="h-7 rounded-full border-[#ffd591] bg-white px-3 text-xs font-semibold text-[#904d00]"
-                    >
-                      Chờ FamiDoc ký duyệt
-                    </Badge>
-                  )}
-                </div>
-              </div>
+                ) : null}
+              </CardContent>
+            </Card>
+          </div>
+        ) : (
+          /* Action-First 2-Column Layout */
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          {/* Main Column: Primary Signing / Active / Status Action Panel */}
+          <div className="space-y-4 lg:col-span-8">
+            <Card className="rounded-2xl border-border bg-background p-5 shadow-xs sm:p-6">
+              <CardContent className="space-y-4 p-0">
+                {isTerminatedOrRevision ? (
+                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                    <div className="flex items-start gap-3">
+                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-destructive-subtle text-destructive">
+                        <AlertTriangle className="size-5" strokeWidth={2} />
+                      </div>
+                      <div className="space-y-1">
+                        <h2 className="text-base font-semibold text-destructive">
+                          Hợp đồng đã từ chối / đang chờ điều chỉnh
+                        </h2>
+                        {(contract.revisionReason || contract.rejectionReason) && (
+                          <p className="text-sm text-muted-foreground">
+                            Lý do:{' '}
+                            {contract.revisionReason || contract.rejectionReason}
+                          </p>
+                        )}
+                        {contract.terminatedReason && (
+                          <p className="text-sm text-muted-foreground">
+                            Lý do chấm dứt: {contract.terminatedReason}
+                          </p>
+                        )}
+                      </div>
+                    </div>
 
-              <div
-                className={`space-y-2 rounded-xl border p-4 ${
-                  contract.facilitySigned
-                    ? 'border-[#b7eb8f] bg-[#f6ffed]'
-                    : 'border-[#ffd591] bg-[#fff7e6]'
-                }`}
-              >
+                    <Button
+                      asChild
+                      variant="outline"
+                      className="min-h-[44px] shrink-0 rounded-md border-border bg-background text-sm font-semibold text-primary hover:bg-primary-soft"
+                    >
+                      <Link href="/facility/contracts">Quay lại danh sách</Link>
+                    </Button>
+                  </div>
+                ) : contract.facilitySigned ? (
+                  <div className="space-y-4">
+                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                      <div className="flex items-start gap-3">
+                        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-success-subtle text-success">
+                          <CheckCircle2 className="size-5" strokeWidth={2} />
+                        </div>
+                        <div className="space-y-1">
+                          <h2 className="text-base font-semibold text-success">
+                            {contract.status === 'ACTIVE'
+                              ? 'Hợp đồng Hợp tác B2B đang có hiệu lực'
+                              : 'Cơ sở y tế đã hoàn tất ký bước 1 — Chờ Admin ký kích hoạt'}
+                          </h2>
+                          <p className="text-sm text-muted-foreground">
+                            {contract.status === 'ACTIVE'
+                              ? 'Cơ sở y tế đã hoàn tất ký kết và có thể quản lý danh sách bác sĩ gia đình.'
+                              : 'FamiDoc sẽ hoàn tất chữ ký bước 2 để kích hoạt hợp đồng trên hệ thống.'}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+                      {contract.status === 'ACTIVE' && (
+                        <Button
+                          asChild
+                          className="min-h-[44px] rounded-md bg-primary px-5 text-sm font-semibold text-on-primary hover:bg-primary-hover"
+                        >
+                          <Link href="/facility/doctors">
+                            <span>Quản lý Bác sĩ &amp; CCHN</span>
+                            <ArrowRight className="size-4" strokeWidth={2} />
+                          </Link>
+                        </Button>
+                      )}
+
+                      {externalPdfHref && (
+                        <a
+                          href={externalPdfHref}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border bg-background px-4 text-sm font-semibold text-primary transition-colors hover:bg-primary-soft"
+                        >
+                          <Download className="size-4" strokeWidth={2} />
+                          <span>Tải bản PDF đã ký</span>
+                        </a>
+                      )}
+
+                      {contract.status === 'ACTIVE' &&
+                        contract.terminationRequestStatus !== 'PENDING' && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setShowTermReqModal(true)}
+                            className="min-h-[44px] cursor-pointer rounded-md border-destructive/20 bg-destructive-subtle px-4 text-sm font-semibold text-destructive hover:bg-destructive/10"
+                          >
+                            Đề nghị chấm dứt hợp đồng
+                          </Button>
+                        )}
+                    </div>
+
+                    {contract.terminationRequestStatus === 'PENDING' && (
+                      <div className="rounded-xl border border-warning/30 bg-warning-subtle px-4 py-3 text-xs text-warning-text">
+                        <strong>Đã gửi đề nghị chấm dứt hợp đồng</strong> — Đang
+                        chờ Quản trị viên xem xét bàn giao. Lý do:{' '}
+                        {contract.terminationRequestReason}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex flex-col justify-between gap-3 border-b border-border pb-4 sm:flex-row sm:items-center">
+                      <div className="space-y-1">
+                        <h2 className="text-base font-semibold text-foreground">
+                          Xác nhận chấp thuận điều khoản &amp; Ký số tuần tự (Bước 1)
+                        </h2>
+                        <p className="text-sm text-muted-foreground tabular-nums">
+                          Cơ sở y tế xác nhận tỷ lệ phân chia{' '}
+                          {contract.facilitySharePercent}% CSYT /{' '}
+                          {contract.platformSharePercent}% FamiDoc trước khi
+                          Admin ký kích hoạt bước 2.
+                        </p>
+                      </div>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setShowRejectModal(true)}
+                        className="min-h-[44px] shrink-0 cursor-pointer rounded-md border-destructive/25 bg-destructive-subtle px-4 text-sm font-semibold text-destructive hover:bg-destructive/10"
+                      >
+                        Yêu cầu sửa điều khoản
+                      </Button>
+                    </div>
+
+                    <B2bDocumensoSignPanel
+                      contractId={contract.id}
+                      onSyncCompleted={() => {
+                        void loadContract();
+                        if (typeof window !== 'undefined') {
+                          window.dispatchEvent(
+                            new Event(FACILITY_GATE_REFRESH_EVENT)
+                          );
+                        }
+                      }}
+                    />
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Side Column: 2-Party Signature Progress + Partner Summary + Full Contract Modal Trigger */}
+          <aside className="space-y-4 lg:col-span-4">
+            {/* 2-Party Signature Progress */}
+            <Card className="rounded-2xl border-border bg-background p-5 shadow-xs">
+              <CardContent className="space-y-3.5 p-0">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#20283d]">
-                    Đại diện Bên B (Cơ sở Y tế)
-                  </span>
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      contract.facilitySigned ? 'bg-[#52c41a]' : 'bg-[#fa8c16]'
-                    }`}
-                  />
+                  <h2 className="text-sm font-semibold text-foreground">
+                    Tiến độ ký kết 2 bên
+                  </h2>
+                  <Badge
+                    variant="outline"
+                    className="h-6 rounded-full border-border bg-surface-subtle px-2.5 text-xs font-medium text-muted-foreground"
+                  >
+                    Luật GDĐT 20/2023
+                  </Badge>
                 </div>
-                <div className="pt-1">
+
+                {/* Bên B (CSYT) */}
+                <div
+                  className={`space-y-2 rounded-xl border p-3.5 ${
+                    contract.facilitySigned
+                      ? 'border-success/25 bg-success-subtle'
+                      : 'border-warning/30 bg-warning-subtle'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-foreground">
+                      Bước 1 · Đại diện Bên B (CSYT)
+                    </span>
+                    {contract.facilitySigned ? (
+                      <CheckCircle2
+                        className="size-4 shrink-0 text-success"
+                        strokeWidth={2}
+                      />
+                    ) : (
+                      <Clock
+                        className="size-4 shrink-0 text-warning-text"
+                        strokeWidth={2}
+                      />
+                    )}
+                  </div>
                   {contract.facilitySigned ? (
                     <Badge
                       variant="outline"
-                      className="h-7 rounded-full border-[#b7eb8f] bg-white px-3 text-xs font-semibold text-[#039855]"
+                      className="h-auto min-h-6 whitespace-normal rounded-full border-success/25 bg-background px-2.5 py-0.5 text-xs font-semibold text-success"
                     >
                       Đã ký số bởi {contract.facilityName}
                     </Badge>
                   ) : (
                     <Badge
                       variant="outline"
-                      className="h-7 rounded-full border-[#ffd591] bg-white px-3 text-xs font-semibold text-[#904d00]"
+                      className="h-auto min-h-6 whitespace-normal rounded-full border-warning/30 bg-background px-2.5 py-0.5 text-xs font-semibold text-warning-text"
                     >
                       Chờ đại diện CSYT ký xác nhận
                     </Badge>
                   )}
                 </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
 
-        {/* Action Panel */}
-        <Card className="rounded-2xl border-[#e4e8ed] bg-white p-6 shadow-sm">
-          <CardContent className="space-y-4 p-0">
-            {contract.status === 'TERMINATED' || contract.rawStatus === 'REVISION_REQUESTED' ? (
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <div className="space-y-1">
-                  <div className="text-base font-semibold text-[#d92d20]">
-                    Hợp đồng đã từ chối / đang chờ điều chỉnh
-                  </div>
-                  {(contract.revisionReason || contract.rejectionReason) && (
-                    <p className="text-sm text-[#4a4f63]">
-                      Lý do: {contract.revisionReason || contract.rejectionReason}
-                    </p>
-                  )}
-                  {contract.terminatedReason && (
-                    <p className="text-sm text-[#4a4f63]">
-                      Lý do chấm dứt: {contract.terminatedReason}
-                    </p>
-                  )}
-                </div>
-                <Button
-                  asChild
-                  variant="outline"
-                  className="min-h-[44px] rounded-lg border-[#acc0f3] bg-[#f0fbff] text-sm font-semibold text-[#0037c1]"
+                {/* Bên A (FamiDoc) */}
+                <div
+                  className={`space-y-2 rounded-xl border p-3.5 ${
+                    contract.adminSigned
+                      ? 'border-success/25 bg-success-subtle'
+                      : 'border-warning/30 bg-warning-subtle'
+                  }`}
                 >
-                  <Link href="/facility/contracts">Quay lại danh sách</Link>
-                </Button>
-              </div>
-            ) : contract.facilitySigned ? (
-              <div className="space-y-4">
-                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-base font-bold text-[#039855]">
-                      <span className="material-symbols-outlined text-xl">
-                        check_circle
-                      </span>
-                      <span>
-                        {contract.status === 'ACTIVE'
-                          ? 'Hợp đồng Hợp tác B2B đang có hiệu lực'
-                          : 'Cơ sở y tế đã hoàn tất ký bước 1 — Chờ Admin ký kích hoạt'}
-                      </span>
-                    </div>
-                    <p className="text-sm text-[#4a4f63]">
-                      {contract.status === 'ACTIVE'
-                        ? 'Cơ sở y tế đã hoàn tất ký kết và có thể quản lý danh sách bác sĩ gia đình.'
-                        : 'FamiDoc sẽ hoàn tất chữ ký bước 2 để kích hoạt hợp đồng trên hệ thống.'}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3">
-                    {externalPdfHref ? (
-                      <a
-                        href={externalPdfHref}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#acc0f3] bg-[#f0fbff] px-4 text-sm font-semibold text-[#0037c1] transition-colors hover:bg-[#eaeffa]"
-                      >
-                        <span className="material-symbols-outlined text-[18px]">
-                          download
-                        </span>
-                        <span>Tải bản PDF đã ký</span>
-                      </a>
-                    ) : contract.status === 'ACTIVE' && Boolean(contract.documensoItemId) ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => void handleDownloadProtectedSignedPdf()}
-                        className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg border-[#acc0f3] bg-[#f0fbff] px-4 text-sm font-semibold text-[#0037c1] transition-colors hover:bg-[#eaeffa]"
-                      >
-                        <span className="material-symbols-outlined text-[18px]">download</span>
-                        <span>Tải bản PDF đã ký</span>
-                      </Button>
-                    ) : null}
-                    {contract.status === 'ACTIVE' && (
-                      <>
-                        {contract.terminationRequestStatus !== 'PENDING' && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setShowTermReqModal(true)}
-                            className="min-h-[44px] cursor-pointer rounded-lg border-rose-200 bg-rose-50 px-4 text-sm font-semibold text-rose-700 hover:bg-rose-100"
-                          >
-                            Đề nghị chấm dứt hợp đồng
-                          </Button>
-                        )}
-                        <Button
-                          asChild
-                          className="min-h-[44px] rounded-lg bg-[#0046c0] px-5 text-sm font-semibold text-white hover:bg-[#003899]"
-                        >
-                          <Link href="/facility/doctors">
-                            <span>Quản lý Bác sĩ &amp; CCHN</span>
-                            <span className="material-symbols-outlined text-[18px]">
-                              arrow_forward
-                            </span>
-                          </Link>
-                        </Button>
-                      </>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-foreground">
+                      Bước 2 · Đại diện Bên A (FamiDoc)
+                    </span>
+                    {contract.adminSigned ? (
+                      <CheckCircle2
+                        className="size-4 shrink-0 text-success"
+                        strokeWidth={2}
+                      />
+                    ) : (
+                      <Clock
+                        className="size-4 shrink-0 text-warning-text"
+                        strokeWidth={2}
+                      />
                     )}
                   </div>
+                  {contract.adminSigned ? (
+                    <Badge
+                      variant="outline"
+                      className="h-auto min-h-6 whitespace-normal rounded-full border-success/25 bg-background px-2.5 py-0.5 text-xs font-semibold text-success"
+                    >
+                      Đã ký số bởi FamiDoc
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className="h-auto min-h-6 whitespace-normal rounded-full border-warning/30 bg-background px-2.5 py-0.5 text-xs font-semibold text-warning-text"
+                    >
+                      Chờ FamiDoc ký duyệt
+                    </Badge>
+                  )}
                 </div>
-
-                {contract.terminationRequestStatus === 'PENDING' && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
-                    <strong>Đã gửi đề nghị chấm dứt hợp đồng</strong> — Đang chờ Quản trị viên xem xét bàn giao. Lý do: {contract.terminationRequestReason}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                  <div className="space-y-1">
-                    <h3 className="text-base font-semibold text-[#20283d]">
-                      Xác nhận chấp thuận điều khoản &amp; Ký số tuần tự (Bước 1)
-                    </h3>
-                    <p className="text-sm text-[#4a4f63] tabular-nums">
-                      Cơ sở y tế xác nhận tỷ lệ phân chia {contract.facilitySharePercent}% CSYT /{' '}
-                      {contract.platformSharePercent}% FamiDoc trước khi Admin ký kích hoạt bước 2.
-                    </p>
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setShowRejectModal(true)}
-                    className="min-h-[44px] shrink-0 cursor-pointer rounded-lg border-[#ffa39e] bg-[#fff1f0] px-4 text-sm font-semibold text-[#d92d20] hover:bg-[#ffdad6]"
-                  >
-                    Yêu cầu sửa điều khoản
-                  </Button>
-                </div>
-
-                <B2bDocumensoSignPanel
-                  contractId={contract.id}
-                  onSyncCompleted={() => {
-                    void loadContract();
-                    if (typeof window !== 'undefined') {
-                      window.dispatchEvent(new Event(FACILITY_GATE_REFRESH_EVENT));
-                    }
-                  }}
-                />
-              </div>
-            )}
-          </CardContent>
-        </Card>
+              </CardContent>
+            </Card>
+          </aside>
+        </div>
+        )}
 
         {/* Dialog: Đề nghị chấm dứt hợp đồng B2B đang hiệu lực */}
         <Dialog
@@ -691,18 +793,23 @@ export function FacilityContractDetailView({
             if (!open) setTermReqReason('');
           }}
         >
-          <DialogContent className="rounded-2xl border-[#e4e8ed] sm:max-w-md">
+          <DialogContent className="rounded-2xl border-border bg-background sm:max-w-md">
             <DialogHeader>
-              <DialogTitle className="text-lg font-semibold text-[#20283d]">
+              <DialogTitle className="text-lg font-semibold text-foreground">
                 Đề nghị chấm dứt Hợp đồng B2B
               </DialogTitle>
-              <DialogDescription className="text-sm text-[#4a4f63]">
-                Hợp đồng vẫn tiếp tục có hiệu lực cho tới khi Quản trị viên FamiDoc kiểm tra ràng buộc và phê duyệt chấm dứt.
+              <DialogDescription className="text-sm text-muted-foreground">
+                Hợp đồng vẫn tiếp tục có hiệu lực cho tới khi Quản trị viên
+                FamiDoc kiểm tra ràng buộc và phê duyệt chấm dứt.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-2">
-              <Label htmlFor="detail-term-reason" className="text-xs font-semibold text-[#20283d]">
-                Lý do đề nghị chấm dứt <span className="text-rose-500">*</span>
+              <Label
+                htmlFor="detail-term-reason"
+                className="text-xs font-semibold text-foreground"
+              >
+                Lý do đề nghị chấm dứt{' '}
+                <span className="text-destructive">*</span>
               </Label>
               <textarea
                 id="detail-term-reason"
@@ -710,7 +817,7 @@ export function FacilityContractDetailView({
                 value={termReqReason}
                 onChange={(e) => setTermReqReason(e.target.value)}
                 placeholder="Nhập lý do tối thiểu 5 ký tự..."
-                className="w-full rounded-lg border border-[#d9dfe5] bg-white p-3 text-sm text-[#131b2f]"
+                className="w-full rounded-md border border-border bg-background p-3 text-sm text-foreground placeholder:text-placeholder focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
               />
             </div>
             <DialogFooter className="gap-2 pt-2">
@@ -719,6 +826,7 @@ export function FacilityContractDetailView({
                 variant="outline"
                 disabled={isSigning}
                 onClick={() => setShowTermReqModal(false)}
+                className="min-h-[44px] cursor-pointer rounded-md border-border text-sm font-semibold text-foreground"
               >
                 Hủy
               </Button>
@@ -727,6 +835,7 @@ export function FacilityContractDetailView({
                 variant="destructive"
                 disabled={isSigning || termReqReason.trim().length < 5}
                 onClick={() => void handleRequestTermination()}
+                className="min-h-[44px] cursor-pointer rounded-md text-sm font-semibold"
               >
                 {isSigning ? 'Đang gửi...' : 'Gửi đề nghị chấm dứt'}
               </Button>
@@ -734,7 +843,7 @@ export function FacilityContractDetailView({
           </DialogContent>
         </Dialog>
 
-        {/* shadcn Dialog: Yêu cầu đàm phán sửa đổi */}
+        {/* Dialog: Yêu cầu đàm phán sửa đổi */}
         <Dialog
           open={showRejectModal}
           onOpenChange={(open) => {
@@ -743,12 +852,12 @@ export function FacilityContractDetailView({
             if (!open) setRejectionReason('');
           }}
         >
-          <DialogContent className="rounded-2xl border-[#e4e8ed] sm:max-w-md">
+          <DialogContent className="rounded-2xl border-border bg-background sm:max-w-md">
             <DialogHeader>
-              <DialogTitle className="text-lg font-semibold text-[#20283d]">
+              <DialogTitle className="text-lg font-semibold text-foreground">
                 Yêu cầu điều chỉnh điều khoản B2B
               </DialogTitle>
-              <DialogDescription className="text-sm text-[#4a4f63]">
+              <DialogDescription className="text-sm text-muted-foreground">
                 Nhập nội dung đề xuất điều chỉnh (5–500 ký tự) để gửi lại cho
                 FamiDoc xem xét.
               </DialogDescription>
@@ -757,7 +866,7 @@ export function FacilityContractDetailView({
             <div className="space-y-2">
               <Label
                 htmlFor="detail-reject-reason"
-                className="text-xs font-semibold text-[#20283d]"
+                className="text-xs font-semibold text-foreground"
               >
                 Nội dung đề xuất
               </Label>
@@ -769,9 +878,9 @@ export function FacilityContractDetailView({
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
                 placeholder="Ví dụ: Cơ sở y tế đề xuất điều chỉnh tỷ lệ phân chia hoặc ngày đối soát..."
-                className="w-full rounded-lg border border-[#d9dfe5] bg-white p-3 text-sm text-[#131b2f] focus:border-[#1250dc] focus:outline-hidden focus:ring-2 focus:ring-[#1250dc]/20"
+                className="w-full rounded-md border border-border bg-background p-3 text-sm text-foreground placeholder:text-placeholder focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
               />
-              <div className="flex items-center justify-between text-xs text-[#4a4f63] tabular-nums">
+              <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
                 <span>
                   {rejectionReason.trim().length > 0 &&
                   rejectionReason.trim().length < 5
@@ -792,7 +901,7 @@ export function FacilityContractDetailView({
                   setRejectionReason('');
                 }}
                 disabled={isSigning}
-                className="min-h-[44px] cursor-pointer rounded-lg border-[#d9dfe5] text-sm font-semibold text-[#20283d]"
+                className="min-h-[44px] cursor-pointer rounded-md border-border text-sm font-semibold text-foreground"
               >
                 Hủy
               </Button>
@@ -805,7 +914,7 @@ export function FacilityContractDetailView({
                   rejectionReason.trim().length > 500
                 }
                 onClick={() => void handleExecuteReject()}
-                className="min-h-[44px] cursor-pointer rounded-lg text-sm font-semibold"
+                className="min-h-[44px] cursor-pointer rounded-md text-sm font-semibold"
               >
                 {isSigning ? 'Đang gửi...' : 'Gửi yêu cầu'}
               </Button>

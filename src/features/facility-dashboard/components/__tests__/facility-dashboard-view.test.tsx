@@ -266,8 +266,10 @@ describe('FacilityDashboardView', () => {
     });
 
     render(<FacilityDashboardView />);
-    const doctorsCta = await screen.findByRole('link', { name: /Quản lý Bác sĩ/i });
-    expect(doctorsCta).toHaveAttribute('href', '/facility/doctors');
+    await screen.findByText('Bệnh viện An Sinh');
+    expect(screen.queryByRole('link', { name: /Quản lý Bác sĩ/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Điều phối cơ sở/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Hợp đồng Hợp tác B2B/i })).not.toBeInTheDocument();
   });
 
   it('displays waiting-review banner when facility onboardingStatus is LEGAL_SUBMITTED', async () => {

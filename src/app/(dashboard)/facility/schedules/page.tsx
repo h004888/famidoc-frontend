@@ -1,5 +1,7 @@
 import { FacilityCoordinationView } from '@/features/facility-coordination';
 
+export const instant = false;
+
 export const metadata = {
   title: 'Điều phối Lịch Khám Bác sĩ | Cơ sở Y tế FamiDoc',
   description:

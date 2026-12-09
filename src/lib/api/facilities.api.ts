@@ -53,12 +53,26 @@ export interface FacilityOverviewDto {
   pendingRescheduleCount: number;
 }
 
+export interface FacilityTierCatalogItem {
+  id: string;
+  code: string;
+  nameVi: string;
+  hospitalGrade: 'SPECIAL' | 'GRADE_1' | 'GRADE_2' | 'GRADE_3' | 'GRADE_4' | 'UNRANKED';
+  technicalLevel: 'INITIAL' | 'BASIC' | 'SPECIALIZED';
+  facilityCategory: 'HOSPITAL' | 'POLYCLINIC' | 'SPECIALTY_CLINIC' | 'HEALTH_STATION';
+  ownershipType: 'PUBLIC' | 'PRIVATE' | 'ANY';
+  pricingTier: 'STANDARD_CLINIC' | 'PREMIUM_PRIVATE' | 'PROVINCIAL' | 'CENTRAL';
+  sortOrder: number;
+  description?: string | null;
+}
+
 export interface CreateFacilityByAdminPayload {
   facilityName: string;
+  facilityTierId: string;
   representativeName: string;
   email: string;
   phone: string;
-  address?: string;
+  address: string;
 }
 
 export interface AdminFacilityItem {
@@ -70,19 +84,41 @@ export interface AdminFacilityItem {
   phone: string;
   address: string;
   verificationStatus?: 'PENDING' | 'ACTIVE' | 'REJECTED';
-  onboardingStatus: 'PENDING_LEGAL' | 'LEGAL_SUBMITTED' | 'ACTIVE' | 'REJECTED';
+  onboardingStatus:
+    | 'PENDING_LEGAL'
+    | 'LEGAL_SUBMITTED'
+    | 'ACTIVE'
+    | 'REJECTED'
+    | 'SUSPENDED';
   status: 'PENDING' | 'ACTIVE' | 'SUSPENDED';
   createdAt: string;
+  updatedAt?: string;
+  legalSubmittedAt?: string | null;
+  facilityTierId?: string | null;
+  technicalLevel?: 'INITIAL' | 'BASIC' | 'SPECIALIZED' | null;
+  facilityTierCatalog?: {
+    id: string;
+    code: string;
+    nameVi: string;
+    hospitalGrade: string;
+    technicalLevel: string;
+    pricingTier: string;
+  } | null;
+  emailDeliveryStatus?: 'SENT' | 'FAILED';
   taxCode?: string;
   operatingLicense?: string;
   licenseIssuer?: string;
   licenseDate?: string;
   legalRejectionReason?: string | null;
+  suspensionReason?: string | null;
+  suspendedAt?: string | null;
   hasLegalDocument?: boolean;
   hasOperatingLicense?: boolean;
   hasBusinessLicense?: boolean;
   hasActiveStaffingContract?: boolean;
   hasHistoricalStaffingContract?: boolean;
+  autoB2bContractSent?: boolean;
+  autoB2bContractWarning?: string;
   bankName?: string;
   bankBin?: string;
   bankCode?: string;
@@ -101,6 +137,37 @@ export interface AdminFacilitiesResponse {
     total: number;
     totalPages: number;
   };
+}
+
+export interface AdminFacilitySummaryCounts {
+  all: number;
+  legalSubmitted: number;
+  pendingLegal: number;
+  active: number;
+  rejected: number;
+  suspended: number;
+}
+
+/** Kết quả phân trang server-side của trang `/admin/facilities` (BR-FILTER-01 / BR-LIST-04). */
+export interface AdminFacilitiesPagedResponse {
+  data: AdminFacilityItem[];
+  total: number;
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+  summaryCounts: AdminFacilitySummaryCounts;
+  fetchedAt: string;
+}
+
+export interface AdminFacilitiesPagedParams {
+  onboardingStatus?: string;
+  search?: string;
+  sort?: string;
+  page?: number;
+  limit?: number;
 }
 
 function normalizeFacility(item: any): AdminFacilityItem {
@@ -126,10 +193,29 @@ function normalizeFacility(item: any): AdminFacilityItem {
 
   const legalRejectionReason: string | null = item.legalRejectionReason ?? null;
 
-  let normalizedOnboarding: AdminFacilityItem['onboardingStatus'] = 'PENDING_LEGAL';
-  if (vStatus === 'ACTIVE' || item.status === 'ACTIVE') {
+  const SERVER_ONBOARDING_STATUSES = [
+    'PENDING_LEGAL',
+    'LEGAL_SUBMITTED',
+    'ACTIVE',
+    'REJECTED',
+    'SUSPENDED',
+  ] as const;
+
+  // Ưu tiên giá trị server đã tính (VAL-STATUSFILTER-BE-02) — không suy luận lại.
+  let normalizedOnboarding: AdminFacilityItem['onboardingStatus'];
+  const serverOnboarding =
+    typeof item.onboardingStatus === 'string' ? item.onboardingStatus : undefined;
+  if (
+    serverOnboarding &&
+    (SERVER_ONBOARDING_STATUSES as readonly string[]).includes(serverOnboarding)
+  ) {
+    normalizedOnboarding = serverOnboarding as AdminFacilityItem['onboardingStatus'];
+  } else if (vStatus === 'ACTIVE' || item.status === 'ACTIVE') {
     normalizedOnboarding = 'ACTIVE';
-  } else if (vStatus === 'REJECTED' || userStatus === 'SUSPENDED' || Boolean(legalRejectionReason)) {
+  } else if (userStatus === 'SUSPENDED' || item.status === 'SUSPENDED') {
+    // Tách hoàn toàn SUSPENDED khỏi REJECTED (không gộp như trước).
+    normalizedOnboarding = 'SUSPENDED';
+  } else if (vStatus === 'REJECTED' || Boolean(legalRejectionReason)) {
     normalizedOnboarding = 'REJECTED';
   } else if (hasSubmittedLegal) {
     normalizedOnboarding = 'LEGAL_SUBMITTED';
@@ -174,10 +260,24 @@ function normalizeFacility(item: any): AdminFacilityItem {
     verificationStatus: vStatus,
     onboardingStatus: normalizedOnboarding,
     status:
-      item.status === 'ACTIVE' || vStatus === 'ACTIVE' || normalizedOnboarding === 'ACTIVE'
-        ? 'ACTIVE'
-        : 'PENDING',
+      normalizedOnboarding === 'SUSPENDED' || item.status === 'SUSPENDED'
+        ? 'SUSPENDED'
+        : item.status === 'ACTIVE' ||
+            vStatus === 'ACTIVE' ||
+            normalizedOnboarding === 'ACTIVE'
+          ? 'ACTIVE'
+          : 'PENDING',
     createdAt: item.createdAt || item.created_at || new Date().toISOString(),
+    updatedAt: item.updatedAt || item.updated_at || undefined,
+    legalSubmittedAt:
+      item.legalSubmittedAt ?? item.legal_submitted_at ?? null,
+    facilityTierId: item.facilityTierId ?? item.facility_tier_id ?? null,
+    technicalLevel: item.technicalLevel ?? item.technical_level ?? null,
+    facilityTierCatalog: item.facilityTierCatalog ?? null,
+    emailDeliveryStatus:
+      item.emailDeliveryStatus === 'SENT' || item.emailDeliveryStatus === 'FAILED'
+        ? item.emailDeliveryStatus
+        : undefined,
     taxCode: isPendingTax ? '' : rawTax || undefined,
     operatingLicense: isPendingLicense ? '' : rawLicense || undefined,
     licenseIssuer:
@@ -188,6 +288,8 @@ function normalizeFacility(item: any): AdminFacilityItem {
       undefined,
     licenseDate: item.licenseDate || item.license_date || item.issueDate || item.issue_date || undefined,
     legalRejectionReason,
+    suspensionReason: item.suspensionReason ?? item.suspension_reason ?? null,
+    suspendedAt: item.suspendedAt ?? item.suspended_at ?? null,
     hasLegalDocument,
     hasOperatingLicense,
     hasBusinessLicense,
@@ -198,6 +300,15 @@ function normalizeFacility(item: any): AdminFacilityItem {
     hasHistoricalStaffingContract:
       typeof item.hasHistoricalStaffingContract === 'boolean'
         ? item.hasHistoricalStaffingContract
+        : undefined,
+    autoB2bContractSent:
+      typeof item.autoB2bContractSent === 'boolean'
+        ? item.autoB2bContractSent
+        : undefined,
+    autoB2bContractWarning:
+      typeof item.autoB2bContractWarning === 'string' &&
+      item.autoB2bContractWarning.trim().length > 0
+        ? item.autoB2bContractWarning.trim()
         : undefined,
     bankName: rawBankName && rawBankName !== 'CHƯA_CẬP_NHẬT' ? rawBankName : undefined,
     bankBin:
@@ -227,13 +338,64 @@ function normalizeFacility(item: any): AdminFacilityItem {
 }
 
 export const facilitiesApi = {
+  // Lấy danh mục 8 hạng & cấp chuyên môn kỹ thuật CSYT chuẩn Việt Nam (GET /api/v1/admin/facility-tiers)
+  getFacilityTiers: async (): Promise<FacilityTierCatalogItem[]> => {
+    const res = await httpClient.get<any>('/api/v1/admin/facility-tiers', undefined, {
+      cache: 'no-store',
+    });
+    const unwrapped = unwrapApiEnvelope<FacilityTierCatalogItem[]>(res);
+    return Array.isArray(unwrapped) ? unwrapped : [];
+  },
+
   // Admin tạo mới tài khoản Cơ sở Y tế đối tác và gửi email mật khẩu ngẫu nhiên
-  createFacilityByAdmin: async (payload: CreateFacilityByAdminPayload): Promise<AdminFacilityItem> => {
-    const res = await httpClient.post<any>('/api/v1/admin/facilities', payload);
+  createFacilityByAdmin: async (
+    payload: CreateFacilityByAdminPayload,
+    options?: { idempotencyKey?: string },
+  ): Promise<AdminFacilityItem> => {
+    const res = await httpClient.post<any>(
+      '/api/v1/admin/facilities',
+      payload,
+      options?.idempotencyKey
+        ? { headers: { 'Idempotency-Key': options.idempotencyKey } }
+        : undefined,
+    );
     return normalizeFacility(res?.data ?? res);
   },
 
-  // Admin xem danh sách CSYT kèm lọc và phân trang
+  // Admin gửi lại email thông tin đăng nhập cho CSYT chưa đổi mật khẩu (POST /api/v1/admin/facilities/:id/resend-credentials)
+  resendFacilityCredentials: async (
+    facilityId: string,
+  ): Promise<{ emailDeliveryStatus: 'SENT' | 'FAILED' }> => {
+    const res = await httpClient.post<any>(
+      `/api/v1/admin/facilities/${facilityId}/resend-credentials`,
+      {},
+    );
+    const data = unwrapApiEnvelope<{ emailDeliveryStatus?: 'SENT' | 'FAILED' }>(res);
+    return {
+      emailDeliveryStatus:
+        data?.emailDeliveryStatus === 'SENT' ? 'SENT' : 'FAILED',
+    };
+  },
+
+  // Admin hủy / xóa vĩnh viễn CSYT tạo nhầm (DELETE /api/v1/admin/facilities/:id)
+  deleteFacility: async (
+    facilityId: string,
+    reason: string,
+  ): Promise<{ id: string; deleted: boolean }> => {
+    const res = await httpClient.delete<any>(
+      `/api/v1/admin/facilities/${facilityId}`,
+      {
+        body: JSON.stringify({ reason }),
+      },
+    );
+    const data = unwrapApiEnvelope<{ id?: string; deleted?: boolean }>(res);
+    return {
+      id: data?.id ?? facilityId,
+      deleted: Boolean(data?.deleted ?? true),
+    };
+  },
+
+  // Admin xem danh sách CSYT kèm lọc và phân trang (tương thích ngược: create-b2b-contract-dialog)
   getAdminFacilities: async (params?: {
     status?: string;
     page?: number;
@@ -241,6 +403,75 @@ export const facilitiesApi = {
   }): Promise<{ data: AdminFacilityItem[]; total: number }> => {
     const result = await fetchPaginatedList('/api/v1/admin/facilities', params);
     return { data: result.data.map(normalizeFacility), total: result.total };
+  },
+
+  // Admin xem danh sách CSYT phân trang server-side kèm bộ đếm 6 trạng thái
+  getAdminFacilitiesPaged: async (
+    params: AdminFacilitiesPagedParams = {},
+  ): Promise<AdminFacilitiesPagedResponse> => {
+    const query: Record<string, string | number | undefined> = {
+      onboardingStatus: params.onboardingStatus,
+      sort: params.sort,
+      page: params.page,
+      limit: params.limit,
+    };
+    const search = params.search?.trim();
+    if (search) query.search = search;
+
+    const res = await httpClient.get<any>(
+      '/api/v1/admin/facilities',
+      query,
+      { cache: 'no-store' },
+    );
+    const payload = unwrapApiEnvelope<any>(res) ?? {};
+    const rawItems: any[] = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload.items)
+        ? payload.items
+        : Array.isArray(payload.data)
+          ? payload.data
+          : [];
+    const data = rawItems.map(normalizeFacility);
+
+    const rawPagination = payload.pagination ?? {};
+    const fallbackTotal = Array.isArray(payload)
+      ? data.length
+      : typeof payload.total === 'number'
+        ? payload.total
+        : data.length;
+    const limit =
+      typeof rawPagination.limit === 'number'
+        ? rawPagination.limit
+        : (params.limit ?? 10);
+    const page =
+      typeof rawPagination.page === 'number' ? rawPagination.page : (params.page ?? 1);
+    const total =
+      typeof rawPagination.total === 'number' ? rawPagination.total : fallbackTotal;
+    const totalPages =
+      typeof rawPagination.totalPages === 'number'
+        ? rawPagination.totalPages
+        : Math.max(1, Math.ceil(total / Math.max(1, limit)));
+
+    const rawCounts = payload.summaryCounts ?? {};
+    const summaryCounts: AdminFacilitySummaryCounts = {
+      all: Number(rawCounts.all ?? 0),
+      legalSubmitted: Number(rawCounts.legalSubmitted ?? 0),
+      pendingLegal: Number(rawCounts.pendingLegal ?? 0),
+      active: Number(rawCounts.active ?? 0),
+      rejected: Number(rawCounts.rejected ?? 0),
+      suspended: Number(rawCounts.suspended ?? 0),
+    };
+
+    return {
+      data,
+      total,
+      pagination: { page, limit, total, totalPages },
+      summaryCounts,
+      fetchedAt:
+        typeof payload.fetchedAt === 'string'
+          ? payload.fetchedAt
+          : new Date().toISOString(),
+    };
   },
 
   // Admin xem chi tiết 1 CSYT

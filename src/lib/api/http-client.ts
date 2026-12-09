@@ -17,6 +17,8 @@ const SKIP_AUTH_REFRESH_PATHS = [
   '/api/v1/auth/refresh',
   '/api/v1/auth/register-representative',
   '/api/v1/auth/verify-email-otp',
+  '/api/v1/auth/forgot-password',
+  '/api/v1/auth/verify-reset-otp',
   '/api/v1/auth/resend-email-otp',
   '/api/v1/auth/reset-password',
 ];

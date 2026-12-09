@@ -91,7 +91,6 @@ const ENCOUNTER_STATUS_LABELS: Record<string, { label: string; className: string
 
 export function FacilityDashboardView() {
   const [facilityName, setFacilityName] = useState<string>('Cơ sở Y tế Đối tác');
-  const [facilityCode, setFacilityCode] = useState<string>('CSYT-VN');
   const [isFacilityActive, setIsFacilityActive] = useState<boolean | null>(null);
   const [facilityOnboardingStatus, setFacilityOnboardingStatus] = useState<string | null>(null);
   const [hasActiveB2b, setHasActiveB2b] = useState<boolean>(false);
@@ -119,10 +118,6 @@ export function FacilityDashboardView() {
     const data = profileSettled.status === 'fulfilled' ? profileSettled.value : null;
     if (data) {
       if (data.facilityName) setFacilityName(data.facilityName);
-      setFacilityCode(
-        data.operatingLicense ||
-          (data.id ? data.id.slice(0, 8).toUpperCase() : '---')
-      );
       const active = Boolean(data.verificationStatus === 'ACTIVE' || data.status === 'ACTIVE');
       setIsFacilityActive(active);
       setFacilityOnboardingStatus(data.onboardingStatus ?? null);
@@ -250,36 +245,12 @@ export function FacilityDashboardView() {
               <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
                 {facilityName}
               </h1>
-              <p className="text-xs text-slate-500">
-                Số GPHĐ: <span className="font-semibold text-slate-700 tabular-nums">{facilityCode}</span> •
-                Quản lý mạng lưới Bác sĩ Gia đình FamiDoc
-              </p>
             </div>
           </div>
 
-          <div className="flex w-full items-center gap-2 sm:w-auto">
-            {isFacilityActive === true ? (
-              hasActiveB2b ? (
-                <>
-                  <Button asChild size="sm" className="flex-1 rounded-full px-4 text-xs font-semibold sm:flex-none">
-                    <Link href="/facility/doctors">
-                      <span className="material-symbols-outlined text-[16px]">person_add</span>
-                      <span>Quản lý Bác sĩ</span>
-                    </Link>
-                  </Button>
-                  <Button
-                    asChild
-                    size="sm"
-                    variant="outline"
-                    className="flex-1 rounded-full border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:flex-none"
-                  >
-                    <Link href="/facility/coordination">
-                      <span className="material-symbols-outlined text-[16px] text-primary">rule_settings</span>
-                      <span>Điều phối cơ sở</span>
-                    </Link>
-                  </Button>
-                </>
-              ) : (
+          {!(isFacilityActive === true && hasActiveB2b) && (
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              {isFacilityActive === true ? (
                 <Button asChild size="sm" className="flex-1 rounded-full px-4 text-xs font-semibold sm:flex-none">
                   <Link
                     href={
@@ -294,16 +265,16 @@ export function FacilityDashboardView() {
                     </span>
                   </Link>
                 </Button>
-              )
-            ) : (
-              <Button asChild size="sm" className="flex-1 rounded-full bg-amber-600 px-4 text-xs font-semibold text-white hover:bg-amber-700 sm:flex-none">
-                <Link href="/facility/legal-profile">
-                  <span className="material-symbols-outlined text-[16px]">policy</span>
-                  <span>Hoàn thiện Hồ sơ Pháp lý</span>
-                </Link>
-              </Button>
-            )}
-          </div>
+              ) : (
+                <Button asChild size="sm" className="flex-1 rounded-full bg-amber-600 px-4 text-xs font-semibold text-white hover:bg-amber-700 sm:flex-none">
+                  <Link href="/facility/legal-profile">
+                    <span className="material-symbols-outlined text-[16px]">policy</span>
+                    <span>Hoàn thiện Hồ sơ Pháp lý</span>
+                  </Link>
+                </Button>
+              )}
+            </div>
+          )}
         </header>
 
         {/* Action Banner: Hoàn thiện hồ sơ pháp lý hoặc đang chờ thẩm định khi chưa ACTIVE */}
