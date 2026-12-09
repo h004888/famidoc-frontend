@@ -42,6 +42,10 @@ import {
 } from '@/components/ui/table';
 import { SettlementPaymentSummary } from '@/components/shared/settlement-payment-summary';
 import {
+  formatSettlementReleaseDateVi,
+  SETTLEMENT_RELEASE_DAY,
+} from '@/lib/utils/settlement-schedule';
+import {
   FacilityFamilyPackagesPanel,
   FacilityPackageSummaryPanel,
 } from './facility-business-tables';
@@ -326,7 +330,18 @@ export function FacilityRevenueView() {
               <h1 className="text-lg font-bold text-slate-900 sm:text-xl">
                 Đối soát doanh thu
               </h1>
+              <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-800">
+                Chi trả ngày {SETTLEMENT_RELEASE_DAY} hàng tháng
+              </Badge>
             </div>
+            <p className="text-xs text-slate-600 sm:text-sm">
+              Chốt 15% phí nền tảng / 85% quỹ CSYT ngay khi thu tiền, chia đều theo số tháng của gói và chi trả vào{' '}
+              <strong>ngày {SETTLEMENT_RELEASE_DAY} hàng tháng</strong> (kỳ tháng {activePeriod.month}/{activePeriod.year} chốt từ{' '}
+              <strong className="tabular-nums">
+                {formatSettlementReleaseDateVi(activePeriod.year, activePeriod.month)}
+              </strong>
+              ).
+            </p>
           </div>
 
           <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
@@ -567,7 +582,7 @@ export function FacilityRevenueView() {
               <p className="mt-0.5 text-xs text-slate-500">
                 {pendingReviewCount > 0
                   ? `${pendingReviewCount} bảng đang chờ CSYT xác nhận`
-                  : 'Chưa khấu trừ thuế · Đối soát hàng tháng'}
+                  : `Chi trả từ ${formatSettlementReleaseDateVi(analytics.year, analytics.month)} · Chưa khấu trừ thuế`}
               </p>
             </div>
           </section>
@@ -691,13 +706,22 @@ export function FacilityRevenueView() {
                 id="panel-settlements"
                 aria-labelledby="tab-settlements"
               >
-                <div className="space-y-0.5 border-b border-slate-200 bg-slate-50/60 px-4 py-3 sm:px-5">
-                  <h2
-                    id="facility-settlement-title"
-                    className="text-sm font-bold text-slate-900 sm:text-base"
-                  >
-                    Bảng quyết toán của kỳ
-                  </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/60 px-4 py-3 sm:px-5">
+                  <div>
+                    <h2
+                      id="facility-settlement-title"
+                      className="text-sm font-bold text-slate-900 sm:text-base"
+                    >
+                      Bảng quyết toán của kỳ
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Chốt 15% / 85% ngay khi thu tiền, chia đều quỹ 85% theo số tháng của gói và mở quyết toán từ{' '}
+                      <strong className="font-semibold text-slate-700 tabular-nums">
+                        {formatSettlementReleaseDateVi(analytics.year, analytics.month)}
+                      </strong>{' '}
+                      (ngày {SETTLEMENT_RELEASE_DAY} tháng kế tiếp).
+                    </p>
+                  </div>
                 </div>
 
                 {analytics.settlements.length === 0 && (
@@ -806,6 +830,11 @@ export function FacilityRevenueView() {
                             <span className="wrap-anywhere text-xs font-medium text-slate-800 tabular-nums">
                               {item.bankTransferOrderId || '—'}
                             </span>
+                            {item.transferMemo && (
+                              <p className="mt-0.5 wrap-anywhere text-[11px] font-medium text-slate-600">
+                                Nội dung CK: {item.transferMemo}
+                              </p>
+                            )}
                             {item.bankDestination?.accountNumber && (
                               <p className="mt-0.5 wrap-anywhere text-[11px] text-slate-500">
                                 {item.bankDestination.bankName} ·{' '}
@@ -884,8 +913,21 @@ export function FacilityRevenueView() {
                       )}
                       {item.bankTransferOrderId && (
                         <p className="wrap-anywhere text-xs text-muted-foreground">
-                          Mã chuyển khoản{' '}
-                          <span className="tabular-nums">{item.bankTransferOrderId}</span>
+                          Mã chuyển khoản:{' '}
+                          <span className="font-medium text-slate-800 tabular-nums">
+                            {item.bankTransferOrderId}
+                          </span>
+                        </p>
+                      )}
+                      {item.transferMemo && (
+                        <p className="wrap-anywhere text-xs text-slate-600">
+                          Nội dung CK: <span className="font-medium">{item.transferMemo}</span>
+                        </p>
+                      )}
+                      {item.bankDestination?.accountNumber && (
+                        <p className="wrap-anywhere text-xs text-slate-500">
+                          TK nhận: {item.bankDestination.bankName} ·{' '}
+                          {item.bankDestination.accountNumber}
                         </p>
                       )}
                       {/* <details>

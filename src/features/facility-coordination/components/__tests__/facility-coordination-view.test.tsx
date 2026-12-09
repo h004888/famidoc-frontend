@@ -4,6 +4,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { FacilityCoordinationView } from '../facility-coordination-view';
 import { encountersApi } from '@/lib/api/encounters.api';
 
+const pushMock = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: pushMock }),
+}));
+
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
@@ -114,5 +119,26 @@ describe('FacilityCoordinationView (/facility/schedules)', () => {
         })
       );
     });
+  });
+
+  it('switches to Đối soát Ca khám tab and links Xem chi tiết to full encounter detail page', async () => {
+    render(<FacilityCoordinationView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Phạm Ngọc Thọ')).toBeInTheDocument();
+    });
+
+    // DualLaneReconciliationTable is not rendered in Theo ngày tab
+    expect(screen.queryByRole('heading', { name: /Đối soát Ca khám/i })).not.toBeInTheDocument();
+
+    // Detail link on Theo ngày card points to full encounter detail page
+    expect(screen.getByRole('link', { name: /Xem chi tiết/i })).toHaveAttribute(
+      'href',
+      '/facility/encounters/enc-home-1',
+    );
+
+    // Switch to Đối soát Ca khám tab
+    fireEvent.click(screen.getByRole('button', { name: /Đối soát Ca khám/i }));
+    expect(screen.getByRole('heading', { name: /Đối soát Ca khám/i })).toBeInTheDocument();
   });
 });

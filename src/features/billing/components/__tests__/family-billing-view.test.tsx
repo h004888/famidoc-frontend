@@ -282,4 +282,90 @@ describe('FamilyBillingView & FamilyBillingDetailView', () => {
       expect(supportCasesApi.detail).toHaveBeenCalledWith(createdCase.id);
     }
   });
+
+  it('chỉ hiện hóa đơn Hợp đồng gốc ngoài bảng và hiển thị phụ lục + giá gói + quyền lợi gói bên trong trang chi tiết', async () => {
+    const baseInvoice = {
+      id: 'inv-base-1',
+      contractId: 'ctr-base-1',
+      contractNumber: 'DEMO-CONTRACT-002',
+      contractStatus: 'ACTIVE',
+      packageName: 'Trải nghiệm',
+      facilityName: 'Phòng khám FamiDoc',
+      doctorName: 'BS. Nguyễn Văn B',
+      packageDetails: {
+        packageCode: 'PKG-TRIAL',
+        packageName: 'Trải nghiệm',
+        description: 'Theo dõi sức khỏe gia đình toàn diện định kỳ tại nhà.',
+        durationMonths: 3,
+        basePriceVnd: 1000000,
+        periodicVisitsQuota: 3,
+        telehealthQuota: 6,
+        videoQuotaPolicy: 'UNLIMITED',
+        homeVisitUnitPriceVnd: 350000,
+        includedMembers: 2,
+        maxMembers: 5,
+        additionalMemberMonthlyPriceVnd: 100000,
+        quotaPeriod: 'PER_TERM',
+      },
+      paymentCode: 'FD-BASE-001',
+      transferContent: 'FAMIDOC BASE 001',
+      amountVnd: 1000000,
+      grossAmountVnd: 1000000,
+      vatAmountVnd: 0,
+      status: 'PAID' as const,
+      expectedAccountNumber: '0123456789',
+      expectedGateway: 'MBBank',
+      createdAt: '2026-11-10T02:35:00Z',
+      expiresAt: '2026-11-10T02:50:00Z',
+      paidAt: '2026-11-10T02:40:00Z',
+      latestTransaction: null,
+      openSupportCase: null,
+    };
+
+    const addendumInvoice = {
+      ...baseInvoice,
+      id: 'inv-add-1',
+      paymentCode: 'FD-ADD-011',
+      addendumId: 'add-1',
+      addendumNumber: 'AD0CF27C',
+      addendumType: 'ADD_HOME_VISITS',
+      addendumDetails: {
+        addendumNumber: 'AD0CF27C',
+        addendumType: 'ADD_HOME_VISITS',
+        extraHomeVisits: 2,
+        extraTelehealth: 0,
+        extendedEndDate: null,
+        additionalAmountVnd: 500000,
+        status: 'ACTIVE',
+      },
+      amountVnd: 500000,
+      grossAmountVnd: 500000,
+    };
+
+    vi.mocked(paymentsApi.listMyPaymentRequests).mockResolvedValue([
+      addendumInvoice,
+      baseInvoice,
+    ]);
+
+    const { unmount } = render(<FamilyBillingView />);
+    expect(await screen.findByText('FD-BASE-001')).toBeInTheDocument();
+    // Phụ lục KHÔNG hiển thị thành dòng riêng ngoài bảng
+    expect(screen.queryByText('FD-ADD-011')).not.toBeInTheDocument();
+    // Có badge báo phụ lục đi kèm trên dòng hợp đồng gốc
+    expect(screen.getByText('+1 phụ lục đi kèm')).toBeInTheDocument();
+    unmount();
+
+    // Khi bấm vào chi tiết hợp đồng gốc: thấy giá gói, quyền lợi gói và phụ lục đi kèm
+    render(<FamilyBillingDetailView invoiceId="inv-base-1" />);
+    expect(await screen.findByText('Giá gói & Quyền lợi gói dịch vụ')).toBeInTheDocument();
+    expect(screen.getByText(/Không giới hạn/i)).toBeInTheDocument();
+    expect(screen.getByText(/Theo dõi sức khỏe gia đình toàn diện/i)).toBeInTheDocument();
+    expect(screen.getByText('Phụ lục đi kèm hợp đồng (1)')).toBeInTheDocument();
+    expect(screen.getByText('FD-ADD-011')).toBeInTheDocument();
+    expect(screen.getByText(/\+2 lượt khám tại nhà/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xem biên lai phụ lục' }));
+    const receiptDialog = within(await screen.findByRole('dialog'));
+    expect(receiptDialog.getByText('FD-ADD-011')).toBeInTheDocument();
+  });
 });

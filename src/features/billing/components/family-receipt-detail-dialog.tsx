@@ -196,7 +196,33 @@ export function FamilyReceiptDetailDialog({
                   </dd>
                 </div>
               )}
+              {item.doctorName && (
+                <div>
+                  <dt className="text-slate-500">Bác sĩ phụ trách</dt>
+                  <dd className="font-semibold text-slate-900">
+                    {item.doctorName}
+                  </dd>
+                </div>
+              )}
             </dl>
+            {item.packageDetails && (
+              <div className="mt-2 rounded-lg border border-blue-100 bg-blue-50/50 p-2.5 text-[11px] text-slate-700 space-y-1">
+                <div className="font-semibold text-slate-900">
+                  Quyền lợi gói ({item.packageDetails.durationMonths} tháng · Giá niêm yết{' '}
+                  {formatVnd(item.packageDetails.basePriceVnd)})
+                </div>
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  <span>Khám tại nhà: {item.packageDetails.periodicVisitsQuota} lượt</span>
+                  <span>
+                    Tư vấn Video:{' '}
+                    {item.packageDetails.videoQuotaPolicy === 'UNLIMITED'
+                      ? 'Không giới hạn'
+                      : `${item.packageDetails.telehealthQuota} lượt`}
+                  </span>
+                  <span>Tối đa: {item.packageDetails.maxMembers} thành viên</span>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* 3. Chi tiết số tiền */}

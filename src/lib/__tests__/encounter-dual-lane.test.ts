@@ -238,4 +238,46 @@ describe('encounter-dual-lane (2-tier Home Visit & 2-session SLA)', () => {
     expect(formatRemainingRecordDeadline(5)).toBe('Còn 5 giờ (hạn 23:59 ngày khám)');
     expect(formatRemainingRecordDeadline(0)).toBe('Đã quá hạn 23:59 ngày khám');
   });
+
+  it('B8: tách NO_SHOW khỏi DISPUTED và tôn trọng PENDING_RECORD / COMPLETED dù familyConfirmedArrivalAt == null', () => {
+    const resolvedNoShow = makeEncounter({
+      encounterStatus: 'NO_SHOW',
+      familyConfirmedArrivalAt: null,
+    });
+    const noShowState = deriveDualLaneState(
+      resolvedNoShow,
+      new Date('2026-11-25T15:00:00+07:00'),
+    );
+    expect(noShowState.reconciledStatus).toBe('NO_SHOW');
+    expect(noShowState.allowReview).toBe(false);
+
+    const disputedEnc = makeEncounter({
+      encounterStatus: 'DISPUTED',
+      familyConfirmedArrivalAt: null,
+    });
+    expect(
+      deriveDualLaneState(disputedEnc, new Date('2026-11-25T15:00:00+07:00')).reconciledStatus,
+    ).toBe('DISPUTED');
+
+    const releasedPending = makeEncounter({
+      encounterStatus: 'PENDING_RECORD',
+      familyConfirmedArrivalAt: null,
+      doctorCompletedAt: null,
+    });
+    expect(
+      deriveDualLaneState(releasedPending, new Date('2026-11-25T15:00:00+07:00')).reconciledStatus,
+    ).toBe('PENDING_RECORD');
+
+    const releasedCompleted = makeEncounter({
+      encounterStatus: 'COMPLETED',
+      familyConfirmedArrivalAt: null,
+      doctorCompletedAt: '2026-11-25T04:15:00.000Z',
+    });
+    const completedState = deriveDualLaneState(
+      releasedCompleted,
+      new Date('2026-11-25T15:00:00+07:00'),
+    );
+    expect(completedState.reconciledStatus).toBe('COMPLETED');
+    expect(completedState.allowReview).toBe(true);
+  });
 });

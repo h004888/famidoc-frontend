@@ -19,6 +19,7 @@ vi.mock('@/lib/api/admin.api', async (importOriginal) => ({
     complaints: vi.fn(),
     facilityComplaints: vi.fn(),
     complaint: vi.fn(),
+    downloadComplaintEvidenceBlob: vi.fn(),
     updateComplaint: vi.fn(),
   },
 }));
@@ -77,6 +78,68 @@ describe('Admin complaint tabs', () => {
     }
   });
 
+  it('opens SUPPORT_CASES tab and auto-loads supportCaseId dialog from notification deep link (?tab=SUPPORT_CASES&supportCaseId=)', async () => {
+    vi.mocked(supportCasesApi.list).mockResolvedValue({ items: [], total: 0, page: 1, limit: 20 });
+    vi.mocked(supportCasesApi.detail).mockResolvedValue({
+      id: 'case-cmp-1',
+      caseCode: 'KN-9911',
+      caseType: 'COMPLAINT_APPEAL',
+      status: 'OPEN',
+      familyUserId: 'fam-1',
+      contractId: 'ctr-1',
+      complaintId: 'cmp-1',
+      invoiceId: null,
+      transactionId: null,
+      contextSnapshot: {},
+      resolutionSummary: null,
+      resolvedAt: null,
+      resolvedBy: null,
+      createdAt: '2026-11-22T08:00:00Z',
+      updatedAt: '2026-11-22T08:00:00Z',
+      familyUser: { id: 'fam-1', fullName: 'Nguyễn Văn A', phone: '0901234567' },
+      contract: {
+        id: 'ctr-1',
+        contractNumber: 'HD-01',
+        contractStatus: 'ACTIVE',
+        facilityName: 'BV Bạch Mai',
+        packageName: 'Gói Đồng Hành',
+        doctorName: 'BS. An',
+      },
+      complaint: {
+        id: 'cmp-1',
+        complaintCode: 'CP-9911',
+        complaintCategory: 'MISSED_VISIT',
+        description: 'Mô tả',
+        evidenceAttachments: [],
+        facilityResponse: null,
+        facilityReviewedAt: null,
+        resolvedAt: null,
+        status: 'SUBMITTED',
+        resolutionOutcome: null,
+        resolutionNotes: null,
+        createdAt: '2026-11-22T08:00:00Z',
+      },
+      invoice: null,
+      relatedTransactions: [],
+      familyCanReply: true,
+      remainingFamilyMessages: 1,
+      messages: [],
+    });
+    mockSearchParams.current = new URLSearchParams('tab=SUPPORT_CASES&supportCaseId=case-cmp-1');
+
+    try {
+      render(<AdminDisputesView />);
+      await waitFor(() => {
+        expect(supportCasesApi.detail).toHaveBeenCalledWith('case-cmp-1');
+      });
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('KN-9911');
+      expect(dialog).toHaveTextContent('CP-9911');
+    } finally {
+      mockSearchParams.current = new URLSearchParams();
+    }
+  });
+
   it('loads complaints by sender before pagination and resets page when changing tabs', async () => {
     vi.mocked(adminApi.complaints).mockImplementation(async ({ complainantRole, page }) => ({
       items: [complainantRole === 'FAMILY_REP' ? familyComplaint : doctorComplaint],
@@ -90,6 +153,7 @@ describe('Admin complaint tabs', () => {
     expect(await screen.findByText('CP-FAMILY')).toBeInTheDocument();
     expect(adminApi.complaints).toHaveBeenLastCalledWith({
       page: 1,
+      limit: 10,
       status: undefined,
       complainantRole: 'FAMILY_REP',
     });
@@ -97,6 +161,7 @@ describe('Admin complaint tabs', () => {
     await waitFor(() =>
       expect(adminApi.complaints).toHaveBeenLastCalledWith({
         page: 2,
+        limit: 10,
         status: undefined,
         complainantRole: 'FAMILY_REP',
       })
@@ -109,6 +174,7 @@ describe('Admin complaint tabs', () => {
     await waitFor(() =>
       expect(adminApi.complaints).toHaveBeenLastCalledWith({
         page: 1,
+        limit: 10,
         status: 'INVESTIGATING',
         complainantRole: 'DOCTOR',
       })
@@ -121,7 +187,7 @@ describe('Admin complaint tabs', () => {
 
     expect(await screen.findByText('Chưa có khiếu nại.')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-    expect(adminApi.facilityComplaints).toHaveBeenLastCalledWith({ page: 1, status: undefined });
+    expect(adminApi.facilityComplaints).toHaveBeenLastCalledWith({ page: 1, limit: 10, status: undefined });
   });
 
   it('allows Admin to open modal and investigate a SUBMITTED complaint', async () => {
@@ -141,13 +207,13 @@ describe('Admin complaint tabs', () => {
     render(<AdminDisputesView />);
 
     expect(await screen.findByText('CP-FAMILY')).toBeInTheDocument();
-    const actionBtn = screen.getByRole('button', { name: /Thụ lý ngay|Xem chi tiết CP-FAMILY/i });
+    const actionBtn = screen.getByRole('button', { name: /Admin xác nhận|Xem chi tiết CP-FAMILY/i });
     fireEvent.click(actionBtn);
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText(/Quy trình Thụ lý & Phán quyết Khiếu nại/i)).toBeInTheDocument();
+    expect(screen.getByText(/Quy trình Xác nhận & Giải quyết Khiếu nại/i)).toBeInTheDocument();
 
-    const investigateBtn = screen.getByRole('button', { name: /Tiếp nhận & Thụ lý hồ sơ/i });
+    const investigateBtn = screen.getByRole('button', { name: /Admin xác nhận/i });
     fireEvent.click(investigateBtn);
 
     await waitFor(() => {
@@ -183,17 +249,17 @@ describe('Admin complaint tabs', () => {
     render(<AdminDisputesView />);
 
     expect(await screen.findByText('CP-FAMILY')).toBeInTheDocument();
-    const actionBtn = screen.getByRole('button', { name: /Ra phán quyết|Xem chi tiết CP-FAMILY/i });
+    const actionBtn = screen.getByRole('button', { name: /Giải quyết|Xem chi tiết CP-FAMILY/i });
     fireEvent.click(actionBtn);
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText(/Giải trình chuyên môn từ BV Bạch Mai/i)).toBeInTheDocument();
 
     // Fill notes & submit resolution
-    const notesInput = screen.getByLabelText(/Nội dung phán quyết & Hướng khắc phục/i);
+    const notesInput = screen.getByLabelText(/Nội dung giải quyết & Hướng khắc phục/i);
     fireEvent.change(notesInput, { target: { value: 'Đổi bác sĩ và bù 1 ca khám cho gia đình.' } });
 
-    const resolveBtn = screen.getByRole('button', { name: /Ban hành Phán Quyết/i });
+    const resolveBtn = screen.getByRole('button', { name: /Gửi kết quả giải quyết/i });
     fireEvent.click(resolveBtn);
 
     await waitFor(() => {
@@ -219,9 +285,9 @@ describe('Admin complaint tabs', () => {
 
     render(<AdminDisputesView />);
 
-    expect(await screen.findByText('Bác sĩ vắng mặt / Không đến khám')).toBeInTheDocument();
+    expect(await screen.findByText('Bác sĩ không đến khám theo lịch')).toBeInTheDocument();
     expect(screen.getByText('Thu thêm phụ phí ngoài hợp đồng')).toBeInTheDocument();
-    expect(screen.getByText('Sự cố / Phản ánh dịch vụ khác')).toBeInTheDocument();
+    expect(screen.getByText('Sự cố khác')).toBeInTheDocument();
   });
 
   it('shows Admin-only Xem xét lại & Câu hỏi tab and loads complaint support cases', async () => {
@@ -284,5 +350,178 @@ describe('Admin complaint tabs', () => {
     await user.click(screen.getByRole('tab', { name: 'Xem xét lại & Câu hỏi' }));
     expect(await screen.findByText('XL-88776655')).toBeInTheDocument();
     expect(screen.getByText(/Gia đình đề nghị xem xét lại kết luận/)).toBeInTheDocument();
+  });
+
+  it('cho phép Admin sắp xếp (sort) và tìm kiếm theo mã CP-... / tên gia đình', async () => {
+    vi.mocked(adminApi.complaints).mockResolvedValue({
+      items: [familyComplaint],
+      total: 1,
+      page: 1,
+      limit: 20,
+    });
+    const user = userEvent.setup();
+    render(<AdminDisputesView />);
+
+    expect(await screen.findByText('CP-FAMILY')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Sắp xếp khiếu nại'), {
+      target: { value: 'code_asc' },
+    });
+    await waitFor(() =>
+      expect(adminApi.complaints).toHaveBeenLastCalledWith({
+        page: 1,
+        limit: 10,
+        status: undefined,
+        sort: 'code_asc',
+        complainantRole: 'FAMILY_REP',
+      }),
+    );
+
+    const searchInput = screen.getByLabelText('Tìm theo mã khiếu nại hoặc tên gia đình');
+    await user.type(searchInput, 'NGUYENVANA{enter}');
+    await waitFor(() =>
+      expect(adminApi.complaints).toHaveBeenLastCalledWith({
+        page: 1,
+        limit: 10,
+        status: undefined,
+        sort: 'code_asc',
+        q: 'NGUYENVANA',
+        complainantRole: 'FAMILY_REP',
+      }),
+    );
+  });
+
+  it('hiển thị nội dung phản ánh, tên bác sĩ và cho Admin xem ảnh bằng chứng đính kèm', async () => {
+    const evidenceKey = 'fam-1/complaints/bang-chung-bo-ca.png';
+    const itemWithEvidence: AdminComplaint = {
+      ...familyComplaint,
+      evidenceAttachments: [evidenceKey],
+      contract: {
+        contractNumber: 'DEMO-CONTRACT-002',
+        facility: { facilityName: 'DEMO - Cơ sở y tế kiểm thử' },
+        doctor: { doctorName: 'DEMO - Bác sĩ kiểm thử' },
+      },
+    };
+    const detailWithEvidence: AdminComplaintDetail = {
+      ...itemWithEvidence,
+      description: 'Bác sĩ bỏ ca khám không đến và không thông báo.',
+      evidenceAttachments: [evidenceKey],
+    };
+
+    vi.mocked(adminApi.complaints).mockResolvedValue({
+      items: [itemWithEvidence],
+      total: 1,
+      page: 1,
+      limit: 20,
+    });
+    vi.mocked(adminApi.complaint).mockResolvedValue(detailWithEvidence);
+    vi.mocked(adminApi.downloadComplaintEvidenceBlob).mockResolvedValue(
+      new Blob(['png'], { type: 'image/png' }),
+    );
+
+    const user = userEvent.setup();
+    render(<AdminDisputesView />);
+
+    expect(await screen.findByText('1 bằng chứng')).toBeInTheDocument();
+    expect(screen.getByText('Bác sĩ: DEMO - Bác sĩ kiểm thử')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Xem chi tiết CP-FAMILY' }));
+
+    expect(
+      await screen.findByText('Bác sĩ bỏ ca khám không đến và không thông báo.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('bang-chung-bo-ca.png')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Xem ảnh/i })).toBeInTheDocument();
+  });
+
+  it('phân màu Đỏ (chưa xác minh), Xanh lá (CSYT đã hoàn thành) và Xám (đã xử lý xong) ở màn CSYT', async () => {
+    vi.mocked(adminApi.facilityComplaints).mockResolvedValue({
+      items: [
+        {
+          ...familyComplaint,
+          id: 'fac-pending',
+          complaintCode: 'CP-PENDING',
+          status: 'INVESTIGATING',
+          facilityReviewedAt: null,
+        },
+        {
+          ...familyComplaint,
+          id: 'fac-done',
+          complaintCode: 'CP-FAC-DONE',
+          status: 'INVESTIGATING',
+          facilityReviewedAt: '2026-12-08T08:00:00Z',
+        },
+        {
+          ...familyComplaint,
+          id: 'fac-closed',
+          complaintCode: 'CP-CLOSED',
+          status: 'CLOSED',
+          facilityReviewedAt: '2026-11-16T08:00:00Z',
+        },
+      ],
+      total: 3,
+      page: 1,
+      limit: 20,
+    });
+
+    render(<AdminDisputesView facility />);
+
+    expect(await screen.findByText('Cần CSYT xác minh')).toBeInTheDocument();
+    expect(screen.getByText('CSYT đã hoàn thành')).toBeInTheDocument();
+    expect(screen.getAllByText('Đã đóng').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole('button', { name: 'Xác minh ngay' })).toBeInTheDocument();
+  });
+
+  it('chiều Bác sĩ phản ánh Gia đình: CSYT chỉ xem theo dõi (không yêu cầu xác minh) và Admin ra phán quyết trực tiếp', async () => {
+    const doctorFiledItem: AdminComplaint = {
+      ...familyComplaint,
+      id: 'doc-filed-admin',
+      complaintCode: 'CP-DOC-001',
+      complaintCategory: 'FAMILY_UNCOOPERATIVE',
+      status: 'INVESTIGATING',
+      facilityReviewedAt: null,
+      complainantUser: { fullName: 'BS. Nguyễn Văn B', role: 'DOCTOR' },
+    };
+
+    vi.mocked(adminApi.facilityComplaints).mockResolvedValue({
+      items: [doctorFiledItem],
+      total: 1,
+      page: 1,
+      limit: 20,
+    });
+    vi.mocked(adminApi.complaints).mockResolvedValue({
+      items: [doctorFiledItem],
+      total: 1,
+      page: 1,
+      limit: 20,
+    });
+    vi.mocked(adminApi.complaint).mockResolvedValue({
+      ...doctorFiledItem,
+      familyResponse: 'Gia đình xin lỗi vì có việc đột xuất ngoài dự kiến.',
+      familyRespondedAt: '2026-12-08T09:00:00Z',
+    });
+
+    const { unmount } = render(<AdminDisputesView facility />);
+    expect(
+      await screen.findByText('Bác sĩ phản ánh gia đình · Chỉ theo dõi'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Cần CSYT xác minh')).not.toBeInTheDocument();
+    unmount();
+
+    const user = userEvent.setup();
+    render(<AdminDisputesView />);
+    await user.click(screen.getByRole('tab', { name: 'Bác sĩ' }));
+
+    expect(
+      await screen.findByText('Xử lý trực tiếp · Sẵn sàng giải quyết'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Xem chi tiết CP-DOC-001' }));
+
+    expect(
+      await screen.findByText(/Gia đình xin lỗi vì có việc đột xuất ngoài dự kiến\./),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Gửi kết quả giải quyết/i }),
+    ).toBeInTheDocument();
   });
 });

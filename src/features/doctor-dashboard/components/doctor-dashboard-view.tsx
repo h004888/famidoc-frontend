@@ -944,11 +944,6 @@ export function DoctorDashboardView() {
                                   enc.subjectiveNote ||
                                   formatEncounterStatusLabel(enc.encounterStatus)}
                               </span>
-                              {enc.contract?.contractNumber && (
-                                <span className="shrink-0 font-medium tabular-nums text-slate-500">
-                                  #{enc.contract.contractNumber}
-                                </span>
-                              )}
                             </div>
                           </button>
                         </li>
@@ -996,14 +991,6 @@ export function DoctorDashboardView() {
                                 {' · '}
                                 <span className="font-semibold text-primary">
                                   {selectedEncounter.contract.careGroupName}
-                                </span>
-                              </>
-                            )}
-                            {selectedEncounter.contract?.contractNumber && (
-                              <>
-                                {' · '}
-                                <span className="tabular-nums">
-                                  HĐ #{selectedEncounter.contract.contractNumber}
                                 </span>
                               </>
                             )}

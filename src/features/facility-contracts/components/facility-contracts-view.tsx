@@ -1,8 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
+import { Search } from 'lucide-react';
 import { toast } from 'sonner';
+import type { FourPartyContract } from '@/features/four-party-contract';
+import { formatCurrencyVnd } from '@/features/four-party-contract/lib/contract-display';
 import {
   contractsApi,
   extractErrorMessage,
@@ -10,11 +13,13 @@ import {
 } from '@/lib/api';
 import { facilitiesApi } from '@/lib/api/facilities.api';
 import { FACILITY_GATE_REFRESH_EVENT } from '@/components/layout/facility-verification-gate';
+import { AdminPageNavigation } from '@/components/shared/admin-page-navigation';
 import { StaffingSignConfirmDialog } from '@/features/admin-contracts/components/staffing-detail-sheet';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import {
   Dialog,
   DialogContent,
@@ -95,8 +100,60 @@ function getB2bStatusBadge(item: StaffingContractItem) {
   );
 }
 
+const FOUR_PARTY_PAGE_SIZE = 10;
+
+function getFourPartyStatusBadge(contract: FourPartyContract) {
+  const raw = contract.rawContractStatus;
+  if (raw === 'PENDING_DOCTOR_REVIEW') {
+    return (
+      <Badge variant="outline" className="h-6 rounded-full border-violet-200 bg-violet-50 px-2.5 text-xs font-semibold text-violet-700">
+        Chờ BS thẩm định
+      </Badge>
+    );
+  }
+  if (contract.status === 'ACTIVE') {
+    return (
+      <Badge variant="outline" className="h-6 rounded-full border-[#b7eb8f] bg-[#f6ffed] px-2.5 text-xs font-semibold text-[#039855]">
+        Đang hiệu lực
+      </Badge>
+    );
+  }
+  if (contract.status === 'PENDING_PAYMENT') {
+    return (
+      <Badge variant="outline" className="h-6 rounded-full border-sky-200 bg-sky-50 px-2.5 text-xs font-semibold text-sky-700">
+        Chờ thanh toán
+      </Badge>
+    );
+  }
+  if (contract.status === 'CANCELLED' || raw === 'TERMINATED' || raw === 'EXPIRED') {
+    return (
+      <Badge variant="outline" className="h-6 rounded-full border-[#ffa39e] bg-[#fff1f0] px-2.5 text-xs font-semibold text-[#d92d20]">
+        Đã hủy / Hết hạn
+      </Badge>
+    );
+  }
+  if (contract.signatures?.platform && !contract.signatures?.facility) {
+    return (
+      <Badge variant="outline" className="h-6 rounded-full border-[#ffd591] bg-[#fff7e6] px-2.5 text-xs font-semibold text-[#904d00]">
+        Chờ CSYT ký số
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="outline" className="h-6 rounded-full border-slate-200 bg-slate-100 px-2.5 text-xs font-semibold text-slate-700">
+      Đang chờ ký
+    </Badge>
+  );
+}
+
 export function FacilityContractsView() {
+  const [activeTab, setActiveTab] = useState<'B2B' | 'FOUR_PARTY'>('B2B');
   const [staffingList, setStaffingList] = useState<StaffingContractItem[]>([]);
+  const [fourPartyList, setFourPartyList] = useState<FourPartyContract[]>([]);
+  const [fourPartyLoading, setFourPartyLoading] = useState(false);
+  const [fourPartyError, setFourPartyError] = useState<string | null>(null);
+  const [fourPartySearch, setFourPartySearch] = useState('');
+  const [fourPartyPage, setFourPartyPage] = useState(1);
   const [facilityName, setFacilityName] = useState('Cơ sở Y tế Đối tác');
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -135,6 +192,22 @@ export function FacilityContractsView() {
     }
   }, []);
 
+  const fetchFourPartyContracts = useCallback(async () => {
+    setFourPartyLoading(true);
+    setFourPartyError(null);
+    try {
+      const items = await contractsApi.getMedicalContracts({ all: true });
+      setFourPartyList(Array.isArray(items) ? items : []);
+    } catch (err) {
+      setFourPartyList([]);
+      setFourPartyError(
+        extractErrorMessage(err, 'Không thể tải danh sách Hợp đồng 4 bên.')
+      );
+    } finally {
+      setFourPartyLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     facilitiesApi
@@ -150,12 +223,38 @@ export function FacilityContractsView() {
       });
 
     void fetchStaffingContracts();
+    void fetchFourPartyContracts();
 
     return () => {
       active = false;
       requestSeqRef.current += 1;
     };
-  }, [fetchStaffingContracts]);
+  }, [fetchStaffingContracts, fetchFourPartyContracts]);
+
+  const filteredFourParty = useMemo(() => {
+    const q = fourPartySearch.trim().toLowerCase();
+    if (!q) return fourPartyList;
+    return fourPartyList.filter((item) =>
+      [
+        item.contractNumber,
+        item.familyRepresentativeName,
+        item.doctorName,
+        item.packageName,
+      ]
+        .filter(Boolean)
+        .some((val) => String(val).toLowerCase().includes(q))
+    );
+  }, [fourPartyList, fourPartySearch]);
+
+  const totalFourPartyPages = Math.max(
+    1,
+    Math.ceil(filteredFourParty.length / FOUR_PARTY_PAGE_SIZE)
+  );
+  const safeFourPartyPage = Math.min(fourPartyPage, totalFourPartyPages);
+  const paginatedFourParty = filteredFourParty.slice(
+    (safeFourPartyPage - 1) * FOUR_PARTY_PAGE_SIZE,
+    safeFourPartyPage * FOUR_PARTY_PAGE_SIZE
+  );
 
   const handleExecuteRejectStaffing = async () => {
     const trimmedReason = rejectionReason.trim();
@@ -228,11 +327,12 @@ export function FacilityContractsView() {
         <header className="flex flex-col justify-between gap-4 border-b border-[#e4e8ed] pb-5 md:flex-row md:items-center">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-[#20283d]">
-              Hợp đồng Hợp tác B2B
+              Quản lý Hợp đồng
             </h1>
             <p className="mt-1 text-sm text-[#4a4f63]">
-              Quản lý hợp đồng khung 2 bên về phân chia doanh thu và cung ứng
-              dịch vụ bác sĩ gia đình giữa Cơ sở Y tế và FamiDoc.
+              {activeTab === 'B2B'
+                ? 'Hợp đồng khung 2 bên về phân chia doanh thu và cung ứng dịch vụ bác sĩ gia đình giữa Cơ sở Y tế và FamiDoc.'
+                : 'Danh sách Hợp đồng 4 bên giữa Hộ gia đình, Bác sĩ, Cơ sở Y tế và FamiDoc thuộc phạm vi cơ sở.'}
             </p>
           </div>
 
@@ -257,8 +357,210 @@ export function FacilityContractsView() {
           </div>
         </header>
 
+        {/* Tabs phân tách Hợp đồng 2 bên (B2B) & Hợp đồng 4 bên */}
+        <div
+          role="tablist"
+          aria-label="Phân loại hợp đồng CSYT"
+          className="inline-flex rounded-2xl border border-[#e4e8ed] bg-white p-1 shadow-xs"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'B2B'}
+            onClick={() => setActiveTab('B2B')}
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all sm:text-sm ${
+              activeTab === 'B2B'
+                ? 'bg-[#0037c1] text-white shadow-xs'
+                : 'text-[#4a4f63] hover:text-[#20283d]'
+            }`}
+          >
+            <span>Hợp đồng B2B (2 bên)</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                activeTab === 'B2B'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-[#eaeffa] text-[#0037c1]'
+              }`}
+            >
+              {staffingList.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'FOUR_PARTY'}
+            onClick={() => {
+              setActiveTab('FOUR_PARTY');
+              setFourPartyPage(1);
+            }}
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all sm:text-sm ${
+              activeTab === 'FOUR_PARTY'
+                ? 'bg-[#0037c1] text-white shadow-xs'
+                : 'text-[#4a4f63] hover:text-[#20283d]'
+            }`}
+          >
+            <span>Hợp đồng 4 bên</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                activeTab === 'FOUR_PARTY'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-[#eaeffa] text-[#0037c1]'
+              }`}
+            >
+              {fourPartyList.length}
+            </span>
+          </button>
+        </div>
+
+        {/* TAB: HỢP ĐỒNG 4 BÊN */}
+        {activeTab === 'FOUR_PARTY' && (
+          <section
+            aria-label="Danh sách Hợp đồng 4 bên của CSYT"
+            className="space-y-4"
+          >
+            <Card className="overflow-hidden rounded-2xl border-[#e4e8ed] bg-white py-0 shadow-xs">
+              <div className="flex flex-col gap-3 border-b border-[#e4e8ed] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="relative w-full sm:w-80">
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+                  />
+                  <Input
+                    type="search"
+                    value={fourPartySearch}
+                    onChange={(e) => {
+                      setFourPartySearch(e.target.value);
+                      setFourPartyPage(1);
+                    }}
+                    placeholder="Tìm mã HĐ, chủ hộ, bác sĩ, gói..."
+                    aria-label="Tìm hợp đồng 4 bên"
+                    className="h-9 rounded-xl pl-9 text-xs"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void fetchFourPartyContracts()}
+                  disabled={fourPartyLoading}
+                  className="h-9 rounded-xl text-xs font-semibold"
+                >
+                  Làm mới
+                </Button>
+              </div>
+
+              {fourPartyLoading ? (
+                <p className="p-8 text-center text-sm text-[#4a4f63]">
+                  Đang tải danh sách Hợp đồng 4 bên...
+                </p>
+              ) : fourPartyError ? (
+                <div role="alert" className="p-6 text-sm text-[#93000a]">
+                  {fourPartyError}
+                </div>
+              ) : paginatedFourParty.length === 0 ? (
+                <p className="p-10 text-center text-sm text-[#4a4f63]">
+                  Chưa có Hợp đồng 4 bên nào thuộc Cơ sở Y tế này.
+                </p>
+              ) : (
+                <>
+                  <div className="overflow-x-auto">
+                    <Table className="border-collapse">
+                      <TableHeader>
+                        <TableRow className="bg-slate-50/90 hover:bg-slate-50/90">
+                          <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
+                            Mã hợp đồng
+                          </TableHead>
+                          <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
+                            Hộ gia đình
+                          </TableHead>
+                          <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
+                            Bác sĩ phụ trách
+                          </TableHead>
+                          <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
+                            Gói dịch vụ
+                          </TableHead>
+                          <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
+                            Trạng thái
+                          </TableHead>
+                          <TableHead className="px-4 py-2.5 text-right text-xs font-semibold text-slate-700">
+                            Thao tác
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody className="divide-y divide-slate-200">
+                        {paginatedFourParty.map((contract) => {
+                          const needsFacilitySign =
+                            Boolean(contract.signatures?.platform) &&
+                            !contract.signatures?.facility &&
+                            contract.status !== 'ACTIVE' &&
+                            contract.status !== 'CANCELLED';
+                          return (
+                            <TableRow key={contract.id} className="hover:bg-slate-50/70">
+                              <TableCell className="border-r border-slate-200 px-4 py-3 text-left text-xs font-bold text-[#00258b] tabular-nums">
+                                <div>{contract.contractNumber}</div>
+                                <div className="mt-0.5 text-[11px] font-normal text-slate-500">
+                                  {formatDateVi(contract.createdAt)}
+                                </div>
+                              </TableCell>
+                              <TableCell className="border-r border-slate-200 px-4 py-3 text-left text-xs">
+                                <div className="font-semibold text-[#20283d]">
+                                  {contract.familyRepresentativeName || 'Hộ gia đình'}
+                                </div>
+                                {contract.familyRepresentativePhone && (
+                                  <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                                    {contract.familyRepresentativePhone}
+                                  </div>
+                                )}
+                              </TableCell>
+                              <TableCell className="border-r border-slate-200 px-4 py-3 text-left text-xs text-[#2f364a]">
+                                {contract.doctorName || 'Chưa phân công'}
+                              </TableCell>
+                              <TableCell className="border-r border-slate-200 px-4 py-3 text-left text-xs">
+                                <div className="font-medium text-[#20283d]">
+                                  {contract.packageName}
+                                </div>
+                                <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                                  {formatCurrencyVnd(contract.packagePrice)} · {contract.durationMonths} tháng
+                                </div>
+                              </TableCell>
+                              <TableCell className="border-r border-slate-200 px-4 py-3 text-left">
+                                {getFourPartyStatusBadge(contract)}
+                              </TableCell>
+                              <TableCell className="px-4 py-3 text-right">
+                                <Button
+                                  asChild
+                                  size="sm"
+                                  variant={needsFacilitySign ? 'default' : 'outline'}
+                                  className="h-8 rounded-lg px-3 text-xs font-semibold"
+                                >
+                                  <Link href={`/facility/coordination/${contract.id}`}>
+                                    {needsFacilitySign ? 'Ký xác nhận' : 'Xem chi tiết'}
+                                  </Link>
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  <div className="border-t border-[#e4e8ed]">
+                    <AdminPageNavigation
+                      page={safeFourPartyPage}
+                      total={filteredFourParty.length}
+                      limit={FOUR_PARTY_PAGE_SIZE}
+                      onPage={setFourPartyPage}
+                    />
+                  </div>
+                </>
+              )}
+            </Card>
+          </section>
+        )}
+
         {/* Loading State */}
-        {isLoading && (
+        {activeTab === 'B2B' && isLoading && (
           <Card
             role="status"
             aria-live="polite"
@@ -274,7 +576,7 @@ export function FacilityContractsView() {
         )}
 
         {/* API Error State */}
-        {!isLoading && loadError && (
+        {activeTab === 'B2B' && !isLoading && loadError && (
           <Alert
             variant="destructive"
             className="rounded-xl border-[#ffa39e] bg-[#fff1f0] text-[#93000a]"
@@ -298,7 +600,7 @@ export function FacilityContractsView() {
         )}
 
         {/* Empty State */}
-        {!isLoading && !loadError && staffingList.length === 0 && (
+        {activeTab === 'B2B' && !isLoading && !loadError && staffingList.length === 0 && (
           <Card
             data-testid="facility-b2b-empty-state"
             className="mx-auto max-w-2xl rounded-2xl border-[#e4e8ed] bg-white py-10 shadow-xs"
@@ -343,7 +645,7 @@ export function FacilityContractsView() {
         )}
 
         {/* Active / Draft Summary Card */}
-        {!isLoading && !loadError && currentContract && (
+        {activeTab === 'B2B' && !isLoading && !loadError && currentContract && (
           <>
             <section
               data-testid="facility-b2b-summary-card"
@@ -450,10 +752,10 @@ export function FacilityContractsView() {
                     Kỳ đối soát định kỳ
                   </div>
                   <div className="mt-1.5 text-lg font-bold text-[#20283d] tabular-nums">
-                    Ngày 05 hằng tháng
+                    Ngày 15 hằng tháng
                   </div>
                   <p className="mt-2 text-xs text-[#4a4f63] tabular-nums">
-                    Thanh toán chuyển khoản trong 05 ngày làm việc
+                    Chốt doanh thu trọn tháng trước vào ngày 15 tháng kế tiếp
                   </p>
                 </div>
 
@@ -670,7 +972,7 @@ export function FacilityContractsView() {
                             / {item.platformSharePercent}% FamiDoc
                           </TableCell>
                           <TableCell className="border-r border-slate-200 px-4 py-3 text-left text-[#4a4f63] tabular-nums">
-                            Ngày 05 hằng tháng
+                            Ngày 15 hằng tháng
                           </TableCell>
                           <TableCell className="border-r border-slate-200 px-4 py-3 text-left text-[#4a4f63] tabular-nums">
                             {formatDateVi(item.validFrom)} –{' '}

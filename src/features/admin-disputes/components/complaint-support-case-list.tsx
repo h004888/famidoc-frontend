@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ClipboardList, RefreshCw } from 'lucide-react';
 import { AdminPageNavigation } from '@/components/shared/admin-page-navigation';
+import { ComplaintEvidenceList } from '@/components/shared';
 import { SupportCaseThread } from '@/components/shared/support-case-thread';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -39,7 +40,11 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh',
 });
 
-export function ComplaintSupportCaseList() {
+export function ComplaintSupportCaseList({
+  initialSupportCaseId,
+}: {
+  initialSupportCaseId?: string | null;
+} = {}) {
   const [page, setPage] = useState(1);
   const [typeFilter, setTypeFilter] = useState<
     'COMPLAINT' | 'COMPLAINT_APPEAL' | 'COMPLAINT_QUESTION'
@@ -51,6 +56,9 @@ export function ComplaintSupportCaseList() {
 
   const [selectedSummary, setSelectedSummary] =
     useState<SupportCaseSummary | null>(null);
+  const [deepLinkedCaseId, setDeepLinkedCaseId] = useState<string | null>(
+    initialSupportCaseId?.trim() || null,
+  );
   const [caseDetail, setCaseDetail] = useState<SupportCaseDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
@@ -63,7 +71,7 @@ export function ComplaintSupportCaseList() {
         type: typeFilter,
         status: statusFilter || undefined,
         page,
-        limit: 20,
+        limit: 10,
       });
       setData(res);
     } catch (cause) {
@@ -101,10 +109,22 @@ export function ComplaintSupportCaseList() {
   }, []);
 
   const handleOpen = (item: SupportCaseSummary) => {
+    setDeepLinkedCaseId(null);
     setSelectedSummary(item);
     setCaseDetail(null);
     void loadDetail(item.id);
   };
+
+  useEffect(() => {
+    const trimmed = initialSupportCaseId?.trim() || null;
+    if (!trimmed) return;
+    setDeepLinkedCaseId(trimmed);
+    setSelectedSummary(null);
+    setCaseDetail(null);
+    void loadDetail(trimmed);
+  }, [initialSupportCaseId, loadDetail]);
+
+  const activeCaseHeader = selectedSummary ?? caseDetail;
 
   return (
     <>
@@ -115,7 +135,7 @@ export function ComplaintSupportCaseList() {
               Yêu cầu xem xét lại &amp; Câu hỏi từ gia đình
             </h2>
             <p className="text-xs text-slate-500">
-              Hiển thị đầy đủ khiếu nại gốc, biên bản CSYT và phán quyết cũ bên cạnh
+              Hiển thị đầy đủ khiếu nại gốc, biên bản CSYT và kết quả giải quyết trước đó bên cạnh
               phản hồi mới của gia đình.
               {data ? ` Tổng số: ${data.total} hồ sơ.` : ''}
             </p>
@@ -299,10 +319,11 @@ export function ComplaintSupportCaseList() {
       </Card>
 
       <Dialog
-        open={Boolean(selectedSummary)}
+        open={Boolean(selectedSummary || deepLinkedCaseId)}
         onOpenChange={(open) => {
           if (!open) {
             setSelectedSummary(null);
+            setDeepLinkedCaseId(null);
             setCaseDetail(null);
             setDetailError('');
           }
@@ -312,15 +333,15 @@ export function ComplaintSupportCaseList() {
           <DialogHeader className="shrink-0 bg-gradient-to-r from-[#09253b] to-[#0037c1] p-4 text-left text-white sm:p-5">
             <div className="flex flex-wrap items-center gap-2 pr-8 text-xs text-blue-100">
               <span>
-                {selectedSummary
-                  ? SUPPORT_CASE_TYPE_LABELS[selectedSummary.caseType]
+                {activeCaseHeader
+                  ? SUPPORT_CASE_TYPE_LABELS[activeCaseHeader.caseType]
                   : 'Hồ sơ xem xét lại'}
               </span>
-              {selectedSummary && (
+              {activeCaseHeader && (
                 <>
                   <span aria-hidden="true">•</span>
                   <span className="rounded bg-white/15 px-1.5 py-0.5 tabular-nums text-[11px] text-white">
-                    {selectedSummary.caseCode}
+                    {activeCaseHeader.caseCode}
                   </span>
                 </>
               )}
@@ -331,11 +352,21 @@ export function ComplaintSupportCaseList() {
                 : selectedSummary?.complaint?.complaintCode ||
                   'Chi tiết hồ sơ trao đổi'}
             </DialogTitle>
-            {selectedSummary && (
+            {activeCaseHeader && (
               <DialogDescription className="text-xs text-blue-100/90">
-                Gia đình: {selectedSummary.familyUser.fullName} • CSYT:{' '}
-                {selectedSummary.contract.facilityName} • Hợp đồng:{' '}
-                {selectedSummary.contract.contractNumber}
+                Gia đình khiếu nại:{' '}
+                <strong className="text-white">{activeCaseHeader.familyUser.fullName}</strong>
+                {' • '}Bác sĩ:{' '}
+                <strong className="text-white">
+                  {caseDetail?.contract.doctorName ||
+                    activeCaseHeader.contract.doctorName ||
+                    'Chưa phân công bác sĩ'}
+                </strong>{' '}
+                (thuộc{' '}
+                <strong className="text-white">
+                  {caseDetail?.contract.facilityName || activeCaseHeader.contract.facilityName}
+                </strong>
+                ) • Hợp đồng: {activeCaseHeader.contract.contractNumber}
               </DialogDescription>
             )}
           </DialogHeader>
@@ -363,6 +394,27 @@ export function ComplaintSupportCaseList() {
             {caseDetail && (
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                 <div className="space-y-3.5 lg:col-span-5">
+                  <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs sm:grid-cols-2">
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">
+                        Gia đình khiếu nại
+                      </div>
+                      <div className="mt-0.5 font-semibold text-slate-900">
+                        {caseDetail.familyUser.fullName}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">
+                        Bác sĩ phụ trách (thuộc CSYT)
+                      </div>
+                      <div className="mt-0.5 font-semibold text-slate-900">
+                        {caseDetail.contract.doctorName || 'Chưa phân công bác sĩ'}
+                      </div>
+                      <div className="text-[11px] text-slate-600">
+                        Thuộc: {caseDetail.contract.facilityName}
+                      </div>
+                    </div>
+                  </div>
                   {caseDetail.complaint && (
                     <>
                       <section className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1.5">
@@ -372,6 +424,10 @@ export function ComplaintSupportCaseList() {
                         <p className="whitespace-pre-wrap break-words text-xs text-slate-800 leading-relaxed">
                           {caseDetail.complaint.description}
                         </p>
+                        <ComplaintEvidenceList
+                          complaintId={caseDetail.complaint.id}
+                          attachments={caseDetail.complaint.evidenceAttachments}
+                        />
                       </section>
 
                       {caseDetail.complaint.facilityResponse && (
@@ -388,7 +444,7 @@ export function ComplaintSupportCaseList() {
                       <section className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 space-y-1.5">
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <span className="text-xs font-bold text-emerald-950">
-                            3. Phán quyết gốc (giữ nguyên)
+                            3. Kết quả giải quyết ban đầu (giữ nguyên)
                           </span>
                           {caseDetail.complaint.resolutionOutcome && (
                             <Badge className="bg-emerald-600 text-white text-[10px]">
@@ -402,7 +458,7 @@ export function ComplaintSupportCaseList() {
                         </div>
                         <p className="whitespace-pre-wrap break-words text-xs text-slate-800 leading-relaxed">
                           {caseDetail.complaint.resolutionNotes ||
-                            'Không có ghi chú phán quyết.'}
+                            'Không có ghi chú giải quyết.'}
                         </p>
                       </section>
                     </>

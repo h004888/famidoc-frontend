@@ -1,8 +1,14 @@
 'use client';
 
 import { Badge } from '@/components/ui/badge';
-import type { ClinicalRecord } from '@/lib/api/facility-oversight.api';
-import { accessBasisLabel, formatDate } from '../oversight-labels';
+import type { ClinicalRecord, DetailedMedicalRecord, OversightConsultNote } from '@/lib/api/facility-oversight.api';
+import {
+  adherenceStatusLabel,
+  formatDate,
+  homeMedicationAssessmentLabel,
+  progressionLabel,
+  referralStatusLabel,
+} from '../oversight-labels';
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
   if (!value) return null;
@@ -14,38 +20,36 @@ function Field({ label, value }: { label: string; value: string | null | undefin
   );
 }
 
-function vitalsText(v: ClinicalRecord['medicalRecords'][number]['vitalSigns'][number]) {
+function vitalsText(v: DetailedMedicalRecord['vitalSigns'][number]) {
   const parts = [
     v.systolicBp && v.diastolicBp ? `HA ${v.systolicBp}/${v.diastolicBp} mmHg` : null,
     v.heartRate ? `Mạch ${v.heartRate} l/p` : null,
     v.temperature ? `Nhiệt độ ${v.temperature}°C` : null,
     v.spo2 ? `SpO₂ ${v.spo2}%` : null,
     v.respiratoryRate ? `Nhịp thở ${v.respiratoryRate} l/p` : null,
-    v.bloodGlucose ? `Đường huyết ${v.bloodGlucose} mmol/L` : null,
+    v.weightKg ? `Cân nặng ${v.weightKg} kg` : null,
+    v.heightCm ? `Chiều cao ${v.heightCm} cm` : null,
+    v.bloodGlucose
+      ? `Đường huyết ${v.bloodGlucose} mmol/L${v.glucoseContext ? ` (${v.glucoseContext})` : ''}`
+      : null,
+    v.isAbnormalAlert ? '⚠ Cảnh báo bất thường' : null,
   ].filter(Boolean);
   return parts.join(' · ');
 }
 
-/** Hiển thị hồ sơ chuyên môn đã mở có kiểm soát (tầng B). */
-export function ClinicalRecordPanel({ record }: { record: ClinicalRecord }) {
+/** Hiển thị hồ sơ chuyên môn (bệnh án SOAP, sinh hiệu, thuốc tại nhà, đơn thuốc, chuyển tuyến, tư vấn). */
+export function ClinicalRecordPanel({
+  record,
+}: {
+  record: Pick<ClinicalRecord, 'basis'> & {
+    medicalRecords: DetailedMedicalRecord[];
+    consultNotes: OversightConsultNote[];
+  };
+}) {
   const hasContent = record.medicalRecords.length > 0 || record.consultNotes.length > 0;
 
   return (
     <section aria-label="Hồ sơ chuyên môn" className="space-y-4">
-      <div
-        role="note"
-        className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900"
-      >
-        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-          shield_person
-        </span>
-        <p>
-          Dữ liệu sức khỏe nhạy cảm, mở với căn cứ{' '}
-          <strong>{accessBasisLabel[record.basis] ?? record.basis}</strong>. Lần xem này đã được ghi vào
-          nhật ký hệ thống. Không sao chép hay chia sẻ ra ngoài mục đích kiểm tra.
-        </p>
-      </div>
-
       {!hasContent && (
         <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">
           Ca khám chưa có bệnh án, đơn thuốc hay ghi chú tư vấn nào được lưu.
@@ -70,7 +74,21 @@ export function ClinicalRecordPanel({ record }: { record: ClinicalRecord }) {
 
           <dl className="grid gap-3 sm:grid-cols-2">
             <Field label="Lý do khám" value={emr.chiefComplaint} />
+            <Field
+              label="Người khai bệnh"
+              value={
+                emr.informantName
+                  ? `${emr.informantName}${emr.informantRelation ? ` (${emr.informantRelation})` : ''}`
+                  : null
+              }
+            />
+            <Field label="Bệnh sử" value={emr.anamnesis} />
+            <Field label="Khám toàn thân" value={emr.generalExam} />
             <Field label="Khám lâm sàng" value={emr.clinicalFindings} />
+            <Field
+              label="Diễn biến bệnh"
+              value={emr.progression ? (progressionLabel[emr.progression] ?? emr.progression) : null}
+            />
             <div className="space-y-1 sm:col-span-2">
               <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Chẩn đoán</dt>
               <dd>
@@ -92,11 +110,65 @@ export function ClinicalRecordPanel({ record }: { record: ClinicalRecord }) {
             </div>
             <Field label="Hướng điều trị" value={emr.treatmentPlan} />
             <Field label="Dặn dò tự chăm sóc" value={emr.selfCareNotes} />
+            <Field
+              label="Tuân thủ dùng thuốc"
+              value={
+                emr.patientAdherenceStatus || emr.patientAdherenceNote
+                  ? [
+                      emr.patientAdherenceStatus
+                        ? (adherenceStatusLabel[emr.patientAdherenceStatus] ?? emr.patientAdherenceStatus)
+                        : null,
+                      emr.patientAdherenceNote,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : null
+              }
+            />
             {emr.followUpDate && <Field label="Hẹn tái khám" value={formatDate(emr.followUpDate)} />}
             {emr.vitalSigns.length > 0 && (
-              <Field label="Sinh hiệu" value={emr.vitalSigns.map(vitalsText).filter(Boolean).join('\n')} />
+              <div className="sm:col-span-2">
+                <Field label="Sinh hiệu" value={emr.vitalSigns.map(vitalsText).filter(Boolean).join('\n')} />
+              </div>
             )}
           </dl>
+
+          {emr.homeMedications && emr.homeMedications.length > 0 && (
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+              <p className="text-xs font-bold text-slate-900">Thuốc đang dùng tại nhà (bác sĩ rà soát)</p>
+              <ul className="space-y-1.5 text-xs text-slate-700">
+                {emr.homeMedications.map((med) => (
+                  <li key={med.id} className="rounded-lg bg-white px-2.5 py-2 shadow-2xs">
+                    <span className="font-semibold text-slate-900">{med.medicationName}</span> ·{' '}
+                    <span>{homeMedicationAssessmentLabel[med.assessment] ?? med.assessment}</span>
+                    {med.notes && <span className="block text-slate-500">{med.notes}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {emr.referralOrder && (
+            <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/50 p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-slate-900">
+                  Phiếu chuyển tuyến {emr.referralOrder.referralCode}
+                </span>
+                <span className="text-slate-600">
+                  {referralStatusLabel[emr.referralOrder.status] ?? emr.referralOrder.status}
+                </span>
+              </div>
+              <p className="text-slate-800">
+                <strong>Cơ sở tiếp nhận:</strong> {emr.referralOrder.targetFacilityName}
+              </p>
+              <p className="text-slate-700">
+                <strong>Lý do:</strong> {emr.referralOrder.reasonForReferral}
+              </p>
+              <p className="text-slate-700">
+                <strong>Tóm tắt lâm sàng:</strong> {emr.referralOrder.clinicalSummary}
+              </p>
+            </div>
+          )}
 
           {emr.prescriptions.map((rx) => (
             <div key={rx.id} className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3">

@@ -55,7 +55,7 @@ export interface FacilityUnifiedContractsViewProps {
   initialB2bContracts?: StaffingContractItem[];
 }
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 
 function mapFourPartyRow(contract: FourPartyContract): UnifiedFacilityContractRow {
   const isRenewal = Boolean(contract.upgradedFromId);
@@ -214,7 +214,9 @@ export function FacilityUnifiedContractsView({
   );
   const [isLoading, setIsLoading] = useState<boolean>(!isControlled);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>(initialTypeFilter);
+  const [activeTab, setActiveTab] = useState<ContractKind>(
+    initialTypeFilter === 'B2B' ? 'B2B' : 'FOUR_PARTY'
+  );
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [searchQuery, setSearchQuery] = useState('');
@@ -256,26 +258,28 @@ export function FacilityUnifiedContractsView({
     };
   }, [isControlled, reloadTick]);
 
-  const allRows = useMemo(() => {
-    return [
-      ...fourPartyContracts.map(mapFourPartyRow),
-      ...b2bContracts.map(mapB2bRow),
-    ];
-  }, [b2bContracts, fourPartyContracts]);
+  const fourPartyRows = useMemo(
+    () => fourPartyContracts.map(mapFourPartyRow),
+    [fourPartyContracts]
+  );
+  const b2bRows = useMemo(
+    () => b2bContracts.map(mapB2bRow),
+    [b2bContracts]
+  );
+  const tabRows = activeTab === 'FOUR_PARTY' ? fourPartyRows : b2bRows;
 
   const stats = useMemo(() => {
     return {
-      total: allRows.length,
-      actionRequired: allRows.filter((r) => r.statusKey === 'ACTION_REQUIRED')
+      total: tabRows.length,
+      actionRequired: tabRows.filter((r) => r.statusKey === 'ACTION_REQUIRED')
         .length,
-      active: allRows.filter((r) => r.statusKey === 'ACTIVE').length,
+      active: tabRows.filter((r) => r.statusKey === 'ACTIVE').length,
     };
-  }, [allRows]);
+  }, [tabRows]);
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const matched = allRows.filter((row) => {
-      if (typeFilter !== 'ALL' && row.kind !== typeFilter) return false;
+    const matched = tabRows.filter((row) => {
       if (statusFilter !== 'ALL' && row.statusKey !== statusFilter) return false;
       if (!q) return true;
       return (
@@ -293,7 +297,7 @@ export function FacilityUnifiedContractsView({
       const tsB = Date.parse(b.createdAt) || 0;
       return sortBy === 'oldest' ? tsA - tsB : tsB - tsA;
     });
-  }, [allRows, searchQuery, sortBy, statusFilter, typeFilter]);
+  }, [tabRows, searchQuery, sortBy, statusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -306,13 +310,11 @@ export function FacilityUnifiedContractsView({
   const endIndex = Math.min(safePage * PAGE_SIZE, filteredRows.length);
 
   const hasActiveFilters =
-    typeFilter !== 'ALL' ||
     statusFilter !== 'ALL' ||
     sortBy !== 'newest' ||
     searchQuery.trim().length > 0;
 
   const handleResetFilters = () => {
-    setTypeFilter('ALL');
     setStatusFilter('ALL');
     setSortBy('newest');
     setSearchQuery('');
@@ -322,11 +324,67 @@ export function FacilityUnifiedContractsView({
   return (
     <div className="min-h-screen bg-[#f8fafc] font-sans text-slate-900 antialiased">
       <main className="mx-auto w-full max-w-7xl space-y-4 px-4 py-5 sm:px-6 lg:px-8">
-        <header>
+        <header className="space-y-0.5">
           <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
             Quản lý Hợp đồng
           </h1>
+          <p className="text-xs text-slate-500 sm:text-sm">
+            {activeTab === 'FOUR_PARTY'
+              ? 'Danh sách Hợp đồng 4 bên giữa Hộ gia đình, Bác sĩ, Cơ sở Y tế và FamiDoc.'
+              : 'Hợp đồng khung 2 bên (B2B) về cung ứng bác sĩ và tỷ lệ phân chia doanh thu giữa CSYT và FamiDoc.'}
+          </p>
         </header>
+
+        {/* Tabs phân tách Hợp đồng 4 bên & Hợp đồng B2B (2 bên) */}
+        <div
+          role="tablist"
+          aria-label="Phân loại hợp đồng cơ sở y tế"
+          className="inline-flex rounded-2xl border border-slate-200/80 bg-slate-100/90 p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'FOUR_PARTY'}
+            onClick={() => {
+              setActiveTab('FOUR_PARTY');
+              setStatusFilter('ALL');
+              setCurrentPage(1);
+            }}
+            className={cn(
+              'inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all sm:text-sm',
+              activeTab === 'FOUR_PARTY'
+                ? 'bg-white text-primary shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            )}
+          >
+            <span>Hợp đồng 4 bên</span>
+            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-blue-700">
+              {fourPartyRows.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'B2B'}
+            onClick={() => {
+              setActiveTab('B2B');
+              setStatusFilter('ALL');
+              setCurrentPage(1);
+            }}
+            className={cn(
+              'inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all sm:text-sm',
+              activeTab === 'B2B'
+                ? 'bg-white text-primary shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            )}
+          >
+            <span>Hợp đồng B2B (2 bên)</span>
+            <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-violet-700">
+              {b2bRows.length}
+            </span>
+          </button>
+        </div>
 
         {/* Compact KPI Filter Strip */}
         <section
@@ -436,20 +494,6 @@ export function FacilityUnifiedContractsView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <select
-                value={typeFilter}
-                onChange={(e) => {
-                  setTypeFilter(e.target.value as TypeFilter);
-                  setCurrentPage(1);
-                }}
-                aria-label="Lọc theo loại hợp đồng"
-                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 outline-none transition-colors hover:border-slate-300 focus:border-primary"
-              >
-                <option value="ALL">Loại: Tất cả</option>
-                <option value="FOUR_PARTY">Hợp đồng 4 bên</option>
-                <option value="B2B">Hợp đồng B2B</option>
-              </select>
-
               <select
                 value={statusFilter}
                 onChange={(e) => {

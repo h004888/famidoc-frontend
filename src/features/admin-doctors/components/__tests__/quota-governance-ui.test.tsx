@@ -29,9 +29,9 @@ describe('Quota Governance UI (Task 5.3)', () => {
         doctorName: 'BS. Nguyễn Văn An',
         specialty: 'Y học gia đình',
         onboardingStatus: 'ACTIVE',
-        activePanelCount: 25,
-        activeAndHeldCount: 27,
-        maxPanelCapacity: 30,
+        activePanelCount: 3,
+        activeAndHeldCount: 3,
+        maxPanelCapacity: 4,
       },
     ]);
     vi.mocked(doctorsApi.getFacilityQuotaProposals).mockResolvedValue([]);
@@ -39,9 +39,9 @@ describe('Quota Governance UI (Task 5.3)', () => {
       id: 'prop-new',
       doctorId: 'doc-1',
       facilityId: 'fac-1',
-      currentMaxPanel: 30,
-      requestedMaxPanel: 40,
-      reason: 'Có thêm 2 điều dưỡng hỗ trợ',
+      currentMaxPanel: 4,
+      requestedMaxPanel: 5,
+      reason: 'Có thêm 1 điều dưỡng hỗ trợ',
       status: 'PENDING',
       createdAt: new Date().toISOString(),
     });
@@ -58,11 +58,11 @@ describe('Quota Governance UI (Task 5.3)', () => {
     ).toBeInTheDocument();
 
     const maxInput = screen.getByRole('spinbutton');
-    fireEvent.change(maxInput, { target: { value: '40' } });
+    fireEvent.change(maxInput, { target: { value: '5' } });
 
     const reasonBox = screen.getByPlaceholderText(/Bổ sung điều dưỡng/i);
     fireEvent.change(reasonBox, {
-      target: { value: 'Có thêm 2 điều dưỡng hỗ trợ' },
+      target: { value: 'Có thêm 1 điều dưỡng hỗ trợ' },
     });
 
     fireEvent.click(
@@ -71,8 +71,8 @@ describe('Quota Governance UI (Task 5.3)', () => {
 
     await waitFor(() => {
       expect(doctorsApi.createQuotaProposal).toHaveBeenCalledWith('doc-1', {
-        requestedMaxPanel: 40,
-        reason: 'Có thêm 2 điều dưỡng hỗ trợ',
+        requestedMaxPanel: 5,
+        reason: 'Có thêm 1 điều dưỡng hỗ trợ',
       });
     });
   });
@@ -85,9 +85,9 @@ describe('Quota Governance UI (Task 5.3)', () => {
           id: 'prop-1',
           doctorId: 'doc-1',
           facilityId: 'fac-1',
-          currentMaxPanel: 30,
-          requestedMaxPanel: 40,
-          activeAndHeldCount: 28,
+          currentMaxPanel: 4,
+          requestedMaxPanel: 5,
+          activeAndHeldCount: 3,
           reason: 'Mở rộng đội ngũ điều dưỡng',
           status: 'PENDING',
           createdAt: new Date().toISOString(),
@@ -100,8 +100,8 @@ describe('Quota Governance UI (Task 5.3)', () => {
       id: 'prop-1',
       doctorId: 'doc-1',
       facilityId: 'fac-1',
-      currentMaxPanel: 30,
-      requestedMaxPanel: 40,
+      currentMaxPanel: 4,
+      requestedMaxPanel: 5,
       reason: 'Mở rộng đội ngũ điều dưỡng',
       status: 'APPROVED',
       createdAt: new Date().toISOString(),
@@ -118,7 +118,7 @@ describe('Quota Governance UI (Task 5.3)', () => {
     await waitFor(() => {
       expect(doctorsApi.reviewQuotaProposal).toHaveBeenCalledWith('prop-1', {
         action: 'APPROVE',
-        reviewNote: expect.stringContaining('40'),
+        reviewNote: expect.stringContaining('5'),
       });
     });
 

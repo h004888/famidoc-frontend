@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
-import { adminApi, type AdminAuditLog, type AdminUser } from '@/lib/api/admin.api';
+import { adminApi, type AdminUser } from '@/lib/api/admin.api';
 import { AdminUsersView } from '../admin-users-view';
 
 vi.mock('@/lib/api/admin.api', () => ({
@@ -31,29 +31,6 @@ const mockUsers: AdminUser[] = Array.from({ length: 10 }, (_, i) => ({
   canRestore: true,
 }));
 
-const mockAuditLogs: AdminAuditLog[] = [
-  {
-    id: 'audit-101',
-    timestamp: '2026-11-18T08:30:00.000Z',
-    action: 'USER_SUSPENDED',
-    resourceName: 'users',
-    resourceId: 'user-3',
-    clientIp: '192.168.1.50',
-    details: { reason: 'Vi phạm chính sách thanh toán dịch vụ', previousStatus: 'ACTIVE', status: 'SUSPENDED' },
-    actorUser: { fullName: 'DEMO - Quản trị viên', role: 'ADMIN' },
-  },
-  {
-    id: 'audit-102',
-    timestamp: '2026-11-18T09:15:00.000Z',
-    action: 'FACILITY_INVITE_RESENT',
-    resourceName: 'HealthcareFacility',
-    resourceId: 'fac-99',
-    clientIp: '192.168.1.50',
-    details: { reason: 'Gửi lại mã kích hoạt cho bệnh viện đa khoa' },
-    actorUser: { fullName: 'DEMO - Quản trị viên', role: 'ADMIN' },
-  },
-];
-
 describe('AdminUsersView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -63,23 +40,20 @@ describe('AdminUsersView', () => {
       page: 1,
       limit: 10,
     });
-    vi.mocked(adminApi.auditLogs).mockResolvedValue({
-      items: mockAuditLogs,
-      total: 12,
-      page: 1,
-      limit: 10,
-    });
   });
 
-  it('renders title as "Quản lý tài khoản và phân quyền" and tabs "Tài khoản người dùng" & "Nhật ký hoạt động"', async () => {
+  it('renders title as "Quản lý tài khoản và phân quyền" without static security cards or activity log tab', async () => {
     render(<AdminUsersView />);
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Quản lý tài khoản và phân quyền' }),
     ).toBeInTheDocument();
 
-    expect(screen.getByRole('tab', { name: /Tài khoản người dùng/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Nhật ký hoạt động/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Phân quyền RBAC/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Chính sách Truy cập/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nhật ký Kiểm toán/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/An ninh Mạng/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Nhật ký hoạt động/i })).not.toBeInTheDocument();
   });
 
   it('loads user list with limit=10 and displays 10 users per page badge & pagination info', async () => {
@@ -150,31 +124,5 @@ describe('AdminUsersView', () => {
       );
       expect(toast.success).toHaveBeenCalled();
     });
-  });
-
-  it('switches to "Nhật ký hoạt động" tab, loads audit logs with limit=10, and opens detail dialog', async () => {
-    const user = userEvent.setup();
-    render(<AdminUsersView />);
-
-    const auditTab = screen.getByRole('tab', { name: /Nhật ký hoạt động/i });
-    await user.click(auditTab);
-
-    await waitFor(() => {
-      expect(adminApi.auditLogs).toHaveBeenCalledWith(
-        expect.objectContaining({ page: 1, limit: 10 }),
-      );
-    });
-
-    expect(screen.getByText(/Hiển thị tối đa/i)).toHaveTextContent('10 sự kiện');
-    expect((await screen.findAllByText('Tạm khóa tài khoản')).length).toBeGreaterThan(0);
-    expect((await screen.findAllByText('Gửi lại lời mời CSYT')).length).toBeGreaterThan(0);
-
-    // Click "Xem" button to open audit detail modal
-    const viewButtons = screen.getAllByRole('button', { name: /Xem/i });
-    expect(viewButtons.length).toBeGreaterThan(0);
-    await user.click(viewButtons[0]);
-
-    expect(screen.getByText('Chi tiết bản ghi nhật ký hoạt động')).toBeInTheDocument();
-    expect((await screen.findAllByText(/Vi phạm chính sách thanh toán dịch vụ/i)).length).toBeGreaterThan(0);
   });
 });

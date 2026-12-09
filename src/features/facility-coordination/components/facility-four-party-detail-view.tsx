@@ -406,7 +406,6 @@ export function FacilityFourPartyDetailView({
                 <p className="text-slate-500 font-semibold">Nhóm chăm sóc / Hợp đồng</p>
                 <p className="mt-0.5 font-bold text-slate-900">
                   {detail.careGroupName || detail.servicePackage?.packageName || 'Gói chăm sóc'}
-                  {detail.contractNumber ? ` (#${detail.contractNumber})` : ''}
                 </p>
               </div>
               <div>

@@ -6,6 +6,7 @@ import { DashboardPageShell } from '@/components/shared';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { NotificationItemActions } from './notification-item-actions';
+import { NotificationPagination } from './notification-pagination';
 import {
   getNotificationAction,
   getNotificationTime,
@@ -18,11 +19,12 @@ const filters = [
   { id: 'unread', label: 'Chưa đọc' },
   { id: 'prescriptions', label: 'Đơn thuốc' },
 ];
-const limit = 20;
+const DEFAULT_PAGE_LIMIT = 10;
 
 export function FamilyNotificationsView({ userId }: { userId: string }) {
   const [filter, setFilter] = useState('all');
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(DEFAULT_PAGE_LIMIT);
   const [readError, setReadError] = useState('');
   const { data, error, reload } = useFamilyNotifications(
     userId,
@@ -35,9 +37,18 @@ export function FamilyNotificationsView({ userId }: { userId: string }) {
 
   function markRead(ids: string[]) {
     setReadError('');
-    void markFamilyNotificationsRead(ids).catch((failure: Error) =>
-      setReadError(failure.message),
-    );
+    const removesAllOnUnreadPage =
+      filter === 'unread' &&
+      page > 1 &&
+      items.length > 0 &&
+      items.every((item) => item.isRead || ids.includes(item.id));
+    void markFamilyNotificationsRead(ids)
+      .then(() => {
+        if (removesAllOnUnreadPage) {
+          setPage((current) => Math.max(1, current - 1));
+        }
+      })
+      .catch((failure: Error) => setReadError(failure.message));
   }
 
   return (
@@ -162,30 +173,16 @@ export function FamilyNotificationsView({ userId }: { userId: string }) {
           })}
         </ul>
       </Card>
-      {(page > 1 || (data?.total ?? 0) > page * limit) && (
-        <nav
-          aria-label="Phân trang thông báo"
-          className="flex items-center justify-between gap-3"
-        >
-          <Button
-            type="button"
-            variant="outline"
-            disabled={page === 1}
-            onClick={() => setPage(page - 1)}
-          >
-            Trang trước
-          </Button>
-          <span className="text-sm text-slate-600">Trang {page}</span>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={(data?.total ?? 0) <= page * limit}
-            onClick={() => setPage(page + 1)}
-          >
-            Trang sau
-          </Button>
-        </nav>
-      )}
+      <NotificationPagination
+        page={page}
+        limit={limit}
+        total={data?.total ?? 0}
+        onPageChange={setPage}
+        onLimitChange={(nextLimit) => {
+          setPage(1);
+          setLimit(nextLimit);
+        }}
+      />
     </DashboardPageShell>
   );
 }

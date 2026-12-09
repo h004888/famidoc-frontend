@@ -139,7 +139,7 @@ it('updates the same package and keeps old versions out of the active list after
   expect(activeItem.quotaPeriod).toBe('PER_MONTH');
   expect(adminPackagesApi.createPackage).not.toHaveBeenCalled();
   expect(adminPackagesApi.reopenPackage).not.toHaveBeenCalled();
-  expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 1, limit: 6, status: 'ACTIVE' });
+  expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 1, limit: 10, status: 'ACTIVE' });
   expect(screen.getByRole('button', { name: 'Đang bán' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByText(retiredItem.name)).not.toBeInTheDocument();
 
@@ -327,11 +327,11 @@ it('excludes drafts from all packages and only shows reopening for retired packa
   expect(screen.getByRole('dialog', { name: 'Mở bán' })).toBeInTheDocument();
 });
 
-it('starts with active packages, loads six per page, and returns to page one when the status changes', async () => {
-  const activeItems = Array.from({ length: 7 }, (_, index): AdminCarePackageItem => ({
+it('starts with active packages, loads ten per page, and returns to page one when the status changes', async () => {
+  const activeItems = Array.from({ length: 11 }, (_, index): AdminCarePackageItem => ({
     ...packageItem, id: `active-${index}`, name: `Gói ${index + 1}`, status: 'ACTIVE', priceVnd: 100000 * (index + 1),
   }));
-  vi.mocked(adminPackagesApi.listPackages).mockClear().mockImplementation(async ({ page = 1, limit = 20, status } = {}) => {
+  vi.mocked(adminPackagesApi.listPackages).mockClear().mockImplementation(async ({ page = 1, limit = 10, status } = {}) => {
     const catalog = status === 'DEPRECATED' ? [] : activeItems;
     return { items: catalog.slice((page - 1) * limit, page * limit), page, limit, total: catalog.length };
   });
@@ -339,21 +339,21 @@ it('starts with active packages, loads six per page, and returns to page one whe
   const filters = screen.getByRole('group', { name: 'Trạng thái gói' });
   expect(within(filters).getByRole('button', { name: 'Đang bán' })).toHaveAttribute('aria-pressed', 'true');
   expect(within(filters).queryByRole('button', { name: 'Bản nháp' })).not.toBeInTheDocument();
-  expect(await screen.findAllByRole('heading', { level: 3 })).toHaveLength(6);
-  expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 1, limit: 6, status: 'ACTIVE' });
+  expect(await screen.findAllByRole('heading', { level: 3 })).toHaveLength(10);
+  expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 1, limit: 10, status: 'ACTIVE' });
 
   fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
   expect(await screen.findAllByRole('heading', { level: 3 })).toHaveLength(1);
-  expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 2, limit: 6, status: 'ACTIVE' });
+  expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 2, limit: 10, status: 'ACTIVE' });
 
   const retired = within(filters).getByRole('button', { name: 'Ngừng bán' });
   fireEvent.click(retired);
   expect(retired).toHaveAttribute('aria-pressed', 'true');
-  await waitFor(() => expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 1, limit: 6, status: 'DEPRECATED' }));
+  await waitFor(() => expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 1, limit: 10, status: 'DEPRECATED' }));
 
   fireEvent.click(await screen.findByRole('button', { name: 'Xem tất cả gói' }));
   expect(within(filters).getByRole('button', { name: 'Tất cả' })).toHaveAttribute('aria-pressed', 'true');
-  await waitFor(() => expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 1, limit: 6, excludeDrafts: true }));
+  await waitFor(() => expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 1, limit: 10, excludeDrafts: true }));
 });
 
 it('xóa gói ngừng bán sau khi xác nhận và hiển thị lỗi tiếng Việt nếu gói đang được sử dụng', async () => {

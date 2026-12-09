@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { NotificationItemActions } from './notification-item-actions';
+import { NotificationPagination } from './notification-pagination';
 import type { NotificationRole } from '../hooks/notification-detail-links';
 import { FamilyNotificationsView } from './family-notifications-view';
 import { FacilityNotificationsView } from './facility-notifications-view';
@@ -49,9 +50,13 @@ export function NotificationsView() {
   );
 }
 
+const DEFAULT_PAGE_LIMIT = 10;
+
 function DoctorNotificationsView({ userId }: { userId: string }) {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
-  const feed = useDoctorNotifications(userId, 1, 20, filter);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(DEFAULT_PAGE_LIMIT);
+  const feed = useDoctorNotifications(userId, page, limit, filter);
   return (
     <RoleNotificationsCenter
       role="doctor"
@@ -60,7 +65,17 @@ function DoctorNotificationsView({ userId }: { userId: string }) {
       emptyDescription="Các cập nhật về ca khám và hồ sơ bệnh án sẽ hiển thị tại đây."
       feed={feed}
       filter={filter}
-      onFilterChange={setFilter}
+      page={page}
+      limit={limit}
+      onFilterChange={(nextFilter) => {
+        setPage(1);
+        setFilter(nextFilter);
+      }}
+      onPageChange={setPage}
+      onLimitChange={(nextLimit) => {
+        setPage(1);
+        setLimit(nextLimit);
+      }}
       getAction={getDoctorNotificationAction}
       getTime={getDoctorNotificationTime}
       markRead={markDoctorNotificationsRead}
@@ -70,7 +85,9 @@ function DoctorNotificationsView({ userId }: { userId: string }) {
 
 function AdminNotificationsView({ userId }: { userId: string }) {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
-  const feed = useAdminNotifications(userId, 1, 20, filter);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(DEFAULT_PAGE_LIMIT);
+  const feed = useAdminNotifications(userId, page, limit, filter);
   return (
     <RoleNotificationsCenter
       role="admin"
@@ -79,7 +96,17 @@ function AdminNotificationsView({ userId }: { userId: string }) {
       emptyDescription="Các yêu cầu cần quản trị viên xử lý sẽ hiển thị tại đây."
       feed={feed}
       filter={filter}
-      onFilterChange={setFilter}
+      page={page}
+      limit={limit}
+      onFilterChange={(nextFilter) => {
+        setPage(1);
+        setFilter(nextFilter);
+      }}
+      onPageChange={setPage}
+      onLimitChange={(nextLimit) => {
+        setPage(1);
+        setLimit(nextLimit);
+      }}
       getAction={getAdminNotificationAction}
       getTime={getAdminNotificationTime}
       markRead={markAdminNotificationsRead}
@@ -99,11 +126,15 @@ interface RoleNotificationsCenterProps {
   description: string;
   emptyDescription: string;
   feed: {
-    data?: { items: NotificationItem[]; unreadCount: number };
+    data?: { items: NotificationItem[]; total: number; unreadCount: number };
     error?: string;
   };
   filter: 'all' | 'unread';
+  page: number;
+  limit: number;
   onFilterChange: (filter: 'all' | 'unread') => void;
+  onPageChange: (page: number) => void;
+  onLimitChange: (limit: number) => void;
   getAction: (item: NotificationItem) => NotificationAction;
   getTime: (item: NotificationItem) => string;
   markRead: (ids: string[]) => Promise<void>;
@@ -116,16 +147,32 @@ function RoleNotificationsCenter({
   emptyDescription,
   feed,
   filter,
+  page,
+  limit,
   onFilterChange,
+  onPageChange,
+  onLimitChange,
   getAction,
   getTime,
   markRead,
 }: RoleNotificationsCenterProps) {
   const items = feed.data?.items ?? [];
+  const total = feed.data?.total ?? 0;
   const unreadCount = feed.data?.unreadCount ?? 0;
 
   const handleMarkRead = (ids: string[]) => {
-    void markRead(ids).catch((error: Error) => toast.error(error.message));
+    const removesAllOnUnreadPage =
+      filter === 'unread' &&
+      page > 1 &&
+      items.length > 0 &&
+      items.every((item) => item.isRead || ids.includes(item.id));
+    void markRead(ids)
+      .then(() => {
+        if (removesAllOnUnreadPage) {
+          onPageChange(page - 1);
+        }
+      })
+      .catch((error: Error) => toast.error(error.message));
   };
 
   return (
@@ -228,6 +275,13 @@ function RoleNotificationsCenter({
             </div>
           )}
         </Card>
+        <NotificationPagination
+          page={page}
+          limit={limit}
+          total={total}
+          onPageChange={onPageChange}
+          onLimitChange={onLimitChange}
+        />
       </main>
     </div>
   );

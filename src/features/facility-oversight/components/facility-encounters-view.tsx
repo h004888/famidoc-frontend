@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { PageHeader, ResponsiveDataList } from '@/components/shared';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,6 @@ import {
   formatDate,
   recordStateMeta,
 } from '../oversight-labels';
-import { EncounterOversightSheet } from './encounter-oversight-sheet';
 
 const LIMIT = 20;
 const selectClass =
@@ -61,14 +61,11 @@ function Stars({ value }: { value: number | null }) {
 }
 
 export function FacilityEncountersView() {
-  const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
   const [filters, setFilters] = useState<Filters>(() => ({
     doctorId: searchParams?.get('doctorId') || undefined,
   }));
   const [page, setPage] = useState(1);
-  const [selectedId, setSelectedId] = useState<string | null>(searchParams?.get('encounterId') || null);
 
   const doctors = useAdminQuery(useCallback(() => facilityOversightApi.filters(), []));
   const list = useAdminQuery(
@@ -80,15 +77,10 @@ export function FacilityEncountersView() {
     setPage(1);
   };
 
-  const closeSheet = () => {
-    setSelectedId(null);
-    if (searchParams?.get('encounterId')) {
-      const next = new URLSearchParams(searchParams.toString());
-      next.delete('encounterId');
-      const query = next.toString();
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-    }
-  };
+  const detailHref = (id: string) =>
+    filters.doctorId
+      ? `/facility/encounters/${id}?doctorId=${encodeURIComponent(filters.doctorId)}`
+      : `/facility/encounters/${id}`;
 
   const items = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
@@ -101,20 +93,6 @@ export function FacilityEncountersView() {
         title="Lịch sử khám & Kê đơn"
         description="Theo dõi các ca khám tại nhà và Tư vấn Video do bác sĩ của cơ sở thực hiện: tiến độ hồ sơ, đơn thuốc, đánh giá và khiếu nại."
       />
-
-      <div
-        role="note"
-        className="flex items-start gap-2 rounded-2xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs text-slate-700 sm:text-sm"
-      >
-        <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">
-          verified_user
-        </span>
-        <p>
-          Danh sách chỉ gồm thông tin vận hành. Chẩn đoán và nội dung đơn thuốc là dữ liệu nhạy cảm: chỉ mở trong
-          chi tiết ca khi đang xác minh khiếu nại hoặc có lý do kiểm tra chất lượng, và mỗi lần mở đều được ghi
-          nhật ký.
-        </p>
-      </div>
 
       <section
         aria-label="Bộ lọc lịch sử khám"
@@ -222,24 +200,24 @@ export function FacilityEncountersView() {
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Ca khám · Bác sĩ</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Ca khám · Bác sĩ</th>
                   <th scope="col" className="px-4 py-3 font-semibold">Gia đình</th>
                   <th scope="col" className="px-4 py-3 font-semibold">Trạng thái</th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Kê đơn · Đánh giá</th>
-                  <th scope="col" className="px-4 py-3"><span className="sr-only">Thao tác</span></th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Kê đơn · Đánh giá</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 text-right font-semibold"><span className="sr-only">Thao tác</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {items.map((item) => (
                   <tr key={item.id} className="align-top hover:bg-slate-50/70">
-                    <td className="whitespace-nowrap px-4 py-3">
+                    <td className="px-4 py-3">
                       <p className="font-semibold tabular-nums text-slate-900">{formatDate(item.scheduledDate)}</p>
                       <p className="text-xs tabular-nums text-slate-500">
                         {item.scheduledTime} · {encounterTypeLabel[item.encounterType]}
                       </p>
                       <p className="mt-0.5 text-xs font-medium text-slate-700">{doctorDisplayName(item.doctor)}</p>
                     </td>
-                    <td className="min-w-[10rem] px-4 py-3">
+                    <td className="px-4 py-3">
                       <p className="text-slate-800">{item.familyRepresentative}</p>
                       <p
                         className="text-xs text-slate-500"
@@ -250,14 +228,14 @@ export function FacilityEncountersView() {
                           : `HĐ ${item.contract.contractNumber}`}
                       </p>
                     </td>
-                    <td className="min-w-[9rem] px-4 py-3"><StatusBadges item={item} /></td>
+                    <td className="px-4 py-3"><StatusBadges item={item} /></td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <p className="tabular-nums text-slate-800">{item.prescriptionCount} đơn thuốc</p>
                       <Stars value={item.ratingStars} />
                     </td>
-                    <td className="w-px whitespace-nowrap px-4 py-3 text-right">
-                      <Button type="button" size="sm" variant="outline" onClick={() => setSelectedId(item.id)}>
-                        Xem chi tiết
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                      <Button asChild size="sm" variant="outline">
+                        <Link href={detailHref(item.id)}>Xem chi tiết</Link>
                       </Button>
                     </td>
                   </tr>
@@ -267,10 +245,9 @@ export function FacilityEncountersView() {
             </div>
           )}
           renderMobileCard={(item) => (
-            <button
-              type="button"
-              onClick={() => setSelectedId(item.id)}
-              className="w-full space-y-2 p-4 text-left hover:bg-slate-50"
+            <Link
+              href={detailHref(item.id)}
+              className="block w-full space-y-2 p-4 text-left hover:bg-slate-50"
               aria-label={`Xem chi tiết ca ngày ${formatDate(item.scheduledDate)} của ${item.doctor.doctorName}`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -292,7 +269,7 @@ export function FacilityEncountersView() {
               </p>
               <StatusBadges item={item} />
               <p className="text-xs text-slate-500 tabular-nums">{item.prescriptionCount} đơn thuốc</p>
-            </button>
+            </Link>
           )}
         />
       )}
@@ -316,8 +293,6 @@ export function FacilityEncountersView() {
           </Button>
         </nav>
       )}
-
-      <EncounterOversightSheet encounterId={selectedId} onClose={closeSheet} />
     </div>
   );
 }

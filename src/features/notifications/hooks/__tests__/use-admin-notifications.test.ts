@@ -21,19 +21,55 @@ function makeNotification(
 }
 
 describe('getAdminNotificationAction', () => {
-  it('routes DOCTOR_INCIDENT_* and DOCTOR_REPLACEMENT_* to /admin/contracts', () => {
-    expect(getAdminNotificationAction(makeNotification('DOCTOR_INCIDENT_REPORTED'))).toEqual(
+  it('routes DOCTOR_INCIDENT_* and DOCTOR_REPLACEMENT_* to /admin/contracts without broken /admin/doctors/:incidentId link', () => {
+    const incident = makeNotification('DOCTOR_INCIDENT_REPORTED', 'inc-99');
+    const incidentAction = getAdminNotificationAction(incident);
+    expect(incidentAction).toEqual(
       expect.objectContaining({
         href: '/admin/contracts',
         label: 'Xử lý sự cố bác sĩ',
         type: 'Sự cố bác sĩ',
       }),
     );
-    expect(getAdminNotificationAction(makeNotification('DOCTOR_REPLACEMENT_ESCALATED'))).toEqual(
+    expect(getNotificationDetailHref('admin', incident, incidentAction.href)).toBe(
+      '/admin/contracts',
+    );
+    const replacement = makeNotification('DOCTOR_REPLACEMENT_ESCALATED', 'inc-100');
+    const replacementAction = getAdminNotificationAction(replacement);
+    expect(replacementAction).toEqual(
       expect.objectContaining({
         href: '/admin/contracts',
         label: 'Xử lý sự cố bác sĩ',
       }),
+    );
+    expect(getNotificationDetailHref('admin', replacement, replacementAction.href)).toBe(
+      '/admin/contracts',
+    );
+  });
+
+  it('routes RENEWAL_ACTIVATION_BLOCKED and ENCOUNTER_RECORD_OVERDUE_ESCALATION cleanly', () => {
+    const renewal = makeNotification('RENEWAL_ACTIVATION_BLOCKED', 'ct-ren-1');
+    const renewalAction = getAdminNotificationAction(renewal);
+    expect(renewalAction).toEqual(
+      expect.objectContaining({
+        href: '/admin/contracts',
+        type: 'Gia hạn hợp đồng',
+      }),
+    );
+    expect(getNotificationDetailHref('admin', renewal, renewalAction.href)).toBe(
+      '/admin/contracts/ct-ren-1/review',
+    );
+
+    const overdue = makeNotification('ENCOUNTER_RECORD_OVERDUE_ESCALATION', 'enc-1');
+    const overdueAction = getAdminNotificationAction(overdue);
+    expect(overdueAction).toEqual(
+      expect.objectContaining({
+        href: '/admin/disputes?tab=DUAL_LANE',
+        type: 'Quá hạn hồ sơ',
+      }),
+    );
+    expect(getNotificationDetailHref('admin', overdue, overdueAction.href)).toBe(
+      '/admin/disputes?tab=DUAL_LANE',
     );
   });
 

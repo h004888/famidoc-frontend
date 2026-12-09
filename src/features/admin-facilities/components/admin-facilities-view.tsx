@@ -158,7 +158,7 @@ export function AdminFacilitiesView() {
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
   const [doctorPage, setDoctorPage] = useState(1);
-  const itemsPerPage = 6;
+  const itemsPerPage = 10;
 
   // Create Facility dialog states
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -496,7 +496,6 @@ export function AdminFacilitiesView() {
             { label: 'Quản trị & Thẩm định Cơ sở Y tế' },
           ]}
           title="Quản trị & Thẩm định Cơ sở Y tế"
-          description="Quy trình hợp tác nền tảng B2B: Admin khởi tạo tài khoản đối tác qua email & thẩm định hồ sơ pháp lý."
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Button

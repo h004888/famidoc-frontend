@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { DashboardPageShell } from '@/components/shared/dashboard-page-shell';
+import { AdminPageNavigation } from '@/components/shared/admin-page-navigation';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -112,10 +113,14 @@ function ColumnHeader() {
   );
 }
 
+const PRICING_LIST_PAGE_SIZE = 10;
+
 export function AdminPricingPolicyView() {
   const [active, setActive] = useState<PricingPolicySnapshot | null>(null);
   const [history, setHistory] = useState<PricingPolicySnapshot[]>([]);
   const [pending, setPending] = useState<FacilityTierView[]>([]);
+  const [pendingPage, setPendingPage] = useState(1);
+  const [historyPage, setHistoryPage] = useState(1);
   const [facilityForm, setFacilityForm] = useState<Record<FacilityTier, RateForm>>(
     {} as Record<FacilityTier, RateForm>,
   );
@@ -213,10 +218,10 @@ export function AdminPricingPolicyView() {
             <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               Giá theo hạng CSYT và trình độ bác sĩ
             </h1>
-            <p className="mt-1 max-w-3xl text-sm text-slate-600">
+            {/* <p className="mt-1 max-w-3xl text-sm text-slate-600">
               Giá gói (trần lượt khám) giữ nguyên. Gia đình chọn hạng CSYT và trình độ bác sĩ; mỗi lượt khám
               trong gói được cộng phụ thu = phụ thu hạng CSYT + phụ thu trình độ. Hợp đồng đã ký giữ giá đã chốt.
-            </p>
+            </p> */}
           </div>
           {active && (
             <Badge variant="outline" className="w-fit">
@@ -317,16 +322,35 @@ export function AdminPricingPolicyView() {
                   {pending.length === 0 ? (
                     <p className="text-sm text-slate-500">Không có CSYT nào đang chờ.</p>
                   ) : (
-                    pending.map((f) => (
-                      <Link
-                        key={f.facilityId}
-                        href={`/admin/facilities/${f.facilityId}`}
-                        className="block rounded-lg border border-slate-200 p-3 text-sm hover:bg-slate-50"
-                      >
-                        <span className="font-medium text-slate-900">{f.facilityName}</span>
-                        <span className="block text-xs text-amber-700">Khai: {f.declaredTierLabel}</span>
-                      </Link>
-                    ))
+                    <>
+                      {pending
+                        .slice(
+                          (Math.min(pendingPage, Math.max(1, Math.ceil(pending.length / PRICING_LIST_PAGE_SIZE))) - 1) *
+                            PRICING_LIST_PAGE_SIZE,
+                          Math.min(pendingPage, Math.max(1, Math.ceil(pending.length / PRICING_LIST_PAGE_SIZE))) *
+                            PRICING_LIST_PAGE_SIZE,
+                        )
+                        .map((f) => (
+                          <Link
+                            key={f.facilityId}
+                            href={`/admin/facilities/${f.facilityId}`}
+                            className="block rounded-lg border border-slate-200 p-3 text-sm hover:bg-slate-50"
+                          >
+                            <span className="font-medium text-slate-900">{f.facilityName}</span>
+                            <span className="block text-xs text-amber-700">Khai: {f.declaredTierLabel}</span>
+                          </Link>
+                        ))}
+                      {pending.length > PRICING_LIST_PAGE_SIZE && (
+                        <div className="border-t border-slate-100 pt-1">
+                          <AdminPageNavigation
+                            page={Math.min(pendingPage, Math.max(1, Math.ceil(pending.length / PRICING_LIST_PAGE_SIZE)))}
+                            total={pending.length}
+                            limit={PRICING_LIST_PAGE_SIZE}
+                            onPage={setPendingPage}
+                          />
+                        </div>
+                      )}
+                    </>
                   )}
                 </CardContent>
               </Card>
@@ -339,19 +363,38 @@ export function AdminPricingPolicyView() {
                   {history.length === 0 ? (
                     <p className="text-sm text-slate-500">Chưa có phiên bản nào.</p>
                   ) : (
-                    history.map((h) => (
-                      <div key={h.version} className="border-b border-slate-100 pb-2 text-sm last:border-0">
-                        <p className="font-medium text-slate-900">
-                          Phiên bản {h.version}
-                          {h.createdAt && (
-                            <span className="ml-2 text-xs font-normal text-slate-500">
-                              {new Date(h.createdAt).toLocaleString('vi-VN')}
-                            </span>
-                          )}
-                        </p>
-                        {h.note && <p className="text-xs text-slate-600">{h.note}</p>}
-                      </div>
-                    ))
+                    <>
+                      {history
+                        .slice(
+                          (Math.min(historyPage, Math.max(1, Math.ceil(history.length / PRICING_LIST_PAGE_SIZE))) - 1) *
+                            PRICING_LIST_PAGE_SIZE,
+                          Math.min(historyPage, Math.max(1, Math.ceil(history.length / PRICING_LIST_PAGE_SIZE))) *
+                            PRICING_LIST_PAGE_SIZE,
+                        )
+                        .map((h) => (
+                          <div key={h.version} className="border-b border-slate-100 pb-2 text-sm last:border-0">
+                            <p className="font-medium text-slate-900">
+                              Phiên bản {h.version}
+                              {h.createdAt && (
+                                <span className="ml-2 text-xs font-normal text-slate-500">
+                                  {new Date(h.createdAt).toLocaleString('vi-VN')}
+                                </span>
+                              )}
+                            </p>
+                            {h.note && <p className="text-xs text-slate-600">{h.note}</p>}
+                          </div>
+                        ))}
+                      {history.length > PRICING_LIST_PAGE_SIZE && (
+                        <div className="border-t border-slate-100 pt-1">
+                          <AdminPageNavigation
+                            page={Math.min(historyPage, Math.max(1, Math.ceil(history.length / PRICING_LIST_PAGE_SIZE)))}
+                            total={history.length}
+                            limit={PRICING_LIST_PAGE_SIZE}
+                            onPage={setHistoryPage}
+                          />
+                        </div>
+                      )}
+                    </>
                   )}
                 </CardContent>
               </Card>

@@ -40,7 +40,6 @@ import {
   isTelehealthJoinWindowExpired,
 } from '@/lib/encounter-dual-lane';
 import { FamilyVisitConfirmModal } from './family-visit-confirm-modal';
-import { TelehealthQuotaCallout } from './telehealth-quota-callout';
 import { formatVnDate } from '@/lib/calendar-dates';
 import {
   canRequestRescheduleByDeadline,
@@ -314,14 +313,6 @@ export function FamilyAppointmentsView() {
       quotas.videoPolicy === 'CONTRACT' ||
       quotas.telehealth > 0);
 
-  const isActiveVisitStatus = (s: Appointment['status']) =>
-    s === 'requested' ||
-    s === 'confirmed' ||
-    s === 'on_the_way' ||
-    s === 'arrived' ||
-    s === 'in_progress' ||
-    s === 'pending_record';
-
   const visibleAppointments =
     selectedContractFilter === 'ALL'
       ? appointments
@@ -360,9 +351,6 @@ export function FamilyAppointmentsView() {
 
   const arrivedEncounters = visibleAppointments.filter((a) => a.status === 'arrived');
   const onTheWayEncounters = visibleAppointments.filter((a) => a.status === 'on_the_way');
-  const hasActiveTelehealthEncounter = visibleAppointments.some(
-    (a) => a.type === 'telehealth' && isActiveVisitStatus(a.status),
-  );
   const bookVideoHref = activeContractId
     ? `/family/appointments/book-video?contractId=${encodeURIComponent(activeContractId)}`
     : '/family/appointments/book-video';
@@ -506,17 +494,6 @@ export function FamilyAppointmentsView() {
             Khám tại nhà: tự xếp định kỳ · Tư vấn Video: gia đình chủ động đặt với bác sĩ
           </span>
         </section>
-
-        {!hasActiveTelehealthEncounter && canBookTelehealth && (
-          <TelehealthQuotaCallout
-            contractId={activeContractId}
-            videoPolicy={quotas.videoPolicy}
-            remainingTelehealth={quotas.telehealth}
-            totalTelehealth={quotas.totalTelehealth}
-            doctorName={quotas.doctorName}
-            canBook
-          />
-        )}
 
         {/* 3. PRIORITY ACTION BANNERS (Needs Reschedule + 1-Tap Arrival Confirmation + Tripartite Reschedule Decisions) */}
         {(() => {
@@ -748,6 +725,7 @@ export function FamilyAppointmentsView() {
               (x) =>
                 x.lane.reconciledStatus === 'COMPLETED' ||
                 x.lane.reconciledStatus === 'DISPUTED' ||
+                x.lane.reconciledStatus === 'NO_SHOW' ||
                 x.lane.reconciledStatus === 'CANCELLED',
             )
             .sort(sortNewestFirst);
@@ -758,6 +736,7 @@ export function FamilyAppointmentsView() {
             UPCOMING: 'border-indigo-200 bg-indigo-50 text-indigo-800',
             COMPLETED: 'border-emerald-200 bg-emerald-50 text-emerald-800',
             DISPUTED: 'border-rose-200 bg-rose-50 text-rose-800',
+            NO_SHOW: 'border-rose-200 bg-rose-50 text-rose-800',
             CANCELLED: 'border-slate-200 bg-slate-100 text-slate-600',
           };
 

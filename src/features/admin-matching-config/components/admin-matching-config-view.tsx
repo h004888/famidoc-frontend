@@ -361,11 +361,11 @@ export function AdminMatchingConfigView() {
                     </Badge>
                   )}
                 </div>
-                <p className="text-xs sm:text-sm text-slate-500 mt-0.5 max-w-3xl">
+                {/* <p className="text-xs sm:text-sm text-slate-500 mt-0.5 max-w-3xl">
                   Quản trị model decision chuẩn{' '}
                   <code className="text-xs font-semibold text-primary bg-accent px-1.5 py-0.5 rounded">/v1/systemone</code>
                   , tên model Ollama/Cloud, kiểu chấm điểm và công thức phân bổ trọng số 70/30 tại runtime.
-                </p>
+                </p> */}
               </div>
             </div>
           </div>

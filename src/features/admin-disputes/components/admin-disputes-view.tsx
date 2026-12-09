@@ -1,15 +1,18 @@
 'use client';
 
-import { Suspense, useCallback, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
+  ArrowUpDown,
   ClipboardList,
   Clock,
   Gavel,
   MessageSquareMore,
+  Paperclip,
   PlayCircle,
   RefreshCw,
   Scale,
+  Search,
   Stethoscope,
   UsersRound,
 } from 'lucide-react';
@@ -24,9 +27,11 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   adminApi,
+  complaintSortLabel,
   complaintStatusLabel,
   type AdminComplaint,
   type ComplaintSenderRole,
+  type ComplaintSortOption,
   type ComplaintStatus,
 } from '@/lib/api/admin.api';
 import {
@@ -34,7 +39,10 @@ import {
   COMPLAINT_OUTCOME_DESCRIPTIONS,
 } from '@/lib/complaint-labels';
 import { useAdminQuery } from '@/hooks/use-admin-query';
+import type { EncounterItem } from '@/lib/api/encounters.api';
+import { extractErrorMessage } from '@/lib/api/error-handler';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 
 export const outcomeDescriptions = COMPLAINT_OUTCOME_DESCRIPTIONS;
 const categoryLabels = COMPLAINT_CATEGORY_LABELS;
@@ -44,12 +52,80 @@ const senderTabs = [
   { role: 'DOCTOR', label: 'Bác sĩ', icon: Stethoscope },
 ] as const;
 
-const statusStyles: Record<ComplaintStatus, string> = {
-  SUBMITTED: 'border-amber-300 bg-amber-50 text-amber-900',
-  INVESTIGATING: 'border-blue-300 bg-blue-50 text-blue-900',
-  RESOLVED: 'border-emerald-300 bg-emerald-50 text-emerald-900',
-  CLOSED: 'border-slate-300 bg-slate-100 text-slate-700',
-};
+function getComplaintVisualTone(
+  item: Pick<AdminComplaint, 'status' | 'facilityReviewedAt' | 'complainantUser'>,
+  isFacilityView = false,
+) {
+  const isDoctorFiled = item.complainantUser?.role === 'DOCTOR';
+  if (item.status === 'RESOLVED' || item.status === 'CLOSED') {
+    return {
+      tone: 'done' as const,
+      cardClass:
+        'border-slate-200 border-l-4 border-l-slate-400 bg-slate-50/85 hover:border-slate-300',
+      rowClass:
+        'border-l-4 border-l-slate-400 bg-slate-50/80 hover:bg-slate-100/75',
+      badgeClass: 'border-slate-300 bg-slate-200/80 text-slate-700',
+      titleClass: 'text-slate-600',
+      descClass: 'text-slate-500',
+    };
+  }
+  if (isFacilityView && isDoctorFiled) {
+    return {
+      tone: 'fyi' as const,
+      cardClass:
+        'border-sky-200 border-l-4 border-l-sky-500 bg-sky-50/40 hover:border-sky-300',
+      rowClass:
+        'border-l-4 border-l-sky-500 bg-sky-50/35 hover:bg-sky-50/65',
+      badgeClass: 'border-sky-300 bg-sky-100 text-sky-900',
+      titleClass: 'text-slate-900',
+      descClass: 'text-slate-800',
+    };
+  }
+  if (
+    item.status === 'INVESTIGATING' &&
+    (Boolean(item.facilityReviewedAt) || (!isFacilityView && isDoctorFiled))
+  ) {
+    return {
+      tone: 'facility_done' as const,
+      cardClass:
+        'border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50/45 hover:border-emerald-300',
+      rowClass:
+        'border-l-4 border-l-emerald-500 bg-emerald-50/35 hover:bg-emerald-50/70',
+      badgeClass: 'border-emerald-300 bg-emerald-100 text-emerald-800',
+      titleClass: 'text-slate-900',
+      descClass: 'text-slate-800',
+    };
+  }
+  return {
+    tone: 'pending' as const,
+    cardClass:
+      'border-rose-200 border-l-4 border-l-rose-500 bg-rose-50/45 hover:border-rose-300',
+    rowClass:
+      'border-l-4 border-l-rose-500 bg-rose-50/35 hover:bg-rose-50/70',
+    badgeClass: 'border-rose-300 bg-rose-100 text-rose-800',
+    titleClass: 'text-slate-900',
+    descClass: 'text-slate-800',
+  };
+}
+
+function ComplaintColorLegend() {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-slate-600">
+      <span className="inline-flex items-center gap-1.5">
+        <span className="h-2.5 w-2.5 rounded-full bg-rose-500" aria-hidden="true" />
+        <span>Chưa hoàn thành / Cần xử lý</span>
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true" />
+        <span>CSYT đã hoàn thành xác minh</span>
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="h-2.5 w-2.5 rounded-full bg-slate-400" aria-hidden="true" />
+        <span>Đã xử lý xong (Gia đình &amp; Nền tảng)</span>
+      </span>
+    </div>
+  );
+}
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', {
   dateStyle: 'medium',
@@ -102,16 +178,115 @@ function ComplaintDeepLink({ onChange }: { onChange: () => void }) {
   );
 }
 
+const VALID_DISPUTE_TABS = new Set([
+  'FAMILY_REP',
+  'DOCTOR',
+  'SUPPORT_CASES',
+  'DUAL_LANE',
+]);
+
+function DisputesTabsFromQuery({
+  listVersion,
+  activeTab,
+  onTabChange,
+  onInspectDispute,
+}: {
+  listVersion: number;
+  activeTab: string;
+  onTabChange: (tab: string) => void;
+  onInspectDispute: (encounter: EncounterItem) => void;
+}) {
+  const searchParams = useSearchParams();
+  const tabParam = searchParams?.get('tab')?.trim() || '';
+  const supportCaseId = searchParams?.get('supportCaseId')?.trim() || null;
+
+  useEffect(() => {
+    if (VALID_DISPUTE_TABS.has(tabParam)) {
+      onTabChange(tabParam);
+    } else if (supportCaseId) {
+      onTabChange('SUPPORT_CASES');
+    }
+  }, [tabParam, supportCaseId, onTabChange]);
+
+  return (
+    <Tabs key={listVersion} value={activeTab} onValueChange={onTabChange} className="min-w-0 gap-5">
+      <TabsList
+        aria-label="Người gửi khiếu nại"
+        className="grid w-full max-w-4xl grid-cols-1 items-stretch gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 group-data-[orientation=horizontal]/tabs:h-auto shadow-xs sm:grid-cols-4"
+      >
+        {senderTabs.map(({ role, label, icon: Icon }) => (
+          <TabsTrigger
+            key={role}
+            value={role}
+            className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
+          >
+            <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <span>{label}</span>
+          </TabsTrigger>
+        ))}
+        <TabsTrigger
+          value="SUPPORT_CASES"
+          className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
+        >
+          <MessageSquareMore aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span>Xem xét lại &amp; Câu hỏi</span>
+        </TabsTrigger>
+        <TabsTrigger
+          value="DUAL_LANE"
+          className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
+        >
+          <Scale aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span>Đối soát ca khám</span>
+        </TabsTrigger>
+      </TabsList>
+      {senderTabs.map(({ role, label }) => (
+        <TabsContent key={role} value={role}>
+          <ComplaintList sender={role} senderLabel={label} />
+        </TabsContent>
+      ))}
+      <TabsContent value="SUPPORT_CASES">
+        <ComplaintSupportCaseList initialSupportCaseId={supportCaseId} />
+      </TabsContent>
+      <TabsContent value="DUAL_LANE">
+        <DualLaneReconciliationTable onInspectDispute={onInspectDispute} />
+      </TabsContent>
+    </Tabs>
+  );
+}
+
 export function AdminDisputesView({ facility = false }: { facility?: boolean } = {}) {
-  // Đổi khóa để tải lại danh sách sau khi xử lý hồ sơ mở từ thông báo.
+  // Đổi khóa để tải lại danh sách sau khi xử lý hồ sơ mở từ thông báo hoặc bảng đối soát.
   const [listVersion, setListVersion] = useState(0);
+  const [activeTab, setActiveTab] = useState('FAMILY_REP');
+  const [inspectedComplaint, setInspectedComplaint] = useState<AdminComplaint | null>(null);
+
+  const handleInspectDispute = useCallback(async (encounter: EncounterItem) => {
+    try {
+      const page1 = await adminApi.complaints({
+        page: 1,
+        complainantRole: 'FAMILY_REP',
+      });
+      const matched = page1.items.find((c) => c.encounterId === encounter.id);
+      if (matched) {
+        setInspectedComplaint(matched);
+        return;
+      }
+      setActiveTab('FAMILY_REP');
+      toast.error('Chưa tìm thấy hồ sơ khiếu nại khớp ca khám ở trang đầu; đã chuyển sang danh sách khiếu nại Gia đình.');
+    } catch (error: unknown) {
+      setActiveTab('FAMILY_REP');
+      toast.error(
+        extractErrorMessage(error, 'Không tải được hồ sơ khiếu nại của ca khám này.'),
+      );
+    }
+  }, []);
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 font-sans antialiased text-slate-900">
       {facility ? (
         <>
           <PageHeader
             title="Khiếu nại của cơ sở"
-            description="Gửi kết quả xác minh chuyên môn cho Admin để hoàn tất phán quyết."
+            description="Gửi kết quả xác minh chuyên môn cho Admin để hoàn tất giải quyết khiếu nại."
           />
           <ComplaintList facility />
         </>
@@ -124,7 +299,6 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
               { label: 'Xử lý khiếu nại' },
             ]}
             title="Xử lý khiếu nại"
-            description="Trung tâm thụ lý tranh chấp, đối soát giải trình CSYT và ban hành phán quyết cuối cùng."
           />
 
           {/* Workflow Stepper Banner - Quy trình xử lý 4 bước */}
@@ -132,7 +306,7 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
             <div className="flex items-center gap-2 mb-3">
               <Scale className="h-5 w-5 text-primary" aria-hidden="true" />
               <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-primary">
-                Quy trình Thụ lý &amp; Phán quyết Khiếu nại Y tế (4 Bước)
+                Quy trình Xác nhận &amp; Giải quyết Khiếu nại (4 Bước)
               </h2>
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -141,8 +315,8 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
                   1
                 </span>
                 <div className="text-xs">
-                  <div className="font-bold text-slate-900">Tiếp nhận phản ánh</div>
-                  <p className="mt-0.5 text-slate-500">Gia đình hoặc Bác sĩ gửi đơn sự cố.</p>
+                  <div className="font-bold text-slate-900">Tiếp nhận khiếu nại</div>
+                  <p className="mt-0.5 text-slate-500">Gia đình hoặc Bác sĩ gửi phản ánh sự cố.</p>
                 </div>
               </div>
 
@@ -151,8 +325,8 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
                   2
                 </span>
                 <div className="text-xs">
-                  <div className="font-bold text-slate-900">Admin Thụ lý hồ sơ</div>
-                  <p className="mt-0.5 text-slate-500">Kích hoạt lệnh yêu cầu CSYT giải trình.</p>
+                  <div className="font-bold text-slate-900">Admin xác nhận khiếu nại</div>
+                  <p className="mt-0.5 text-slate-500">Chuyển CSYT &amp; Bác sĩ (lỗi dịch vụ) hoặc xử lý trực tiếp (lỗi hệ thống).</p>
                 </div>
               </div>
 
@@ -161,8 +335,8 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
                   3
                 </span>
                 <div className="text-xs">
-                  <div className="font-bold text-slate-900">CSYT Xác minh y khoa</div>
-                  <p className="mt-0.5 text-slate-500">Kiểm tra bệnh án và nộp báo cáo.</p>
+                  <div className="font-bold text-slate-900">CSYT &amp; Bác sĩ xác minh</div>
+                  <p className="mt-0.5 text-slate-500">Giải trình và nộp biên bản (áp dụng cho sự cố khám chữa/dịch vụ).</p>
                 </div>
               </div>
 
@@ -171,8 +345,8 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
                   4
                 </span>
                 <div className="text-xs">
-                  <div className="font-bold text-slate-900">Admin Ra Phán Quyết</div>
-                  <p className="mt-0.5 text-slate-500">Ghi kết luận &amp; Đóng hồ sơ vụ việc.</p>
+                  <div className="font-bold text-slate-900">Admin giải quyết &amp; Đóng</div>
+                  <p className="mt-0.5 text-slate-500">Gửi kết quả giải quyết và hoàn tất đóng hồ sơ.</p>
                 </div>
               </div>
             </div>
@@ -183,48 +357,27 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
           </Suspense>
 
           {/* Tabs Gia đình / Bác sĩ / Xem xét lại & Câu hỏi / Đối soát ca khám 2 làn */}
-          <Tabs key={listVersion} defaultValue="FAMILY_REP" className="min-w-0 gap-5">
-            <TabsList
-              aria-label="Người gửi khiếu nại"
-              className="grid w-full max-w-4xl grid-cols-1 items-stretch gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 group-data-[orientation=horizontal]/tabs:h-auto shadow-xs sm:grid-cols-4"
-            >
-              {senderTabs.map(({ role, label, icon: Icon }) => (
-                <TabsTrigger
-                  key={role}
-                  value={role}
-                  className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
-                >
-                  <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-                  <span>{label}</span>
-                </TabsTrigger>
-              ))}
-              <TabsTrigger
-                value="SUPPORT_CASES"
-                className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
-              >
-                <MessageSquareMore aria-hidden="true" className="h-4 w-4 shrink-0" />
-                <span>Xem xét lại &amp; Câu hỏi</span>
-              </TabsTrigger>
-              <TabsTrigger
-                value="DUAL_LANE"
-                className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
-              >
-                <Scale aria-hidden="true" className="h-4 w-4 shrink-0" />
-                <span>Đối soát ca khám</span>
-              </TabsTrigger>
-            </TabsList>
-            {senderTabs.map(({ role, label }) => (
-              <TabsContent key={role} value={role}>
-                <ComplaintList sender={role} senderLabel={label} />
-              </TabsContent>
-            ))}
-            <TabsContent value="SUPPORT_CASES">
-              <ComplaintSupportCaseList />
-            </TabsContent>
-            <TabsContent value="DUAL_LANE">
-              <DualLaneReconciliationTable />
-            </TabsContent>
-          </Tabs>
+          <Suspense fallback={null}>
+            <DisputesTabsFromQuery
+              listVersion={listVersion}
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+              onInspectDispute={handleInspectDispute}
+            />
+          </Suspense>
+
+          {inspectedComplaint && (
+            <ComplaintDialog
+              key={inspectedComplaint.id}
+              item={inspectedComplaint}
+              facility={false}
+              close={() => setInspectedComplaint(null)}
+              onChange={() => {
+                setInspectedComplaint(null);
+                setListVersion((v) => v + 1);
+              }}
+            />
+          )}
         </>
       )}
     </div>
@@ -242,19 +395,56 @@ function ComplaintList({
 }) {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<ComplaintStatus | ''>('');
+  const [sort, setSort] = useState<ComplaintSortOption>('newest');
+  const [searchInput, setSearchInput] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [selected, setSelected] = useState<AdminComplaint | null>(null);
 
   const { data, error, loading, refresh } = useAdminQuery(
     useCallback(() => {
-      const filters = { page, status: status || undefined };
+      const filters = {
+        page,
+        limit: 10,
+        status: status || undefined,
+        ...(sort !== 'newest' ? { sort } : {}),
+        ...(appliedSearch ? { q: appliedSearch } : {}),
+      };
       return facility
         ? adminApi.facilityComplaints(filters)
         : adminApi.complaints({ ...filters, complainantRole: sender });
-    }, [facility, page, sender, status])
+    }, [appliedSearch, facility, page, sender, sort, status])
   );
 
   const controls = (
     <div className="flex flex-wrap items-center gap-2">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          setAppliedSearch(searchInput.trim());
+          setPage(1);
+        }}
+        className="relative flex items-center"
+      >
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400"
+        />
+        <input
+          type="search"
+          aria-label="Tìm theo mã khiếu nại hoặc tên gia đình"
+          placeholder="Tìm mã CP-... / gia đình"
+          value={searchInput}
+          onChange={(event) => {
+            const val = event.target.value;
+            setSearchInput(val);
+            if (!val.trim() && appliedSearch) {
+              setAppliedSearch('');
+              setPage(1);
+            }
+          }}
+          className="h-9 w-48 sm:w-56 rounded-xl border border-slate-200 bg-white pl-8 pr-3 text-xs sm:text-sm font-medium text-slate-700 outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-2xs"
+        />
+      </form>
       <select
         aria-label="Trạng thái khiếu nại"
         value={status}
@@ -271,6 +461,27 @@ function ComplaintList({
           </option>
         ))}
       </select>
+      <div className="relative flex items-center">
+        <ArrowUpDown
+          aria-hidden="true"
+          className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-500"
+        />
+        <select
+          aria-label="Sắp xếp khiếu nại"
+          value={sort}
+          className="h-9 rounded-xl border border-slate-200 bg-white pl-8 pr-3 text-xs sm:text-sm font-medium text-slate-700 outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer shadow-2xs"
+          onChange={(event) => {
+            setSort(event.target.value as ComplaintSortOption);
+            setPage(1);
+          }}
+        >
+          {Object.entries(complaintSortLabel).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
       <Button
         type="button"
         variant="outline"
@@ -328,121 +539,248 @@ function ComplaintList({
       {facility ? (
         <div className="space-y-4">
           <Card className="rounded-2xl border-slate-200/80 py-4 shadow-xs">
-            <CardContent className="flex flex-col justify-between gap-3 px-5 sm:flex-row sm:items-center">
+            <CardContent className="space-y-3 px-5">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div className="space-y-0.5">
+                  <h2 className="text-sm font-bold text-slate-900">Danh sách khiếu nại cần CSYT xác minh</h2>
+                  {data && (
+                    <p className="text-xs text-slate-500 tabular-nums">
+                      Tổng số: <strong>{data.total}</strong> hồ sơ phản ánh
+                    </p>
+                  )}
+                </div>
+                {controls}
+              </div>
+              <div className="border-t border-slate-100 pt-2.5">
+                <ComplaintColorLegend />
+              </div>
+            </CardContent>
+          </Card>
+          {messages}
+          {data?.items.map((item) => {
+            const isDoctorFiled = item.complainantUser?.role === 'DOCTOR';
+            const visual = getComplaintVisualTone(item, true);
+            const isFacilityPending =
+              !isDoctorFiled &&
+              (item.status === 'SUBMITTED' ||
+                (item.status === 'INVESTIGATING' && !item.facilityReviewedAt));
+            const isFacilityDone =
+              !isDoctorFiled &&
+              item.status === 'INVESTIGATING' &&
+              Boolean(item.facilityReviewedAt);
+
+            return (
+              <Card
+                key={item.id}
+                className={cn(
+                  'rounded-2xl shadow-xs transition-all',
+                  visual.cardClass,
+                )}
+              >
+                <CardContent className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-start sm:p-5">
+                  <div className="min-w-0 flex-1 space-y-2 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className={cn('font-bold', visual.titleClass)}>
+                        {categoryLabels[item.complaintCategory] || item.complaintCategory}
+                      </h2>
+                      <Badge variant="outline" className={cn('text-xs font-semibold', visual.badgeClass)}>
+                        {complaintStatusLabel[item.status]}
+                      </Badge>
+                      {isDoctorFiled && (
+                        <Badge variant="outline" className="border-sky-300 bg-white/90 text-sky-900 text-[11px] font-semibold">
+                          Bác sĩ phản ánh gia đình · Chỉ theo dõi
+                        </Badge>
+                      )}
+                      {isFacilityPending && (
+                        <Badge className="bg-rose-600 hover:bg-rose-700 text-white border-0 text-[11px] font-bold rounded-full px-2.5 py-0.5">
+                          Cần CSYT xác minh
+                        </Badge>
+                      )}
+                      {isFacilityDone && (
+                        <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white border-0 text-[11px] font-bold rounded-full px-2.5 py-0.5">
+                          CSYT đã hoàn thành
+                        </Badge>
+                      )}
+                      {!isDoctorFiled && item.doctorRespondedAt && (
+                        <Badge variant="outline" className="border-indigo-200 bg-white/90 text-indigo-800 text-[11px] font-semibold">
+                          Bác sĩ đã giải trình
+                        </Badge>
+                      )}
+                      {isDoctorFiled && item.familyRespondedAt && (
+                        <Badge variant="outline" className="border-indigo-200 bg-white/90 text-indigo-800 text-[11px] font-semibold">
+                          Gia đình đã giải trình
+                        </Badge>
+                      )}
+                      {Array.isArray(item.evidenceAttachments) && item.evidenceAttachments.length > 0 && (
+                        <Badge variant="outline" className="border-blue-200 bg-white/90 text-blue-800 text-[11px] font-semibold gap-1">
+                          <Paperclip className="h-3 w-3" aria-hidden="true" />
+                          <span>{item.evidenceAttachments.length} bằng chứng</span>
+                        </Badge>
+                      )}
+                    </div>
+                    <p className={cn('line-clamp-2 text-xs sm:text-sm leading-relaxed', visual.descClass)}>
+                      {item.description}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                      <span className="font-medium text-slate-700">
+                        Người gửi: {item.complainantUser?.fullName || 'Gia đình'}
+                      </span>
+                      {item.contract?.doctor?.doctorName && (
+                        <span>Bác sĩ: {item.contract.doctor.doctorName}</span>
+                      )}
+                      {item.createdAt && (
+                        <span>Gửi lúc: {dateFormat.format(new Date(item.createdAt))}</span>
+                      )}
+                      <span className="text-[11px] text-slate-400">
+                        Mã: {item.complaintCode}
+                      </span>
+                    </div>
+                  </div>
+                  <Button
+                    variant={isFacilityPending ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setSelected(item)}
+                    className={cn(
+                      'shrink-0 self-start rounded-xl text-xs font-semibold cursor-pointer',
+                      isFacilityPending
+                        ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                        : 'bg-white',
+                    )}
+                  >
+                    {isFacilityPending ? 'Xác minh ngay' : 'Mở hồ sơ'}
+                  </Button>
+                </CardContent>
+              </Card>
+            );
+          })}
+          {data && <AdminPageNavigation page={page} total={data.total} limit={data.limit} onPage={setPage} />}
+        </div>
+      ) : (
+        <Card className="overflow-hidden rounded-2xl border-slate-200/90 py-0 gap-0 shadow-xs">
+          <div className="space-y-3 border-b border-slate-200 bg-slate-50/60 p-4 sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-0.5">
-                <h2 className="text-sm font-bold text-slate-900">Danh sách khiếu nại cần CSYT xác minh</h2>
+                <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                  Khiếu nại từ {senderLabel?.toLowerCase()}
+                </h2>
                 {data && (
-                  <p className="text-xs text-slate-500 tabular-nums">
+                  <p className="text-xs text-slate-500 font-medium tabular-nums">
                     Tổng số: <strong>{data.total}</strong> hồ sơ phản ánh
                   </p>
                 )}
               </div>
               {controls}
-            </CardContent>
-          </Card>
-          {messages}
-          {data?.items.map((item) => (
-            <Card key={item.id} className="rounded-2xl border-slate-200/80 shadow-xs hover:border-slate-300 transition-all">
-              <CardContent className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-start sm:p-5">
-                <div className="min-w-0 flex-1 space-y-1.5 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-bold text-slate-900 tabular-nums">{item.complaintCode}</h2>
-                    <Badge variant="outline" className={cn('text-xs font-semibold', statusStyles[item.status])}>
-                      {complaintStatusLabel[item.status]}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-slate-500 font-medium">
-                    Người gửi: {item.complainantUser?.fullName || '—'}
-                    {item.createdAt ? ` • ${dateFormat.format(new Date(item.createdAt))}` : ''}
-                  </p>
-                  <p className="line-clamp-2 text-xs sm:text-sm text-slate-800 leading-relaxed">{item.description}</p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setSelected(item)}
-                  className="shrink-0 self-start rounded-xl text-xs font-semibold cursor-pointer"
-                >
-                  Mở hồ sơ
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
-          {data && <AdminPageNavigation page={page} total={data.total} limit={data.limit} onPage={setPage} />}
-        </div>
-      ) : (
-        <Card className="overflow-hidden rounded-2xl border-slate-200/90 py-0 gap-0 shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-slate-50/60 p-4 sm:px-5">
-            <div className="space-y-0.5">
-              <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                Khiếu nại từ {senderLabel?.toLowerCase()}
-              </h2>
-              {data && (
-                <p className="text-xs text-slate-500 font-medium tabular-nums">
-                  Tổng số: <strong>{data.total}</strong> hồ sơ phản ánh
-                </p>
-              )}
             </div>
-            {controls}
+            <div className="border-t border-slate-200/70 pt-2.5">
+              <ComplaintColorLegend />
+            </div>
           </div>
           {messages}
           {!!data?.items.length && (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-slate-200/80">
               {data.items.map((item) => {
+                const isDoctorFiled =
+                  sender === 'DOCTOR' || item.complainantUser?.role === 'DOCTOR';
+                const visual = getComplaintVisualTone(
+                  isDoctorFiled
+                    ? {
+                        ...item,
+                        complainantUser: {
+                          fullName: item.complainantUser?.fullName || 'Bác sĩ',
+                          role: 'DOCTOR',
+                        },
+                      }
+                    : item,
+                  false,
+                );
+                const isPlatformComplaint =
+                  item.complaintCategory === 'PLATFORM_SYSTEM_ERROR';
                 const isAwaitingInvestigate = item.status === 'SUBMITTED';
-                const isAwaitingFacility = item.status === 'INVESTIGATING' && !item.facilityReviewedAt;
-                const isReadyToResolve = item.status === 'INVESTIGATING' && Boolean(item.facilityReviewedAt);
+                const isAwaitingFacility =
+                  !isDoctorFiled &&
+                  !isPlatformComplaint &&
+                  item.status === 'INVESTIGATING' &&
+                  !item.facilityReviewedAt;
+                const isReadyToResolve =
+                  item.status === 'INVESTIGATING' &&
+                  (isDoctorFiled || isPlatformComplaint || Boolean(item.facilityReviewedAt));
                 const isResolved = item.status === 'RESOLVED';
 
                 return (
                   <li
                     key={item.id}
-                    className="flex flex-wrap items-start justify-between gap-3 p-4 transition-colors hover:bg-slate-50/80 sm:items-center sm:px-5"
+                    className={cn(
+                      'flex flex-wrap items-start justify-between gap-3 p-4 transition-colors sm:items-center sm:px-5',
+                      visual.rowClass,
+                    )}
                   >
                     <div className="min-w-0 flex-1 basis-64 space-y-1.5 text-sm">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-bold text-slate-900 tabular-nums text-xs sm:text-sm">
+                        <h3 className={cn('font-bold tabular-nums text-xs sm:text-sm', visual.titleClass)}>
                           {item.complaintCode}
                         </h3>
 
                         {/* Status Badge */}
-                        <Badge variant="outline" className={cn('text-[11px] font-semibold', statusStyles[item.status])}>
+                        <Badge variant="outline" className={cn('text-[11px] font-semibold', visual.badgeClass)}>
                           {complaintStatusLabel[item.status]}
                         </Badge>
 
                         {/* Action hint badge cho Admin */}
                         {isAwaitingInvestigate && (
-                          <Badge className="bg-amber-500 hover:bg-amber-600 text-white border-0 text-[10px] font-bold gap-1 rounded-full px-2 py-0">
+                          <Badge className="bg-rose-600 hover:bg-rose-700 text-white border-0 text-[10px] font-bold gap-1 rounded-full px-2 py-0">
                             <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
-                            Cần Admin Thụ lý
+                            Cần Admin xác nhận
                           </Badge>
                         )}
                         {isAwaitingFacility && (
-                          <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-800 text-[10px] font-semibold gap-1 rounded-full px-2 py-0">
-                            <Clock className="h-2.5 w-2.5 text-blue-600" aria-hidden="true" />
+                          <Badge variant="outline" className="border-rose-300 bg-rose-50 text-rose-800 text-[10px] font-semibold gap-1 rounded-full px-2 py-0">
+                            <Clock className="h-2.5 w-2.5 text-rose-600" aria-hidden="true" />
                             Chờ CSYT giải trình
                           </Badge>
                         )}
                         {isReadyToResolve && (
-                          <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white border-0 text-[10px] font-bold gap-1 rounded-full px-2 py-0 animate-pulse">
+                          <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white border-0 text-[10px] font-bold gap-1 rounded-full px-2 py-0">
                             <Gavel className="h-2.5 w-2.5" aria-hidden="true" />
-                            Sẵn sàng ra Phán quyết
+                            {isPlatformComplaint
+                              ? 'Lỗi hệ thống · Sẵn sàng giải quyết trực tiếp'
+                              : isDoctorFiled
+                                ? 'Xử lý trực tiếp · Sẵn sàng giải quyết'
+                                : 'CSYT đã xong · Sẵn sàng giải quyết'}
                           </Badge>
                         )}
                         {isResolved && (
-                          <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-800 text-[10px] font-semibold rounded-full px-2 py-0">
-                            Chờ đóng hồ sơ
+                          <Badge variant="outline" className="border-slate-300 bg-slate-100 text-slate-700 text-[10px] font-semibold rounded-full px-2 py-0">
+                            Đã xử lý · Chờ đóng hồ sơ
                           </Badge>
                         )}
 
                         {item.complaintCategory && (
-                          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                          <span className="rounded-md bg-white/80 border border-slate-200/80 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
                             {categoryLabels[item.complaintCategory] || item.complaintCategory}
+                          </span>
+                        )}
+
+                        {Array.isArray(item.evidenceAttachments) && item.evidenceAttachments.length > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-white/90 px-1.5 py-0.5 text-[11px] font-semibold text-blue-800">
+                            <Paperclip className="h-3 w-3" aria-hidden="true" />
+                            <span>{item.evidenceAttachments.length} bằng chứng</span>
+                          </span>
+                        )}
+
+                        {!isDoctorFiled && item.doctorRespondedAt && (
+                          <span className="inline-flex items-center rounded-md border border-indigo-200 bg-white/90 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-800">
+                            Bác sĩ đã giải trình
+                          </span>
+                        )}
+
+                        {isDoctorFiled && item.familyRespondedAt && (
+                          <span className="inline-flex items-center rounded-md border border-indigo-200 bg-white/90 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-800">
+                            Gia đình đã giải trình
                           </span>
                         )}
                       </div>
 
-                      <p className="line-clamp-2 text-xs sm:text-sm text-slate-800 leading-relaxed">
+                      <p className={cn('line-clamp-2 text-xs sm:text-sm leading-relaxed', visual.descClass)}>
                         {item.description}
                       </p>
 
@@ -451,6 +789,9 @@ function ComplaintList({
                           <span className="font-semibold text-slate-700">
                             Người gửi: {item.complainantUser.fullName}
                           </span>
+                        )}
+                        {item.contract?.doctor?.doctorName && (
+                          <span>Bác sĩ: {item.contract.doctor.doctorName}</span>
                         )}
                         {item.contract?.facility?.facilityName && (
                           <span>CSYT: {item.contract.facility.facilityName}</span>
@@ -477,18 +818,19 @@ function ComplaintList({
                         className={cn(
                           'rounded-xl text-xs font-semibold cursor-pointer shadow-2xs',
                           isReadyToResolve && 'bg-emerald-600 hover:bg-emerald-700 text-white',
-                          isAwaitingInvestigate && 'bg-primary text-white hover:bg-primary/90'
+                          isAwaitingInvestigate && 'bg-rose-600 text-white hover:bg-rose-700',
+                          !isReadyToResolve && !isAwaitingInvestigate && 'bg-white'
                         )}
                       >
                         {isAwaitingInvestigate ? (
                           <>
                             <PlayCircle className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
-                            <span>Thụ lý ngay</span>
+                            <span>Admin xác nhận</span>
                           </>
                         ) : isReadyToResolve ? (
                           <>
                             <Gavel className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
-                            <span>Ra phán quyết</span>
+                            <span>Giải quyết</span>
                           </>
                         ) : (
                           <span>Xem chi tiết</span>

@@ -180,7 +180,7 @@ export function ContractDocumentSheet({ contract, className }: ContractDocumentS
               Điều 2: Trách nhiệm và quyền hạn
             </h3>
             <p>
-              Bên B và Bên C có trách nhiệm bảo đảm chất lượng thăm khám, theo dõi hồ sơ bệnh án định kỳ theo đúng Luật Khám bệnh, chữa bệnh số 15/2023/QH15 và các quy chuẩn y tế hiện hành. Bên D đảm bảo hạ tầng kết nối liên tục, giám sát định biên không quá 30 hộ/bác sĩ.
+              Bên B và Bên C có trách nhiệm bảo đảm chất lượng thăm khám, theo dõi hồ sơ bệnh án định kỳ theo đúng Luật Khám bệnh, chữa bệnh số 15/2023/QH15 và các quy chuẩn y tế hiện hành. Bên D đảm bảo hạ tầng kết nối liên tục, giám sát định biên không quá 5 hộ/bác sĩ.
             </p>
           </div>
 

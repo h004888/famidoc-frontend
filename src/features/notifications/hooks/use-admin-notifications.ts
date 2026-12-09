@@ -84,7 +84,37 @@ export function getAdminNotificationAction(item: AdminNotification) {
     };
   }
 
+  if (type === 'RENEWAL_ACTIVATION_BLOCKED') {
+    return {
+      href: '/admin/contracts',
+      label: 'Điều phối hợp đồng gia hạn',
+      icon: 'contract_edit',
+      type: 'Gia hạn hợp đồng',
+      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    };
+  }
+
+  if (type === 'ENCOUNTER_RECORD_OVERDUE_ESCALATION') {
+    return {
+      href: '/admin/disputes?tab=DUAL_LANE',
+      label: 'Xử lý ca quá hạn',
+      icon: 'assignment_late',
+      type: 'Quá hạn hồ sơ',
+      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    };
+  }
+
+  if (type.startsWith('ENCOUNTER_')) {
+    return {
+      href: '/admin/telehealth',
+      label: 'Kiểm tra ca khám quá hạn',
+      icon: 'clinical_notes',
+      type: 'Cảnh báo ca khám',
+      badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+    };
+  }
   if (
+    type === 'RENEWAL_ACTIVATION_BLOCKED' ||
     type === 'CONTRACT' ||
     type.startsWith('CONTRACT_') ||
     type.startsWith('STAFFING_CONTRACT_') ||

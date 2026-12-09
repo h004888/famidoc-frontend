@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type { FacilitySettlementDto } from '@/lib/api/finance.api';
 import { formatCurrencyVND } from '@/lib/utils';
+import { formatSettlementReleaseDateVi } from '@/lib/utils/settlement-schedule';
 
 export function SettlementTaxNotice({
   compact = false,
@@ -127,11 +128,16 @@ export function SettlementPaymentSummary({ item }: { item: FacilitySettlementDto
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600">
             <CalendarClock aria-hidden="true" className="size-4 text-primary" />
-            <span>Kỳ chi trả hàng tháng</span>
+            <span>Kỳ chi trả hàng tháng · Chốt ngày 15 tháng kế tiếp</span>
           </div>
-          <span className="rounded-full bg-white px-3 py-0.5 text-xs font-bold text-slate-900 ring-1 ring-slate-200">
-            Tháng {item.month}/{item.year}
-          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-full bg-white px-3 py-0.5 text-xs font-bold text-slate-900 ring-1 ring-slate-200">
+              Tháng {item.month}/{item.year}
+            </span>
+            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-800 ring-1 ring-blue-200 tabular-nums">
+              Quyết toán từ {formatSettlementReleaseDateVi(item.year, item.month)}
+            </span>
+          </div>
         </div>
 
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -157,7 +163,7 @@ export function SettlementPaymentSummary({ item }: { item: FacilitySettlementDto
               </dd>
             </div>
             <p className="mt-1 text-[11px] text-blue-900/90">
-              Khoản thanh toán gộp hàng tháng từ nền tảng cho CSYT · Chưa khấu trừ thuế của CSYT và bác sĩ.
+              Chốt {feePct}% nền tảng / {payoutPct}% quỹ CSYT ngay khi thu tiền, chia đều theo số tháng của gói và chi trả vào ngày 15 tháng kế tiếp · Chưa khấu trừ thuế của CSYT và bác sĩ.
             </p>
             <div className="mt-2.5 space-y-1">
               <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-200">

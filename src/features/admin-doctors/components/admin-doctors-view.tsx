@@ -43,7 +43,7 @@ export function AdminDoctorsView() {
   >('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 8;
+  const itemsPerPage = 10;
 
   const fetchDoctors = async () => {
     setIsLoading(true);
@@ -95,8 +95,8 @@ export function AdminDoctorsView() {
     e.preventDefault();
     if (!quotaTarget) return;
     const parsed = Number(quotaInput);
-    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 100) {
-      toast.error('Hạn mức hộ gia đình phải là số nguyên từ 1 đến 100.');
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 5) {
+      toast.error('Hạn mức hộ gia đình phải là số nguyên từ 1 đến 5.');
       return;
     }
     if (quotaReason.trim().length < 5) {
@@ -466,12 +466,12 @@ export function AdminDoctorsView() {
             </div>
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-700">
-                Hạn mức tối đa mới (hộ gia đình)
+                Hạn mức tối đa mới (từ 1 đến 5 hộ gia đình)
               </label>
               <input
                 type="number"
                 min={1}
-                max={100}
+                max={5}
                 value={quotaInput}
                 onChange={(e) => setQuotaInput(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"

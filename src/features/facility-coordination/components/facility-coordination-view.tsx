@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { DualLaneReconciliationTable } from '@/features/admin-disputes/components/dual-lane-reconciliation-table';
@@ -171,12 +173,14 @@ const PROGRESS_STEPS = [
 
 export function FacilityCoordinationView() {
   const [appointments, setAppointments] = useState<FacilityScheduleItem[]>([]);
+  const router = useRouter();
+  const [rawEncounters, setRawEncounters] = useState<EncounterItem[]>([]);
   const [pendingReschedules, setPendingReschedules] = useState<EncounterRescheduleRequestItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [doctorFilter, setDoctorFilter] = useState<string>('__ALL__');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'CONFIRMED' | 'LIVE' | 'COMPLETED'>('ALL');
-  const [viewMode, setViewMode] = useState<'timeline' | 'weekly'>('timeline');
+  const [viewMode, setViewMode] = useState<'timeline' | 'weekly' | 'reconciliation'>('timeline');
   const [decidingId, setDecidingId] = useState<string | null>(null);
 
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -192,8 +196,11 @@ export function FacilityCoordinationView() {
     setLoadError(null);
     try {
       const board = await encountersApi.getFacilityScheduleBoard();
-      const mapped: FacilityScheduleItem[] = (board.encounters ?? [])
-        .filter((enc: EncounterItem) => enc.encounterType !== 'TELEHEALTH')
+      const homeVisits = (board.encounters ?? []).filter(
+        (enc: EncounterItem) => enc.encounterType !== 'TELEHEALTH'
+      );
+      setRawEncounters(homeVisits);
+      const mapped: FacilityScheduleItem[] = homeVisits
         .map((enc: EncounterItem) => {
           const rawTime = enc.scheduledTime?.includes('T')
             ? enc.scheduledTime.slice(11, 16)
@@ -488,33 +495,35 @@ export function FacilityCoordinationView() {
           </section>
         )}
 
-        {viewMode === 'timeline' && <DualLaneReconciliationTable />}
-
         {/* 4. FILTER TABS & VIEW MODE SWITCHER */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200/80 shadow-2xs">
-            {(
-              [
-                { key: 'ALL', label: `Tất cả (${counts.all})` },
-                { key: 'CONFIRMED', label: `Đã xếp lịch (${counts.confirmed})` },
-                { key: 'LIVE', label: `Đang đi / Khám (${counts.live})` },
-                { key: 'COMPLETED', label: `Hoàn thành (${counts.completed})` },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setStatusFilter(tab.key)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
-                  statusFilter === tab.key
-                    ? 'bg-primary text-white shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          {viewMode !== 'reconciliation' ? (
+            <div className="flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200/80 shadow-2xs">
+              {(
+                [
+                  { key: 'ALL', label: `Tất cả (${counts.all})` },
+                  { key: 'CONFIRMED', label: `Đã xếp lịch (${counts.confirmed})` },
+                  { key: 'LIVE', label: `Đang đi / Khám (${counts.live})` },
+                  { key: 'COMPLETED', label: `Hoàn thành (${counts.completed})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.key)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
+                    statusFilter === tab.key
+                      ? 'bg-primary text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div />
+          )}
 
           <div className="inline-flex items-center p-1 bg-white rounded-xl border border-slate-200/80 shadow-2xs self-start sm:self-auto">
             <button
@@ -541,6 +550,18 @@ export function FacilityCoordinationView() {
               <span className="material-symbols-outlined text-[16px]">calendar_view_week</span>
               <span>Lịch tuần Bác sĩ</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('reconciliation')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                viewMode === 'reconciliation'
+                  ? 'bg-primary text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">fact_check</span>
+              <span>Đối soát Ca khám</span>
+            </button>
           </div>
         </div>
 
@@ -554,6 +575,12 @@ export function FacilityCoordinationView() {
               Thử tải lại
             </Button>
           </Card>
+        ) : viewMode === 'reconciliation' ? (
+          <DualLaneReconciliationTable
+            encounters={rawEncounters}
+            onViewDetail={(enc) => router.push(`/facility/encounters/${encodeURIComponent(enc.id)}`)}
+            onInspectDispute={(enc) => router.push(`/facility/encounters/${encodeURIComponent(enc.id)}`)}
+          />
         ) : isLoading ? (
           <div className="space-y-3" aria-busy="true" aria-label="Đang tải lịch khám">
             {[1, 2].map((idx) => (
@@ -785,20 +812,36 @@ export function FacilityCoordinationView() {
                               <span>{statusInfo.label}</span>
                             </span>
 
-                            {apt.rawStatus === 'CONFIRMED' && !apt.pendingReschedule && (
+                            <div className="flex flex-wrap items-center justify-end gap-2">
                               <Button
-                                type="button"
+                                asChild
                                 variant="outline"
                                 size="sm"
-                                onClick={() => handleOpenFacilityReschedule(apt)}
                                 className="h-8 rounded-xl text-xs font-semibold gap-1.5"
                               >
-                                <span className="material-symbols-outlined text-[15px] text-primary">
-                                  edit_calendar
-                                </span>
-                                <span>Đổi lịch (chỉ cần Gia đình XN)</span>
+                                <Link href={`/facility/encounters/${encodeURIComponent(apt.id)}`}>
+                                  <span className="material-symbols-outlined text-[15px] text-slate-600">
+                                    visibility
+                                  </span>
+                                  <span>Xem chi tiết</span>
+                                </Link>
                               </Button>
-                            )}
+
+                              {apt.rawStatus === 'CONFIRMED' && !apt.pendingReschedule && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleOpenFacilityReschedule(apt)}
+                                  className="h-8 rounded-xl text-xs font-semibold gap-1.5"
+                                >
+                                  <span className="material-symbols-outlined text-[15px] text-primary">
+                                    edit_calendar
+                                  </span>
+                                  <span>Đổi lịch (chỉ cần Gia đình XN)</span>
+                                </Button>
+                              )}
+                            </div>
                           </div>
                         </div>
 

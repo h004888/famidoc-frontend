@@ -794,4 +794,60 @@ describe('FamilySubscriptionGateGuard & DashboardSidebar gate', () => {
       within(pendingBox).getByRole('link', { name: /Bố mẹ Q\.3/i })
     ).toHaveAttribute('href', '/booking/payment?contractId=mc-pending-2');
   });
+
+  it('điều hướng /family/subscription/[id] sang đúng /booking/tracking hoặc /booking/payment theo id khi chưa có gói ACTIVE', async () => {
+    mockPathname = '/family/subscription/mc-pending-1';
+    vi.mocked(contractsApi.getFamilyGateStatus).mockResolvedValue({
+      hasActiveContract: false,
+      activeContract: null,
+      pendingContract: {
+        id: 'mc-pending-2',
+        contractNumber: 'HD-4P-2026-0002',
+        contractStatus: 'PENDING_PAYMENT',
+        memberCount: 2,
+      },
+      pendingContracts: [
+        {
+          id: 'mc-pending-1',
+          contractNumber: 'HD-4P-2026-0001',
+          contractStatus: 'PENDING_APPROVAL',
+          memberCount: 2,
+        },
+        {
+          id: 'mc-pending-2',
+          contractNumber: 'HD-4P-2026-0002',
+          contractStatus: 'PENDING_PAYMENT',
+          memberCount: 2,
+        },
+      ],
+      patientCount: 0,
+    });
+
+    const { unmount } = render(
+      <FamilySubscriptionGateProvider>
+        <FamilySubscriptionGateGuard>
+          <div data-testid="sub-detail">Chi tiết</div>
+        </FamilySubscriptionGateGuard>
+      </FamilySubscriptionGateProvider>,
+    );
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/booking/tracking?contractId=mc-pending-1');
+    });
+    unmount();
+
+    mockReplace.mockClear();
+    mockPathname = '/family/subscription/mc-pending-2';
+    render(
+      <FamilySubscriptionGateProvider>
+        <FamilySubscriptionGateGuard>
+          <div data-testid="sub-detail">Chi tiết</div>
+        </FamilySubscriptionGateGuard>
+      </FamilySubscriptionGateProvider>,
+    );
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/booking/payment?contractId=mc-pending-2');
+    });
+  });
 });
