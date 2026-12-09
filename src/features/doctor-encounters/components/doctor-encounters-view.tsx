@@ -32,8 +32,13 @@ export function DoctorEncountersView({
       try {
         const detail = await encountersApi.getEncounterDetail(encounterId);
         if (!active) return;
+        const encounterType = String(detail.encounterType || '').toUpperCase();
+        if (encounterType === 'TELEHEALTH' || encounterType === 'TELEMEDICINE') {
+          setAutoStep('exam');
+          return;
+        }
         const isWaitingFamilyArrival =
-          String(detail.encounterType || '').toUpperCase() === 'HOME_VISIT' &&
+          encounterType === 'HOME_VISIT' &&
           !detail.familyConfirmedArrivalAt;
         if (isWaitingFamilyArrival) {
           setAutoStep('exam');

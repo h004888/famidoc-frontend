@@ -31,13 +31,6 @@ const fields = [
     max: 500,
     step: "0.01",
   },
-  { key: "insuranceNumber", label: "Mã số BHYT (nếu có)", maxLength: 30 },
-  {
-    key: "identityDocument",
-    label: "CMT/CCCD hoặc hộ chiếu (nếu có)",
-    maxLength: 30,
-  },
-  { key: "ethnicity", label: "Dân tộc", maxLength: 50 },
   {
     key: "phone",
     label: "Số điện thoại",
@@ -45,13 +38,6 @@ const fields = [
     maxLength: 16,
     pattern: "\\+?[0-9]{9,15}",
     title: "Nhập từ 9 đến 15 chữ số, có thể bắt đầu bằng dấu +.",
-  },
-  {
-    key: "citizenId",
-    label: "Mã định danh công dân",
-    maxLength: 12,
-    pattern: "[0-9]{12}",
-    title: "Nhập đủ 12 chữ số.",
   },
   { key: "address", label: "Nơi cư trú", maxLength: 500 },
 ] as const;
@@ -166,8 +152,7 @@ export function PrescriptionContextFields({
         </div>
         {isYoungChild && (
           <p className="self-center text-sm font-semibold text-teal-900">
-            Tuổi tại ngày kê: {ageMonths} tháng · Cần cân nặng và người đưa trẻ
-            đến khám
+            Tuổi tại ngày kê: {ageMonths} tháng · Cần cân nặng
           </p>
         )}
         {fields.map(({ key, label, ...props }) => (
@@ -179,11 +164,7 @@ export function PrescriptionContextFields({
           >
             <Label htmlFor={`${idPrefix}-rx-${key}`} className="leading-snug">
               {label}
-              {key === "address" ||
-              key === "phone" ||
-              (key === "weightKg" && isYoungChild)
-                ? " *"
-                : ""}
+              {key === "weightKg" && isYoungChild ? " *" : ""}
             </Label>
             <Input
               {...props}
@@ -238,16 +219,13 @@ export function PrescriptionContextFields({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-rx-treatment`}>Hình thức điều trị</Label>
-          <select
+          <div
             id={`${idPrefix}-rx-treatment`}
-            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
-            value={value.treatmentMode}
-            onChange={(event) =>
-              onChange({ ...value, treatmentMode: event.target.value })
-            }
+            aria-readonly="true"
+            className="flex h-9 w-full items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-700"
           >
-            <option value="OUTPATIENT">Ngoại trú</option>
-          </select>
+            Ngoại trú (Khám tại nhà)
+          </div>
         </div>
         {!hideFollowUpDaysInput && (
           <div className="space-y-1.5">
@@ -266,20 +244,6 @@ export function PrescriptionContextFields({
             />
           </div>
         )}
-        <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor={`${idPrefix}-rx-caregiver`}>
-            Tên bố, mẹ hoặc người đưa trẻ đến khám{isYoungChild ? " *" : ""}
-          </Label>
-          <Input
-            id={`${idPrefix}-rx-caregiver`}
-            maxLength={200}
-            required={isYoungChild}
-            value={value.caregiverName}
-            onChange={(event) =>
-              onChange({ ...value, caregiverName: event.target.value })
-            }
-          />
-        </div>
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor={`${idPrefix}-rx-longterm`}>
             Lý do kê trên 30 ngày (nếu có)

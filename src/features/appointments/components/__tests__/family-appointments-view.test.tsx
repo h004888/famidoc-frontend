@@ -53,11 +53,12 @@ vi.mock('@/lib/api/reviews.api', () => ({
 }));
 
 function todayIso() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
 }
 
 describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () => {
@@ -98,7 +99,7 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
           contractId: 'c-1',
           doctorId: 'd-1',
           scheduledDate: todayIso(),
-          scheduledTime: '1970-01-01T00:02:00.000Z',
+          scheduledTime: '1970-01-01T23:59:00.000Z',
           encounterType: 'TELEHEALTH',
           category: 'AD_HOC_ON_DEMAND',
           encounterStatus: 'CONFIRMED',
@@ -148,14 +149,21 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     expect(screen.getAllByText(/Phía Bác sĩ:/i).length).toBeGreaterThan(0);
     expect(screen.queryByText(/1970-/)).not.toBeInTheDocument();
     expect(screen.getByText(/00:01 • Khám tại nhà/i)).toBeInTheDocument();
-    expect(screen.getByText(/00:02 • Khám trực tuyến/i)).toBeInTheDocument();
+    expect(screen.getByText(/23:59 • Khám trực tuyến/i)).toBeInTheDocument();
     expect(screen.queryByText(/Đang di chuyển/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Đã đến nơi/i)).not.toBeInTheDocument();
 
-    // Chỉ có đúng 1 cặp nút xác nhận (cho HOME_VISIT), không hiển thị trên TELEHEALTH
+    // Chỉ có đúng 1 cặp nút xác nhận (cho HOME_VISIT), không hiển thị trên TELEHEALTH;
+    // TELEHEALTH CONFIRMED hiển thị nút Vào phòng khám Video trực tiếp trên thẻ
     const arrivedBtns = screen.getAllByRole('button', { name: /Bác sĩ ĐÃ ĐẾN/i });
     expect(arrivedBtns).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: /Bác sĩ KHÔNG ĐẾN/i })).toHaveLength(1);
+    const enterVideoLinks = screen.getAllByRole('link', { name: /Vào phòng khám Video/i });
+    expect(enterVideoLinks).toHaveLength(1);
+    expect(enterVideoLinks[0]).toHaveAttribute(
+      'href',
+      '/family/telemedicine?encounterId=enc-telehealth-today',
+    );
     const arrivedBtn = arrivedBtns[0];
 
     await user.click(arrivedBtn);
@@ -319,6 +327,73 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     expect(screen.queryByTestId('telehealth-quota-callout')).not.toBeInTheDocument();
   });
 
+  it('hiển thị Đang tải... khi chưa tải xong hạn mức và tự retry nếu getMedicalContractDetail lỗi tạm thời', async () => {
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValue({
+      data: [],
+      pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 1 },
+    });
+    vi.mocked(contractsApi.getFamilyGateStatus).mockResolvedValue({
+      hasActiveContract: true,
+      activeContract: { id: 'c-1' },
+    } as any);
+    vi.mocked(contractsApi.getMedicalContractDetail)
+      .mockRejectedValueOnce(new Error('Transient'))
+      .mockResolvedValueOnce({
+        id: 'c-1',
+        contractStatus: 'ACTIVE',
+        remainingHomeVisits: 3,
+        remainingTelehealth: 3,
+        servicePackage: {
+          periodicVisitsQuota: 3,
+          telehealthQuota: 4,
+          videoQuotaPolicy: 'FIXED',
+          quotaPeriod: 'PER_TERM',
+          packageName: 'Đồng Hành',
+        },
+      } as any);
+
+    render(<FamilyAppointmentsView />);
+
+    expect(screen.getAllByText('Đang tải...').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('0/0 lượt còn lại')).not.toBeInTheDocument();
+
+    expect(await screen.findByText('3/3 lượt còn lại')).toBeInTheDocument();
+    expect(screen.getAllByText('3/4 lượt còn lại').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('phân trang danh sách ca khám (4 ca / trang) khi tab có hơn 4 ca', async () => {
+    const user = userEvent.setup();
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValue({
+      data: Array.from({ length: 5 }, (_, idx) => ({
+        id: `enc-page-${idx + 1}`,
+        contractId: 'c-1',
+        doctorId: 'd-1',
+        scheduledDate: todayIso(),
+        scheduledTime: `0${idx + 1}:00`,
+        encounterType: 'HOME_VISIT',
+        category: 'PERIODIC_ROUTINE',
+        encounterStatus: 'CONFIRMED',
+        clinicalEmrs: [],
+        doctor: { id: 'd-1', doctorName: `BS. Số ${idx + 1}` },
+      })),
+      pagination: { page: 1, pageSize: 50, totalItems: 5, totalPages: 1 },
+    });
+
+    render(<FamilyAppointmentsView />);
+
+    expect(await screen.findByText('Hiển thị 1–4 / 5 ca khám')).toBeInTheDocument();
+    expect(screen.getAllByText('BS. Số 5').length).toBeGreaterThanOrEqual(1);
+    const firstPageRegion = screen.getByRole('region', {
+      name: /Danh sách ca khám theo trạng thái/i,
+    });
+    expect(firstPageRegion.textContent).toContain('BS. Số 5');
+    expect(firstPageRegion.textContent).not.toContain('BS. Số 1');
+
+    await user.click(screen.getByRole('button', { name: /^Sau$/i }));
+    expect(screen.getByText('Hiển thị 5–5 / 5 ca khám')).toBeInTheDocument();
+    expect(firstPageRegion.textContent).toContain('BS. Số 1');
+  });
+
   it('F4: renders 3 clear sections and replacement warning when prescription is replaced', async () => {
     vi.mocked(prescriptionsApi.familyDetail).mockResolvedValue({
       id: 'rx-1',
@@ -463,5 +538,119 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     expect(screen.queryByTestId('family-needs-reschedule-banner')).not.toBeInTheDocument();
     expect(screen.queryByTestId('family-needs-reschedule-badge-enc-completed-conflict')).not.toBeInTheDocument();
     expect(screen.queryByTestId('family-needs-reschedule-badge-enc-pending-req-conflict')).not.toBeInTheDocument();
+  });
+
+  it('xếp lịch tạo mới hơn / giờ sau lên đầu danh sách theo trạng thái', async () => {
+    const todayIso = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-old-today',
+          contractId: 'c-1',
+          doctorId: 'd-1',
+          scheduledDate: todayIso,
+          scheduledTime: '09:00',
+          createdAt: '2026-12-08T01:00:00.000Z',
+          encounterType: 'TELEHEALTH',
+          category: 'AD_HOC_TELEHEALTH',
+          encounterStatus: 'CONFIRMED',
+          clinicalEmrs: [],
+          doctor: { id: 'd-1', doctorName: 'BS. Lịch Cũ Sáng' },
+        },
+        {
+          id: 'enc-new-today',
+          contractId: 'c-1',
+          doctorId: 'd-2',
+          scheduledDate: todayIso,
+          scheduledTime: '23:29',
+          createdAt: '2026-12-08T16:30:00.000Z',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'CONFIRMED',
+          clinicalEmrs: [],
+          doctor: { id: 'd-2', doctorName: 'BS. Lịch Mới Tối' },
+        },
+      ],
+      pagination: { page: 1, pageSize: 50, totalItems: 2, totalPages: 1 },
+    });
+
+    render(<FamilyAppointmentsView />);
+
+    await screen.findAllByText(/BS\. Lịch Mới Tối/i);
+    const section = screen.getByRole('region', {
+      name: /Danh sách ca khám theo trạng thái/i,
+    });
+    const text = section.textContent ?? '';
+    expect(text.indexOf('BS. Lịch Mới Tối')).toBeLessThan(
+      text.indexOf('BS. Lịch Cũ Sáng'),
+    );
+  });
+
+  it('ẩn nút Vào phòng khám Video và hiện Đã đóng phòng cho ca TELEHEALTH CONFIRMED quá giờ hẹn > 120 phút', async () => {
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-expired-video',
+          contractId: 'c-1',
+          doctorId: 'd-1',
+          scheduledDate: '2026-11-25',
+          scheduledTime: '14:00',
+          encounterType: 'TELEHEALTH',
+          category: 'AD_HOC_TELEHEALTH',
+          encounterStatus: 'CONFIRMED',
+          clinicalEmrs: [],
+          doctor: { id: 'd-1', doctorName: 'BS. Quá Giờ Video' },
+        },
+      ],
+      pagination: { page: 1, pageSize: 50, totalItems: 1, totalPages: 1 },
+    });
+
+    render(<FamilyAppointmentsView />);
+
+    await screen.findAllByText(/BS\. Quá Giờ Video/i);
+    expect(screen.getByText(/Đã đóng phòng \(quá giờ hẹn\)/i)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Vào phòng khám Video/i })).not.toBeInTheDocument();
+  });
+
+  it('ca TELEHEALTH đã COMPLETED vào tab Đã hoàn tất, hiện nút Xem lời dặn của bác sĩ và Đánh giá bác sĩ', async () => {
+    const user = userEvent.setup();
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-video-completed',
+          contractId: 'c-1',
+          doctorId: 'd-1',
+          scheduledDate: todayIso(),
+          scheduledTime: '10:00',
+          encounterType: 'TELEHEALTH',
+          category: 'AD_HOC_TELEHEALTH',
+          encounterStatus: 'COMPLETED',
+          familyConfirmedArrivalAt: null,
+          doctorCompletedAt: '2026-12-09T03:30:00.000Z',
+          clinicalEmrs: [],
+          doctorReview: null,
+          doctor: { id: 'd-1', doctorName: 'BS. Hoàn Tất Video' },
+        },
+      ],
+      pagination: { page: 1, pageSize: 50, totalItems: 1, totalPages: 1 },
+    });
+
+    render(<FamilyAppointmentsView />);
+
+    const historyTab = await screen.findByRole('tab', { name: /Đã hoàn tất \(1\)/i });
+    await user.click(historyTab);
+
+    expect(screen.getByText('BS. Hoàn Tất Video')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Xem lời dặn của bác sĩ/i })).toHaveAttribute(
+      'href',
+      '/family/doctor-notes',
+    );
+    expect(screen.getByRole('button', { name: /Đánh giá bác sĩ/i })).toBeInTheDocument();
   });
 });

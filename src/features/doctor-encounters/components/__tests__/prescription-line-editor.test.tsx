@@ -55,7 +55,8 @@ describe('inferMedicationType & PrescriptionLineEditor (Task 4)', () => {
     expect(screen.getByLabelText('Đường dùng')).toBeInTheDocument();
     expect(screen.getByLabelText('Đơn vị')).toBeInTheDocument();
     expect(screen.getByLabelText('Liều mỗi lần')).toBeInTheDocument();
-    expect(screen.getByLabelText('Số lần/ngày')).toBeInTheDocument();
+    expect(screen.getByLabelText('Số lần/ngày')).toHaveAttribute('readonly');
+    expect(screen.queryByLabelText('Ghi chú uống thuốc cho bệnh nhân')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Số ngày')).toBeInTheDocument();
     expect(screen.getByLabelText('Tổng số lượng')).toBeInTheDocument();
 
@@ -97,5 +98,96 @@ describe('inferMedicationType & PrescriptionLineEditor (Task 4)', () => {
     expect(screen.getByRole('button', { name: 'Trưa' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Chiều' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tối' })).toBeInTheDocument();
+  });
+
+  it('khóa ô Số lần/ngày (readOnly), xóa số lượng khi tắt hết chip, cho phép Tự tính lại, validate số âm và khóa thông tin thuốc khi Đổi liều', () => {
+    function Harness({ initial }: { initial?: Partial<DraftDrugLine> }) {
+      const [drug, setDrug] = React.useState<DraftDrugLine>({
+        ...baseDrug,
+        dosage: '1 viên',
+        durationDays: '7',
+        ...initial,
+      });
+      return (
+        <PrescriptionLineEditor
+          index={0}
+          drug={drug}
+          canRemove={false}
+          conflicts={[]}
+          onChange={(updater) => setDrug((prev) => updater(prev))}
+          onRemove={vi.fn()}
+        />
+      );
+    }
+
+    const { unmount } = render(<Harness />);
+
+    const sangBtn = screen.getByRole('button', { name: 'Sáng' });
+    const truaBtn = screen.getByRole('button', { name: 'Trưa' });
+    const toiBtn = screen.getByRole('button', { name: 'Tối' });
+    const freqInput = screen.getByLabelText('Số lần/ngày') as HTMLInputElement;
+    const qtyInput = screen.getByLabelText('Tổng số lượng') as HTMLInputElement;
+
+    expect(freqInput).toHaveAttribute('readonly');
+
+    // 1. Bấm Sáng + Tối -> tự tính 14
+    fireEvent.click(sangBtn);
+    fireEvent.click(toiBtn);
+    expect(sangBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(toiBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(freqInput.value).toBe('2 lần/ngày (Sáng, Tối)');
+    expect(qtyInput.value).toBe('14');
+
+    // 2. Bấm thêm Trưa -> tính 21; tắt đi hết chip -> xóa tổng số lượng
+    fireEvent.click(truaBtn);
+    expect(qtyInput.value).toBe('21');
+    fireEvent.click(sangBtn);
+    fireEvent.click(truaBtn);
+    fireEvent.click(toiBtn);
+    expect(freqInput.value).toBe('');
+    expect(qtyInput.value).toBe('');
+
+    // 3. Bấm Sáng + Tối (14), sửa tay thành 20 -> hiện nút "Tự tính (14)" -> bấm để quay lại 14
+    fireEvent.click(sangBtn);
+    fireEvent.click(toiBtn);
+    expect(qtyInput.value).toBe('14');
+    fireEvent.change(qtyInput, { target: { value: '20' } });
+    expect(qtyInput.value).toBe('20');
+    fireEvent.click(screen.getByRole('button', { name: 'Tự tính (14)' }));
+    expect(qtyInput.value).toBe('14');
+
+    // 4. Sửa tay 99 rồi đổi Số ngày sang 5 -> tự tính và điền lại thành 10
+    fireEvent.change(qtyInput, { target: { value: '99' } });
+    expect(qtyInput.value).toBe('99');
+    fireEvent.change(screen.getByLabelText('Số ngày'), { target: { value: '5' } });
+    expect(qtyInput.value).toBe('10');
+
+    // 5. Kiểm tra chặn số âm
+    fireEvent.change(screen.getByLabelText('Liều mỗi lần'), { target: { value: '-2 viên' } });
+    expect(screen.getByText('Liều mỗi lần không được nhập số âm.')).toBeInTheDocument();
+
+    unmount();
+
+    // 6. Chế độ Đổi liều (DOSE_CHANGED): khóa Tên thuốc/Hoạt chất/Hàm lượng/Đường dùng/Đơn vị, cho sửa số lượng & liều
+    render(
+      <Harness
+        initial={{
+          medicationName: 'Amlor',
+          activeIngredient: 'Amlodipine',
+          strength: '5mg',
+          administrationRoute: 'Uống',
+          unit: 'viên',
+          changeType: 'DOSE_CHANGED',
+        }}
+      />,
+    );
+    expect(screen.getByLabelText('Tên thuốc')).toBeDisabled();
+    expect(screen.getByLabelText('Hoạt chất')).toBeDisabled();
+    expect(screen.getByLabelText('Hàm lượng')).toBeDisabled();
+    expect(screen.getByLabelText('Đường dùng')).toBeDisabled();
+    expect(screen.getByLabelText('Đơn vị')).toBeDisabled();
+    expect(screen.getByLabelText('Liều mỗi lần')).not.toBeDisabled();
+    expect(screen.getByLabelText('Số ngày')).not.toBeDisabled();
+    expect(screen.getByLabelText('Tổng số lượng')).not.toBeDisabled();
   });
 });

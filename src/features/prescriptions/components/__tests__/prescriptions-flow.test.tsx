@@ -286,4 +286,80 @@ describe('Chia sẻ đơn thuốc với gia đình', () => {
     expect(screen.queryByText('Khác')).not.toBeInTheDocument();
     expect(screen.getAllByText('Chưa cập nhật').length).toBeGreaterThanOrEqual(2);
   });
+
+  it('chỉ hiện đơn cũ nối tiếp trong tab Đơn thuốc và mở trực tiếp tờ đơn cũ thay vì lặp lại tab Lâm sàng', async () => {
+    const visitWithHistory: BookVisitDetail = {
+      ...visit,
+      id: 'visit-chain-1',
+      scheduledDate: '2026-12-08T00:00:00.000Z',
+      isFinalized: true,
+      prescription: {
+        id: 'rx-new',
+        prescriptionCode: 'FMD-NEW',
+        status: 'ISSUED',
+        prescribedDate: '2026-12-08T00:00:00.000Z',
+        instructions: 'Uống theo đơn mới',
+        replaces: { id: 'rx-old', prescriptionCode: 'FMD-OLD' },
+        replacementReason: 'Tái khám ngày 2026-12-08, cập nhật đơn.',
+        details: [
+          {
+            id: 'd-new',
+            medicationName: 'Thuốc mới 100mg',
+            strength: '100mg',
+            administrationRoute: 'Uống',
+            dosage: '1 viên',
+            frequency: 'Sáng 1 viên',
+            durationDays: 7,
+            quantity: 7,
+            unit: 'viên',
+          },
+        ],
+      },
+      prescriptionHistory: [
+        {
+          id: 'rx-old',
+          prescriptionCode: 'FMD-OLD',
+          status: 'CANCELLED',
+          prescribedDate: '2026-12-07T00:00:00.000Z',
+          instructions: 'Uống theo đơn cũ',
+          details: [
+            {
+              id: 'd-old',
+              medicationName: 'Thuốc cũ 50mg',
+              strength: '50mg',
+              administrationRoute: 'Uống',
+              dosage: '1 viên',
+              frequency: 'Tối 1 viên',
+              durationDays: 5,
+              quantity: 5,
+              unit: 'viên',
+            },
+          ],
+        },
+      ],
+    };
+
+    vi.mocked(medicalBooksApi.families).mockResolvedValue({
+      items: [fiveFamilies[4]],
+      hasNextPage: false,
+    });
+    vi.mocked(medicalBooksApi.visits).mockResolvedValue({
+      items: [{ ...visitWithHistory, diagnosis: null }],
+      hasNextPage: false,
+    });
+    vi.mocked(medicalBooksApi.visit).mockResolvedValue(visitWithHistory);
+
+    render(<MedicalBookView initialPatientId="child-5" />);
+
+    expect(await screen.findByText('Đã xác nhận')).toBeInTheDocument();
+    // Tab Lâm sàng mặc định -> không hiện mục đơn cũ
+    expect(screen.queryByTestId('prescription-history-section')).not.toBeInTheDocument();
+
+    // Chuyển sang tab Đơn thuốc -> hiện mục giải thích rõ ràng & không lặp lại tab Lâm sàng
+    fireEvent.click(screen.getByRole('button', { name: 'Đơn thuốc' }));
+    const historyBox = screen.getByTestId('prescription-history-section');
+    expect(historyBox).toHaveTextContent(/Đơn từ lần khám trước \(07\/12\/2026\) đã được nối tiếp · FMD-OLD/i);
+    expect(historyBox).toHaveTextContent(/Thuốc cũ 50mg/);
+    expect(screen.getAllByRole('button', { name: 'Lâm sàng' })).toHaveLength(1);
+  });
 });

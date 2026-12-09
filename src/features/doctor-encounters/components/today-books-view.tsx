@@ -15,7 +15,10 @@ import {
 } from 'lucide-react';
 import { encountersApi, type EncounterItem } from '@/lib/api/encounters.api';
 import { medicalBooksApi, type BookFamily } from '@/lib/api/medical-books.api';
-import { formatEncounterTime } from '@/lib/encounter-dual-lane';
+import {
+  formatEncounterTime,
+  isTelehealthJoinWindowExpired,
+} from '@/lib/encounter-dual-lane';
 
 function getTodayVnDateKey(): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -36,13 +39,6 @@ function formatDateVn(isoDate?: string | null): string {
   const parts = raw.split('-');
   if (parts.length !== 3) return raw;
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
-
-function getSessionGroup(item: EncounterItem): 'MORNING' | 'AFTERNOON' {
-  if (item.slotWindow === 'AFTERNOON') return 'AFTERNOON';
-  if (item.slotWindow === 'MORNING') return 'MORNING';
-  const hh = Number(formatEncounterTime(item.scheduledTime).split(':')[0] ?? '8');
-  return hh >= 12 ? 'AFTERNOON' : 'MORNING';
 }
 
 function getFamilyId(item: EncounterItem): string | null {
@@ -77,6 +73,11 @@ function normalizeSearchText(value: string): string {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd');
+}
+
+function isVideoEncounterType(encounterType?: string | null): boolean {
+  const normalized = String(encounterType || '').toUpperCase();
+  return normalized === 'TELEHEALTH' || normalized === 'TELEMEDICINE';
 }
 
 function isDoctorDone(item: EncounterItem): boolean {
@@ -162,6 +163,62 @@ const CONTRACT_STATUS_BADGE: Record<string, { label: string; className: string }
 };
 
 const FAMILIES_PER_PAGE = 8;
+const HISTORY_PER_PAGE = 10;
+
+function PaginationBar({
+  ariaLabel,
+  itemLabel,
+  page,
+  totalPages,
+  totalItems,
+  pageSize,
+  onPageChange,
+}: {
+  ariaLabel: string;
+  itemLabel: string;
+  page: number;
+  totalPages: number;
+  totalItems: number;
+  pageSize: number;
+  onPageChange: (nextPage: number) => void;
+}) {
+  if (totalPages <= 1) return null;
+  const start = (page - 1) * pageSize + 1;
+  const end = Math.min(page * pageSize, totalItems);
+  return (
+    <nav
+      aria-label={ariaLabel}
+      className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-600"
+    >
+      <span className="tabular-nums">
+        Hiển thị {start}–{end} / {totalItems} {itemLabel}
+      </span>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={page <= 1}
+          onClick={() => onPageChange(Math.max(1, page - 1))}
+          className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <ChevronLeft size={14} aria-hidden="true" />
+          Trang trước
+        </button>
+        <span className="px-1 font-semibold text-slate-800 tabular-nums">
+          Trang {page} / {totalPages}
+        </span>
+        <button
+          type="button"
+          disabled={page >= totalPages}
+          onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+          className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Trang sau
+          <ChevronRight size={14} aria-hidden="true" />
+        </button>
+      </div>
+    </nav>
+  );
+}
 
 type ViewTab = 'today' | 'history';
 type StatusFilter = 'ALL' | 'COMPLETED' | 'PENDING_RECORD' | 'UPCOMING' | 'CLOSED_OTHER';
@@ -181,6 +238,7 @@ export function TodayBooksView() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
   const [familyFilter, setFamilyFilter] = useState<string>('ALL');
+  const [historyPage, setHistoryPage] = useState(1);
 
   // Bộ lọc & phân trang cho bảng "Tất cả gia đình" (8 hộ / trang)
   const [familySearch, setFamilySearch] = useState('');
@@ -207,7 +265,7 @@ export function TodayBooksView() {
         setHasNextPage(
           Boolean(
             timetableRes?.pagination &&
-              timetableRes.pagination.page < timetableRes.pagination.totalPages,
+            timetableRes.pagination.page < timetableRes.pagination.totalPages,
           ),
         );
         let allFamilies: BookFamily[] = Array.isArray(familiesRes?.items)
@@ -290,24 +348,6 @@ export function TodayBooksView() {
       return datePart === todayKey && item.encounterType === 'HOME_VISIT';
     });
   }, [encounters, todayKey]);
-
-  const pendingTodayVisits = useMemo(
-    () => todayHomeVisits.filter((item) => !isDoctorDone(item)),
-    [todayHomeVisits],
-  );
-  const completedTodayVisits = useMemo(
-    () => todayHomeVisits.filter((item) => isDoctorDone(item)),
-    [todayHomeVisits],
-  );
-
-  const morningVisits = useMemo(
-    () => pendingTodayVisits.filter((item) => getSessionGroup(item) === 'MORNING'),
-    [pendingTodayVisits],
-  );
-  const afternoonVisits = useMemo(
-    () => pendingTodayVisits.filter((item) => getSessionGroup(item) === 'AFTERNOON'),
-    [pendingTodayVisits],
-  );
 
   const familyVisitStats = useMemo(() => {
     const map = new Map<string, { total: number; completed: number }>();
@@ -414,7 +454,10 @@ export function TodayBooksView() {
           return false;
         }
 
-        if (typeFilter !== 'ALL' && item.encounterType !== typeFilter) {
+        if (typeFilter === 'TELEHEALTH' && !isVideoEncounterType(item.encounterType)) {
+          return false;
+        }
+        if (typeFilter === 'HOME_VISIT' && isVideoEncounterType(item.encounterType)) {
           return false;
         }
 
@@ -448,83 +491,23 @@ export function TodayBooksView() {
       });
   }, [encounters, statusFilter, typeFilter, familyFilter, searchQuery]);
 
+  const totalHistoryPages = Math.max(
+    1,
+    Math.ceil(filteredHistoryEncounters.length / HISTORY_PER_PAGE),
+  );
+  const safeHistoryPage = Math.min(historyPage, totalHistoryPages);
+  const paginatedHistoryEncounters = useMemo(() => {
+    const start = (safeHistoryPage - 1) * HISTORY_PER_PAGE;
+    return filteredHistoryEncounters.slice(start, start + HISTORY_PER_PAGE);
+  }, [filteredHistoryEncounters, safeHistoryPage]);
+
   const openFamilyHistory = (familyId: string) => {
     setFamilyFilter(familyId);
     setStatusFilter('ALL');
     setTypeFilter('ALL');
     setSearchQuery('');
+    setHistoryPage(1);
     setActiveTab('history');
-  };
-
-  const renderVisitGroup = (
-    title: string,
-    items: EncounterItem[],
-    actionLabel = 'Mở sổ',
-  ) => {
-    if (items.length === 0) return null;
-    return (
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-          <table className="w-full border-collapse text-left text-sm text-slate-900">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900">
-                <th className="px-4 py-2.5">Giờ khám</th>
-                <th className="px-4 py-2.5">Gia đình</th>
-                <th className="px-4 py-2.5">Địa chỉ</th>
-                <th className="px-4 py-2.5 text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {items.map((item) => {
-                const status = String(item.encounterStatus || '').toUpperCase();
-                const isWaitingFamilyArrival =
-                  !isDoctorDone(item) &&
-                  String(item.encounterType || '').toUpperCase() === 'HOME_VISIT' &&
-                  !item.familyConfirmedArrivalAt &&
-                  status !== 'DISPUTED' &&
-                  status !== 'NO_SHOW' &&
-                  status !== 'CANCELLED';
-                return (
-                  <tr key={item.id} className="bg-white">
-                    <td className="px-4 py-3 font-medium text-slate-900 tabular-nums">
-                      {formatEncounterTime(item.scheduledTime) || '--:--'}
-                    </td>
-                    <td className="px-4 py-3 font-medium text-slate-900">
-                      <div>{getFamilyTitle(item)}</div>
-                      {isWaitingFamilyArrival && (
-                        <span className="mt-1 inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800">
-                          Đang khóa • Chờ gia đình xác nhận
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">
-                      <div>{getFamilyAddress(item)}</div>
-                      {(item.contract?.onSiteContactName || item.contract?.onSiteContactPhone) && (
-                        <div className="mt-0.5 text-xs text-slate-500">
-                          Người liên hệ:{' '}
-                          {[item.contract.onSiteContactName, item.contract.onSiteContactPhone]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Link
-                        href={`/doctor/encounters?encounterId=${encodeURIComponent(item.id)}`}
-                        className="inline-flex items-center rounded-md border border-slate-900 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-100"
-                      >
-                        {actionLabel}
-                      </Link>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    );
   };
 
   return (
@@ -547,11 +530,10 @@ export function TodayBooksView() {
             role="tab"
             aria-selected={activeTab === 'today'}
             onClick={() => setActiveTab('today')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-              activeTab === 'today'
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${activeTab === 'today'
                 ? 'bg-slate-900 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
-            }`}
+              }`}
           >
             <CalendarDays size={14} aria-hidden="true" />
             Hôm nay
@@ -566,21 +548,19 @@ export function TodayBooksView() {
             role="tab"
             aria-selected={activeTab === 'history'}
             onClick={() => setActiveTab('history')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-              activeTab === 'history'
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${activeTab === 'history'
                 ? 'bg-slate-900 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
-            }`}
+              }`}
           >
             <ClipboardList size={14} aria-hidden="true" />
             Quản lý &amp; Lịch sử khám
             {encounters.length > 0 && (
               <span
-                className={`rounded-full px-1.5 py-0.2 text-[11px] tabular-nums ${
-                  activeTab === 'history'
+                className={`rounded-full px-1.5 py-0.2 text-[11px] tabular-nums ${activeTab === 'history'
                     ? 'bg-white/20 text-white'
                     : 'bg-slate-200 text-slate-700'
-                }`}
+                  }`}
               >
                 {encounters.length}
               </span>
@@ -616,6 +596,7 @@ export function TodayBooksView() {
             onClick={() => {
               setStatusFilter('PENDING_RECORD');
               setFamilyFilter('ALL');
+              setHistoryPage(1);
               setActiveTab('history');
             }}
             className="flex cursor-pointer items-center justify-between rounded-xl border border-amber-200 bg-amber-50/50 px-4 py-3 text-left transition-colors hover:border-amber-300"
@@ -633,6 +614,7 @@ export function TodayBooksView() {
             onClick={() => {
               setStatusFilter('COMPLETED');
               setFamilyFilter('ALL');
+              setHistoryPage(1);
               setActiveTab('history');
             }}
             className="flex cursor-pointer items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/50 px-4 py-3 text-left transition-colors hover:border-emerald-300"
@@ -650,17 +632,6 @@ export function TodayBooksView() {
 
       {activeTab === 'today' ? (
         <>
-          {!loading && completedTodayVisits.length > 0 && (
-            <section className="space-y-4">
-              <h2 className="text-base font-semibold text-slate-900">Đã hoàn tất hôm nay</h2>
-              {renderVisitGroup(
-                'Bác sĩ đã hoàn tất ca khám',
-                completedTodayVisits,
-                'Xem tổng kết',
-              )}
-            </section>
-          )}
-
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-semibold text-slate-900">
@@ -775,9 +746,9 @@ export function TodayBooksView() {
                         const contract = family.contract;
                         const contractBadge = contract
                           ? (CONTRACT_STATUS_BADGE[contract.contractStatus] ?? {
-                              label: contract.contractStatus,
-                              className: 'border-slate-200 bg-slate-50 text-slate-700',
-                            })
+                            label: contract.contractStatus,
+                            className: 'border-slate-200 bg-slate-50 text-slate-700',
+                          })
                           : null;
                         return (
                           <tr key={family.id} className="bg-white hover:bg-slate-50/60">
@@ -834,46 +805,15 @@ export function TodayBooksView() {
                   </table>
                 </div>
 
-                {totalFamilyPages > 1 && (
-                  <nav
-                    aria-label="Phân trang danh sách hộ gia đình"
-                    className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-600"
-                  >
-                    <span className="tabular-nums">
-                      Hiển thị {(safeFamilyPage - 1) * FAMILIES_PER_PAGE + 1}–
-                      {Math.min(
-                        safeFamilyPage * FAMILIES_PER_PAGE,
-                        filteredFamilies.length,
-                      )}{' '}
-                      / {filteredFamilies.length} hộ gia đình
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={safeFamilyPage <= 1}
-                        onClick={() => setFamilyPage((p) => Math.max(1, p - 1))}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <ChevronLeft size={14} aria-hidden="true" />
-                        Trang trước
-                      </button>
-                      <span className="px-1 font-semibold text-slate-800 tabular-nums">
-                        Trang {safeFamilyPage} / {totalFamilyPages}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={safeFamilyPage >= totalFamilyPages}
-                        onClick={() =>
-                          setFamilyPage((p) => Math.min(totalFamilyPages, p + 1))
-                        }
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        Trang sau
-                        <ChevronRight size={14} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </nav>
-                )}
+                <PaginationBar
+                  ariaLabel="Phân trang danh sách hộ gia đình"
+                  itemLabel="hộ gia đình"
+                  page={safeFamilyPage}
+                  totalPages={totalFamilyPages}
+                  totalItems={filteredFamilies.length}
+                  pageSize={FAMILIES_PER_PAGE}
+                  onPageChange={setFamilyPage}
+                />
               </>
             )}
           </section>
@@ -892,7 +832,10 @@ export function TodayBooksView() {
                 type="search"
                 aria-label="Tìm theo gia đình, thành viên hoặc địa chỉ"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setHistoryPage(1);
+                }}
                 placeholder="Tìm gia đình, bệnh nhân..."
                 className="h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-xs text-slate-900 outline-none focus:border-slate-400"
               />
@@ -901,7 +844,10 @@ export function TodayBooksView() {
             <select
               aria-label="Lọc theo trạng thái lần khám"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as StatusFilter);
+                setHistoryPage(1);
+              }}
               className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 outline-none focus:border-slate-400"
             >
               <option value="ALL">Tất cả trạng thái</option>
@@ -914,7 +860,10 @@ export function TodayBooksView() {
             <select
               aria-label="Lọc theo hình thức khám"
               value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as TypeFilter)}
+              onChange={(e) => {
+                setTypeFilter(e.target.value as TypeFilter);
+                setHistoryPage(1);
+              }}
               className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 outline-none focus:border-slate-400"
             >
               <option value="ALL">Tất cả hình thức</option>
@@ -925,7 +874,10 @@ export function TodayBooksView() {
             <select
               aria-label="Lọc theo gia đình"
               value={familyFilter}
-              onChange={(e) => setFamilyFilter(e.target.value)}
+              onChange={(e) => {
+                setFamilyFilter(e.target.value);
+                setHistoryPage(1);
+              }}
               className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 outline-none focus:border-slate-400"
             >
               <option value="ALL">Tất cả gia đình</option>
@@ -948,95 +900,124 @@ export function TodayBooksView() {
                 typeFilter !== 'ALL' ||
                 familyFilter !== 'ALL' ||
                 searchQuery.trim() !== '') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter('ALL');
-                    setTypeFilter('ALL');
-                    setFamilyFilter('ALL');
-                    setSearchQuery('');
-                  }}
-                  className="cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
-                >
-                  Xóa bộ lọc
-                </button>
-              )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter('ALL');
+                      setTypeFilter('ALL');
+                      setFamilyFilter('ALL');
+                      setSearchQuery('');
+                      setHistoryPage(1);
+                    }}
+                    className="cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                  >
+                    Xóa bộ lọc
+                  </button>
+                )}
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-              <table className="w-full border-collapse text-left text-sm text-slate-900">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900">
-                    <th className="px-4 py-2.5">Ngày &amp; giờ khám</th>
-                    <th className="px-4 py-2.5">Gia đình</th>
-                    <th className="px-4 py-2.5">Hình thức</th>
-                    <th className="px-4 py-2.5">Trạng thái</th>
-                    <th className="px-4 py-2.5 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {filteredHistoryEncounters.map((item) => {
-                    const statusKey = isDoctorDone(item)
-                      ? 'COMPLETED'
-                      : String(item.encounterStatus || '').toUpperCase();
-                    const badge = STATUS_BADGE[statusKey] ?? {
-                      label: statusKey || 'Không rõ',
-                      className: 'border-slate-200 bg-slate-50 text-slate-700',
-                    };
-                    const isVideo = item.encounterType === 'TELEHEALTH';
-                    return (
-                      <tr key={item.id} className="bg-white hover:bg-slate-50/60">
-                        <td className="px-4 py-3 whitespace-nowrap tabular-nums">
-                          <div className="font-semibold text-slate-900">
-                            {formatDateVn(item.scheduledDate)}
-                          </div>
-                          <div className="text-xs text-slate-500">
-                            {formatEncounterTime(item.scheduledTime) || '--:--'}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="font-medium text-slate-900">
-                            {getFamilyTitle(item)}
-                          </div>
-                          <div className="mt-0.5 text-xs text-slate-500">
-                            {getFamilyAddress(item)}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-xs font-medium text-slate-700">
-                          <span className="inline-flex items-center gap-1">
-                            {isVideo ? (
-                              <Video size={13} className="text-indigo-600" aria-hidden="true" />
+            <>
+              <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                <table className="w-full border-collapse text-left text-sm text-slate-900">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900">
+                      <th className="px-4 py-2.5">Ngày &amp; giờ khám</th>
+                      <th className="px-4 py-2.5">Gia đình</th>
+                      <th className="px-4 py-2.5">Hình thức</th>
+                      <th className="px-4 py-2.5">Trạng thái</th>
+                      <th className="px-4 py-2.5 text-right">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {paginatedHistoryEncounters.map((item) => {
+                      const statusKey = isDoctorDone(item)
+                        ? 'COMPLETED'
+                        : String(item.encounterStatus || '').toUpperCase();
+                      const badge = STATUS_BADGE[statusKey] ?? {
+                        label: statusKey || 'Không rõ',
+                        className: 'border-slate-200 bg-slate-50 text-slate-700',
+                      };
+                      const isVideo = isVideoEncounterType(item.encounterType);
+                      return (
+                        <tr key={item.id} className="bg-white hover:bg-slate-50/60">
+                          <td className="px-4 py-3 whitespace-nowrap tabular-nums">
+                            <div className="font-semibold text-slate-900">
+                              {formatDateVn(item.scheduledDate)}
+                            </div>
+                            <div className="text-xs text-slate-500">
+                              {formatEncounterTime(item.scheduledTime) || '--:--'}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-medium text-slate-900">
+                              {getFamilyTitle(item)}
+                            </div>
+                            <div className="mt-0.5 text-xs text-slate-500">
+                              {getFamilyAddress(item)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap text-xs font-medium text-slate-700">
+                            <span className="inline-flex items-center gap-1">
+                              {isVideo ? (
+                                <Video size={13} className="text-indigo-600" aria-hidden="true" />
+                              ) : (
+                                <Home size={13} className="text-teal-700" aria-hidden="true" />
+                              )}
+                              {isVideo ? 'Khám từ xa' : 'Khám tại nhà'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badge.className}`}
+                            >
+                              {badge.label}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            {isVideo &&
+                              !isDoctorDone(item) &&
+                              isTelehealthJoinWindowExpired(item) ? (
+                              <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600">
+                                Đã đóng phòng
+                              </span>
                             ) : (
-                              <Home size={13} className="text-teal-700" aria-hidden="true" />
+                              <Link
+                                href={
+                                  isVideo
+                                    ? isDoctorDone(item)
+                                      ? `/doctor/encounters/${encodeURIComponent(item.id)}/wrap-up`
+                                      : `/doctor/telemedicine?encounterId=${encodeURIComponent(item.id)}`
+                                    : `/doctor/encounters?encounterId=${encodeURIComponent(item.id)}`
+                                }
+                                className={`inline-flex items-center rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${isDoctorDone(item)
+                                    ? 'border-emerald-700 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                                    : 'border-slate-900 bg-white text-slate-900 hover:bg-slate-100'
+                                  }`}
+                              >
+                                {isDoctorDone(item)
+                                  ? 'Xem hồ sơ'
+                                  : isVideo
+                                    ? 'Vào phòng video'
+                                    : 'Mở sổ'}
+                              </Link>
                             )}
-                            {isVideo ? 'Khám từ xa' : 'Khám tại nhà'}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badge.className}`}
-                          >
-                            {badge.label}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
-                          <Link
-                            href={`/doctor/encounters?encounterId=${encodeURIComponent(item.id)}`}
-                            className={`inline-flex items-center rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                              isDoctorDone(item)
-                                ? 'border-emerald-700 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
-                                : 'border-slate-900 bg-white text-slate-900 hover:bg-slate-100'
-                            }`}
-                          >
-                            {isDoctorDone(item) ? 'Xem hồ sơ' : 'Mở sổ'}
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <PaginationBar
+                ariaLabel="Phân trang danh sách các lần khám"
+                itemLabel="lần khám"
+                page={safeHistoryPage}
+                totalPages={totalHistoryPages}
+                totalItems={filteredHistoryEncounters.length}
+                pageSize={HISTORY_PER_PAGE}
+                onPageChange={setHistoryPage}
+              />
+            </>
           )}
 
           {hasNextPage && (

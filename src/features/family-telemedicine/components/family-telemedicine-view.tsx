@@ -9,7 +9,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EncounterItem, encountersApi } from '@/lib/api/encounters.api';
 import { telehealthApi, type ConsultNoteDto } from '@/lib/api/telehealth.api';
-import { formatEncounterTime } from '@/lib/encounter-dual-lane';
+import {
+  canEnterTelehealthRoom,
+  formatEncounterTime,
+  isTelehealthJoinWindowExpired,
+} from '@/lib/encounter-dual-lane';
 import { patientsApi, type VitalSignDto } from '@/lib/api/patients.api';
 import {
   ConsultNoteCard,
@@ -51,8 +55,12 @@ export function FamilyTelemedicineView() {
             ? res
             : ((res as any).data ?? (res as any).items ?? []);
           selected =
-            list.find((e) => e.encounterStatus === 'IN_PROGRESS') ??
-            list.find((e) => e.encounterStatus === 'CONFIRMED') ??
+            list.find(
+              (e) =>
+                e.encounterStatus === 'IN_PROGRESS' &&
+                canEnterTelehealthRoom(e),
+            ) ??
+            list.find((e) => canEnterTelehealthRoom(e)) ??
             null;
         }
 
@@ -81,8 +89,10 @@ export function FamilyTelemedicineView() {
   }, [encounterIdParam, contractIdParam, reloadNonce]);
 
   const activeEncounterId = encounter?.id ?? null;
+  const joinWindowClosed = encounter ? isTelehealthJoinWindowExpired(encounter) : false;
   const isJoinable =
     encounter?.encounterType === 'TELEHEALTH' &&
+    !joinWindowClosed &&
     (encounter?.encounterStatus === 'CONFIRMED' || encounter?.encounterStatus === 'IN_PROGRESS');
 
   const reloadNotes = useCallback(async () => {
@@ -214,15 +224,21 @@ export function FamilyTelemedicineView() {
             <h2 className="text-base font-bold">
               {['WRAP_UP', 'COMPLETED'].includes(encounter.encounterStatus)
                 ? 'Buổi Tư vấn Video đã kết thúc'
-                : 'Buổi khám chưa sẵn sàng để vào phòng'}
+                : joinWindowClosed
+                  ? 'Phòng Video đã đóng'
+                  : 'Buổi khám chưa sẵn sàng để vào phòng'}
             </h2>
             <p className="text-xs text-muted-foreground">
               {['WRAP_UP', 'COMPLETED'].includes(encounter.encounterStatus)
                 ? 'Xem lời dặn của bác sĩ ở thẻ "Lời dặn" (thuốc cần mua, ăn uống, vận động).'
-                : `Trạng thái hiện tại: ${encounter.encounterStatus}. Phòng chỉ mở khi bác sĩ đã xác nhận lịch.`}
+                : joinWindowClosed
+                  ? 'Đã quá thời gian vào phòng (cho phép trễ tối đa 120 phút sau giờ hẹn). Vui lòng đặt lại lịch tư vấn.'
+                  : `Trạng thái hiện tại: ${encounter.encounterStatus}. Phòng chỉ mở khi bác sĩ đã xác nhận lịch.`}
             </p>
             <Button asChild variant="outline" size="sm" className="w-fit">
-              <Link href="/family/doctor-notes">Xem tất cả lời dặn của bác sĩ</Link>
+              <Link href={joinWindowClosed ? '/family/appointments' : '/family/doctor-notes'}>
+                {joinWindowClosed ? 'Về Lịch hẹn Gia đình' : 'Xem tất cả lời dặn của bác sĩ'}
+              </Link>
             </Button>
           </Card>
         ) : !hasJoined ? (

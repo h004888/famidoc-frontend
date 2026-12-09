@@ -2,12 +2,25 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import {
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Home,
+  MapPin,
+  Stethoscope,
+  Video,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import {
   contractsApi,
   type FamilyGateActiveContractDto,
 } from '@/lib/api/contracts.api';
-import { getGateActiveContracts } from '@/components/layout/family-subscription-gate';
+import {
+  getGateActiveContracts,
+  useFamilySubscriptionGate,
+} from '@/components/layout/family-subscription-gate';
+import { useAuth } from '@/features/auth/context/auth-context';
 import {
   encountersApi,
   type EncounterItem,
@@ -18,11 +31,13 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
+  canEnterTelehealthRoom,
   canFamilyConfirmAttendance,
   canFamilyReportDoctorAbsent,
   canFamilyReviewEncounter,
   deriveDualLaneState,
   formatEncounterTime,
+  isTelehealthJoinWindowExpired,
 } from '@/lib/encounter-dual-lane';
 import { FamilyVisitConfirmModal } from './family-visit-confirm-modal';
 import { TelehealthQuotaCallout } from './telehealth-quota-callout';
@@ -63,7 +78,14 @@ export function FamilyAppointmentsView() {
   const [outgoingReschedules, setOutgoingReschedules] = useState<EncounterRescheduleRequestItem[]>(
     []
   );
+  const { isLoading: authLoading } = useAuth();
+  const {
+    hasProvider: hasGateProvider,
+    activeContracts: gateContracts,
+    isLoadingGate,
+  } = useFamilySubscriptionGate();
   const [isLoading, setIsLoading] = useState(true);
+  const [quotasLoading, setQuotasLoading] = useState(true);
   const [quotas, setQuotas] = useState<{
     home: number;
     totalHome: number;
@@ -89,6 +111,8 @@ export function FamilyAppointmentsView() {
   const [decidingRescheduleId, setDecidingRescheduleId] = useState<string | null>(null);
 
   const [viewMode, setViewMode] = useState<'week' | 'month'>('month');
+  const [statusTab, setStatusTab] = useState<'today' | 'upcoming' | 'history'>('today');
+  const [statusPage, setStatusPage] = useState(1);
   const [selectedTimetableApt, setSelectedTimetableApt] = useState<Appointment | null>(null);
 
   const todayIso = getVnTodayIso();
@@ -135,54 +159,113 @@ export function FamilyAppointmentsView() {
   }, []);
 
   const loadContractQuotas = useCallback(async (targetContractId: string) => {
-    if (!targetContractId) return;
+    if (!targetContractId) {
+      setQuotasLoading(false);
+      return;
+    }
+    setQuotasLoading(true);
+    const applyDetail = (detail: Awaited<ReturnType<typeof contractsApi.getMedicalContractDetail>>) => {
+      if (!detail) return false;
+      setQuotas({
+        home: Number(detail.remainingHomeVisits ?? 0),
+        totalHome: Number(detail.servicePackage?.periodicVisitsQuota ?? 0),
+        telehealth: Number(detail.remainingTelehealth ?? 0),
+        totalTelehealth: Number(detail.servicePackage?.telehealthQuota ?? 0),
+        videoPolicy: detail.servicePackage?.videoQuotaPolicy ?? 'FIXED',
+        quotaPeriod: detail.servicePackage?.quotaPeriod ?? 'PER_TERM',
+        packageName:
+          detail.careGroupName || detail.servicePackage?.packageName || '',
+        endDate: detail.endDate ? detail.endDate.slice(0, 10) : '',
+        doctorName:
+          detail.doctor?.doctorName || detail.doctor?.user?.fullName || '',
+      });
+      return true;
+    };
+
     try {
       const detail = await contractsApi.getMedicalContractDetail(targetContractId);
-      setQuotas({
-        home: detail?.remainingHomeVisits ?? 0,
-        totalHome: detail?.servicePackage?.periodicVisitsQuota ?? 0,
-        telehealth: detail?.remainingTelehealth ?? 0,
-        totalTelehealth: detail?.servicePackage?.telehealthQuota ?? 0,
-        videoPolicy: detail?.servicePackage?.videoQuotaPolicy ?? 'FIXED',
-        quotaPeriod: detail?.servicePackage?.quotaPeriod ?? 'PER_TERM',
-        packageName:
-          detail?.careGroupName || detail?.servicePackage?.packageName || '',
-        endDate: detail?.endDate ? detail.endDate.slice(0, 10) : '',
-        doctorName:
-          detail?.doctor?.doctorName || detail?.doctor?.user?.fullName || '',
-      });
+      if (!applyDetail(detail)) {
+        // Giữ nguyên nếu payload rỗng
+      }
     } catch {
-      // Keep default quotas if detail fetch fails
+      try {
+        await new Promise((r) => setTimeout(r, 250));
+        const retryDetail = await contractsApi.getMedicalContractDetail(targetContractId);
+        applyDetail(retryDetail);
+      } catch {
+        // Keep previous quotas if retry fails
+      }
+    } finally {
+      setQuotasLoading(false);
     }
   }, []);
 
   const initialFilterRef = React.useRef(selectedContractFilter);
+  const loadedQuotaContractRef = React.useRef('');
+
   useEffect(() => {
+    if (authLoading) return;
     void loadTimetable();
+  }, [authLoading, loadTimetable]);
+
+  useEffect(() => {
+    if (authLoading) return;
+    let cancelled = false;
+
+    const applyContractList = async (list: FamilyGateActiveContractDto[]) => {
+      if (cancelled) return;
+      setActiveContracts(list);
+      const preferred = initialFilterRef.current;
+      const queryTarget =
+        preferred !== 'ALL' && list.some((c) => c.id === preferred)
+          ? preferred
+          : list[0]?.id ?? '';
+      if (!queryTarget) {
+        setQuotasLoading(false);
+        return;
+      }
+      setActiveContractId(queryTarget);
+      if (loadedQuotaContractRef.current !== queryTarget) {
+        loadedQuotaContractRef.current = queryTarget;
+        await loadContractQuotas(queryTarget);
+      }
+    };
+
+    if (hasGateProvider && gateContracts.length > 0) {
+      void applyContractList(gateContracts);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (hasGateProvider && isLoadingGate) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
     contractsApi
       .getFamilyGateStatus()
-      .then(async (gate) => {
-        const list = getGateActiveContracts(gate);
-        setActiveContracts(list);
-        const preferred = initialFilterRef.current;
-        const queryTarget =
-          preferred !== 'ALL' && list.some((c) => c.id === preferred)
-            ? preferred
-            : list[0]?.id ?? '';
-        if (queryTarget) {
-          setActiveContractId(queryTarget);
-          await loadContractQuotas(queryTarget);
+      .then((gate) => applyContractList(getGateActiveContracts(gate)))
+      .catch(() => {
+        if (!cancelled) {
+          setQuotasLoading(false);
         }
-      })
-      .catch(() => {});
-  }, [loadTimetable, loadContractQuotas]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, hasGateProvider, isLoadingGate, gateContracts, loadContractQuotas]);
 
   const handleSelectContractFilter = (nextFilter: string) => {
     setSelectedContractFilter(nextFilter);
+    setStatusPage(1);
     const targetId =
       nextFilter !== 'ALL' ? nextFilter : activeContracts[0]?.id ?? '';
     if (targetId && targetId !== activeContractId) {
       setActiveContractId(targetId);
+      loadedQuotaContractRef.current = targetId;
       void loadContractQuotas(targetId);
     }
   };
@@ -377,15 +460,19 @@ export function FamilyAppointmentsView() {
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-[17px] text-primary">home_health</span>
               <span className="text-slate-600">Khám tại nhà:</span>
-              <strong
-                className={`tabular-nums font-bold ${
-                  quotas.home === 0 ? 'text-amber-700' : 'text-slate-900'
-                }`}
-              >
-                {quotas.totalHome > 0
-                  ? `${quotas.home}/${quotas.totalHome} lượt còn lại`
-                  : `${quotas.home} lượt còn lại`}
-              </strong>
+              {quotasLoading ? (
+                <strong className="font-medium text-slate-400">Đang tải...</strong>
+              ) : (
+                <strong
+                  className={`tabular-nums font-bold ${
+                    quotas.home === 0 ? 'text-amber-700' : 'text-slate-900'
+                  }`}
+                >
+                  {quotas.totalHome > 0
+                    ? `${quotas.home}/${quotas.totalHome} lượt còn lại`
+                    : `${quotas.home} lượt còn lại`}
+                </strong>
+              )}
             </div>
 
             <span aria-hidden="true" className="hidden sm:inline text-slate-300">
@@ -395,7 +482,9 @@ export function FamilyAppointmentsView() {
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-[17px] text-sky-600">videocam</span>
               <span className="text-slate-600">Tư vấn Video:</span>
-              {quotas.videoPolicy === 'UNLIMITED' ? (
+              {quotasLoading ? (
+                <strong className="font-medium text-slate-400">Đang tải...</strong>
+              ) : quotas.videoPolicy === 'UNLIMITED' ? (
                 <strong className="font-bold text-emerald-700">Không giới hạn</strong>
               ) : quotas.videoPolicy === 'CONTRACT' ? (
                 <strong className="font-bold text-emerald-700">Theo hợp đồng</strong>
@@ -590,20 +679,51 @@ export function FamilyAppointmentsView() {
             canConfirm: canFamilyConfirmAttendance(enc, now),
             canReportNoShow: canFamilyReportDoctorAbsent(enc, now),
           }));
-          const todayOrNeedConfirm = enriched.filter(
-            (x) =>
-              x.lane.reconciledStatus === 'ACTIVE' ||
-              x.lane.reconciledStatus === 'PENDING_RECORD' ||
-              x.canConfirm,
-          );
-          const upcomingList = enriched.filter((x) => x.lane.reconciledStatus === 'UPCOMING');
-          const historyList = enriched.filter(
-            (x) =>
-              x.lane.reconciledStatus === 'COMPLETED' ||
-              x.lane.reconciledStatus === 'DISPUTED' ||
-              x.lane.reconciledStatus === 'NO_SHOW' ||
-              x.lane.reconciledStatus === 'CANCELLED',
-          );
+          const getCreatedTs = (enc: EncounterItem) => {
+            if (!enc.createdAt) return 0;
+            const ms = Date.parse(enc.createdAt);
+            return Number.isFinite(ms) ? ms : 0;
+          };
+          const sortNewestFirst = (
+            a: (typeof enriched)[number],
+            b: (typeof enriched)[number],
+          ) => {
+            const tsDiff = getCreatedTs(b.enc) - getCreatedTs(a.enc);
+            if (tsDiff !== 0) return tsDiff;
+            const aKey = `${String(a.enc.scheduledDate || '').slice(0, 10)} ${formatEncounterTime(a.enc.scheduledTime)}`;
+            const bKey = `${String(b.enc.scheduledDate || '').slice(0, 10)} ${formatEncounterTime(b.enc.scheduledTime)}`;
+            return bKey.localeCompare(aKey);
+          };
+          const todayOrNeedConfirm = enriched
+            .filter(
+              (x) =>
+                x.lane.reconciledStatus === 'ACTIVE' ||
+                x.lane.reconciledStatus === 'PENDING_RECORD' ||
+                x.canConfirm,
+            )
+            .sort(sortNewestFirst);
+          const upcomingList = enriched
+            .filter((x) => x.lane.reconciledStatus === 'UPCOMING')
+            .sort(sortNewestFirst);
+          const historyList = enriched
+            .filter(
+              (x) =>
+                x.lane.reconciledStatus === 'COMPLETED' ||
+                x.lane.reconciledStatus === 'DISPUTED' ||
+                x.lane.reconciledStatus === 'NO_SHOW' ||
+                x.lane.reconciledStatus === 'CANCELLED',
+            )
+            .sort(sortNewestFirst);
+
+          const STATUS_BADGE_CLASS: Record<string, string> = {
+            ACTIVE: 'border-sky-200 bg-sky-50 text-sky-800',
+            PENDING_RECORD: 'border-amber-200 bg-amber-50 text-amber-800',
+            UPCOMING: 'border-indigo-200 bg-indigo-50 text-indigo-800',
+            COMPLETED: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+            DISPUTED: 'border-rose-200 bg-rose-50 text-rose-800',
+            NO_SHOW: 'border-rose-200 bg-rose-50 text-rose-800',
+            CANCELLED: 'border-slate-200 bg-slate-100 text-slate-600',
+          };
 
           const renderEncounterCard = (item: (typeof enriched)[number]) => {
             const { enc, lane, canConfirm, canReportNoShow } = item;
@@ -614,90 +734,183 @@ export function FamilyAppointmentsView() {
             const isHome =
               String(enc.encounterType || '').toUpperCase() === 'HOME_VISIT';
             const showNeedsReschedule = isActionableNeedsReschedule(enc);
+            const visitAddress =
+              enc.contract?.homeVisitAddress || enc.contract?.familyUnit?.homeAddress;
+            const statusClass =
+              STATUS_BADGE_CLASS[lane.reconciledStatus] ??
+              'border-slate-200 bg-slate-50 text-slate-700';
+
             return (
-              <Card key={enc.id} className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-sm font-bold text-slate-900">
-                    {dateLabel} • {timeLabel} • {isHome ? 'Khám tại nhà' : 'Khám trực tuyến'}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {showNeedsReschedule && (
-                      <Badge
-                        data-testid={`family-needs-reschedule-badge-${enc.id}`}
-                        className="bg-amber-100 text-amber-900 border-amber-300 text-[11px]"
+              <Card
+                key={enc.id}
+                className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs flex flex-col justify-between gap-3.5 transition-colors hover:border-slate-300"
+              >
+                <div className="space-y-3">
+                  {/* Header: Loại khám + Ngày giờ + Trạng thái */}
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <div
+                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                          isHome
+                            ? 'bg-teal-50 text-teal-700'
+                            : 'bg-sky-50 text-sky-700'
+                        }`}
                       >
-                        Cần dời lịch (trùng lịch BS thay thế)
+                        {isHome ? (
+                          <Home className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Video className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </div>
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-sm font-bold text-slate-900 tabular-nums leading-snug">
+                          {timeLabel} • {isHome ? 'Khám tại nhà' : 'Khám trực tuyến'}
+                        </div>
+                        <div className="flex items-center gap-1 text-xs font-medium text-slate-500 tabular-nums">
+                          <Calendar className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                          <span>{dateLabel}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                      {showNeedsReschedule && (
+                        <Badge
+                          data-testid={`family-needs-reschedule-badge-${enc.id}`}
+                          className="bg-amber-100 text-amber-900 border-amber-300 text-[11px]"
+                        >
+                          Cần dời lịch (trùng lịch BS thay thế)
+                        </Badge>
+                      )}
+                      <Badge
+                        variant="outline"
+                        className={`text-[11px] font-semibold ${statusClass}`}
+                      >
+                        {lane.familyStatusLabel}
                       </Badge>
-                    )}
-                    <Badge variant="outline">{lane.familyStatusLabel}</Badge>
+                    </div>
                   </div>
-                </div>
-                {showNeedsReschedule && (
-                  <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
-                    <span>
-                      {enc.rescheduleNotice ||
-                        'Lịch hẹn bị trùng khung giờ với bác sĩ thay thế, vui lòng chọn lại khung giờ phù hợp.'}
-                    </span>
-                    <Link
-                      href={`/family/appointments/${enc.id}/reschedule`}
-                      className="font-semibold text-amber-950 underline underline-offset-2 shrink-0"
-                    >
-                      Đề xuất đổi lịch
-                    </Link>
-                  </div>
-                )}
-                <div className="space-y-1 text-sm text-slate-700">
-                  <p>
-                    Bác sĩ: <strong className="font-semibold text-slate-900">{doctorName}</strong>
-                    {enc.contract?.careGroupName && (
-                      <span className="ml-2 inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-800 border border-indigo-200/70">
-                        {enc.contract.careGroupName}
-                      </span>
-                    )}
-                  </p>
-                  {isHome && (enc.contract?.homeVisitAddress || enc.contract?.familyUnit?.homeAddress) && (
-                    <p className="text-xs text-slate-600 flex items-start gap-1">
-                      <span className="material-symbols-outlined text-[15px] text-slate-400 shrink-0 mt-0.5">
-                        location_on
-                      </span>
+
+                  {showNeedsReschedule && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
                       <span>
-                        Địa chỉ khám:{' '}
-                        <strong className="font-medium text-slate-800">
-                          {enc.contract?.homeVisitAddress || enc.contract?.familyUnit?.homeAddress}
-                        </strong>
+                        {enc.rescheduleNotice ||
+                          'Lịch hẹn bị trùng khung giờ với bác sĩ thay thế, vui lòng chọn lại khung giờ phù hợp.'}
                       </span>
-                    </p>
+                      <Link
+                        href={`/family/appointments/${enc.id}/reschedule`}
+                        className="font-semibold text-amber-950 underline underline-offset-2 shrink-0"
+                      >
+                        Đề xuất đổi lịch
+                      </Link>
+                    </div>
                   )}
-                </div>
-                <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700 space-y-1">
-                  <div>
-                    <span className="font-semibold">Phía Gia đình:</span>{' '}
-                    {!isHome
-                      ? 'Khám trực tuyến qua phòng Video'
-                      : lane.familyReportedNoShow
-                        ? 'Đã báo không đến'
-                        : lane.familyConfirmed
-                          ? 'Đã xác nhận bác sĩ có đến'
-                          : canConfirm
-                            ? 'Chờ xác nhận bác sĩ có đến không'
-                            : 'Chưa đến giờ xác nhận'}
+
+                  {/* Bác sĩ & Địa chỉ */}
+                  <div className="space-y-1.5 text-xs text-slate-700">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Stethoscope
+                        className="h-3.5 w-3.5 text-slate-400 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="text-slate-500">Bác sĩ:</span>
+                      <strong className="font-semibold text-slate-900 text-sm">
+                        {doctorName}
+                      </strong>
+                      {enc.contract?.careGroupName && (
+                        <span className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-800 border border-indigo-200/70">
+                          {enc.contract.careGroupName}
+                        </span>
+                      )}
+                    </div>
+                    {isHome && visitAddress && (
+                      <p className="text-xs text-slate-600 flex items-start gap-1.5">
+                        <MapPin
+                          className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          Địa chỉ khám:{' '}
+                          <strong className="font-medium text-slate-800">
+                            {visitAddress}
+                          </strong>
+                        </span>
+                      </p>
+                    )}
                   </div>
-                  <div>
-                    <span className="font-semibold">Phía Bác sĩ:</span>{' '}
-                    {lane.hasFinalizedRecord
-                      ? 'Đã gửi hồ sơ khám'
-                      : lane.familyReportedNoShow
-                        ? 'Đang kiểm tra sự cố'
-                        : 'Chưa gửi hồ sơ khám'}
+
+                  {/* Trạng thái 2 làn */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2.5 text-xs text-slate-700">
+                    <div className="space-y-0.5">
+                      <span className="block text-[11px] font-semibold text-slate-500">
+                        Phía Gia đình:
+                      </span>
+                      <span className="font-medium text-slate-800">
+                        {!isHome
+                          ? 'Khám trực tuyến qua phòng Video'
+                          : lane.familyReportedNoShow
+                            ? 'Đã báo không đến'
+                            : lane.familyConfirmed
+                              ? 'Đã xác nhận bác sĩ có đến'
+                              : canConfirm
+                                ? 'Chờ xác nhận bác sĩ có đến không'
+                                : 'Chưa đến giờ xác nhận'}
+                      </span>
+                    </div>
+                    <div className="space-y-0.5 sm:border-l sm:border-slate-200/80 sm:pl-3">
+                      <span className="block text-[11px] font-semibold text-slate-500">
+                        Phía Bác sĩ:
+                      </span>
+                      <span
+                        className={`font-medium ${
+                          lane.hasFinalizedRecord
+                            ? 'text-emerald-700'
+                            : lane.familyReportedNoShow
+                              ? 'text-rose-700'
+                              : 'text-slate-800'
+                        }`}
+                      >
+                        {lane.hasFinalizedRecord
+                          ? isHome
+                            ? 'Đã gửi hồ sơ khám'
+                            : 'Đã gửi lời dặn bác sĩ'
+                          : lane.familyReportedNoShow
+                            ? 'Đang kiểm tra sự cố'
+                            : isHome
+                              ? 'Chưa gửi hồ sơ khám'
+                              : 'Chưa gửi lời dặn'}
+                      </span>
+                    </div>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+
+                {/* Thanh hành động */}
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  {!isHome &&
+                    !lane.hasFinalizedRecord &&
+                    canEnterTelehealthRoom(enc, now) && (
+                      <Button
+                        asChild
+                        size="sm"
+                        className="rounded-lg bg-sky-600 text-white hover:bg-sky-700 font-semibold"
+                      >
+                        <Link href={`/family/telemedicine?encounterId=${enc.id}`}>
+                          <Video className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
+                          Vào phòng khám Video
+                        </Link>
+                      </Button>
+                    )}
+                  {!isHome && isTelehealthJoinWindowExpired(enc, now) && (
+                    <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
+                      Đã đóng phòng (quá giờ hẹn)
+                    </span>
+                  )}
                   {canConfirm && (
                     <>
                       <Button
                         type="button"
                         size="sm"
-                        className="bg-emerald-700 text-white hover:bg-emerald-800"
+                        className="rounded-lg bg-emerald-700 text-white hover:bg-emerald-800"
                         onClick={() => setConfirmModal({ encounter: enc, mode: 'ARRIVED' })}
                       >
                         Bác sĩ ĐÃ ĐẾN
@@ -707,7 +920,7 @@ export function FamilyAppointmentsView() {
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="border-red-300 text-red-700 hover:bg-red-50"
+                          className="rounded-lg border-red-300 text-red-700 hover:bg-red-50"
                           onClick={() => setConfirmModal({ encounter: enc, mode: 'NO_SHOW' })}
                         >
                           Bác sĩ KHÔNG ĐẾN
@@ -717,10 +930,10 @@ export function FamilyAppointmentsView() {
                   )}
                   {lane.hasFinalizedRecord && !lane.familyReportedNoShow && (
                     <Link
-                      href="/family/medical-book"
+                      href={isHome ? '/family/medical-book' : '/family/doctor-notes'}
                       className="inline-flex h-8 items-center rounded-lg border border-teal-300 bg-teal-50 px-3 text-xs font-semibold text-teal-900 hover:bg-teal-100"
                     >
-                      Xem kết quả &amp; Đơn thuốc
+                      {isHome ? 'Xem kết quả & Đơn thuốc' : 'Xem lời dặn của bác sĩ'}
                     </Link>
                   )}
                   {enc.doctorReview && lane.allowReview ? (
@@ -735,7 +948,7 @@ export function FamilyAppointmentsView() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="h-8 border-amber-300 bg-amber-50/60 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                      className="h-8 rounded-lg border-amber-300 bg-amber-50/60 text-xs font-semibold text-amber-900 hover:bg-amber-100"
                       onClick={() => setConfirmModal({ encounter: enc, mode: 'REVIEW' })}
                     >
                       Đánh giá bác sĩ
@@ -746,36 +959,109 @@ export function FamilyAppointmentsView() {
             );
           };
 
+          const STATUS_PAGE_SIZE = 4;
+          const renderTabList = (
+            items: (typeof enriched),
+            emptyMessage: string,
+          ) => {
+            if (items.length === 0) {
+              return (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 py-8 text-center text-sm text-slate-500">
+                  {emptyMessage}
+                </div>
+              );
+            }
+            const totalPages = Math.max(1, Math.ceil(items.length / STATUS_PAGE_SIZE));
+            const currentPage = Math.min(statusPage, totalPages);
+            const startIdx = (currentPage - 1) * STATUS_PAGE_SIZE;
+            const visibleItems = items.slice(startIdx, startIdx + STATUS_PAGE_SIZE);
+            return (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                  {visibleItems.map(renderEncounterCard)}
+                </div>
+                {items.length > STATUS_PAGE_SIZE && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
+                    <span className="tabular-nums">
+                      Hiển thị {startIdx + 1}–{Math.min(startIdx + STATUS_PAGE_SIZE, items.length)} / {items.length} ca khám
+                    </span>
+                    <div className="inline-flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={currentPage <= 1}
+                        onClick={() => setStatusPage((p) => Math.max(1, p - 1))}
+                        className="h-8 rounded-lg px-2.5 text-xs"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5 mr-0.5" aria-hidden="true" />
+                        Trước
+                      </Button>
+                      <span className="px-2 font-semibold text-slate-700 tabular-nums">
+                        {currentPage} / {totalPages}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={currentPage >= totalPages}
+                        onClick={() => setStatusPage((p) => Math.min(totalPages, p + 1))}
+                        className="h-8 rounded-lg px-2.5 text-xs"
+                      >
+                        Sau
+                        <ChevronRight className="h-3.5 w-3.5 ml-0.5" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          };
+
           return (
-            <section aria-label="Danh sách ca khám theo trạng thái" className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
-              <Tabs defaultValue="today" className="space-y-4">
-                <TabsList className="grid w-full grid-cols-3">
-                  <TabsTrigger value="today">
+            <section
+              aria-label="Danh sách ca khám theo trạng thái"
+              className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs"
+            >
+              <Tabs
+                value={statusTab}
+                onValueChange={(val) => {
+                  setStatusTab(val as 'today' | 'upcoming' | 'history');
+                  setStatusPage(1);
+                }}
+                className="space-y-4"
+              >
+                <TabsList className="grid h-auto w-full grid-cols-1 gap-1 rounded-xl bg-slate-100/90 p-1 sm:grid-cols-3">
+                  <TabsTrigger
+                    value="today"
+                    className="rounded-lg py-2 text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-2xs"
+                  >
                     Hôm nay / Cần xác nhận ({todayOrNeedConfirm.length})
                   </TabsTrigger>
-                  <TabsTrigger value="upcoming">Sắp tới ({upcomingList.length})</TabsTrigger>
-                  <TabsTrigger value="history">Đã hoàn tất ({historyList.length})</TabsTrigger>
+                  <TabsTrigger
+                    value="upcoming"
+                    className="rounded-lg py-2 text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-2xs"
+                  >
+                    Sắp tới ({upcomingList.length})
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="history"
+                    className="rounded-lg py-2 text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-2xs"
+                  >
+                    Đã hoàn tất ({historyList.length})
+                  </TabsTrigger>
                 </TabsList>
-                <TabsContent value="today" className="space-y-3">
-                  {todayOrNeedConfirm.length === 0 ? (
-                    <p className="text-sm text-slate-600">Không có ca khám nào cần xác nhận hôm nay.</p>
-                  ) : (
-                    todayOrNeedConfirm.map(renderEncounterCard)
+                <TabsContent value="today">
+                  {renderTabList(
+                    todayOrNeedConfirm,
+                    'Không có ca khám nào cần xác nhận hôm nay.',
                   )}
                 </TabsContent>
-                <TabsContent value="upcoming" className="space-y-3">
-                  {upcomingList.length === 0 ? (
-                    <p className="text-sm text-slate-600">Chưa có lịch khám sắp tới.</p>
-                  ) : (
-                    upcomingList.map(renderEncounterCard)
-                  )}
+                <TabsContent value="upcoming">
+                  {renderTabList(upcomingList, 'Chưa có lịch khám sắp tới.')}
                 </TabsContent>
-                <TabsContent value="history" className="space-y-3">
-                  {historyList.length === 0 ? (
-                    <p className="text-sm text-slate-600">Chưa có lịch sử ca khám.</p>
-                  ) : (
-                    historyList.map(renderEncounterCard)
-                  )}
+                <TabsContent value="history">
+                  {renderTabList(historyList, 'Chưa có lịch sử ca khám.')}
                 </TabsContent>
               </Tabs>
               <FamilyVisitConfirmModal

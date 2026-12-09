@@ -113,6 +113,32 @@ describe('encounter-dual-lane (2-tier Home Visit & 2-session SLA)', () => {
     expect(canFamilyReviewEncounter(noShowEnc, noShowLane)).toBe(false);
   });
 
+  it('TELEHEALTH hoàn tất (COMPLETED) hoặc đang WRAP_UP chuyển trạng thái chính xác mà không cần familyConfirmedArrivalAt', () => {
+    const wrapUpVideo = makeEncounter({
+      encounterType: 'TELEHEALTH',
+      encounterStatus: 'WRAP_UP',
+      familyConfirmedArrivalAt: null,
+      clinicalEmrs: [],
+    });
+    const wrapUpLane = deriveDualLaneState(wrapUpVideo, new Date('2026-11-25T15:00:00+07:00'));
+    expect(wrapUpLane.reconciledStatus).toBe('PENDING_RECORD');
+    expect(wrapUpLane.familyStatusLabel).toBe('Chờ bác sĩ gửi lời dặn');
+
+    const doneVideo = makeEncounter({
+      encounterType: 'TELEHEALTH',
+      encounterStatus: 'COMPLETED',
+      familyConfirmedArrivalAt: null,
+      doctorCompletedAt: '2026-11-25T08:30:00.000Z',
+      clinicalEmrs: [],
+      doctorReview: null,
+    });
+    const doneLane = deriveDualLaneState(doneVideo, new Date('2026-11-25T15:35:00+07:00'));
+    expect(doneLane.reconciledStatus).toBe('COMPLETED');
+    expect(doneLane.hasFinalizedRecord).toBe(true);
+    expect(doneLane.allowReview).toBe(true);
+    expect(canFamilyReviewEncounter(doneVideo, doneLane)).toBe(true);
+  });
+
   it('formatEncounterTime xử lý ISO 1970, HH:mm, HH:mm:ss và null/rỗng', () => {
     expect(formatEncounterTime('1970-01-01T08:00:00.000Z')).toBe('08:00');
     expect(formatEncounterTime('08:00')).toBe('08:00');

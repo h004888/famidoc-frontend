@@ -4,6 +4,8 @@ import React, { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { ArrowLeft, CheckCircle2, Video } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { encountersApi, type EncounterItem } from '@/lib/api';
@@ -13,6 +15,27 @@ import {
   type TelehealthMemberDto,
 } from '@/lib/api/telehealth.api';
 import { ConsultNoteEditor } from '@/features/telehealth-shared';
+import { formatEncounterTime } from '@/lib/encounter-dual-lane';
+
+function formatDateVn(raw?: string | null): string {
+  if (!raw) return '—';
+  const s = String(raw).slice(0, 10);
+  const parts = s.split('-');
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : s;
+}
+
+function getFamilyTitle(enc: EncounterItem | null): string {
+  if (!enc) return 'Hộ gia đình';
+  const careGroup = enc.contract?.careGroupName?.trim();
+  const baseName =
+    enc.contract?.familyUnit?.familyName ||
+    enc.contract?.familyRepresentativeName ||
+    enc.contract?.familyUnit?.representativeUser?.fullName ||
+    enc.contract?.familyUnit?.representativeUser?.name ||
+    enc.patient?.fullName ||
+    'Hộ gia đình';
+  return careGroup ? `${careGroup} (${baseName})` : baseName;
+}
 
 export default function DoctorEncounterWrapUpPage({
   params,
@@ -70,10 +93,14 @@ export default function DoctorEncounterWrapUpPage({
     );
   };
 
-  const isCompleted = encounter?.encounterStatus === 'COMPLETED';
+  const isCompleted =
+    encounter?.encounterStatus === 'COMPLETED' || Boolean(encounter?.doctorCompletedAt);
   const missingNotes = selectedPatientIds.filter(
     (pid) => !notes.some((n) => n.patientId === pid && n.conditionSummary.trim()),
   );
+  const scheduledDateLabel = formatDateVn(encounter?.scheduledDate);
+  const scheduledTimeLabel = formatEncounterTime(encounter?.scheduledTime) || '--:--';
+  const familyTitle = getFamilyTitle(encounter);
 
   const handleComplete = async () => {
     if (selectedPatientIds.length === 0) {
@@ -114,18 +141,48 @@ export default function DoctorEncounterWrapUpPage({
   return (
     <div className="min-h-screen bg-[#f5f6f8] px-4 py-6 sm:px-6 lg:px-8">
       <Card className="mx-auto max-w-3xl space-y-5 p-6">
-        <div className="space-y-1">
-          <h1 className="text-xl font-bold text-slate-900">
-            Hoàn tất buổi Tư vấn Video · Lời dặn cho gia đình
-          </h1>
-          <p className="text-xs text-slate-500">
-            Mã buổi khám: {id} · Trạng thái: {encounter?.encounterStatus ?? '—'}
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge
+                variant="outline"
+                className="border-indigo-200 bg-indigo-50 text-indigo-800 text-[11px] font-semibold"
+              >
+                <Video className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                Tư vấn trực tuyến (Video)
+              </Badge>
+              {isCompleted && (
+                <Badge
+                  variant="outline"
+                  className="border-emerald-200 bg-emerald-50 text-emerald-800 text-[11px] font-semibold"
+                >
+                  <CheckCircle2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                  Đã hoàn tất
+                </Badge>
+              )}
+            </div>
+            <h1 className="text-xl font-bold text-slate-900">
+              {isCompleted
+                ? 'Hồ sơ Tư vấn Video · Lời dặn cho gia đình'
+                : 'Hoàn tất buổi Tư vấn Video · Lời dặn cho gia đình'}
+            </h1>
+            <p className="text-xs text-slate-600">
+              {familyTitle} · {scheduledDateLabel} · {scheduledTimeLabel}
+            </p>
+          </div>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/doctor/encounters">
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              Sổ khám &amp; lịch sử
+            </Link>
+          </Button>
         </div>
 
         <section className="space-y-2">
           <div className="text-xs font-semibold text-slate-700">
-            1. Thành viên thực tế được tư vấn (*bắt buộc ≥ 1 người):
+            {isCompleted
+              ? '1. Thành viên đã tham gia buổi tư vấn:'
+              : '1. Thành viên thực tế được tư vấn (*bắt buộc ≥ 1 người):'}
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {members.map((m) => {
@@ -174,20 +231,25 @@ export default function DoctorEncounterWrapUpPage({
 
         <div className="flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-2">
           <Button asChild variant="outline" size="sm">
-            <Link href="/doctor/encounters">Lưu nháp (làm sau)</Link>
+            <Link href="/doctor/encounters">
+              {isCompleted ? 'Quay lại Sổ khám & lịch sử' : 'Lưu nháp (làm sau)'}
+            </Link>
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            disabled={submitting || isCompleted || selectedPatientIds.length === 0}
-            onClick={() => void handleComplete()}
-          >
-            {isCompleted
-              ? 'Đã hoàn tất'
-              : submitting
-                ? 'Đang lưu...'
-                : '✓ Hoàn tất & Gửi lời dặn cho gia đình'}
-          </Button>
+          {isCompleted ? (
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Đã hoàn tất &amp; gửi lời dặn cho gia đình
+            </span>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              disabled={submitting || selectedPatientIds.length === 0}
+              onClick={() => void handleComplete()}
+            >
+              {submitting ? 'Đang lưu...' : '✓ Hoàn tất & Gửi lời dặn cho gia đình'}
+            </Button>
+          )}
         </div>
       </Card>
     </div>

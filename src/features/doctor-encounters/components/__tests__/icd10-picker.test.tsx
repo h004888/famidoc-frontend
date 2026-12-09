@@ -114,4 +114,25 @@ describe('Icd10Picker (Task 8)', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByText(/B96\.2 —/)).toBeInTheDocument();
   });
+
+  it('đồng bộ lại ô nhập và đóng dropdown khi prop value thay đổi từ bên ngoài ngay cả khi người dùng đang gõ', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <Icd10Picker value={null} onChange={onChange} primaryOnly />,
+    );
+
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'bình thường' } });
+    expect(input.value).toBe('bình thường');
+
+    rerender(
+      <Icd10Picker
+        value={{ code: 'Z00.0', nameVi: 'Khám sức khỏe tổng quát' }}
+        onChange={onChange}
+        primaryOnly
+      />,
+    );
+
+    expect(input.value).toBe('Z00.0 — Khám sức khỏe tổng quát');
+  });
 });

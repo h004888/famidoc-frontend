@@ -292,6 +292,7 @@ describe('HouseholdVisitOverview & VisitCompletionSummary', () => {
 
     expect(screen.getAllByText('Chưa điểm danh').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Còn 1 thành viên chưa điểm danh/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Khám$/i })[0]).toBeDisabled();
     fireEvent.click(screen.getAllByRole('button', { name: /^Có mặt$/i })[0]);
     expect(onChangeAttendance).toHaveBeenCalledWith('pat-1', 'PRESENT');
   });
@@ -366,5 +367,37 @@ describe('HouseholdVisitOverview & VisitCompletionSummary', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+  });
+
+  it('khóa nút Hoàn tất ca khám và nhắc nhở khi toàn bộ thành viên đều Vắng mặt (ABSENT)', () => {
+    const allAbsentEncounter = makeEncounter({
+      participants: [
+        {
+          id: 'part-1',
+          patientId: 'pat-1',
+          attendanceStatus: 'ABSENT',
+          absenceReason: 'Đi công tác',
+        },
+      ],
+      clinicalEmrs: [],
+    });
+
+    render(
+      <HouseholdVisitOverview
+        encounter={allAbsentEncounter}
+        members={singleMember}
+        isOverdue={false}
+        onStartExam={vi.fn()}
+        onChangeAttendance={vi.fn()}
+        onCompleteVisit={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(/Cần ít nhất 1 thành viên có mặt và chốt hồ sơ để hoàn tất ca khám/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /✓ Hoàn tất ca khám cho cả gia đình/i }),
+    ).toBeDisabled();
   });
 });

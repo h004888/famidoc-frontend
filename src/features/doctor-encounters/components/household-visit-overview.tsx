@@ -4,7 +4,6 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
-  CheckCircle2,
   Clock,
   FileText,
   Home,
@@ -360,8 +359,11 @@ export function HouseholdVisitOverview({
                   const isPending = Boolean(pendingAttendanceIds[member.id]);
                   const attendanceDisabled = isPending || isLocked || Boolean(beforeStartMessage);
                   const rowError = attendanceErrors[member.id];
+                  const needsAttendance =
+                    !isFinalized && !isLocked && attendanceStatus === 'PLANNED';
                   const examDisabled =
-                    Boolean(beforeStartMessage) && !isFinalized && !isLocked;
+                    (Boolean(beforeStartMessage) && !isFinalized && !isLocked) ||
+                    needsAttendance;
 
                   return (
                     <tr key={member.id} className="hover:bg-slate-50/60">
@@ -453,8 +455,7 @@ export function HouseholdVisitOverview({
                       </td>
                       <td className="py-3.5 px-4">
                         {isFinalized ? (
-                          <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span className="inline-flex items-center font-semibold text-emerald-700">
                             ✓ Đã chốt hồ sơ
                           </span>
                         ) : isDraft ? (
@@ -475,6 +476,11 @@ export function HouseholdVisitOverview({
                             type="button"
                             size="sm"
                             disabled={examDisabled}
+                            title={
+                              needsAttendance
+                                ? 'Vui lòng điểm danh Có mặt trước khi khám'
+                                : undefined
+                            }
                             variant={isFinalized ? 'outline' : 'default'}
                             onClick={() => onStartExam(member.id)}
                             className="h-8 text-xs rounded-lg"
@@ -507,8 +513,11 @@ export function HouseholdVisitOverview({
               const isPending = Boolean(pendingAttendanceIds[member.id]);
               const attendanceDisabled = isPending || isLocked || Boolean(beforeStartMessage);
               const rowError = attendanceErrors[member.id];
+              const needsAttendance =
+                !isFinalized && !isLocked && attendanceStatus === 'PLANNED';
               const examDisabled =
-                Boolean(beforeStartMessage) && !isFinalized && !isLocked;
+                (Boolean(beforeStartMessage) && !isFinalized && !isLocked) ||
+                needsAttendance;
 
               return (
                 <div key={`mobile-${member.id}`} className="p-4 space-y-2.5 text-xs">
@@ -579,6 +588,11 @@ export function HouseholdVisitOverview({
                         type="button"
                         size="sm"
                         disabled={examDisabled}
+                        title={
+                          needsAttendance
+                            ? 'Vui lòng điểm danh Có mặt trước khi khám'
+                            : undefined
+                        }
                         onClick={() => onStartExam(member.id)}
                         className="h-8 text-xs ml-auto"
                       >
@@ -606,6 +620,10 @@ export function HouseholdVisitOverview({
             <p className="text-xs font-medium text-sky-800">
               Còn {presentUnfinalized.length} thành viên có mặt — cần khám &amp; chốt hồ sơ
             </p>
+          ) : examinedFinalizedCount === 0 ? (
+            <p className="text-xs font-medium text-amber-800">
+              Cần ít nhất 1 thành viên có mặt và chốt hồ sơ để hoàn tất ca khám
+            </p>
           ) : null}
           <Button
             type="button"
@@ -613,7 +631,8 @@ export function HouseholdVisitOverview({
             disabled={
               completing ||
               pendingAttendance.length > 0 ||
-              presentUnfinalized.length > 0
+              presentUnfinalized.length > 0 ||
+              examinedFinalizedCount === 0
             }
             onClick={handleRequestComplete}
             className="rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white"

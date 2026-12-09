@@ -124,7 +124,7 @@ describe('TodayBooksView & DoctorEncountersView', () => {
     });
 
     expect(screen.queryByText('Sổ cần mở hôm nay')).not.toBeInTheDocument();
-    expect(screen.getByText('Hộ gia đình')).toBeInTheDocument();
+    expect(await screen.findByText('Hộ gia đình')).toBeInTheDocument();
     expect(screen.getByText('Địa chỉ')).toBeInTheDocument();
     expect(screen.getByText('123 Nguyễn Trãi, Q.1')).toBeInTheDocument();
     expect(screen.getByText('Gói dịch vụ')).toBeInTheDocument();
@@ -136,7 +136,7 @@ describe('TodayBooksView & DoctorEncountersView', () => {
     expect(screen.getAllByText('Đang hoạt động').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('tách ca bác sĩ đã hoàn tất sang nhóm "Đã hoàn tất hôm nay" với nút Xem tổng kết', async () => {
+  it('ẩn mục "Đã hoàn tất hôm nay" trên tab hôm nay và vẫn xem lại ca hoàn tất qua thẻ Đã hoàn tất (xem lại)', async () => {
     vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValue({
       data: [
         TODAY_ENCOUNTER,
@@ -160,10 +160,16 @@ describe('TodayBooksView & DoctorEncountersView', () => {
     render(<TodayBooksView />);
 
     await waitFor(() => {
-      expect(screen.getByText('Đã hoàn tất hôm nay')).toBeInTheDocument();
+      expect(screen.getByText('Tất cả gia đình')).toBeInTheDocument();
     });
 
-    const summaryLink = screen.getByRole('link', { name: 'Xem tổng kết' });
+    expect(screen.queryByText('Đã hoàn tất hôm nay')).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Đã hoàn tất \(xem lại\)/i }),
+    );
+
+    const summaryLink = await screen.findByRole('link', { name: 'Xem hồ sơ' });
     expect(summaryLink.getAttribute('href')).toBe('/doctor/encounters?encounterId=enc-done');
     expect(screen.getByText('Gia đình Đã Khám Xong')).toBeInTheDocument();
   });
@@ -279,5 +285,101 @@ describe('TodayBooksView & DoctorEncountersView', () => {
     expect(screen.getByText('Chủ hộ 6')).toBeInTheDocument();
     expect(screen.queryByText('Chủ hộ 1')).not.toBeInTheDocument();
     expect(screen.queryByText('Trang 1 / 2')).not.toBeInTheDocument();
+  });
+
+  it('phân trang 10 lần khám mỗi trang trong tab Quản lý & Lịch sử khám', async () => {
+    const twelveEncounters: EncounterItem[] = Array.from({ length: 12 }, (_, idx) => ({
+      ...TODAY_ENCOUNTER,
+      id: `enc-hist-${idx + 1}`,
+      scheduledDate: `2026-11-${String(20 - idx).padStart(2, '0')}`,
+      scheduledTime: '09:00:00',
+      encounterStatus: 'COMPLETED',
+      doctorCompletedAt: '2026-11-20T05:00:00Z',
+      contract: {
+        ...TODAY_ENCOUNTER.contract!,
+        familyUnit: {
+          ...TODAY_ENCOUNTER.contract!.familyUnit!,
+          id: `fam-hist-${idx + 1}`,
+          familyName: `Gia đình Lịch Sử ${idx + 1}`,
+        },
+      },
+    }));
+
+    vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValue({
+      data: twelveEncounters,
+      pagination: { page: 1, pageSize: 50, totalItems: 12, totalPages: 1 },
+    });
+
+    render(<TodayBooksView />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Quản lý & Lịch sử khám/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: /Quản lý & Lịch sử khám/i }));
+
+    expect(screen.getByText('Trang 1 / 2')).toBeInTheDocument();
+    expect(screen.getByText('Gia đình Lịch Sử 1')).toBeInTheDocument();
+    expect(screen.getByText('Gia đình Lịch Sử 10')).toBeInTheDocument();
+    expect(screen.queryByText('Gia đình Lịch Sử 11')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Trang sau/i }));
+    expect(screen.getByText('Trang 2 / 2')).toBeInTheDocument();
+    expect(screen.getByText('Gia đình Lịch Sử 11')).toBeInTheDocument();
+    expect(screen.getByText('Gia đình Lịch Sử 12')).toBeInTheDocument();
+    expect(screen.queryByText('Gia đình Lịch Sử 1')).not.toBeInTheDocument();
+  });
+
+  it('nút Xem hồ sơ của ca Video (TELEHEALTH / TELEMEDICINE) đã hoàn tất trỏ tới trang wrap-up thay vì sổ khám tại nhà', async () => {
+    vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValue({
+      data: [
+        {
+          ...TODAY_ENCOUNTER,
+          id: 'enc-video-1',
+          encounterType: 'TELEHEALTH',
+          encounterStatus: 'COMPLETED',
+          scheduledDate: '2026-12-12',
+          scheduledTime: '15:00:00',
+          doctorCompletedAt: '2026-12-08T18:04:40Z',
+        },
+        {
+          ...TODAY_ENCOUNTER,
+          id: 'enc-video-2',
+          encounterType: 'TELEMEDICINE',
+          encounterStatus: 'COMPLETED',
+          scheduledDate: '2026-12-11',
+          scheduledTime: '10:00:00',
+          doctorCompletedAt: '2026-12-08T18:04:40Z',
+        },
+      ],
+      pagination: { page: 1, pageSize: 50, totalItems: 2, totalPages: 1 },
+    });
+
+    render(<TodayBooksView />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Đã hoàn tất \(xem lại\)/i }),
+    );
+
+    const viewLinks = await screen.findAllByRole('link', { name: 'Xem hồ sơ' });
+    expect(viewLinks).toHaveLength(2);
+    expect(viewLinks[0].getAttribute('href')).toBe('/doctor/encounters/enc-video-1/wrap-up');
+    expect(viewLinks[1].getAttribute('href')).toBe('/doctor/encounters/enc-video-2/wrap-up');
+  });
+
+  it('DoctorEncountersView không mở StartVisitStep (sổ khám tại nhà) khi encounterId là TELEHEALTH', async () => {
+    vi.mocked(encountersApi.getEncounterDetail).mockResolvedValue({
+      ...TODAY_ENCOUNTER,
+      id: 'enc-tele-direct',
+      encounterType: 'TELEHEALTH',
+      encounterStatus: 'CONFIRMED',
+    });
+
+    render(<DoctorEncountersView encounterId="enc-tele-direct" />);
+
+    expect(
+      await screen.findByText('Đây là ca Tư vấn trực tuyến (Video)'),
+    ).toBeInTheDocument();
+    expect(medicalBooksApi.homeEnvironment).not.toHaveBeenCalled();
   });
 });

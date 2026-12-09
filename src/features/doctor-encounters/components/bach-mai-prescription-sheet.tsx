@@ -14,6 +14,7 @@ export interface BachMaiDrugItem {
   medicationType?: string | null;
   dosage?: string | null;
   frequency?: string | null;
+  usageNote?: string | null;
   durationDays?: number | string | null;
   quantity?: number | string | null;
   unit?: string | null;
@@ -174,16 +175,10 @@ export function BachMaiPrescriptionSheet({
             Giới tính: <strong>{formatGenderLabel(gender)}</strong>
           </p>
           <p className="sm:col-span-6">
-            Căn cước công dân: <span>{identityDocument || '—'}</span>
-          </p>
-          <p className="sm:col-span-6">
             Số điện thoại: <span>{phone || '—'}</span>
           </p>
           <p className="sm:col-span-6">
             Phòng khám: <span>{departmentLabel}</span>
-          </p>
-          <p className="sm:col-span-6">
-            Số BHYT: <span>{insuranceNumber || '—'}</span>
           </p>
           <p className="sm:col-span-12">
             Địa chỉ: <span>{address || '—'}</span>
@@ -191,16 +186,10 @@ export function BachMaiPrescriptionSheet({
           <p className="sm:col-span-12">
             Chẩn đoán: <strong>{diagnosis || '—'}</strong>
           </p>
-          {(isYoungChild || weightKg || caregiverName) && (
-            <>
-              <p className="sm:col-span-4">
-                Cân nặng: <strong>{weightKg ? `${weightKg} kg` : '—'}</strong>
-              </p>
-              <p className="sm:col-span-8">
-                Họ tên bố/mẹ hoặc người đưa trẻ đến khám:{' '}
-                <strong>{caregiverName || '—'}</strong>
-              </p>
-            </>
+          {(isYoungChild || weightKg) && (
+            <p className="sm:col-span-12">
+              Cân nặng: <strong>{weightKg ? `${weightKg} kg` : '—'}</strong>
+            </p>
           )}
         </div>
       </section>
@@ -215,9 +204,14 @@ export function BachMaiPrescriptionSheet({
         ) : (
           <ol className="space-y-2">
             {drugs.map((drug, idx) => {
+              const freqWithNote =
+                drug.usageNote?.trim() &&
+                !(drug.frequency ?? '').includes(drug.usageNote.trim())
+                  ? [drug.frequency, drug.usageNote.trim()].filter(Boolean).join(' — ')
+                  : drug.frequency || '';
               const usageParts = [
                 drug.dosage ? `mỗi lần ${drug.dosage}` : '',
-                drug.frequency || '',
+                freqWithNote,
                 drug.durationDays ? `dùng ${drug.durationDays} ngày` : '',
               ]
                 .filter(Boolean)
