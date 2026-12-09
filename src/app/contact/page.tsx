@@ -5,7 +5,7 @@ import { LandingFloatingActions } from '@/features/landing';
 import { ServerAuthSessionBoundary } from '@/features/auth/components/server-auth-session-boundary';
 
 export const metadata: Metadata = {
-  title: 'Liên Hệ & Đăng Ký Tư Vấn Gói Dịch Vụ | FamiDoc Pro',
+  title: 'Liên Hệ & Đăng Ký Tư Vấn Gói Dịch Vụ',
   description:
     'Gửi yêu cầu đăng ký tư vấn gói chăm sóc sức khỏe gia đình FamiDoc Pro. Đội ngũ bác sĩ chuyên khoa sẵn sàng liên hệ và hỗ trợ 24/7.',
 };

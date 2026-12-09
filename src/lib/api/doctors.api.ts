@@ -59,6 +59,13 @@ export interface DoctorCredentialDto {
   rejectionReason?: string | null;
 }
 
+export interface DoctorSpecialtyItemDto {
+  id?: string;
+  code?: string;
+  nameVi: string;
+  isPrimary?: boolean;
+}
+
 export interface DoctorProfileDto {
   id: string;
   userId?: string;
@@ -66,7 +73,10 @@ export interface DoctorProfileDto {
   email?: string;
   phone?: string;
   specialty: string;
+  specialties?: DoctorSpecialtyItemDto[];
   academicTitle?: string | null;
+  degreeId?: string | null;
+  academicTitleId?: string | null;
   doctorDegree?: DoctorDegree | null;
   /** Nhóm trình độ có hiệu lực tính giá (văn bằng đã được nền tảng duyệt). */
   doctorPriceGroup?: DoctorPriceGroup;
@@ -111,7 +121,10 @@ export interface SubmitDoctorCredentialItemPayload {
 
 export interface SubmitCredentialsPayload {
   academicTitle?: string;
+  degreeId?: string;
+  academicTitleId?: string;
   specialty?: string;
+  specialtyIds?: string[];
   experienceYears?: number;
   bio?: string;
   credentials?: SubmitDoctorCredentialItemPayload[];
@@ -142,8 +155,11 @@ export interface CreateFacilityDoctorPayload {
   email: string;
   phone: string;
   specialty?: string;
+  specialtyIds?: string[];
   experienceYears?: number;
   academicTitle?: string;
+  degreeId?: string;
+  academicTitleId?: string;
   bio?: string;
 }
 
@@ -395,8 +411,19 @@ export const doctorsApi = {
     if (payload.academicTitle !== undefined && payload.academicTitle.trim()) {
       formData.append('academicTitle', payload.academicTitle.trim());
     }
+    if (payload.degreeId?.trim()) {
+      formData.append('degreeId', payload.degreeId.trim());
+    }
+    if (payload.academicTitleId?.trim()) {
+      formData.append('academicTitleId', payload.academicTitleId.trim());
+    }
     if (payload.specialty !== undefined && payload.specialty.trim()) {
       formData.append('specialty', payload.specialty.trim());
+    }
+    if (Array.isArray(payload.specialtyIds) && payload.specialtyIds.length > 0) {
+      payload.specialtyIds.forEach((id) => {
+        if (id.trim()) formData.append('specialtyIds', id.trim());
+      });
     }
     if (payload.experienceYears !== undefined && !Number.isNaN(Number(payload.experienceYears))) {
       formData.append('experienceYears', String(Math.max(0, Number(payload.experienceYears))));
@@ -488,6 +515,15 @@ export const doctorsApi = {
     };
     if (targetPayload.academicTitle?.trim()) {
       cleanPayload.academicTitle = targetPayload.academicTitle.trim();
+    }
+    if (targetPayload.degreeId?.trim()) {
+      cleanPayload.degreeId = targetPayload.degreeId.trim();
+    }
+    if (targetPayload.academicTitleId?.trim()) {
+      cleanPayload.academicTitleId = targetPayload.academicTitleId.trim();
+    }
+    if (Array.isArray(targetPayload.specialtyIds) && targetPayload.specialtyIds.length > 0) {
+      cleanPayload.specialtyIds = targetPayload.specialtyIds;
     }
     if (targetPayload.experienceYears !== undefined && !Number.isNaN(Number(targetPayload.experienceYears))) {
       cleanPayload.experienceYears = Math.max(0, Number(targetPayload.experienceYears));

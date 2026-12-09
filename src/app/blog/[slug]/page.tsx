@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const post = getBlogPostBySlug(slug);
   if (!post) {
     return {
-      title: 'Bài viết không tồn tại | FamiDoc',
+      title: 'Bài viết không tồn tại',
       description: 'Không tìm thấy cẩm nang hoặc tài liệu đào tạo yêu cầu.',
     };
   }

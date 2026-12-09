@@ -6,7 +6,7 @@ import { ServerAuthSessionBoundary } from '@/features/auth/components/server-aut
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: 'Cẩm Nang & Đào Tạo Hướng Dẫn Y Tế Gia Đình | FamiDoc',
+  title: 'Cẩm Nang & Đào Tạo Hướng Dẫn Y Tế Gia Đình',
   description:
     'Trung tâm cẩm nang đào tạo và hướng dẫn y tế gia đình FamiDoc. Khám phá 4 Trụ cột Y học gia đình, quy chuẩn khám tận nhà, tư vấn Telehealth và hồ sơ bệnh án điện tử EHR.',
 };

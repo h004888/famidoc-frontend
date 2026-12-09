@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { BookingTrackingStep } from '@/features/booking';
 
 export const metadata: Metadata = {
-  title: 'Theo dõi ký hợp đồng 4 bên | FamiDoc',
+  title: 'Theo dõi ký hợp đồng 4 bên',
   description:
     'Theo dõi tiến trình ký số Documenso 4 bên và chuyển sang bước thanh toán VietQR kích hoạt gói.',
 };

@@ -7,6 +7,10 @@ import { Card } from '@/components/ui/card';
 import { DoctorReviewsSection } from '@/components/shared';
 import { LandingHeader, LandingFooter } from '@/features/landing';
 import { publicApi, type PublicDoctorDetailDto } from '@/lib/api';
+import {
+  pricingPolicyApi,
+  type PublicPricingPolicy,
+} from '@/lib/api/pricing-policy.api';
 import { DoctorPackageSelector } from './doctor-package-selector';
 import { DoctorTierBadges } from './doctor-tier-badges';
 import type { Facility, FacilityFeaturedDoctor } from './doctor-directory-view';
@@ -22,9 +26,23 @@ function DoctorDetailViewInner({
   initialPackageCode?: string | null;
   initialMembers?: number | null;
 }) {
+  // Bảng giá phụ thu hạng dùng để hiển thị phụ thu mỗi lượt trên hồ sơ bác sĩ.
+  const [policy, setPolicy] = useState<PublicPricingPolicy | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    pricingPolicyApi
+      .getPublic()
+      .then((p) => {
+        if (!cancelled) setPolicy(p);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   if (!initialDoctor) return null;
-  const doctor = initialDoctor;
-  const fullTitle = doctor.academicTitle
+  const doctor = initialDoctor;  const fullTitle = doctor.academicTitle
     ? `${doctor.academicTitle} ${doctor.doctorName}`
     : doctor.doctorName;
   const hasCareModel =
@@ -105,6 +123,7 @@ function DoctorDetailViewInner({
                         <DoctorTierBadges
                           facilityTier={doctor.facilityTier}
                           doctorGroup={doctor.doctorGroup}
+                          policy={policy}
                           className="mt-2 !justify-start"
                         />
                       </div>

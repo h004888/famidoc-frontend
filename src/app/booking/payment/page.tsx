@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { BookingPaymentStep } from '@/features/booking';
 
 export const metadata: Metadata = {
-  title: 'Thanh toán VietQR kích hoạt gói | FamiDoc',
+  title: 'Thanh toán VietQR kích hoạt gói',
   description:
     'Thanh toán VietQR để kích hoạt hợp đồng 4 bên và mở khóa Bảng điều khiển Gia đình.',
 };

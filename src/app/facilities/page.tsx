@@ -4,7 +4,7 @@ import { FacilitiesDirectoryView } from '@/features/facilities';
 import { ServerAuthSessionBoundary } from '@/features/auth/components/server-auth-session-boundary';
 
 export const metadata: Metadata = {
-  title: 'Mạng Lưới Bệnh Viện & Cơ Sở Y Tế Đối Tác | FamiDoc Pro',
+  title: 'Mạng Lưới Bệnh Viện & Cơ Sở Y Tế Đối Tác',
   description:
     'Danh sách hơn 18 bệnh viện tuyến trung ương và phòng khám đa khoa kỹ thuật cao liên kết bảo trợ y tế gia đình FamiDoc.',
 };

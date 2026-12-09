@@ -8,9 +8,6 @@ import { AdminDashboardView } from '../admin-dashboard-view';
 vi.mock('@/features/admin-doctors/components/admin-quota-proposals-panel', () => ({
   AdminQuotaProposalsPanel: () => <section aria-label="Đề xuất hạn mức" />,
 }));
-vi.mock('@/features/admin-doctors/components/admin-matching-queue-panel', () => ({
-  AdminMatchingQueuePanel: () => <section aria-label="Hàng đợi ghép bác sĩ" />,
-}));
 
 vi.mock('@/lib/api/admin.api', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/lib/api/admin.api')>(),
@@ -52,7 +49,8 @@ describe('AdminDashboardView', () => {
     expect(screen.queryByText(formatCurrencyVND(stats.gmvVnd))).not.toBeInTheDocument();
     expect(screen.queryByText('Lịch hẹn theo loại dịch vụ')).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Đề xuất hạn mức' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Hàng đợi ghép bác sĩ' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Hàng đợi ghép bác sĩ' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hàng Chờ Điều Phối Bác Sĩ/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('Xem số liệu từng tháng'));
     const table = screen.getByRole('table', { name: `Thu và chi trả từng tháng năm ${currentYear}` });
     expect(within(table).getAllByRole('rowheader')).toHaveLength(12);
@@ -62,17 +60,15 @@ describe('AdminDashboardView', () => {
     expect(within(november).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([formatCurrencyVND(0), formatCurrencyVND(200000)]);
   });
 
-  it('reloads financial data for the selected year and environment', async () => {
+  it('reloads financial data for the selected year using LIVE environment', async () => {
     render(<AdminDashboardView />);
     await waitFor(() => expect(adminApi.financeReport).toHaveBeenCalledWith(currentYear, 'LIVE'));
+    expect(adminApi.overview).toHaveBeenCalledWith('monthly', 'LIVE');
+    expect(screen.queryByRole('combobox', { name: 'Môi trường tổng quan' })).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Năm báo cáo tài chính' }), { target: { value: String(currentYear - 1) } });
     await waitFor(() => expect(adminApi.financeReport).toHaveBeenLastCalledWith(currentYear - 1, 'LIVE'));
     expect(adminApi.overview).toHaveBeenCalledTimes(1);
-
-    fireEvent.change(screen.getByRole('combobox', { name: 'Môi trường tổng quan' }), { target: { value: 'TEST' } });
-    await waitFor(() => expect(adminApi.financeReport).toHaveBeenLastCalledWith(currentYear - 1, 'TEST'));
-    expect(adminApi.overview).toHaveBeenLastCalledWith('monthly', 'TEST');
     await screen.findByText('Còn lại sau chi trả');
   });
 

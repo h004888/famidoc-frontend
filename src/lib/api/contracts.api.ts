@@ -1,6 +1,7 @@
 import { httpClient } from './http-client';
 import { unwrapApiEnvelope } from './envelope';
 import { fetchPaginatedList } from './paginated-list';
+import type { DoctorPriceGroup, FacilityTier } from './pricing-policy.api';
 import type { FourPartyContract, ContractStatus } from '@/features/four-party-contract';
 
 export type { FourPartyContract, ContractStatus };
@@ -177,6 +178,8 @@ export interface MedicalContractDetailDto {
   documensoEnvelopeId?: string | null;
   documensoItemId?: string | null;
   signedPdfUrl?: string | null;
+  /** Breakdown phụ thu (additive từ backend) để hiển thị ở chi tiết/tracking. */
+  pricingBreakdown?: ContractPricingBreakdownDto | null;
   upgradedFromId?: string | null;
   holdExpiresAt?: string | null;
   approvalDeadlineAt?: string | null;
@@ -329,6 +332,18 @@ export interface PaymentRecheckActivationResultDto {
   blockingReasons: string[];
 }
 
+export interface ContractPricingBreakdownDto {
+  facilityTier?: FacilityTier | null;
+  doctorGroup?: DoctorPriceGroup | null;
+  facilityTierLabel?: string;
+  doctorGroupLabel?: string;
+  homeVisitPerVisitVnd: number;
+  videoPerVisitVnd: number;
+  homeVisits: number;
+  videoConsultations: number | null;
+  tierSurchargeTotalVnd: number;
+}
+
 export interface ContractRenewalPreviewDto {
   sourceContractId: string;
   sourceContractNumber: string;
@@ -375,6 +390,12 @@ export interface ContractRenewalPreviewDto {
     additionalMembersTotalVnd: number;
     totalPriceVnd: number;
     currency: string;
+    /** Breakdown phụ thu theo hạng CSYT/trình độ (field additive từ backend). */
+    pricingBreakdown?: ContractPricingBreakdownDto | null;
+    /** Hạng áp dụng khi gia hạn khác hạng của hợp đồng cũ. */
+    tierChanged?: boolean;
+    requestedTiers?: { facilityTier?: FacilityTier | null; doctorGroup?: DoctorPriceGroup | null } | null;
+    actualTiers?: { facilityTier?: FacilityTier | null; doctorGroup?: DoctorPriceGroup | null } | null;
   } | null;
   termsHash: string | null;
 }

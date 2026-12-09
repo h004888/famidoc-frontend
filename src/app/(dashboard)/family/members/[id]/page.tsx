@@ -5,7 +5,7 @@ import { FamilyMemberCareView } from '@/features/family-dashboard';
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: 'Chăm Sóc Sức Khỏe Hằng Ngày Của Thành Viên | FamiDoc',
+  title: 'Chăm Sóc Sức Khỏe Hằng Ngày Của Thành Viên',
   description:
     'Xem chỉ số sinh hiệu, lịch hẹn khám và đơn thuốc đã được chia sẻ.',
 };

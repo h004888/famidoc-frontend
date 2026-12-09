@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { BookingSummaryStep } from '@/features/booking';
 
 export const metadata: Metadata = {
-  title: 'Xác Nhận Gói & Khởi Tạo Hợp Đồng 4 Bên | FamiDoc Pro',
+  title: 'Xác Nhận Gói & Khởi Tạo Hợp Đồng 4 Bên',
   description:
     'Xác nhận 1 bác sĩ gia đình, cơ sở y tế phụ trách và thành viên trước khi khởi tạo hợp đồng y tế điện tử 4 bên.',
 };

@@ -3,7 +3,13 @@
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { LandingHeader, LandingFooter } from '@/features/landing';
-import { publicApi, type DoctorClinicalTier } from '@/lib/api';
+import { publicApi, type DoctorClinicalTier, type PublicDoctorSpecialtyDto } from '@/lib/api';
+import {
+  catalogsApi,
+  FALLBACK_PUBLIC_CATALOGS,
+  type CatalogItemDto,
+} from '@/lib/api/catalogs.api';
+import { formatDoctorSpecialties } from '@/lib/utils/doctor-display';
 import {
   pricingPolicyApi,
   type DoctorPriceGroup,
@@ -21,6 +27,8 @@ export interface Doctor {
   title: string; // PGS.TS, ThS.BS, BS.CKII, BS.CKI
   cchnNumber?: string;
   specialty: string;
+  specialties?: PublicDoctorSpecialtyDto[];
+  specialtyIds?: string[];
   specialtyKey: 'general' | 'pediatric' | 'geriatric' | 'cardio' | 'internal' | 'obgyn' | 'ortho' | 'ent' | 'traditional';
   experienceYears: number;
   rating: number;
@@ -351,6 +359,9 @@ export function DoctorDirectoryView({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [doctorsList, setDoctorsList] = useState<Doctor[]>([]);
   const [pricingPolicy, setPricingPolicy] = useState<PublicPricingPolicy | null>(null);
+  const [specialtyCatalog, setSpecialtyCatalog] = useState<CatalogItemDto[]>(
+    FALLBACK_PUBLIC_CATALOGS.medicalSpecialties,
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -358,6 +369,14 @@ export function DoctorDirectoryView({
       .getPublic()
       .then((p) => {
         if (!cancelled) setPricingPolicy(p);
+      })
+      .catch(() => undefined);
+    catalogsApi
+      .getCatalogs()
+      .then((cat) => {
+        if (!cancelled && Array.isArray(cat?.medicalSpecialties) && cat.medicalSpecialties.length > 0) {
+          setSpecialtyCatalog(cat.medicalSpecialties);
+        }
       })
       .catch(() => undefined);
     return () => {
@@ -370,11 +389,17 @@ export function DoctorDirectoryView({
       setIsLoading(true);
     }, 0);
 
+    const selectedCatalogSpec =
+      selectedSpecialty !== 'all'
+        ? specialtyCatalog.find((s) => s.id === selectedSpecialty || s.code === selectedSpecialty)
+        : undefined;
+
     publicApi
       .getDoctors({
         search: searchQuery.trim() || undefined,
         city: selectedCity !== 'all' ? selectedCity : undefined,
-        specialty: selectedSpecialty !== 'all' ? selectedSpecialty : undefined,
+        specialty: selectedCatalogSpec ? selectedCatalogSpec.nameVi : selectedSpecialty !== 'all' ? selectedSpecialty : undefined,
+        specialtyId: selectedCatalogSpec?.id,
         limit: 50,
       })
       .then((docs) => {
@@ -383,7 +408,11 @@ export function DoctorDirectoryView({
             id: d.id,
             name: d.doctorName || d.fullName || 'Bác sĩ',
             title: d.academicTitle || d.title || 'BS',
-            specialty: d.specialty || 'Y học Gia đình',
+            specialty: formatDoctorSpecialties(d),
+            specialties: d.specialties,
+            specialtyIds: Array.isArray(d.specialties)
+              ? d.specialties.map((s) => s.id).filter((id): id is string => Boolean(id))
+              : undefined,
             specialtyKey: (selectedSpecialty !== 'all' ? selectedSpecialty : 'general') as Doctor['specialtyKey'],
             experienceYears: d.experienceYears || 15,
             rating: d.ratingAvg || d.rating || 4.9,
@@ -431,21 +460,33 @@ export function DoctorDirectoryView({
 
   // Filtered Doctors
   const filteredDoctors = useMemo(() => {
+    const selectedCatalogSpec =
+      selectedSpecialty !== 'all'
+        ? specialtyCatalog.find((s) => s.id === selectedSpecialty || s.code === selectedSpecialty)
+        : undefined;
+    const loweredQuery = searchQuery.toLowerCase();
+
     return doctorsList.filter((doc) => {
+      const displaySpecialty = formatDoctorSpecialties(doc);
       const matchSearch =
         searchQuery.trim() === '' ||
-        doc.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        doc.specialty.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        doc.hospital.toLowerCase().includes(searchQuery.toLowerCase());
+        (doc.name ?? '').toLowerCase().includes(loweredQuery) ||
+        displaySpecialty.toLowerCase().includes(loweredQuery) ||
+        (doc.hospital ?? '').toLowerCase().includes(loweredQuery);
 
       const matchSpecialty =
-        selectedSpecialty === 'all' || doc.specialtyKey === selectedSpecialty;
+        selectedSpecialty === 'all' ||
+        doc.specialtyKey === selectedSpecialty ||
+        (Array.isArray(doc.specialtyIds) && doc.specialtyIds.includes(selectedSpecialty)) ||
+        (selectedCatalogSpec
+          ? displaySpecialty.toLowerCase().includes(selectedCatalogSpec.nameVi.toLowerCase())
+          : false);
 
       const matchCity = selectedCity === 'all' || doc.location === selectedCity;
 
       return matchSearch && matchSpecialty && matchCity;
     });
-  }, [doctorsList, searchQuery, selectedSpecialty, selectedCity]);
+  }, [doctorsList, searchQuery, selectedSpecialty, selectedCity, specialtyCatalog]);
 
   // Phân trang phía client trên danh sách bác sĩ đã lọc
   const DOCTOR_PAGE_SIZE = 6;
@@ -569,14 +610,11 @@ export function DoctorDirectoryView({
                   className="w-full pb-2 pt-0.5 text-sm sm:text-base font-semibold text-slate-800 border-b border-[#ccd9f2] focus:border-[#0046c0] focus:outline-none transition-colors bg-transparent cursor-pointer"
                 >
                   <option value="all">Tất cả chuyên khoa</option>
-                  <option value="general">Bác sĩ Gia đình &amp; Nội Tổng Quát</option>
-                  <option value="pediatric">Nhi Khoa &amp; Dinh Dưỡng</option>
-                  <option value="geriatric">Tim Mạch &amp; Lão Khoa</option>
-                  <option value="internal">Nội Tiết &amp; Chuyển Hóa</option>
-                  <option value="obgyn">Sản Phụ Khoa &amp; Mẹ Bé</option>
-                  <option value="ortho">Cơ Xương Khớp &amp; Phục Hồi Chức Năng</option>
-                  <option value="ent">Tai Mũi Họng &amp; Hô Hấp</option>
-                  <option value="traditional">Y Học Cổ Truyền &amp; Dưỡng Sinh</option>
+                  {specialtyCatalog.map((spec) => (
+                    <option key={spec.id} value={spec.id}>
+                      {spec.nameVi}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -734,7 +772,7 @@ export function DoctorDirectoryView({
                               <span className="material-symbols-outlined text-base text-[#0037c1] shrink-0" aria-hidden="true">
                                 stethoscope
                               </span>
-                              <span className="truncate">{doc.specialty}</span>
+                              <span className="truncate">{formatDoctorSpecialties(doc)}</span>
                             </p>
                             <p className="flex items-center justify-center gap-1.5 w-full text-xs text-slate-500 font-normal">
                               <span className="material-symbols-outlined text-sm text-slate-400 shrink-0" aria-hidden="true">

@@ -8,6 +8,7 @@ export interface PublicDoctorsQuery {
   search?: string;
   facilityId?: string;
   specialty?: string;
+  specialtyId?: string;
   city?: string;
   minExperienceYears?: number;
   clinicalTier?: DoctorClinicalTier;
@@ -81,11 +82,19 @@ export interface PublicDoctorFacilityDto {
   hotline?: string;
 }
 
+export interface PublicDoctorSpecialtyDto {
+  id?: string;
+  code?: string;
+  nameVi: string;
+  isPrimary?: boolean;
+}
+
 export interface PublicDoctorDto {
   id: string;
   doctorName: string;
   fullName?: string;
   specialty: string;
+  specialties?: PublicDoctorSpecialtyDto[];
   academicTitle?: string | null;
   title?: string;
   experienceYears?: number;

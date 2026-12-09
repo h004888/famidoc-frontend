@@ -32,7 +32,8 @@ export function LandingPackages({ packages = [] }: LandingPackagesProps = {}) {
           </h2>
 
           <p className="text-base text-slate-600">
-            Giá gói = số lần khám tại nhà × đơn giá theo gói. Lịch khám linh hoạt do gia đình và bác sĩ thống nhất, video và nhắn tin đã bao gồm trọn gói.
+            Giá gói + phí thành viên thêm + phụ thu hạng CSYT/trình độ bác sĩ. Lịch khám linh hoạt do gia đình
+            và bác sĩ thống nhất, video và nhắn tin đã bao gồm trọn gói.
           </p>
         </div>
 
@@ -187,15 +188,18 @@ export function LandingPackages({ packages = [] }: LandingPackagesProps = {}) {
               </p>
             </div>
             <div className="space-y-1">
-              <div className="font-semibold text-slate-800">Bác Sĩ Phụ Trách</div>
+              <div className="font-semibold text-slate-800">Phụ Thu Hạng CSYT &amp; Trình Độ Bác Sĩ</div>
               <p className="text-slate-500 leading-relaxed">
-                Đã bao gồm bác sĩ cơ sở (250k). Có thể nâng cấp Thạc sĩ (+50k), Tiến sĩ (+100k), GS/PGS (+200k)/lần khám tại nhà.
+                Mức phụ thu tính theo bảng giá hiện hành của hạng cơ sở y tế và trình độ bác sĩ, nhân với
+                số lượt khám tại nhà và lượt tư vấn video trong gói. Số tiền chính xác hiển thị khi bạn
+                chọn bác sĩ và tính giá.
               </p>
             </div>
             <div className="space-y-1">
               <div className="font-semibold text-slate-800">Thêm Thành Viên</div>
               <p className="text-slate-500 leading-relaxed">
-                75.000đ/người/tháng trong trần gói. Sử dụng chung số lượt khám &amp; video của gói.
+                Phụ phí thêm người theo giá niêm yết của từng gói (xem trên thẻ gói). Sử dụng chung số
+                lượt khám &amp; video của gói.
               </p>
             </div>
             <div className="space-y-1">

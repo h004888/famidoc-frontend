@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { SubscriptionContractDetailView } from '@/features/subscription-contract';
 
 export const metadata: Metadata = {
-  title: 'Chi tiết Gói Dịch Vụ & Hợp Đồng PDF | FamiDoc Pro',
+  title: 'Chi tiết Gói Dịch Vụ & Hợp Đồng PDF',
   description: 'Xem chi tiết hạn mức quyền lợi và bản PDF hợp đồng y tế 4 bên.',
 };
 

@@ -27,7 +27,10 @@ import {
   type DoctorProfileDto,
 } from '@/lib/api/doctors.api';
 import { facilitiesApi } from '@/lib/api/facilities.api';
+import { CLINICAL_TIER_LABELS } from '@/lib/api/catalogs.api';
 import { extractErrorMessage } from '@/lib/api';
+
+export { CLINICAL_TIER_LABELS };
 import { Pagination } from '@/components/ui/pagination';
 import {
   Popover,
@@ -75,14 +78,6 @@ interface FacilityOption {
 }
 
 const ITEMS_PER_PAGE = 10;
-
-const CLINICAL_TIER_LABELS: Record<string, string> = {
-  JUNIOR: 'Cơ bản',
-  STANDARD: 'Tiêu chuẩn',
-  ADVANCED: 'Nâng cao',
-  SENIOR: 'Chuyên gia',
-  EXPERT: 'Chuyên gia',
-};
 
 const STATUS_FILTER_OPTIONS: Array<{
   key: OnboardingStatusFilter;
@@ -159,7 +154,8 @@ function mapDoctorRow(d: DoctorProfileDto): DoctorRow {
     specialty: d.specialty || 'Chưa cập nhật chuyên khoa',
     academicTitle: d.academicTitle || null,
     clinicalTierLabel:
-      (d.clinicalTier && CLINICAL_TIER_LABELS[d.clinicalTier]) || 'Tiêu chuẩn',
+      (d.clinicalTier && CLINICAL_TIER_LABELS[d.clinicalTier as keyof typeof CLINICAL_TIER_LABELS]) ||
+      'Tiêu chuẩn',
     facilityName:
       d.facility?.facilityName || d.facilityName || 'Cơ sở Y tế Đối tác',
     cchnNumber: cchn?.certificateNumber || 'Chưa nộp CCHN',
