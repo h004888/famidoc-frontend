@@ -578,4 +578,32 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     );
     expect(screen.getByRole('button', { name: /Đánh giá bác sĩ/i })).toBeInTheDocument();
   });
+
+  it('hiển thị nút Đề xuất đổi lịch trực tiếp trên thẻ ca CONFIRMED thông thường còn trong hạn', async () => {
+    const user = userEvent.setup();
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-normal-future',
+          contractId: 'c-1',
+          doctorId: 'd-1',
+          scheduledDate: '2099-06-15',
+          scheduledTime: '08:00',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'CONFIRMED',
+          clinicalEmrs: [],
+          doctor: { id: 'd-1', doctorName: 'BS. Minh' },
+        },
+      ],
+      pagination: { page: 1, pageSize: 50, totalItems: 1, totalPages: 1 },
+    });
+
+    render(<FamilyAppointmentsView />);
+
+    await user.click(await screen.findByRole('tab', { name: /Sắp tới \(1\)/i }));
+
+    const link = screen.getByRole('link', { name: 'Đề xuất đổi lịch' });
+    expect(link).toHaveAttribute('href', '/family/appointments/enc-normal-future/reschedule');
+  });
 });

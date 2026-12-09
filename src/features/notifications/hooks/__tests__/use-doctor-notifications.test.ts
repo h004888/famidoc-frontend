@@ -21,11 +21,11 @@ function makeNotif(overrides: Partial<DoctorNotification>): DoctorNotification {
 }
 
 describe('getDoctorNotificationAction', () => {
-  it('điều hướng ENCOUNTER_RESCHEDULE_APPROVED về /doctor/encounters?encounterId=E1', () => {
+  it('điều hướng ENCOUNTER_RESCHEDULE_APPROVED/REJECTED/WITHDRAWN về /doctor/timetable', () => {
     const action = getDoctorNotificationAction(
       makeNotif({ type: 'ENCOUNTER_RESCHEDULE_APPROVED', referenceId: 'E1' }),
     );
-    expect(action.href).toBe('/doctor/encounters?encounterId=E1');
+    expect(action.href).toBe('/doctor/timetable');
   });
 
   it('điều hướng ENCOUNTER_RESCHEDULE_REQUESTED về /doctor/timetable', () => {

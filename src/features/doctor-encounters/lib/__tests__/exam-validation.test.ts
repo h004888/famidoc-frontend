@@ -3,6 +3,7 @@ import {
   getRequiredVitalKeys,
   validateExamField,
   validateExamForm,
+  validateReferralFields,
   VITAL_REQUIRED_MESSAGES,
 } from '../exam-validation';
 
@@ -67,6 +68,29 @@ describe('getRequiredVitalKeys (Task 3)', () => {
   it('trẻ dưới 72 tháng: bắt buộc nhịp tim, nhiệt độ, cân nặng', () => {
     expect(getRequiredVitalKeys(0)).toEqual(['heartRate', 'temperature', 'weightKg']);
     expect(getRequiredVitalKeys(71)).toEqual(['heartRate', 'temperature', 'weightKg']);
+  });
+
+  it('kiểm tra các trường bắt buộc phiếu chỉ định tuyến trên (>= 5 ký tự)', () => {
+    expect(
+      validateReferralFields({ referralTargetFacility: '', referralReason: '' }),
+    ).toEqual({
+      referralTargetFacility: 'Vui lòng nhập cơ sở y tế hoặc chuyên khoa gợi ý.',
+      referralReason: 'Vui lòng nhập lý do & nội dung cần kiểm tra.',
+    });
+
+    expect(
+      validateReferralFields({ referralTargetFacility: 'BV A', referralReason: 'Đau' }),
+    ).toEqual({
+      referralTargetFacility: 'Cơ sở y tế / chuyên khoa gợi ý phải có ít nhất 5 ký tự.',
+      referralReason: 'Lý do & nội dung cần kiểm tra phải có ít nhất 5 ký tự.',
+    });
+
+    expect(
+      validateReferralFields({
+        referralTargetFacility: 'BV Bạch Mai',
+        referralReason: 'Siêu âm tim',
+      }),
+    ).toEqual({});
   });
 
   it('thông báo thiếu sinh hiệu bằng tiếng Việt', () => {

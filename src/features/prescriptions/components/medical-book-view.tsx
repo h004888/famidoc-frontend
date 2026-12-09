@@ -147,7 +147,13 @@ function FamilyBook({
   const filteredVisits =
     encounterFilter === 'ALL'
       ? allVisits
-      : allVisits.filter((item) => item.encounterType === encounterFilter);
+      : encounterFilter === 'TELEHEALTH'
+        ? allVisits.filter(
+            (item) =>
+              item.encounterType === 'TELEHEALTH' ||
+              item.encounterType === 'TELEMEDICINE',
+          )
+        : allVisits.filter((item) => item.encounterType === encounterFilter);
   const selectedVisit =
     filteredVisits.find((item) => item.id === visitId) ?? filteredVisits[0];
 
@@ -555,7 +561,12 @@ function VisitSidebar({
               </span>
               <span className="mt-0.5 block truncate text-xs text-slate-600">
                 {visitTypes[item.encounterType] ?? 'Buổi khám'}
-                {item.diagnosis ? ` · ${item.diagnosis}` : ''}
+                {item.diagnosis
+                  ? ` · ${item.diagnosis}`
+                  : item.encounterType === 'TELEHEALTH' ||
+                      item.encounterType === 'TELEMEDICINE'
+                    ? ' · Tư vấn Video'
+                    : ''}
               </span>
             </button>
           </li>

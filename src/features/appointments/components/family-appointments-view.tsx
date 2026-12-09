@@ -42,6 +42,10 @@ import {
 import { FamilyVisitConfirmModal } from './family-visit-confirm-modal';
 import { formatVnDate } from '@/lib/calendar-dates';
 import {
+  canRequestRescheduleByDeadline,
+  formatRescheduleScheduleText,
+  getRescheduleUsage,
+  isVideoType,
   mapEncounterToAppointment,
   type Appointment,
 } from './family-appointments.utils';
@@ -547,30 +551,45 @@ export function FamilyAppointmentsView() {
           visibleOutgoingReschedules.length > 0) && (
           <section aria-label="Việc cần xác nhận ngay" className="space-y-3">
             {visibleOutgoingReschedules.map((req) => {
-              const newDate = formatVnDate(req.proposedDate.slice(0, 10));
-              const newTime = req.proposedTime.includes('T')
-                ? req.proposedTime.slice(11, 16)
-                : req.proposedTime.slice(0, 5);
-              const hour = Number.parseInt(newTime.split(':')[0] || '8', 10);
-              const slotLabel =
-                hour < 12 ? 'Khung Sáng (08:00 - 11:30)' : 'Khung Chiều (13:30 - 17:30)';
+              const targetText = formatRescheduleScheduleText({
+                encounterType: req.encounter?.encounterType,
+                date: req.proposedDate,
+                time: req.proposedTime,
+              });
+              const originalText = req.encounter?.scheduledDate
+                ? formatRescheduleScheduleText({
+                    encounterType: req.encounter?.encounterType,
+                    date: req.encounter?.scheduledDate,
+                    time: req.encounter?.scheduledTime,
+                  })
+                : '';
+              const encounterTypeLabel = isVideoType(req.encounter?.encounterType)
+                ? 'Tư vấn Video'
+                : 'Khám tại nhà';
               return (
                 <div
                   key={`outgoing-${req.id}`}
                   className="rounded-2xl border border-sky-200 bg-sky-50/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-sky-950"
                 >
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-sm font-bold text-sky-900">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-sky-900">
                       <span className="material-symbols-outlined text-[18px] text-sky-700">
                         hourglass_top
                       </span>
-                      <span>Đang chờ Bác sĩ duyệt đề xuất đổi lịch</span>
+                      <span>Đang chờ Bác sĩ duyệt đề xuất đổi lịch ({encounterTypeLabel})</span>
                     </div>
                     <p>
-                      Đổi sang: <strong className="tabular-nums">{newDate}</strong> ·{' '}
-                      <strong>{slotLabel}</strong>
+                      {originalText && (
+                        <>
+                          Lịch cũ: <span className="tabular-nums">{originalText}</span> →{' '}
+                        </>
+                      )}
+                      Đổi sang: <strong className="tabular-nums">{targetText}</strong>
                     </p>
                     <p className="text-sky-800">
+                      {req.encounter?.doctor?.doctorName
+                        ? `${req.encounter.doctor.doctorName} · `
+                        : ''}
                       Tiến độ: Gia đình ✓ · Bác sĩ ⏳ (tạm giữ khung tối đa 24 giờ){' '}
                       {req.reason ? `· Lý do: ${req.reason}` : ''}
                     </p>
@@ -595,10 +614,21 @@ export function FamilyAppointmentsView() {
                   : req.requestedByRole === 'DOCTOR'
                     ? 'Bác sĩ phụ trách'
                     : 'Gia đình';
-              const newDate = formatVnDate(req.proposedDate.slice(0, 10));
-              const newTime = req.proposedTime.includes('T')
-                ? req.proposedTime.slice(11, 16)
-                : req.proposedTime.slice(0, 5);
+              const targetText = formatRescheduleScheduleText({
+                encounterType: req.encounter?.encounterType,
+                date: req.proposedDate,
+                time: req.proposedTime,
+              });
+              const originalText = req.encounter?.scheduledDate
+                ? formatRescheduleScheduleText({
+                    encounterType: req.encounter?.encounterType,
+                    date: req.encounter?.scheduledDate,
+                    time: req.encounter?.scheduledTime,
+                  })
+                : '';
+              const encounterTypeLabel = isVideoType(req.encounter?.encounterType)
+                ? 'Tư vấn Video'
+                : 'Khám tại nhà';
               return (
                 <div
                   key={`resched-${req.id}`}
@@ -610,9 +640,17 @@ export function FamilyAppointmentsView() {
                         edit_calendar
                       </span>
                       <span>
-                        {initiatorLabel} đề xuất đổi lịch sang {newTime} ngày {newDate}
+                        {initiatorLabel} đề xuất đổi lịch ({encounterTypeLabel}) sang {targetText}
                       </span>
                     </div>
+                    {originalText && (
+                      <p className="text-amber-900/90 tabular-nums">
+                        Đổi từ lịch gốc: <strong>{originalText}</strong>
+                        {req.encounter?.doctor?.doctorName
+                          ? ` · ${req.encounter.doctor.doctorName}`
+                          : ''}
+                      </p>
+                    )}
                     <p className="text-amber-900">Lý do: {req.reason}</p>
                   </div>
 
@@ -905,6 +943,49 @@ export function FamilyAppointmentsView() {
                       )}
                     </>
                   )}
+                  {(() => {
+                    const statusUpper = String(enc.encounterStatus || '').toUpperCase();
+                    const canRescheduleStatus =
+                      statusUpper === 'CONFIRMED' ||
+                      (statusUpper === 'REQUESTED' && Boolean(enc.needsReschedule));
+                    const isWithinDeadline =
+                      Boolean(enc.needsReschedule) ||
+                      canRequestRescheduleByDeadline(String(enc.scheduledDate || '').slice(0, 10));
+                    const rescheduleUsage = getRescheduleUsage(enc);
+                    const isLimitReached =
+                      !enc.needsReschedule &&
+                      rescheduleUsage.familyUsed >= rescheduleUsage.familyLimit;
+                    if (!canRescheduleStatus || showNeedsReschedule || hasPendingReschedule(enc)) {
+                      return null;
+                    }
+                    if (isLimitReached) {
+                      return (
+                        <span className="text-[11px] font-medium text-slate-500">
+                          Đã hết lượt đổi lịch ({rescheduleUsage.familyUsed}/
+                          {rescheduleUsage.familyLimit})
+                        </span>
+                      );
+                    }
+                    if (isWithinDeadline) {
+                      return (
+                        <Button
+                          asChild
+                          size="sm"
+                          variant="outline"
+                          className="h-8 rounded-lg border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          <Link href={`/family/appointments/${enc.id}/reschedule`}>
+                            Đề xuất đổi lịch
+                          </Link>
+                        </Button>
+                      );
+                    }
+                    return (
+                      <span className="text-[11px] text-slate-500">
+                        Đã quá hạn đổi lịch (trước 20:00 hôm trước)
+                      </span>
+                    );
+                  })()}
                   {lane.hasFinalizedRecord && !lane.familyReportedNoShow && (
                     <Link
                       href={isHome ? '/family/medical-book' : '/family/doctor-notes'}

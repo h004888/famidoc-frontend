@@ -388,10 +388,17 @@ export const publicApi = {
     return { items: [] };
   },
 
-  getFacilities: async (): Promise<PublicFacilityDto[]> => {
+  getFacilities: async (params?: {
+    search?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PublicFacilityDto[]> => {
     const res = await httpClient.get<
       RawPublicEnvelopeResponse<PublicFacilityDto[]> | PublicFacilityDto[] | { items?: PublicFacilityDto[]; data?: { items?: PublicFacilityDto[] } }
-    >('/api/v1/public/facilities');
+    >(
+      '/api/v1/public/facilities',
+      params as Record<string, string | number | boolean | undefined> | undefined,
+    );
 
     if (Array.isArray(res)) {
       return res;

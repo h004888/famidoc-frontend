@@ -187,4 +187,70 @@ describe('FamilyReschedulePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Chọn ngày kín lịch' }));
     expect(screen.getByRole('button', { name: 'Gửi đề xuất tới Bác sĩ' })).toBeDisabled();
   });
+
+  it('hiển thị đúng tiêu đề Tư vấn Video và cho phép chọn giờ gọi Video cụ thể khi đổi lịch TELEHEALTH', async () => {
+    mockRequestReschedule.mockResolvedValue({ id: 'rr-video' });
+    mockGetEncounterDetail.mockResolvedValueOnce({
+      id: 'enc-video-1',
+      doctorId: 'doc-1',
+      contractId: 'ct-1',
+      encounterType: 'TELEHEALTH',
+      scheduledDate: '2099-06-15',
+      scheduledTime: '14:30:00',
+      encounterStatus: 'CONFIRMED',
+      doctor: { doctorName: 'BS. Lê Quang Minh' },
+    });
+
+    render(<FamilyReschedulePage />);
+
+    expect(
+      await screen.findByRole('heading', {
+        name: /Đề xuất đổi lịch Tư vấn Video với Bác sĩ/i,
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn ngày 01/12/2026' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Khung Chiều/i }));
+    fireEvent.change(screen.getByLabelText('Giờ Tư vấn Video mới'), {
+      target: { value: '15:00' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Sáng thứ 5 gia đình có việc bận/i), {
+      target: { value: 'Đổi giờ Video sang 15h' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi đề xuất tới Bác sĩ' }));
+
+    await waitFor(() => {
+      expect(mockRequestReschedule).toHaveBeenCalledWith('enc-1', {
+        proposedDate: '2026-12-01',
+        proposedTime: '15:00',
+        rescheduleReason: 'Đổi giờ Video sang 15h',
+      });
+    });
+  });
+
+  it('hiển thị bộ đếm lượt đổi lịch 3/3 và khóa nút gửi khi gia đình đã hết lượt đổi lịch', async () => {
+    mockGetEncounterDetail.mockResolvedValueOnce({
+      id: 'enc-1',
+      doctorId: 'doc-1',
+      contractId: 'ct-1',
+      scheduledDate: '2099-06-15',
+      scheduledTime: '08:00',
+      encounterStatus: 'CONFIRMED',
+      doctor: { doctorName: 'BS. Nguyễn Văn A' },
+      rescheduleUsage: {
+        familyUsed: 3,
+        familyLimit: 3,
+        doctorUsed: 0,
+        doctorLimit: 2,
+      },
+    });
+
+    render(<FamilyReschedulePage />);
+
+    expect(await screen.findByText(/Lượt đổi lịch: 3\/3/i)).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /hết lượt đổi lịch từ phía gia đình \(tối đa 3 lần\)/i,
+    );
+    expect(screen.getByRole('button', { name: 'Gửi đề xuất tới Bác sĩ' })).toBeDisabled();
+  });
 });

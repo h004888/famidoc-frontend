@@ -294,7 +294,7 @@ export function DoctorTelemedicineView() {
               Kết Thúc Ca Khám
             </Button>
           )}
-          {encounter.encounterStatus === 'WRAP_UP' && (
+          {['IN_PROGRESS', 'WRAP_UP'].includes(String(encounter.encounterStatus || '').toUpperCase()) && (
             <Button asChild size="sm">
               <Link href={`/doctor/encounters/${encounter.id}/wrap-up`}>
                 <ClipboardEdit className="mr-1.5 h-4 w-4" />

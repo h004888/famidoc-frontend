@@ -139,6 +139,13 @@ export interface EncounterParticipant {
   patient?: EncounterPatient;
 }
 
+export interface EncounterRescheduleUsage {
+  familyUsed: number;
+  familyLimit: number;
+  doctorUsed: number;
+  doctorLimit: number;
+}
+
 export interface EncounterItem {
   id: string;
   contractId: string;
@@ -152,6 +159,7 @@ export interface EncounterItem {
   proposedBy?: string | null;
   rescheduleReason?: string | null;
   rescheduleCount?: number;
+  rescheduleUsage?: EncounterRescheduleUsage;
   conflictAlert?: boolean;
   conflictDetails?: string | null;
   needsReschedule?: boolean;

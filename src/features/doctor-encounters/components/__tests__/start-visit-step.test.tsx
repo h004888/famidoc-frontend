@@ -255,12 +255,9 @@ describe('StartVisitStep (Task 9)', () => {
     expect(screen.getByText((_, el) => el?.tagName === 'LABEL' && /Địa điểm khám\s*\*/.test(el.textContent ?? ''))).toBeTruthy();
     expect(screen.getByText((_, el) => el?.tagName === 'LABEL' && /Người cung cấp thông tin chính\s*\*/.test(el.textContent ?? ''))).toBeTruthy();
 
-    // (f) Giờ đến là input type=time mặc định 08:30 và sửa được
-    const arrivalInput = screen.getByLabelText('Giờ đến') as HTMLInputElement;
-    expect(arrivalInput.type).toBe('time');
-    expect(arrivalInput.value).toBe('08:30');
-    fireEvent.change(arrivalInput, { target: { value: '08:45' } });
-    expect(arrivalInput.value).toBe('08:45');
+    // (f) Header hiển thị giờ hẹn chỉ đọc thay vì input Giờ đến không lưu DB
+    expect(screen.getByText(/Giờ hẹn: 08:30/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Giờ đến')).not.toBeInTheDocument();
 
     // (c) blur Địa điểm khám trống -> hiện lỗi + aria-invalid="true"
     const addressInput = screen.getByLabelText(/Địa điểm khám/);

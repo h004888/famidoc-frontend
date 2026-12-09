@@ -362,4 +362,78 @@ describe('Chia sẻ đơn thuốc với gia đình', () => {
     expect(historyBox).toHaveTextContent(/Thuốc cũ 50mg/);
     expect(screen.getAllByRole('button', { name: 'Lâm sàng' })).toHaveLength(1);
   });
+
+  it('hiển thị ca Khám trực tuyến (TELEHEALTH) với ghi chú & lời dặn Tư vấn Video thay vì tab Lâm sàng/Đơn thuốc', async () => {
+    vi.mocked(medicalBooksApi.families).mockResolvedValue({
+      items: [
+        {
+          id: 'fam-tele',
+          representativeName: 'Trần Minh Tuấn',
+          members: [
+            {
+              id: 'pat-tele-1',
+              fullName: 'Trần Minh Tuấn',
+              dateOfBirth: '1985-01-01',
+              relationshipToHead: 'HEAD',
+            },
+          ],
+        },
+      ],
+      hasNextPage: false,
+    });
+    vi.mocked(medicalBooksApi.visits).mockResolvedValue({
+      items: [
+        {
+          id: 'visit-tele-1',
+          encounterType: 'TELEHEALTH',
+          scheduledDate: '2026-12-09',
+          scheduledTime: '13:05:00',
+          doctorName: 'BS. Lê Quang Minh',
+          isFinalized: true,
+          diagnosis: 'Ho khan nhẹ',
+        },
+      ],
+      hasNextPage: false,
+    });
+    vi.mocked(medicalBooksApi.visit).mockResolvedValue({
+      id: 'visit-tele-1',
+      encounterType: 'TELEHEALTH',
+      scheduledDate: '2026-12-09',
+      scheduledTime: '13:05:00',
+      doctorName: 'BS. Lê Quang Minh',
+      isFinalized: true,
+      finalizedAt: '2026-12-09T06:13:07.997Z',
+      patient: {
+        id: 'pat-tele-1',
+        familyId: 'fam-tele',
+        fullName: 'Trần Minh Tuấn',
+        dateOfBirth: '1985-01-01',
+        relationshipToHead: 'HEAD',
+      },
+      exam: null,
+      consultNote: {
+        id: 'note-1',
+        patientId: 'pat-tele-1',
+        conditionSummary: 'Ho khan nhẹ',
+        medicationAdvice: 'Uống nhiều nước ấm',
+        dietAdvice: null,
+        exerciseAdvice: null,
+        warningSigns: 'Sốt cao trên 38.5 độ',
+        followUpAdvice: 'Theo dõi 3 ngày',
+      },
+      recipient: null,
+      prescription: null,
+    });
+
+    render(<MedicalBookView initialPatientId="pat-tele-1" />);
+
+    expect(
+      await screen.findByText(/Ghi chú & lời dặn Tư vấn Video/i),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Ho khan nhẹ').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Uống nhiều nước ấm')).toBeInTheDocument();
+    expect(screen.getByText('Sốt cao trên 38.5 độ')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lâm sàng' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Đơn thuốc' })).not.toBeInTheDocument();
+  });
 });
