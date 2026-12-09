@@ -20,8 +20,9 @@ vi.mock('@/features/landing', () => ({
 const SAMPLE_FACILITY_DTO: PublicFacilityDto = {
   id: '386586b0-34a0-43f0-9c87-528983872698',
   facilityName: 'Bệnh viện Đại học Y Dược TP.HCM',
-  type: 'Bệnh viện Tuyến Trung Ương',
-  tier: 'Hạng Đặc Biệt',
+  facilityTier: 'CENTRAL',
+  facilityTierName: 'Bệnh viện Tuyến Trung ương',
+  totalActiveDoctors: 1,
   status: 'ACTIVE',
   licenseNumber: 'GPHĐ-001829/BYT-GPHĐ',
   taxCode: '0302839101',
@@ -29,10 +30,8 @@ const SAMPLE_FACILITY_DTO: PublicFacilityDto = {
   city: 'TP. Hồ Chí Minh',
   hotline: '1900 7178',
   phone: '028 3855 4269',
-  email: 'bvdhyd@umc.edu.vn',
+  contactEmail: 'bvdhyd@umc.edu.vn',
   websiteUrl: 'https://bvdaihoc.com.vn',
-  workingHours: 'Thứ 2 - Thứ 6: 06:30 - 16:30 | Thứ 7: 06:30 - 11:30 | Cấp cứu: 24/7',
-  bedCount: '1.000+ giường',
   imageUrl: '/images/medsev/home-one/4.jpg',
   specialties: [
     'Tim Mạch Can Thiệp',
@@ -63,16 +62,15 @@ describe('FacilityDetailView Component with Full DTO', () => {
     vi.clearAllMocks();
   });
 
-  it('renders all detailed fields: tier, status, license, specialties, privileges, hotline, and featured doctors', async () => {
+  it('renders all detailed fields: tier, status, license, specialties, hotline, and featured doctors without fake privileges', async () => {
     vi.mocked(publicApi.getFacilityDetail).mockResolvedValue(SAMPLE_FACILITY_DTO);
 
     render(<FacilityDetailView id="386586b0-34a0-43f0-9c87-528983872698" />);
 
     await waitFor(() => {
-      // 1. Facility Name & Type & Tier
+      // 1. Facility Name & Tier
       expect(screen.getByRole('heading', { level: 1, name: 'Bệnh viện Đại học Y Dược TP.HCM' })).toBeInTheDocument();
-      expect(screen.getByText('Bệnh viện Tuyến Trung Ương')).toBeInTheDocument();
-      expect(screen.getAllByText('Hạng Đặc Biệt')[0]).toBeInTheDocument();
+      expect(screen.getAllByText('Bệnh viện Tuyến Trung ương').length).toBeGreaterThan(0);
 
       // 2. Status & Legal
       expect(screen.getByText('Đối tác bảo trợ chính thức')).toBeInTheDocument();
@@ -84,24 +82,27 @@ describe('FacilityDetailView Component with Full DTO', () => {
       expect(screen.getByText('Tiêu Hóa - Gan Mật')).toBeInTheDocument();
       expect(screen.getByText('Hồi Sức Cấp Cứu (ICU)')).toBeInTheDocument();
 
-      // 4. Privileges
-      expect(screen.getByText('Lối đi tiếp đón ưu tiên FamiDoc Fast-Track')).toBeInTheDocument();
-      expect(screen.getByText('Bảo lãnh viện phí trực tiếp và liên thông BHYT')).toBeInTheDocument();
-
-      // 5. Contact & Hotline Action
+      // 4. Contact & Hotline Action
       expect(screen.getByText('Hotline: 1900 7178')).toBeInTheDocument();
       expect(screen.getByText('028 3855 4269')).toBeInTheDocument();
       expect(screen.getByText('bvdhyd@umc.edu.vn')).toBeInTheDocument();
 
-      // 6. Featured Doctors
+      // 5. Featured Doctors
       expect(screen.getByText('Nguyễn Văn Hoài')).toBeInTheDocument();
       expect(screen.getByText('PGS. TS. Bác sĩ')).toBeInTheDocument();
     });
+
+    expect(screen.queryByText(/500\+ giường/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Đặc quyền hội viên FamiDoc/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Lối đi tiếp đón ưu tiên FamiDoc Fast-Track/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Bảo lãnh viện phí trực tiếp/i)).not.toBeInTheDocument();
   });
 
-  it('displays honest empty state without fake doctors or 4.95 rating when facility has zero active doctors', async () => {
+  it('displays honest empty state without fake doctors, fake specialties, or nonexistent placeholder images when facility has zero active doctors', async () => {
     vi.mocked(publicApi.getFacilityDetail).mockResolvedValue({
       ...SAMPLE_FACILITY_DTO,
+      specialties: [],
+      totalActiveDoctors: 0,
       featuredDoctors: [],
     });
     vi.mocked(publicApi.getDoctors).mockResolvedValue({
@@ -111,13 +112,23 @@ describe('FacilityDetailView Component with Full DTO', () => {
       limit: 10,
     } as any);
 
-    render(<FacilityDetailView id="386586b0-34a0-43f0-9c87-528983872698" />);
+    const { container } = render(<FacilityDetailView id="386586b0-34a0-43f0-9c87-528983872698" />);
 
     expect(
       await screen.findByText('Cơ sở y tế hiện chưa có bác sĩ nào đang hoạt động trên hệ thống.'),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText('Danh sách chuyên khoa đang được cập nhật theo đội ngũ bác sĩ trực thuộc.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Tim Mạch Can Thiệp')).not.toBeInTheDocument();
+    expect(screen.queryByText('Lão Khoa')).not.toBeInTheDocument();
     expect(screen.queryByText('Phạm Minh Đức')).not.toBeInTheDocument();
-    expect(screen.queryByText('Hoàng Minh Tuấn')).not.toBeInTheDocument();
     expect(screen.queryByText('4.95 ★')).not.toBeInTheDocument();
+
+    const imgs = Array.from(container.querySelectorAll('img'));
+    for (const img of imgs) {
+      expect(img.getAttribute('src')).not.toContain('facility-placeholder.jpg');
+      expect(img.getAttribute('src')).not.toContain('doctor-placeholder.jpg');
+    }
   });
 });

@@ -50,7 +50,7 @@ export async function fetchLandingDoctors(): Promise<{
     const res = await serverClient.get<
       | { items?: LandingDoctorItem[]; meta?: { total?: number; pagination?: { totalRecords?: number } } }
       | Envelope<LandingDoctorItem[]>
-    >('/api/v1/public/doctors?limit=3&page=1', { cache: 'no-store' });
+    >('/api/v1/public/doctors?limit=3&page=1&onlyAvailable=true', { cache: 'no-store' });
 
     const raw = res.data;
     if (raw && typeof raw === 'object' && 'data' in raw && Array.isArray(raw.data)) {

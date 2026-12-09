@@ -8,6 +8,7 @@ vi.mock('@/lib/api', () => ({
   publicApi: {
     getDoctors: vi.fn(),
     getFacilities: vi.fn(),
+    getPackageDetail: vi.fn(),
   },
 }));
 
@@ -148,11 +149,119 @@ describe('DoctorDirectoryView Component', () => {
       const matchingWizardLink = screen.queryByRole('link', { name: /Gợi ý Bác sĩ Phù hợp/i });
       expect(matchingWizardLink).toBeNull();
 
-      // Verify 3 search fields are present and integrated into form
+      // Verify 4 search/filter fields are present and integrated into form
       expect(screen.getByPlaceholderText(/Nhập tên bác sĩ hoặc bệnh viện/i)).toBeInTheDocument();
-      expect(screen.getAllByRole('combobox').length).toBe(2);
+      expect(screen.getAllByRole('combobox').length).toBe(3);
+      expect(screen.getByText('Tất cả học hàm, học vị')).toBeInTheDocument();
       expect(screen.getByText('Tất cả chuyên khoa')).toBeInTheDocument();
       expect(screen.getByText('Tất cả tỉnh thành')).toBeInTheDocument();
+    });
+  });
+
+  it('displays rating, experienceYears, slot status badge and local fallback avatar', async () => {
+    vi.mocked(publicApi.getDoctors).mockResolvedValue({
+      items: [
+        {
+          id: 'doc-1',
+          doctorName: 'BS. Nguyễn An',
+          academicTitle: 'ThS.BS',
+          specialty: 'Y học gia đình',
+          experienceYears: 12,
+          ratingAvg: 4.9,
+          totalReviews: 25,
+          remainingSlots: 3,
+          maxPanelCapacity: 5,
+          isQuotaFull: false,
+          avatarUrl: null,
+          facility: { id: 'f1', facilityName: 'PK A', address: 'Hà Nội' },
+        },
+        {
+          id: 'doc-2',
+          doctorName: 'BS. Trần Bình',
+          academicTitle: 'BS.CKII',
+          specialty: 'Nội khoa',
+          experienceYears: 18,
+          ratingAvg: 5.0,
+          totalReviews: 40,
+          remainingSlots: 0,
+          maxPanelCapacity: 5,
+          isQuotaFull: true,
+          avatarUrl: null,
+          facility: { id: 'f2', facilityName: 'PK B', address: 'Đà Nẵng' },
+        },
+      ],
+      pagination: { page: 1, pageSize: 6, totalRecords: 2, totalPages: 1 },
+    });
+
+    render(<DoctorDirectoryView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('BS. Nguyễn An')).toBeInTheDocument();
+      expect(screen.getByText('4.9')).toBeInTheDocument();
+      expect(screen.getByText('(25)')).toBeInTheDocument();
+      expect(screen.getByText('12 năm KN')).toBeInTheDocument();
+      expect(screen.getByTestId('doctor-slot-status-doc-1')).toHaveTextContent('Còn 3/5 chỗ');
+      expect(screen.getByTestId('doctor-slot-status-doc-2')).toHaveTextContent('Đã kín lịch');
+    });
+
+    const img = screen.getByAltText('BS. Nguyễn An') as HTMLImageElement;
+    expect(img.getAttribute('src')).toMatch(/^\/images\/medsev\/home-one\/doctor\/\d+\.jpg$/);
+  });
+
+  it('toggles onlyAvailable filter and calls publicApi.getDoctors with onlyAvailable=true', async () => {
+    vi.mocked(publicApi.getDoctors).mockResolvedValue({
+      items: [],
+      pagination: { page: 1, pageSize: 6, totalRecords: 0, totalPages: 1 },
+    });
+
+    render(<DoctorDirectoryView />);
+
+    const toggleBtn = screen.getByRole('button', { name: /Còn nhận hộ gia đình/i });
+    fireEvent.click(toggleBtn);
+
+    await waitFor(() => {
+      expect(publicApi.getDoctors).toHaveBeenCalledWith(
+        expect.objectContaining({ onlyAvailable: true, page: 1 })
+      );
+    });
+  });
+
+  it('shows error alert with retry button when API fails instead of fake mock IDs', async () => {
+    vi.mocked(publicApi.getDoctors).mockRejectedValueOnce(new Error('Network error'));
+
+    render(<DoctorDirectoryView />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Không thể tải danh sách bác sĩ');
+      expect(screen.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText('Nguyễn Văn Hoài')).not.toBeInTheDocument();
+  });
+
+  it('loads and displays packageName in selected-package-banner when packageId is provided', async () => {
+    vi.mocked(publicApi.getDoctors).mockResolvedValue({
+      items: [],
+      pagination: { page: 1, pageSize: 6, totalRecords: 0, totalPages: 1 },
+    });
+    vi.mocked(publicApi.getPackageDetail).mockResolvedValue({
+      id: 'pkg-uuid-1',
+      packageCode: 'GOLD',
+      packageName: 'Gói Gia Đình Vàng',
+      durationMonths: 12,
+      basePrice: 5000000,
+      periodicVisitsQuota: 6,
+      telehealthQuota: 12,
+      maxMembers: 6,
+      includedMembers: 4,
+      additionalMemberMonthlyPrice: 100000,
+      quotaPeriod: 'YEARLY',
+    });
+
+    render(<DoctorDirectoryView packageId="pkg-uuid-1" />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('selected-package-banner')).toHaveTextContent('Gói Gia Đình Vàng');
     });
   });
 });
