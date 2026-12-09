@@ -709,7 +709,7 @@ export function AdminPaymentSettingsView() {
                   id="payment-webhook-url"
                   readOnly
                   value={webhookFullUrl}
-                  className="min-w-0 flex-1 bg-slate-50 font-mono text-xs sm:text-sm"
+                  className="min-w-0 flex-1 bg-slate-50 text-xs sm:text-sm"
                 />
                 <Button
                   type="button"

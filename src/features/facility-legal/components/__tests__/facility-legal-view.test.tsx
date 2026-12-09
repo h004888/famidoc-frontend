@@ -9,6 +9,8 @@ import { FACILITY_GATE_REFRESH_EVENT } from '@/components/layout/facility-verifi
 const mockRouterReplace = vi.fn();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: mockRouterReplace, push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/admin/facilities',
 }));
 
 vi.mock('@/lib/api/public.api', () => ({
@@ -60,6 +62,8 @@ vi.mock('@/lib/api/facilities.api', () => ({
     getMyFacilityProfile: vi.fn(),
     updateLegalProfile: vi.fn(),
     getAdminFacilities: vi.fn(),
+    getAdminFacilitiesPaged: vi.fn(),
+    getFacilityTiers: vi.fn().mockResolvedValue([]),
     createFacilityByAdmin: vi.fn(),
     verifyLegal: vi.fn(),
     fetchLegalDocumentBlobUrl: vi.fn().mockResolvedValue('blob:legal-doc'),
@@ -174,8 +178,8 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     ).toBeInTheDocument();
   });
 
-  it('Khi Admin mở màn hình quản trị, hồ sơ CSYT nộp xuất hiện ở Tab "Chờ Pháp Lý Cấp 2" kèm liên kết vào trang chi tiết & thẩm định', async () => {
-    vi.mocked(facilitiesApi.getAdminFacilities).mockResolvedValue({
+  it('Khi Admin mở màn hình quản trị, hồ sơ CSYT nộp xuất hiện ở Tab "Chờ duyệt hồ sơ" kèm liên kết vào trang chi tiết & thẩm định', async () => {
+    vi.mocked(facilitiesApi.getAdminFacilitiesPaged).mockResolvedValue({
       data: [
         {
           id: 'FAC-2026-004',
@@ -197,21 +201,32 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
           createdAt: '2026-11-13T10:00:00.000Z',
         },
       ],
+      summaryCounts: {
+        all: 1,
+        legalSubmitted: 1,
+        pendingLegal: 0,
+        active: 0,
+        rejected: 0,
+        suspended: 0,
+      },
+      pagination: {
+        page: 1,
+        limit: 20,
+        total: 1,
+        totalPages: 1,
+      },
       total: 1,
+      fetchedAt: '2026-11-13T10:00:00.000Z',
     });
 
     render(<AdminFacilitiesView />);
 
-    // Kiểm tra badge "Đã nộp GPHĐ • Chờ Duyệt Cấp 2" hiển thị cho CSYT
-    const submittedBadges = await screen.findAllByText(/Đã nộp GPHĐ • Chờ Duyệt Cấp 2/i);
+    // Kiểm tra badge/tab "Chờ duyệt hồ sơ" hiển thị cho CSYT
+    const submittedBadges = await screen.findAllByText(/Chờ duyệt hồ sơ/i);
     expect(submittedBadges.length).toBeGreaterThan(0);
 
-    // Chuyển sang Tab "Chờ Pháp Lý Cấp 2"
-    const tabPendingLegal = screen.getByRole('button', { name: /Chờ Pháp Lý Cấp 2/i });
-    fireEvent.click(tabPendingLegal);
-
-    // Nút "Chi tiết & Thẩm định" dẫn thẳng sang trang hồ sơ chi tiết để duyệt
-    const detailLinks = screen.getAllByRole('link', { name: /Chi tiết & Thẩm định/i });
+    // Nút "Thẩm định" dẫn thẳng sang trang hồ sơ chi tiết để duyệt
+    const detailLinks = screen.getAllByRole('link', { name: /Thẩm định/i });
     expect(detailLinks.length).toBeGreaterThan(0);
     expect(detailLinks[0]).toHaveAttribute('href', '/admin/facilities/FAC-2026-004');
   });

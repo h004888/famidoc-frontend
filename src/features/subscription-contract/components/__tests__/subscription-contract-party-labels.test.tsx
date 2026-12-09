@@ -19,6 +19,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
     contractsApi: {
       ...actual.contractsApi,
       getMedicalContracts: vi.fn(),
+      getFamilyGateStatus: vi.fn().mockResolvedValue(null),
       getMedicalContractDetail: vi.fn(),
       downloadSignedPdf: vi.fn(),
     },
@@ -38,6 +39,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
 describe('SubscriptionContractView (table) & SubscriptionContractDetailView (PDF viewer)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(contractsApi.getFamilyGateStatus).mockResolvedValue(null as any);
     vi.mocked(contractsApi.getMedicalContracts).mockResolvedValue([
       {
         id: 'ctr-real-1',
