@@ -181,12 +181,15 @@ describe('Admin complaint tabs', () => {
     );
   });
 
-  it('keeps the facility page on its own list without sender tabs', async () => {
+  it('renders facility complaint workspace with B2B and service tabs without admin sender tabs', async () => {
     vi.mocked(adminApi.facilityComplaints).mockResolvedValue({ items: [], total: 0, page: 1, limit: 20 });
     render(<AdminDisputesView facility />);
 
     expect(await screen.findByText('Chưa có khiếu nại.')).toBeInTheDocument();
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Thương lượng HĐ 2 bên với Nền tảng/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Xác minh phản ánh từ Gia đình & Bác sĩ/i })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /^Gia đình$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /^Bác sĩ$/i })).not.toBeInTheDocument();
     expect(adminApi.facilityComplaints).toHaveBeenLastCalledWith({ page: 1, limit: 10, status: undefined });
   });
 

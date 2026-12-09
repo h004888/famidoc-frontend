@@ -21,6 +21,7 @@ import {
   type StaffingContractItem,
 } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { B2bPricingTierCard } from '@/components/shared/b2b-pricing-tier-card';
 import { B2bDocumensoSignPanel } from './b2b-documenso-sign-panel';
 
 export interface AdminStaffingDetailViewProps {
@@ -245,6 +246,9 @@ export function AdminStaffingDetailView({
             )}
           </div>
         </Card>
+
+        {/* Phân hạng Cơ sở Y tế & Biểu phụ thu áp dụng */}
+        <B2bPricingTierCard appliedPricing={item.appliedPricing} />
 
         {/* Trạng thái 1: Admin chưa ký -> Khung ký Documenso toàn trang */}
         {!item.adminSigned && !isAllSigned && (
