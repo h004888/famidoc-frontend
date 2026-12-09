@@ -65,7 +65,11 @@ describe('BachMaiPrescriptionSheet (Task 7)', () => {
     expect(screen.getByText('Phạm Đạt')).toBeInTheDocument();
     expect(screen.getByText(/48 tuổi/i)).toBeInTheDocument();
     expect(screen.getByText('Nữ')).toBeInTheDocument();
-    expect(screen.getByText('001177001234')).toBeInTheDocument();
+    expect(screen.queryByText(/Căn cước công dân/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Số BHYT/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Họ tên bố\/mẹ hoặc người đưa trẻ đến khám/i),
+    ).not.toBeInTheDocument();
     expect(screen.getByText('0912345678')).toBeInTheDocument();
     expect(screen.getByText(/A77\.8 — Sốt phát ban dạng đốm khác/)).toBeInTheDocument();
 

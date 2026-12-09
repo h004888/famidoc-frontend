@@ -35,20 +35,6 @@ const PROGRESSION_LABEL: Record<string, string> = {
   WORSENED: 'Nặng hơn',
 };
 
-const SOURCE_LABEL: Record<string, string> = {
-  SELF_PURCHASED: 'Tự mua không đơn',
-  FAMIDOC_PRESCRIPTION: 'Đơn FamiDoc',
-  OTHER_FACILITY: 'Đơn cơ sở khác',
-  SUPPLEMENT: 'Thực phẩm chức năng',
-};
-
-const ASSESSMENT_LABEL: Record<string, string> = {
-  CONTINUE: 'Tiếp tục',
-  ADJUST: 'Điều chỉnh',
-  STOP: 'Ngừng',
-  CHECK: 'Cần kiểm tra',
-};
-
 const REFERRAL_STATUS_META: Record<
   ReferralOrderStatus,
   { label: string; className: string }
@@ -106,7 +92,7 @@ function formatDateTimeVn(iso?: string | null) {
   }).format(date);
 }
 
-function VisitRecordSections({
+export function VisitRecordSections({
   detail,
   familyId,
 }: {
@@ -266,7 +252,9 @@ function VisitRecordSections({
           <p>
             <span className="text-slate-500">Bệnh chính: </span>
             <strong className="text-slate-900">
-              {detail.exam?.icd10Code} — {detail.exam?.icd10Diagnosis}
+              {[detail.exam?.icd10Code, detail.exam?.icd10Diagnosis]
+                .filter(Boolean)
+                .join(' — ') || '—'}
             </strong>
           </p>
           {secondaryDiagnoses.length > 0 && (
@@ -287,43 +275,22 @@ function VisitRecordSections({
           </p>
         </section>
 
-        {/* IV. Tủ thuốc ở nhà */}
-        <section className="space-y-1.5">
-          <h3 className="text-sm font-bold text-teal-900 border-b border-slate-100 pb-1">
-            IV. Tủ thuốc ở nhà
-          </h3>
-          {detail.homeMedications && detail.homeMedications.length > 0 ? (
-            <ul className="list-disc pl-4 space-y-1 text-slate-700">
-              {detail.homeMedications.map((m, idx) => (
-                <li key={idx}>
-                  <strong>{m.medicationName}</strong> ·{' '}
-                  {SOURCE_LABEL[m.source] || m.source} ·{' '}
-                  {ASSESSMENT_LABEL[m.assessment] || m.assessment}
-                  {m.notes ? ` (${m.notes})` : ''}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-slate-500">Không ghi nhận thuốc đang tự dùng.</p>
-          )}
-          {detail.exam?.selfCareNotes && (
-            <p>
-              <span className="text-slate-500">Tự chăm sóc: </span>
-              <span className="text-slate-900">{detail.exam.selfCareNotes}</span>
-            </p>
-          )}
-        </section>
-
-        {/* V. Xử trí & Đơn thuốc */}
+        {/* IV. Xử trí & Đơn thuốc */}
         <section className="space-y-3">
           <h3 className="text-sm font-bold text-teal-900 border-b border-slate-100 pb-1">
-            V. Xử trí &amp; Đơn thuốc
+            IV. Xử trí &amp; Đơn thuốc
           </h3>
           <div className="space-y-1">
             <p>
               <span className="text-slate-500">Kế hoạch điều trị: </span>
               <strong className="text-slate-900">{detail.exam?.treatmentPlan || '—'}</strong>
             </p>
+            {detail.exam?.selfCareNotes && (
+              <p>
+                <span className="text-slate-500">Tự chăm sóc: </span>
+                <span className="text-slate-900">{detail.exam.selfCareNotes}</span>
+              </p>
+            )}
           </div>
           {detail.prescription && (
             <BachMaiPrescriptionSheet
@@ -338,12 +305,26 @@ function VisitRecordSections({
               patientName={detail.patient.fullName}
               dateOfBirth={detail.patient.dateOfBirth}
               gender={detail.patient.gender}
+              phone={
+                detail.prescription.clinicalContext?.phone?.trim() ||
+                detail.onSiteContactPhone?.trim() ||
+                undefined
+              }
+              address={
+                detail.prescription.clinicalContext?.address?.trim() ||
+                detail.homeVisitAddress?.trim() ||
+                detail.homeEnvironment?.visitAddress?.trim() ||
+                undefined
+              }
               diagnosis={
                 detail.exam?.icd10Code
                   ? `${detail.exam.icd10Code} — ${detail.exam.icd10Diagnosis}`
                   : undefined
               }
-              weightKg={detail.vitals?.weightKg}
+              weightKg={
+                detail.prescription.clinicalContext?.weightKg ??
+                detail.vitals?.weightKg
+              }
               prescribedDate={detail.prescription.prescribedDate || detail.scheduledDate}
               doctorName={detail.doctorName}
               instructions={detail.prescription.instructions}
@@ -352,13 +333,13 @@ function VisitRecordSections({
           )}
         </section>
 
-        {/* VI. Chỉ định khám thêm / Chuyển tuyến */}
+        {/* V. Chỉ định khám thêm / Chuyển tuyến */}
         {referral && effectiveReferralStatus && (
           <section className="space-y-2.5 rounded-xl border border-amber-200 bg-amber-50/40 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/70 pb-2">
               <h3 className="flex items-center gap-1.5 text-sm font-bold text-amber-950">
                 <Hospital className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
-                VI. Chỉ định khám thêm / Chuyển tuyến
+                V. Chỉ định khám thêm / Chuyển tuyến
               </h3>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[11px] font-semibold text-slate-600 tabular-nums">
@@ -551,15 +532,15 @@ export function MemberVisitRecordView({
   const finalizedText = formatDateTimeVn(detail.finalizedAt);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       {onBackToOverview && (
         <Button type="button" variant="ghost" size="sm" onClick={onBackToOverview}>
           <ArrowLeft className="w-4 h-4 mr-1" />
           Quay lại
         </Button>
       )}
-      <Card className="p-4 sm:p-6 border border-slate-200 bg-white space-y-5 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+      <Card className="gap-3.5 p-4 sm:p-5 border border-slate-200 bg-white text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
           <div>
             <h2 className="text-base font-bold text-slate-900">
               Hồ sơ khám: {detail.patient.fullName}

@@ -2,7 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ChevronLeft } from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  CalendarDays,
+  CheckCircle2,
+  ChevronLeft,
+  Circle,
+  CircleDot,
+  Clock,
+  Home,
+  UserX,
+  Video,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -172,6 +183,48 @@ export function DoctorVisitWorkspace({
     );
   }
 
+  const isHomeVisit =
+    !encounter.encounterType ||
+    String(encounter.encounterType).toUpperCase() === 'HOME_VISIT';
+
+  if (!isHomeVisit) {
+    const isCompletedOnline = encounter.encounterStatus === 'COMPLETED';
+    return (
+      <div className="mx-auto max-w-2xl p-6 space-y-4">
+        <Link
+          href="/doctor/timetable"
+          className="inline-flex items-center gap-1 text-sm font-semibold text-teal-800 hover:underline"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          Quay về Lịch trực &amp; Ca khám
+        </Link>
+        <Card className="p-6 border border-indigo-200 bg-indigo-50/40 space-y-3">
+          <h1 className="text-base font-bold text-slate-900">
+            Đây là ca Tư vấn trực tuyến (Video)
+          </h1>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Màn hình Sổ khám hộ gia đình chỉ áp dụng cho lịch khám tại nhà. Vui lòng mở đúng
+            luồng Tư vấn Video để thực hiện cuộc gọi hoặc hoàn tất ghi chú &amp; lời dặn cho gia đình.
+          </p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            {!isCompletedOnline && (
+              <Button asChild size="sm">
+                <Link href={`/doctor/telemedicine?encounterId=${encodeURIComponent(encounterId)}`}>
+                  Vào phòng Tư vấn Video
+                </Link>
+              </Button>
+            )}
+            <Button asChild size="sm" variant={isCompletedOnline ? 'default' : 'outline'}>
+              <Link href={`/doctor/encounters/${encodeURIComponent(encounterId)}/wrap-up`}>
+                {isCompletedOnline ? 'Xem hồ sơ Tư vấn Video' : 'Hoàn tất & ghi lời dặn'}
+              </Link>
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
   const lane = deriveDualLaneState(encounter);
   const activeMember = members.find((m) => m.id === activePatientId) ?? members[0];
   const isLocked = LOCKED_STATUSES.has(String(encounter.encounterStatus));
@@ -189,6 +242,18 @@ export function DoctorVisitWorkspace({
         : null;
 
   const handleStartExam = (patientId: string) => {
+    const participant = (encounter.participants ?? []).find((p) => p.patientId === patientId);
+    const emr = (encounter.clinicalEmrs ?? []).find((e) => e.patientId === patientId);
+    const isFinalized = Boolean(emr?.isFinalized);
+    const attendanceStatus = participant?.attendanceStatus ?? 'PLANNED';
+    if (!isFinalized && !isLocked && attendanceStatus === 'PLANNED') {
+      toast.error('Vui lòng điểm danh Có mặt cho thành viên trước khi khám.');
+      return;
+    }
+    if (!isFinalized && !isLocked && attendanceStatus === 'ABSENT') {
+      toast.error('Thành viên đã được đánh dấu vắng mặt.');
+      return;
+    }
     setActivePatientId(patientId);
     setViewMode('member-exam');
   };
@@ -251,6 +316,15 @@ export function DoctorVisitWorkspace({
     ? visitDetailsByPatient[activeMember.id]
     : undefined;
 
+  const participantStatusByPatient = new Map(
+    (encounter.participants ?? []).map((p) => [p.patientId, p.attendanceStatus]),
+  );
+  const presentMemberCount =
+    members.length > 0
+      ? members.filter((m) => participantStatusByPatient.get(m.id) !== 'ABSENT').length
+      : (encounter.participants ?? []).filter((p) => p.attendanceStatus !== 'ABSENT').length;
+  const finalizedMemberCount = (encounter.clinicalEmrs ?? []).filter((e) => e.isFinalized).length;
+
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -287,21 +361,66 @@ export function DoctorVisitWorkspace({
         current={resolveVisitStep({
           encounterStatus: String(encounter.encounterStatus ?? ''),
           hasHomeEnvironment: true,
-          finalizedCount: (encounter.clinicalEmrs ?? []).filter((e) => e.isFinalized).length,
-          presentCount: (encounter.participants ?? []).filter(
-            (p) => p.attendanceStatus !== 'ABSENT',
-          ).length,
+          finalizedCount: finalizedMemberCount,
+          presentCount: presentMemberCount,
           hasPrescriptionPending: false,
           doctorCompletedAt: encounter.doctorCompletedAt ?? null,
         })}
       />
 
-      <Card className="p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-lg font-bold text-slate-900">
-            CA KHÁM • {formatScheduledDateVn(encounter.scheduledDate)} (
-            {formatEncounterTime(encounter.scheduledTime)})
-          </h1>
+      <Card className="border-slate-200 bg-gradient-to-r from-teal-50/70 via-white to-white p-4 sm:px-5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-teal-200/80 bg-teal-50 text-teal-700">
+              {encounter.encounterType === 'TELEHEALTH' ? (
+                <Video className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Home className="h-5 w-5" aria-hidden="true" />
+              )}
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-semibold text-teal-800">
+                  {encounter.encounterType === 'TELEHEALTH'
+                    ? 'Ca tư vấn trực tuyến'
+                    : 'Ca khám tại nhà'}
+                </span>
+                {encounter.contract?.contractNumber && (
+                  <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums">
+                    #{encounter.contract.contractNumber}
+                  </span>
+                )}
+              </div>
+              <h1 className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-base sm:text-lg font-bold text-slate-900 tabular-nums">
+                <span className="inline-flex items-center gap-1.5">
+                  <CalendarDays className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                  {formatScheduledDateVn(encounter.scheduledDate)}
+                </span>
+                <span className="text-slate-300" aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1.5 text-teal-800">
+                  <Clock className="h-4 w-4 text-teal-600" aria-hidden="true" />
+                  {formatEncounterTime(encounter.scheduledTime)}
+                </span>
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {viewMode === 'member-exam' && activeMember && (
+              <Badge
+                variant="outline"
+                className="border-teal-200 bg-teal-50/80 text-teal-900 font-semibold"
+              >
+                Đang khám: {activeMember.fullName}
+              </Badge>
+            )}
+            <Badge
+              variant="outline"
+              className="border-slate-200 bg-slate-50 text-slate-700 tabular-nums"
+            >
+              Đã chốt: {finalizedMemberCount}/{presentMemberCount} thành viên
+            </Badge>
+          </div>
         </div>
       </Card>
 
@@ -332,21 +451,30 @@ export function DoctorVisitWorkspace({
             const isExamining =
               viewMode === 'member-exam' && activeMember?.id === m.id;
             const isFinalized = Boolean(emr?.isFinalized);
-            const isAbsent = participant?.attendanceStatus === 'ABSENT';
-            const isMemberDisabled = isAbsent || Boolean(beforeStartMessage);
-            const symbol = isExamining
-              ? '●'
+            const attendanceStatus = participant?.attendanceStatus ?? 'PLANNED';
+            const isAbsent = attendanceStatus === 'ABSENT';
+            const needsAttendance =
+              !isFinalized && !isLocked && attendanceStatus === 'PLANNED';
+            const isMemberDisabled =
+              isAbsent || needsAttendance || Boolean(beforeStartMessage);
+            const memberStatus = isExamining
+              ? 'examining'
               : isFinalized
-                ? '✓'
+                ? 'finalized'
                 : isAbsent
-                  ? '─'
-                  : '○';
+                  ? 'absent'
+                  : 'pending';
 
             return (
               <button
                 key={m.id}
                 type="button"
                 disabled={isMemberDisabled}
+                title={
+                  needsAttendance
+                    ? 'Vui lòng điểm danh Có mặt trước khi khám'
+                    : undefined
+                }
                 onClick={() => {
                   if (!isMemberDisabled) {
                     handleStartExam(m.id);
@@ -360,8 +488,20 @@ export function DoctorVisitWorkspace({
                       : 'text-slate-700 hover:bg-slate-50'
                 }`}
               >
-                <span aria-hidden="true" className="w-3 text-center font-bold">
-                  {symbol}
+                <span
+                  aria-hidden="true"
+                  data-status={memberStatus}
+                  className="flex size-4 shrink-0 items-center justify-center"
+                >
+                  {memberStatus === 'examining' ? (
+                    <CircleDot className="h-3.5 w-3.5 text-teal-700" />
+                  ) : memberStatus === 'finalized' ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : memberStatus === 'absent' ? (
+                    <UserX className="h-3.5 w-3.5 text-slate-400" />
+                  ) : (
+                    <Circle className="h-3.5 w-3.5 text-slate-400" />
+                  )}
                 </span>
                 <span className="truncate">{m.fullName}</span>
               </button>

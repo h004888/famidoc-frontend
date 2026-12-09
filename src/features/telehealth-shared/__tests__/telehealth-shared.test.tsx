@@ -4,6 +4,9 @@ import { ConnectionState } from 'livekit-client';
 import { TelehealthVideoStage, formatDurationClock } from '../components/telehealth-video-stage';
 import { TelehealthChatPanel } from '../components/telehealth-chat-panel';
 import { ConsultNoteCard } from '../components/consult-note-card';
+import { FamilyClinicalSnapshotPanel } from '../components/family-clinical-snapshot-panel';
+import { telehealthApi } from '@/lib/api/telehealth.api';
+import { doctorsApi } from '@/lib/api/doctors.api';
 import {
   enableLocalMedia,
   type LivekitTelehealthRoomState,
@@ -341,5 +344,109 @@ describe('telehealth-shared components', () => {
     fireEvent.change(input, { target: { value: 'Huyết áp 120/80' } });
     fireEvent.submit(input.closest('form')!);
     expect(onSendMessage).toHaveBeenCalledWith('Huyết áp 120/80');
+  });
+});
+
+describe('FamilyClinicalSnapshotPanel (Hồ sơ từng thành viên)', () => {
+  it('cho phép chuyển từng thành viên để xem Hồ sơ và ẩn tab Lịch sử khám / Tài liệu', async () => {
+    const getSnapshotSpy = vi
+      .spyOn(telehealthApi, 'getClinicalSnapshot')
+      .mockResolvedValueOnce({
+        encounterId: 'enc-tele-1',
+        members: [
+          {
+            patientId: 'pat-1',
+            fullName: 'Trần Minh Tuấn',
+            dateOfBirth: '1988-05-10',
+            gender: 'MALE',
+            relationshipToHead: 'SELF',
+            bloodType: 'O',
+            heightCm: 172,
+            weightKg: 68,
+            isParticipant: true,
+            allergies: [
+              { allergenName: 'Penicillin', allergenType: 'DRUG', severity: 'SEVERE' },
+            ],
+            chronicConditions: [],
+            latestVitals: null,
+          },
+          {
+            patientId: 'pat-2',
+            fullName: 'Nguyễn Thu Hà',
+            dateOfBirth: '1991-08-20',
+            gender: 'FEMALE',
+            relationshipToHead: 'SPOUSE',
+            bloodType: 'A',
+            heightCm: 160,
+            weightKg: 52,
+            isParticipant: false,
+            allergies: [],
+            chronicConditions: [],
+            latestVitals: null,
+          },
+        ],
+      });
+
+    const getFamilySpy = vi
+      .spyOn(doctorsApi, 'getMyFamilyDetail')
+      .mockResolvedValueOnce({
+        id: 'con-1',
+        familyId: 'fam-1',
+        representativeName: 'Trần Minh Tuấn',
+        representativePhone: '0901234567',
+        emergencyPhone: '0987654321',
+        homeAddress: 'Số 12 Phố Huế, Hà Nội',
+        members: [
+          {
+            id: 'pat-1',
+            fullName: 'Trần Minh Tuấn',
+            dateOfBirth: '1988-05-10',
+            gender: 'MALE',
+            relationshipToHead: 'SELF',
+            bloodType: 'O',
+            chronicDiseases: null,
+            status: 'ACTIVE',
+            documents: [],
+          },
+          {
+            id: 'pat-2',
+            fullName: 'Nguyễn Thu Hà',
+            dateOfBirth: '1991-08-20',
+            gender: 'FEMALE',
+            relationshipToHead: 'SPOUSE',
+            bloodType: 'A',
+            chronicDiseases: 'Viêm mũi dị ứng',
+            status: 'ACTIVE',
+            documents: [
+              {
+                id: 'init-doc-2',
+                documentName: 'Hồ sơ sức khỏe ban đầu Hà',
+                documentType: 'LAB_RESULT',
+              } as any,
+            ],
+          },
+        ],
+      } as any);
+
+    render(
+      <FamilyClinicalSnapshotPanel
+        encounterId="enc-tele-1"
+        familyId="fam-1"
+        contractId="con-1"
+      />,
+    );
+
+    expect(await screen.findByText(/Penicillin/i)).toBeInTheDocument();
+    expect(screen.getByText(/Số 12 Phố Huế, Hà Nội/)).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Lịch sử khám/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Tài liệu/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /^Hồ sơ$/i })).not.toBeInTheDocument();
+
+    // Chuyển sang thành viên thứ 2
+    fireEvent.click(screen.getByRole('tab', { name: /Nguyễn Thu Hà/i }));
+    expect(screen.getByText(/Viêm mũi dị ứng/)).toBeInTheDocument();
+
+    getSnapshotSpy.mockRestore();
+    getFamilySpy.mockRestore();
   });
 });

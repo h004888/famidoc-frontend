@@ -104,13 +104,13 @@ async function fillExamFieldsAndIcd(icd = 'J06.9', nameVi = 'Viêm họng cấp'
   ]);
 
   fireEvent.change(screen.getByLabelText(/Lý do khám/i), {
-    target: { value: 'Ho 3 ngày' },
+    target: { value: 'Ho khan kéo dài 3 ngày' },
   });
   fireEvent.change(screen.getByLabelText(/Kết quả thăm khám/i), {
-    target: { value: 'Phổi trong' },
+    target: { value: 'Phổi trong, họng đỏ nhẹ' },
   });
   fireEvent.change(screen.getByLabelText(/Kế hoạch điều trị/i), {
-    target: { value: 'Theo dõi tại nhà' },
+    target: { value: 'Theo dõi tại nhà và nghỉ ngơi' },
   });
 
   const primaryInput = screen.getByLabelText(/Bệnh chính \(ICD-10\)/i);
@@ -291,9 +291,9 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     fireEvent.change(screen.getByLabelText(/Đường dùng/i), {
       target: { value: 'Uống' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Tần suất/i), {
-      target: { value: '3 lần/ngày' },
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sáng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Trưa' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tối' }));
     fireEvent.change(screen.getByPlaceholderText(/Số ngày/i), {
       target: { value: '3' },
     });
@@ -318,6 +318,9 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     });
     fillRequiredVitals();
 
+    fireEvent.change(screen.getByLabelText(/Kết luận/i), {
+      target: { value: 'Viêm họng cấp, theo dõi sát' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
 
     await waitFor(() => {
@@ -328,6 +331,7 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
             clinicalContext: {
               address: '12 Lê Lợi',
               phone: '0901234567',
+              conclusion: 'Viêm họng cấp, theo dõi sát',
               treatmentMode: 'OUTPATIENT',
             },
             details: [
@@ -338,7 +342,7 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
                 strength: '500mg',
                 administrationRoute: 'Uống',
                 dosage: '1 viên',
-                frequency: '3 lần/ngày',
+                frequency: '3 lần/ngày (Sáng, Trưa, Tối)',
                 durationDays: 3,
                 quantity: 9,
                 unit: 'viên',
@@ -377,12 +381,14 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     fireEvent.change(screen.getByPlaceholderText(/Hàm lượng/i), { target: { value: '500mg' } });
     fireEvent.change(screen.getByLabelText(/Đường dùng/i), { target: { value: 'Uống' } });
     fireEvent.change(screen.getByPlaceholderText(/Liều dùng/i), { target: { value: '1 viên' } });
-    fireEvent.change(screen.getByPlaceholderText(/Tần suất/i), { target: { value: '2 lần/ngày' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sáng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tối' }));
     fireEvent.change(screen.getByPlaceholderText(/Số ngày/i), { target: { value: '3' } });
     fireEvent.change(screen.getByPlaceholderText(/Tổng số lượng/i), { target: { value: '6' } });
     fireEvent.change(screen.getByPlaceholderText(/Đơn vị/i), { target: { value: 'viên' } });
     fireEvent.change(screen.getByLabelText(/Nơi cư trú/i), { target: { value: '12 Lê Lợi' } });
     fireEvent.change(screen.getByLabelText(/Số điện thoại/i), { target: { value: '0901234567' } });
+    fireEvent.change(screen.getByLabelText(/Kết luận/i), { target: { value: 'Sốt nhẹ, theo dõi thêm' } });
     fillRequiredVitals();
 
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
@@ -436,12 +442,14 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     fireEvent.change(screen.getByPlaceholderText(/Hàm lượng/i), { target: { value: '250mg' } });
     fireEvent.change(screen.getByLabelText(/Đường dùng/i), { target: { value: 'Uống' } });
     fireEvent.change(screen.getByPlaceholderText(/Liều dùng/i), { target: { value: '1 gói' } });
-    fireEvent.change(screen.getByPlaceholderText(/Tần suất/i), { target: { value: '2 lần/ngày' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sáng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tối' }));
     fireEvent.change(screen.getByPlaceholderText(/Số ngày/i), { target: { value: '5' } });
     fireEvent.change(screen.getByPlaceholderText(/Tổng số lượng/i), { target: { value: '10' } });
     fireEvent.change(screen.getByPlaceholderText(/Đơn vị/i), { target: { value: 'gói' } });
     fireEvent.change(screen.getByLabelText(/Nơi cư trú/i), { target: { value: '12 Lê Lợi' } });
     fireEvent.change(screen.getByLabelText(/Số điện thoại/i), { target: { value: '0901234567' } });
+    fireEvent.change(screen.getByLabelText(/Kết luận/i), { target: { value: 'Viêm họng cấp ở trẻ nhỏ' } });
 
     expect((screen.getAllByLabelText(/Cân nặng \(kg\)/i)[1] as HTMLInputElement).value).toBe('14');
 
@@ -456,7 +464,7 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     fireEvent.change(screen.getAllByLabelText(/Cân nặng \(kg\)/i)[1], { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
     expect(toast.error).toHaveBeenCalledWith(
-      expect.stringContaining('Trẻ dưới 72 tháng tuổi cần có cân nặng và họ tên người đưa trẻ đến khám.'),
+      expect.stringContaining('Trẻ dưới 72 tháng tuổi cần có cân nặng.'),
     );
   });
 
@@ -485,7 +493,8 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     fireEvent.change(screen.getByPlaceholderText(/Hàm lượng/i), { target: { value: '500mg' } });
     fireEvent.change(screen.getByLabelText(/Đường dùng/i), { target: { value: 'Uống' } });
     fireEvent.change(screen.getByPlaceholderText(/Liều dùng/i), { target: { value: '1 viên' } });
-    fireEvent.change(screen.getByPlaceholderText(/Tần suất/i), { target: { value: '2 lần/ngày' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sáng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tối' }));
     fireEvent.change(screen.getByPlaceholderText(/Số ngày/i), { target: { value: '5' } });
     fireEvent.change(screen.getByPlaceholderText(/Tổng số lượng/i), { target: { value: '10' } });
     fireEvent.change(screen.getByPlaceholderText(/Đơn vị/i), { target: { value: 'viên' } });
@@ -556,9 +565,9 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     fireEvent.change(screen.getByPlaceholderText(/Liều dùng/i), {
       target: { value: '1 viên' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Tần suất/i), {
-      target: { value: '3 lần/ngày' },
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sáng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Trưa' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tối' }));
     fireEvent.change(screen.getByPlaceholderText(/Số ngày/i), {
       target: { value: '3' },
     });
@@ -574,9 +583,11 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     fireEvent.change(screen.getByLabelText(/Số điện thoại/i), {
       target: { value: '0901234567' },
     });
+    fireEvent.change(screen.getByLabelText(/Kết luận/i), {
+      target: { value: 'Sốt xuất tiết nhẹ, theo dõi tại nhà' },
+    });
     fillRequiredVitals();
 
-    fillRequiredVitals();
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
     expect(toast.error).toHaveBeenCalledWith(
       expect.stringContaining('Cần bổ sung ngày sinh trước khi kê đơn.'),
@@ -607,12 +618,18 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
 
     fireEvent.change(screen.getAllByLabelText(/Cân nặng \(kg\) \*/i)[0], { target: { value: '15' } });
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
-    expect(toast.error).toHaveBeenCalledWith(
-      expect.stringContaining('Trẻ dưới 72 tháng tuổi cần có cân nặng và họ tên người đưa trẻ đến khám.'),
-    );
+    await waitFor(() => {
+      expect(medicalBooksApi.confirm).toHaveBeenCalledTimes(1);
+    });
   });
 
-  it('Task 10(a)(b): hiện đủ 5 mục MS 15/BV1 và chặn xác nhận khi chưa chọn bệnh chính', async () => {
+  it('Task 10(a)(b): hiện đủ 5 mục MS 15/BV1, chặn thiếu thông tin bắt buộc và cho phép chốt không cần bệnh chính ICD-10', async () => {
+    const onFinalized = vi.fn();
+    vi.mocked(medicalBooksApi.confirm).mockResolvedValue({
+      encounterId: 'enc-1',
+      finalizedAt: '2026-12-08T10:00:00.000Z',
+    } as any);
+
     render(
       <MemberExamWizard
         encounterId="enc-1"
@@ -620,21 +637,68 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
         member={baseMember}
         initialVisitDetail={makeVisitDetail()}
         onBackToOverview={vi.fn()}
-        onFinalized={vi.fn()}
+        onFinalized={onFinalized}
       />,
     );
 
+    expect(screen.queryByText('Mẫu MS 15/BV1')).not.toBeInTheDocument();
     expect(screen.getByText('I. Hỏi bệnh')).toBeInTheDocument();
     expect(screen.getByText('II. Khám')).toBeInTheDocument();
     expect(screen.getByText('III. Chẩn đoán')).toBeInTheDocument();
-    expect(screen.getByText('IV. Tủ thuốc ở nhà')).toBeInTheDocument();
-    expect(screen.getByText('V. Xử trí')).toBeInTheDocument();
+    expect(screen.queryByText('IV. Tủ thuốc ở nhà')).not.toBeInTheDocument();
+    expect(screen.getByText('IV. Xử trí')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
     expect(
-      screen.getByText('Vui lòng chọn bệnh chính từ danh mục ICD-10.'),
-    ).toBeInTheDocument();
+      screen.queryByText('Vui lòng chọn bệnh chính từ danh mục ICD-10.'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('Vui lòng nhập lý do khám.')).toBeInTheDocument();
     expect(medicalBooksApi.confirm).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/Lý do khám/i), {
+      target: { value: 'Khám sức khỏe định kỳ' },
+    });
+    fireEvent.change(screen.getByLabelText(/Kết quả thăm khám/i), {
+      target: { value: 'Các cơ quan bình thường' },
+    });
+    fireEvent.change(screen.getByLabelText(/Kế hoạch điều trị/i), {
+      target: { value: 'Tiếp tục duy trì chế độ sinh hoạt lành mạnh' },
+    });
+    fireEvent.change(screen.getByLabelText(/Huyết áp tâm thu/i), {
+      target: { value: '120' },
+    });
+    fireEvent.change(screen.getByLabelText(/Huyết áp tâm trương/i), {
+      target: { value: '80' },
+    });
+    fireEvent.change(screen.getByLabelText(/Nhịp tim/i), {
+      target: { value: '75' },
+    });
+    fireEvent.change(screen.getByLabelText(/Nhiệt độ/i), {
+      target: { value: '36.7' },
+    });
+    fireEvent.change(screen.getByLabelText(/Cân nặng/i), {
+      target: { value: '62' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
+    await waitFor(() => {
+      expect(medicalBooksApi.confirm).toHaveBeenCalledWith(
+        'enc-1',
+        expect.objectContaining({
+          patientId: 'pat-1',
+          confirmed: true,
+          exam: expect.objectContaining({
+            chiefComplaint: 'Khám sức khỏe định kỳ',
+            clinicalFindings: 'Các cơ quan bình thường',
+            treatmentPlan: 'Tiếp tục duy trì chế độ sinh hoạt lành mạnh',
+            diagnoses: [],
+          }),
+        }),
+      );
+    });
+    const sentExam = vi.mocked(medicalBooksApi.confirm).mock.calls[0][1].exam;
+    expect(sentExam?.icd10Code).toBeUndefined();
+    expect(sentExam?.icd10Diagnosis).toBeUndefined();
   });
 
   it('Task 10(c): chọn I10 chính + E11.9 kèm theo, nhập chiều cao 152.5 -> saveDraft gửi exam.diagnoses và vitals.heightCm', async () => {
@@ -733,9 +797,9 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText(/Lý do khám/i), { target: { value: 'Ho' } });
-    fireEvent.change(screen.getByLabelText(/Kết quả thăm khám/i), { target: { value: 'Họng đỏ' } });
-    fireEvent.change(screen.getByLabelText(/Kế hoạch điều trị/i), { target: { value: 'Uống thuốc' } });
+    fireEvent.change(screen.getByLabelText(/Lý do khám/i), { target: { value: 'Ho khan kéo dài 3 ngày' } });
+    fireEvent.change(screen.getByLabelText(/Kết quả thăm khám/i), { target: { value: 'Họng đỏ nhẹ, không ran phổi' } });
+    fireEvent.change(screen.getByLabelText(/Kế hoạch điều trị/i), { target: { value: 'Uống thuốc và theo dõi sát' } });
 
     const primaryInput = screen.getByLabelText(/Bệnh chính \(ICD-10\)/i);
     fireEvent.change(primaryInput, { target: { value: 'J06.9' } });
@@ -747,12 +811,14 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
     fireEvent.change(screen.getByPlaceholderText(/Hàm lượng/i), { target: { value: '500mg' } });
     fireEvent.change(screen.getByLabelText(/Đường dùng/i), { target: { value: 'Uống' } });
     fireEvent.change(screen.getByPlaceholderText(/Liều dùng/i), { target: { value: '1 viên' } });
-    fireEvent.change(screen.getByPlaceholderText(/Tần suất/i), { target: { value: '2 lần/ngày' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sáng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tối' }));
     fireEvent.change(screen.getByPlaceholderText(/Số ngày/i), { target: { value: '60' } });
     fireEvent.change(screen.getByPlaceholderText(/Tổng số lượng/i), { target: { value: '120' } });
     fireEvent.change(screen.getByPlaceholderText(/Đơn vị/i), { target: { value: 'viên' } });
     fireEvent.change(screen.getByLabelText(/Nơi cư trú/i), { target: { value: '12 Lê Lợi' } });
     fireEvent.change(screen.getByLabelText(/Số điện thoại/i), { target: { value: '0901234567' } });
+    fireEvent.change(screen.getByLabelText(/Kết luận/i), { target: { value: 'Nhiễm khuẩn hô hấp trên' } });
     fillRequiredVitals();
 
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
@@ -819,6 +885,9 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       fireEvent.change(screen.getByLabelText(/Số điện thoại/i), {
         target: { value: '0901234567' },
       });
+      fireEvent.change(screen.getByLabelText(/Kết luận/i), {
+        target: { value: 'Tăng huyết áp ổn định, tiếp tục điều trị' },
+      });
     }
 
     it('hiện đơn đang dùng và chặn xác nhận khi chưa chọn Giữ nguyên/Đổi liều/Ngừng cho từng thuốc', async () => {
@@ -881,14 +950,20 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       });
     });
 
-    it('Đổi liều -> dòng thuốc sửa được và gửi changeType DOSE_CHANGED', async () => {
+    it('Đổi liều -> khóa thông tin thuốc (Tên/Hoạt chất/Hàm lượng/Đường dùng/Đơn vị), chỉ cho sửa liều/số lượng và gửi changeType DOSE_CHANGED', async () => {
       renderWithOngoing();
       await fillExamAndSelectPrimaryIcd('I10', 'Tăng huyết áp vô căn', true);
       openPrescriptionSection();
 
       fireEvent.click(screen.getByRole('button', { name: 'Đổi liều Amlodipine (Amlor)' }));
       fireEvent.click(screen.getByRole('button', { name: 'Giữ nguyên Paracetamol 500mg' }));
+      expect((screen.getAllByLabelText('Tên thuốc')[0] as HTMLInputElement)).toBeDisabled();
+      expect((screen.getAllByLabelText('Hoạt chất')[0] as HTMLInputElement)).toBeDisabled();
+      expect((screen.getAllByLabelText('Hàm lượng')[0] as HTMLInputElement)).toBeDisabled();
+      expect((screen.getAllByLabelText('Đường dùng')[0] as HTMLSelectElement)).toBeDisabled();
+      expect((screen.getAllByLabelText('Đơn vị')[0] as HTMLInputElement)).toBeDisabled();
       const doseInputs = screen.getAllByPlaceholderText(/Liều dùng/i) as HTMLInputElement[];
+      expect(doseInputs[0]).not.toBeDisabled();
       fireEvent.change(doseInputs[0], { target: { value: '2 viên' } });
       fillContext();
       fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
@@ -916,7 +991,7 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       });
     });
 
-    it('IV. Tủ thuốc ở nhà gửi enum source/assessment hợp lệ và không gửi thừa lineNumber khi Lưu nháp', async () => {
+    it('ẩn BHYT/CCCD/Dân tộc/Mã định danh/Người đưa trẻ và ẩn IV. Tủ thuốc ở nhà trên phiếu khám', async () => {
       render(
         <MemberExamWizard
           encounterId="enc-1"
@@ -928,36 +1003,17 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
         />,
       );
 
-      fireEvent.click(screen.getByRole('button', { name: /Thêm thuốc đang tự dùng/i }));
-      fireEvent.change(screen.getByLabelText('Tên thuốc ở nhà 1'), {
-        target: { value: 'Omega 3' },
+      expect(screen.queryByText('IV. Tủ thuốc ở nhà')).not.toBeInTheDocument();
+      openPrescriptionSection();
+      fireEvent.change(screen.getByLabelText('Tên thuốc'), {
+        target: { value: 'Paracetamol' },
       });
-      fireEvent.change(screen.getByLabelText('Xuất phát đơn thuốc'), {
-        target: { value: 'SUPPLEMENT' },
-      });
-      fireEvent.change(screen.getByLabelText('Đánh giá 1'), {
-        target: { value: 'ADJUST' },
-      });
-      fireEvent.change(screen.getByLabelText('Ghi chú thuốc ở nhà 1'), {
-        target: { value: 'Uống sáng' },
-      });
-
-      fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/i }));
-
-      await waitFor(() => {
-        expect(medicalBooksApi.saveDraft).toHaveBeenCalledTimes(1);
-      });
-
-      const payload = vi.mocked(medicalBooksApi.saveDraft).mock.calls[0]?.[1];
-      expect(payload?.exam?.homeMedications).toEqual([
-        {
-          medicationName: 'Omega 3',
-          source: 'SUPPLEMENT',
-          assessment: 'ADJUST',
-          notes: 'Uống sáng',
-        },
-      ]);
-      expect(payload?.exam?.homeMedications?.[0]).not.toHaveProperty('lineNumber');
+      expect(screen.queryByLabelText(/Mã số BHYT/i)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/CMT\/CCCD/i)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/Dân tộc/i)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/Mã định danh công dân/i)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/Tên bố, mẹ hoặc người đưa trẻ đến khám/i)).not.toBeInTheDocument();
+      expect(screen.getByLabelText(/Kết luận/i)).toBeInTheDocument();
     });
 
     it('truyền followUpDate vào onFinalized khi xác nhận trang khám có ngày hẹn tái khám', async () => {
@@ -986,13 +1042,13 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       );
 
       fireEvent.change(screen.getByLabelText(/Lý do khám/i), {
-        target: { value: 'Tái khám' },
+        target: { value: 'Tái khám định kỳ huyết áp' },
       });
       fireEvent.change(screen.getByLabelText(/Kết quả thăm khám/i), {
-        target: { value: 'Ổn định' },
+        target: { value: 'Tình trạng ổn định, tim đều' },
       });
       fireEvent.change(screen.getByLabelText(/Kế hoạch điều trị/i), {
-        target: { value: 'Theo dõi HA' },
+        target: { value: 'Theo dõi huyết áp tại nhà hàng ngày' },
       });
       expect(screen.queryByLabelText(/Hẹn tái khám/i)).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /\+7 ngày/i })).not.toBeInTheDocument();
@@ -1118,7 +1174,7 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       });
     });
 
-    it('Task 8: nhãn cố định, chip Sáng+Tối tự tính tổng 14, sửa tay ngừng tự tính, và hẹn tái khám dd/mm/yyyy', async () => {
+    it('Task 8: nhãn cố định, chip Sáng+Tối tự tính tổng 14, sửa tay giữ số mới và tự tính lại khi sửa công thức, và hẹn tái khám dd/mm/yyyy', async () => {
       render(
         <MemberExamWizard
           encounterId="enc-1"
@@ -1131,13 +1187,11 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       );
 
       await fillExamAndSelectPrimaryIcd();
-      fireEvent.click(screen.getByRole('button', { name: /Thêm thuốc đang tự dùng/i }));
       openPrescriptionSection();
 
       expect(screen.getByLabelText('Tên thuốc')).toBeInTheDocument();
       expect(screen.getByLabelText('Liều mỗi lần')).toBeInTheDocument();
       expect(screen.getByLabelText('Tổng số lượng')).toBeInTheDocument();
-      expect(screen.getByLabelText('Xuất phát đơn thuốc')).toBeInTheDocument();
 
       fireEvent.change(screen.getByLabelText('Liều mỗi lần'), {
         target: { value: '1 viên' },
@@ -1148,9 +1202,10 @@ describe('MemberExamWizard (Tasks 10, 13, 14, 14A, 15, 16)', () => {
       const qtyInput = screen.getByLabelText('Tổng số lượng') as HTMLInputElement;
       expect(qtyInput.value).toBe('14');
 
-      fireEvent.change(qtyInput, { target: { value: '20' } });
-      fireEvent.change(screen.getByLabelText('Số ngày'), { target: { value: '10' } });
-      expect(qtyInput.value).toBe('20');
+      fireEvent.change(qtyInput, { target: { value: '99' } });
+      expect(qtyInput.value).toBe('99');
+      fireEvent.change(screen.getByLabelText('Số ngày'), { target: { value: '5' } });
+      expect(qtyInput.value).toBe('10');
 
       expect(screen.queryByLabelText(/Hẹn tái khám/i)).not.toBeInTheDocument();
     });
@@ -1429,6 +1484,109 @@ describe('MemberExamWizard — sinh hiệu bắt buộc theo độ tuổi (Task 
     fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/i }));
     await waitFor(() => {
       expect(medicalBooksApi.saveDraft).toHaveBeenCalled();
+    });
+  });
+
+  it('hiển thị lỗi bắt buộc ngay khi blur khỏi Cơ sở y tế / Chuyên khoa gợi ý và Lý do & nội dung cần kiểm tra mà chưa nhập', async () => {
+    render(
+      <MemberExamWizard
+        encounterId="enc-1"
+        encounter={baseEncounter}
+        member={baseMember}
+        initialVisitDetail={makeVisitDetail()}
+        onBackToOverview={vi.fn()}
+        onFinalized={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByLabelText(/Chỉ định khám chuyên khoa \/ xét nghiệm thêm/i),
+    );
+
+    const facilityInput = screen.getByLabelText(/Cơ sở y tế \/ Chuyên khoa gợi ý/i);
+    const reasonTextarea = screen.getByLabelText(/Lý do & nội dung cần kiểm tra/i);
+
+    expect(
+      screen.queryByText(/Vui lòng nhập cơ sở y tế hoặc chuyên khoa gợi ý\./i),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Vui lòng nhập lý do & nội dung cần kiểm tra\./i),
+    ).not.toBeInTheDocument();
+
+    fireEvent.focus(facilityInput);
+    fireEvent.blur(facilityInput);
+    expect(facilityInput).toHaveAttribute('aria-invalid', 'true');
+    expect(
+      screen.getByText(/Vui lòng nhập cơ sở y tế hoặc chuyên khoa gợi ý\./i),
+    ).toBeInTheDocument();
+
+    fireEvent.focus(reasonTextarea);
+    fireEvent.blur(reasonTextarea);
+    expect(reasonTextarea).toHaveAttribute('aria-invalid', 'true');
+    expect(
+      screen.getByText(/Vui lòng nhập lý do & nội dung cần kiểm tra\./i),
+    ).toBeInTheDocument();
+  });
+
+  it('bỏ dấu sao ở Kết luận / Số điện thoại / Nơi cư trú và cho phép kê đơn khi bỏ trống Kết luận', async () => {
+    render(
+      <MemberExamWizard
+        encounterId="enc-1"
+        encounter={baseEncounter}
+        member={baseMember}
+        initialVisitDetail={makeVisitDetail()}
+        onBackToOverview={vi.fn()}
+        onFinalized={vi.fn()}
+      />,
+    );
+
+    await fillExamFieldsAndIcd();
+    openPrescriptionSection();
+
+    fireEvent.change(screen.getByPlaceholderText(/Tên thuốc/i), {
+      target: { value: 'Paracetamol' },
+    });
+
+    expect(screen.getByLabelText('Số điện thoại')).toBeInTheDocument();
+    expect(screen.getByLabelText('Nơi cư trú')).toBeInTheDocument();
+    expect(screen.getByLabelText('Kết luận')).toBeInTheDocument();
+    expect(screen.getByLabelText('Kết luận')).not.toBeRequired();
+    expect(labelHasStar(/Số điện thoại\s*\*/)).toBe(false);
+    expect(labelHasStar(/Nơi cư trú\s*\*/)).toBe(false);
+    expect(labelHasStar(/Kết luận\s*\*/)).toBe(false);
+    fireEvent.change(screen.getByPlaceholderText(/Hoạt chất/i), {
+      target: { value: 'Paracetamol' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Hàm lượng/i), {
+      target: { value: '500mg' },
+    });
+    fireEvent.change(screen.getByLabelText(/Đường dùng/i), {
+      target: { value: 'Uống' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Liều dùng/i), {
+      target: { value: '1 viên' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sáng' }));
+    fireEvent.change(screen.getByPlaceholderText(/Số ngày/i), {
+      target: { value: '3' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Tổng số lượng/i), {
+      target: { value: '3' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Đơn vị/i), {
+      target: { value: 'viên' },
+    });
+    fireEvent.change(screen.getByLabelText('Nơi cư trú'), {
+      target: { value: '12 Lê Lợi' },
+    });
+    fireEvent.change(screen.getByLabelText('Số điện thoại'), {
+      target: { value: '0901234567' },
+    });
+    fillRequiredVitals();
+
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
+    await waitFor(() => {
+      expect(medicalBooksApi.confirm).toHaveBeenCalledTimes(1);
     });
   });
 });

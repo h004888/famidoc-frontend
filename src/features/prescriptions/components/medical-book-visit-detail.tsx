@@ -4,10 +4,12 @@ import { useCallback, useState } from 'react';
 import {
   Activity,
   CheckCircle2,
+  ClipboardList,
   Download,
   Home,
   Info,
   Pill,
+  Stethoscope,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -40,8 +42,9 @@ import { ReferralOrderCard } from './referral-order-card';
 
 function mergeSnapshotPatient<T extends object>(
   current: T,
-  snapshot: Record<string, unknown>,
+  snapshot?: Record<string, unknown> | null,
 ): T {
+  if (!snapshot) return current;
   const merged: Record<string, unknown> = { ...(current as Record<string, unknown>) };
   for (const [key, value] of Object.entries(snapshot)) {
     if (value !== null && value !== undefined) {
@@ -51,16 +54,58 @@ function mergeSnapshotPatient<T extends object>(
   return merged as T;
 }
 
+function buildBachMaiPropsForPrescription(
+  visit: BookVisitDetail,
+  rx: NonNullable<BookVisitDetail['prescription']>,
+): BachMaiPrescriptionSheetProps {
+  const ctx = rx.clinicalContext;
+  const exam = rx.recordSnapshot?.exam
+    ? { ...visit.exam, ...rx.recordSnapshot.exam }
+    : visit.exam;
+  const patient = mergeSnapshotPatient(visit.patient, rx.recordSnapshot?.patient);
+  return {
+    facilityName: rx.recordSnapshot?.facility?.facilityName ?? visit.facility?.facilityName,
+    facilityAddress: rx.recordSnapshot?.facility?.address ?? visit.facility?.address,
+    departmentLabel: visitTypes[visit.encounterType] ?? 'Khám tại nhà',
+    prescriptionCode: rx.prescriptionCode,
+    patientCode: visit.patient.id.slice(0, 10).toUpperCase(),
+    orderCode: visit.id.slice(0, 12).toUpperCase(),
+    patientName: patient.fullName,
+    dateOfBirth: patient.dateOfBirth,
+    gender: patient.gender,
+    identityDocument: ctx?.identityDocument ?? ctx?.citizenId,
+    phone: ctx?.phone?.trim() || visit.onSiteContactPhone?.trim() || undefined,
+    insuranceNumber: ctx?.insuranceNumber,
+    address:
+      ctx?.address?.trim() ||
+      visit.homeVisitAddress?.trim() ||
+      visit.homeEnvironment?.visitAddress?.trim() ||
+      undefined,
+    diagnosis: exam?.icd10Code
+      ? `${exam.icd10Code} — ${exam.icd10Diagnosis}`
+      : exam?.icd10Diagnosis || undefined,
+    weightKg: ctx?.weightKg ?? visit.vitals?.weightKg,
+    caregiverName: ctx?.caregiverName,
+    prescribedDate: rx.prescribedDate || visit.scheduledDate,
+    doctorName: rx.recordSnapshot?.doctorName ?? visit.doctorName,
+    instructions: rx.instructions,
+    drugs: rx.details,
+    hideInternalMeta: true,
+  };
+}
+
+export type VisitDetailSubTab = 'clinical' | 'prescription' | 'referral';
+
 function ReadVisit({
   visit: currentVisit,
   initialSubTab = 'clinical',
   onRefresh,
 }: {
   visit: BookVisitDetail;
-  initialSubTab?: 'clinical' | 'prescription';
+  initialSubTab?: VisitDetailSubTab;
   onRefresh?: () => void;
 }) {
-  const [visitSubTab, setVisitSubTab] = useState<'clinical' | 'prescription'>(
+  const [visitSubTab, setVisitSubTab] = useState<VisitDetailSubTab>(
     initialSubTab,
   );
   const [nationalDialogOpen, setNationalDialogOpen] = useState(false);
@@ -129,31 +174,7 @@ function ReadVisit({
     : null;
 
   const bachMaiProps: BachMaiPrescriptionSheetProps | null = prescription
-    ? {
-        facilityName: visit.facility?.facilityName,
-        facilityAddress: visit.facility?.address,
-        departmentLabel: visitTypes[visit.encounterType] ?? 'Khám tại nhà',
-        prescriptionCode: prescription.prescriptionCode,
-        patientCode: visit.patient.id.slice(0, 10).toUpperCase(),
-        orderCode: visit.id.slice(0, 12).toUpperCase(),
-        patientName: visit.patient.fullName,
-        dateOfBirth: visit.patient.dateOfBirth,
-        gender: visit.patient.gender,
-        identityDocument: ctx?.identityDocument ?? ctx?.citizenId,
-        phone: ctx?.phone,
-        insuranceNumber: ctx?.insuranceNumber,
-        address: ctx?.address,
-        diagnosis: exam?.icd10Code
-          ? `${exam.icd10Code} — ${exam.icd10Diagnosis}`
-          : exam?.icd10Diagnosis || undefined,
-        weightKg: ctx?.weightKg ?? visit.vitals?.weightKg,
-        caregiverName: ctx?.caregiverName,
-        prescribedDate: prescription.prescribedDate || visit.scheduledDate,
-        doctorName: visit.doctorName,
-        instructions: prescription.instructions,
-        drugs: prescription.details,
-        hideInternalMeta: true,
-      }
+    ? buildBachMaiPropsForPrescription(visit, prescription)
     : null;
 
   const handleExportPng = async () => {
@@ -251,14 +272,23 @@ function ReadVisit({
         >
           Đơn thuốc
         </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          aria-pressed={visitSubTab === 'referral'}
+          className="cursor-pointer rounded-lg text-xs font-semibold text-slate-600 aria-pressed:bg-white aria-pressed:text-primary aria-pressed:shadow-xs"
+          onClick={() => setVisitSubTab('referral')}
+        >
+          Phiếu chỉ định
+        </Button>
       </div>
 
       {visitSubTab === 'clinical' &&
         !exam &&
         !vitalItems.length &&
         !homeMeds.length &&
-        !homeEnv &&
-        !visit.referralOrder && (
+        !homeEnv && (
           <section className={`${paper} p-6 text-center space-y-2`}>
             <Info className="mx-auto size-8 text-slate-300" aria-hidden="true" />
             <p className="text-sm font-medium text-slate-700">
@@ -271,21 +301,11 @@ function ReadVisit({
         (exam ||
           vitalItems.length > 0 ||
           homeMeds.length > 0 ||
-          homeEnv ||
-          visit.referralOrder) && (
-          <div className="space-y-4">
-            {visit.referralOrder && (
-              <ReferralOrderCard
-                referral={visit.referralOrder}
-                familyId={visit.patient.familyId}
-                patientId={visit.patient.id}
-                onUpdated={() => onRefresh?.()}
-              />
-            )}
-
+          homeEnv) && (
+          <div className={`${paper} overflow-hidden divide-y divide-slate-100`}>
             {vitalItems.length > 0 && (
-              <section className={`${paper} space-y-3 p-4 sm:p-5`}>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+              <section className="space-y-3 p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                     <Activity
                       size={16}
@@ -305,7 +325,7 @@ function ReadVisit({
                   {vitalItems.map((item) => (
                     <div
                       key={item.label}
-                      className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5"
+                      className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-3 py-2.5"
                     >
                       <dt className="text-[11px] font-medium text-slate-500">
                         {item.label}
@@ -320,9 +340,14 @@ function ReadVisit({
             )}
 
             {exam && (
-              <section className={`${paper} space-y-3 p-4 sm:p-5`}>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-                  <h4 className="text-sm font-bold text-slate-900">
+              <section className="space-y-3.5 p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                    <Stethoscope
+                      size={16}
+                      className="text-primary"
+                      aria-hidden="true"
+                    />
                     Chẩn đoán &amp; Xử trí
                   </h4>
                   {visit.isFinalized && !prescription && (
@@ -332,23 +357,23 @@ function ReadVisit({
                     </span>
                   )}
                 </div>
-                <dl className="space-y-3 text-sm">
-                  <div className="min-w-0">
-                    <dt className="text-xs font-semibold text-slate-500">
+                <div className="space-y-3 text-sm">
+                  <div className="rounded-xl border border-teal-200/80 bg-teal-50/50 px-3.5 py-2.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-800">
                       Chẩn đoán chính
-                    </dt>
-                    <dd className="mt-1 flex flex-wrap items-center gap-2 font-semibold text-slate-900">
+                    </p>
+                    <p className="mt-0.5 font-semibold text-slate-900">
                       {[exam.icd10Code, exam.icd10Diagnosis]
                         .filter(Boolean)
                         .join(' · ') || '—'}
-                    </dd>
+                    </p>
                   </div>
                   {secondaryDiagnoses.length > 0 && (
-                    <div className="min-w-0">
-                      <dt className="text-xs font-semibold text-slate-500">
+                    <div className="min-w-0 space-y-1.5">
+                      <p className="text-xs font-semibold text-slate-500">
                         Chẩn đoán kèm theo
-                      </dt>
-                      <dd className="mt-1 flex flex-wrap gap-1.5">
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
                         {secondaryDiagnoses.map((diag, idx) => (
                           <span
                             key={diag.id ?? `${diag.icd10Code}-${idx}`}
@@ -359,81 +384,64 @@ function ReadVisit({
                               .join(' · ')}
                           </span>
                         ))}
-                      </dd>
+                      </div>
                     </div>
                   )}
-                  <div className="min-w-0 border-t border-slate-100 pt-2.5">
-                    <dt className="text-xs font-semibold text-slate-500">
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-xs font-semibold text-slate-500">
                       Kế hoạch điều trị
-                    </dt>
-                    <dd className="mt-1 whitespace-pre-wrap break-words text-slate-900">
+                    </p>
+                    <p className="whitespace-pre-wrap break-words leading-relaxed text-slate-900">
                       {exam.treatmentPlan || '—'}
-                    </dd>
+                    </p>
                   </div>
-                </dl>
+                </div>
               </section>
             )}
 
             {exam && (
-              <section className={`${paper} space-y-3 p-4 sm:p-5`}>
-                <h4 className="border-b border-slate-100 pb-2 text-sm font-bold text-slate-900">
-                  Hỏi bệnh &amp; Tiền sử
+              <section className="space-y-3 p-4 sm:p-5">
+                <h4 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                  <ClipboardList
+                    size={16}
+                    className="text-primary"
+                    aria-hidden="true"
+                  />
+                  Hỏi bệnh &amp; Khám thực thể
                 </h4>
-                <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                   {[
-                    ['Lý do khám', exam.chiefComplaint],
-                    ['Bệnh sử', exam.anamnesis],
-                    ['Tiền sử cá nhân', exam.personalHistory],
-                    ['Tiền sử gia đình', exam.familyHistory],
-                    ['Tuân thủ dùng thuốc', exam.medicationAdherence],
-                    ['Người khai bệnh', informantText],
-                  ].map(([label, value]) => (
-                    <div key={label} className="min-w-0">
-                      <dt className="text-xs font-semibold text-slate-500">
-                        {label}
-                      </dt>
-                      <dd className="mt-1 whitespace-pre-wrap break-words text-slate-900">
-                        {value || '—'}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
-            )}
-
-            {exam && (
-              <section className={`${paper} space-y-3 p-4 sm:p-5`}>
-                <h4 className="border-b border-slate-100 pb-2 text-sm font-bold text-slate-900">
-                  Khám thực thể
-                </h4>
-                <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                  <div className="min-w-0">
-                    <dt className="text-xs font-semibold text-slate-500">
-                      Khám toàn thân
-                    </dt>
-                    <dd className="mt-1 whitespace-pre-wrap break-words text-slate-900">
-                      {exam.generalExam || '—'}
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="text-xs font-semibold text-slate-500">
-                      Kết quả thăm khám
-                    </dt>
-                    <dd className="mt-1 whitespace-pre-wrap break-words text-slate-900">
-                      {exam.clinicalFindings || '—'}
-                    </dd>
-                  </div>
+                    { label: 'Lý do khám', value: exam.chiefComplaint, required: true },
+                    { label: 'Kết quả thăm khám', value: exam.clinicalFindings, required: true },
+                    { label: 'Khám toàn thân', value: exam.generalExam, required: false },
+                    { label: 'Bệnh sử', value: exam.anamnesis, required: false },
+                    { label: 'Tiền sử cá nhân', value: exam.personalHistory, required: false },
+                    { label: 'Tiền sử gia đình', value: exam.familyHistory, required: false },
+                    { label: 'Tuân thủ dùng thuốc', value: exam.medicationAdherence, required: false },
+                    { label: 'Người khai bệnh', value: informantText, required: false },
+                  ]
+                    .filter((item) => item.required || Boolean(item.value?.trim()))
+                    .map((item) => (
+                      <div key={item.label} className="min-w-0">
+                        <dt className="text-xs font-semibold text-slate-500">
+                          {item.label}
+                        </dt>
+                        <dd className="mt-0.5 whitespace-pre-wrap break-words leading-relaxed text-slate-900">
+                          {item.value || '—'}
+                        </dd>
+                      </div>
+                    ))}
                 </dl>
               </section>
             )}
 
             {(homeMeds.length > 0 || exam?.selfCareNotes) && (
-              <section className={`${paper} space-y-3 p-4 sm:p-5`}>
-                <h4 className="border-b border-slate-100 pb-2 text-sm font-bold text-slate-900">
+              <section className="space-y-3 p-4 sm:p-5">
+                <h4 className="text-sm font-bold text-slate-900">
                   Tủ thuốc tại nhà &amp; Tự chăm sóc
                 </h4>
                 {homeMeds.length > 0 && (
-                  <ul className="divide-y divide-slate-100">
+                  <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200/70 bg-slate-50/40 px-3">
                     {homeMeds.map((med, idx) => {
                       const assess = homeMedAssessments[med.assessment];
                       return (
@@ -476,8 +484,8 @@ function ReadVisit({
             )}
 
             {homeEnv && (
-              <section className={`${paper} space-y-3 p-4 sm:p-5`}>
-                <h4 className="flex items-center gap-2 border-b border-slate-100 pb-2 text-sm font-bold text-slate-900">
+              <section className="space-y-3 p-4 sm:p-5">
+                <h4 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                   <Home size={16} className="text-primary" aria-hidden="true" />
                   Môi trường sống &amp; Bối cảnh tại nhà
                 </h4>
@@ -567,8 +575,8 @@ function ReadVisit({
             )}
 
             {prescription?.clinicalContext && (
-              <section className={`${paper} space-y-3 p-4 sm:p-5`}>
-                <h4 className="border-b border-slate-100 pb-2 text-sm font-bold text-slate-900">
+              <section className="space-y-3 bg-slate-50/40 p-4 sm:p-5">
+                <h4 className="text-sm font-bold text-slate-900">
                   Thông tin bổ sung &amp; theo dõi
                 </h4>
                 <PrescriptionContextSummary
@@ -576,8 +584,45 @@ function ReadVisit({
                 />
               </section>
             )}
+
+            {visit.isFinalized && (
+              <footer className="flex flex-wrap items-center justify-between gap-2 bg-blue-50/50 px-4 py-3 text-xs sm:px-5 sm:text-sm text-slate-900">
+                <span>
+                  Bác sĩ xác nhận: <strong>{visit.doctorName}</strong>
+                </span>
+                {visit.finalizedAt && (
+                  <span className="text-xs text-slate-600 tabular-nums">
+                    Thời gian xác nhận:{' '}
+                    {confirmationFormat.format(new Date(visit.finalizedAt))}
+                  </span>
+                )}
+              </footer>
+            )}
           </div>
         )}
+
+      {visitSubTab === 'referral' && !visit.referralOrder && (
+        <section className={`${paper} p-6 text-center space-y-2`}>
+          <Info className="mx-auto size-8 text-slate-300" aria-hidden="true" />
+          <p className="text-sm font-medium text-slate-700">
+            Lần khám này không có phiếu chỉ định khám thêm / chuyển tuyến.
+          </p>
+        </section>
+      )}
+
+      {visitSubTab === 'referral' && visit.referralOrder && (
+        <section
+          aria-label="Phiếu chỉ định khám thêm từ bác sĩ"
+          className="space-y-4"
+        >
+          <ReferralOrderCard
+            referral={visit.referralOrder}
+            familyId={visit.patient.familyId}
+            patientId={visit.patient.id}
+            onUpdated={() => onRefresh?.()}
+          />
+        </section>
+      )}
 
       {visitSubTab === 'prescription' && !prescription && (
         <section className={`${paper} p-6 text-center space-y-2`}>
@@ -613,14 +658,16 @@ function ReadVisit({
           )}
 
           {(prescription.replaces || prescription.replacedBy) && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-              <p>
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 space-y-0.5">
+              <p className="font-medium">
                 {prescription.replacedBy
-                  ? `Đơn đã được thay thế bởi ${prescription.replacedBy.prescriptionCode}. Không sử dụng bản cũ này.`
-                  : `Đơn này thay thế ${prescription.replaces?.prescriptionCode}.`}
+                  ? `Đơn này đã được thay thế bởi ${prescription.replacedBy.prescriptionCode}. Không sử dụng bản cũ này.`
+                  : `Đơn này được bác sĩ cập nhật nối tiếp / thay thế cho đơn trước (${prescription.replaces?.prescriptionCode}). Hãy sử dụng đơn này.`}
               </p>
               {prescription.replacementReason && (
-                <p>Lý do: {prescription.replacementReason}</p>
+                <p className="text-xs text-amber-900">
+                  Lý do: {prescription.replacementReason}
+                </p>
               )}
             </div>
           )}
@@ -637,6 +684,58 @@ function ReadVisit({
               onSaved={() => onRefresh?.()}
             />
           )}
+
+          {Boolean(visit.prescriptionHistory?.length) && (
+            <div
+              data-testid="prescription-history-section"
+              className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3"
+            >
+              <div className="space-y-0.5">
+                <h4 className="text-sm font-bold text-slate-900">
+                  Đơn thuốc trước đó đã được nối tiếp / thay thế (Chỉ để đối chiếu)
+                </h4>
+                <p className="text-xs text-slate-600">
+                  Đơn hiển thị ở trên là bản mới nhất đang có hiệu lực. Các bản bên dưới đã cũ và không còn giá trị sử dụng.
+                </p>
+              </div>
+              <div className="space-y-2.5">
+                {visit.prescriptionHistory?.map((previous) => {
+                  const prevDateKey = String(previous.prescribedDate || '').slice(0, 10);
+                  const visitDateKey = String(visit.scheduledDate || '').slice(0, 10);
+                  const isFromEarlierVisit =
+                    Boolean(prevDateKey && visitDateKey && prevDateKey !== visitDateKey);
+                  return (
+                    <details
+                      key={previous.id}
+                      className="rounded-xl border border-slate-200 bg-white p-3.5"
+                    >
+                      <summary className="cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-800">
+                        <span>
+                          {isFromEarlierVisit
+                            ? `Đơn từ lần khám trước (${dateLabel(previous.prescribedDate)}) đã được nối tiếp`
+                            : `Bản đơn cũ cùng buổi khám (${dateLabel(previous.prescribedDate)}) đã cập nhật`}{' '}
+                          · {previous.prescriptionCode}
+                        </span>
+                        <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                          Đã thay thế · Chỉ đối chiếu
+                        </span>
+                      </summary>
+                      <div className="mt-3 space-y-2.5">
+                        {previous.replacementReason && (
+                          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                            Lý do cập nhật: {previous.replacementReason}
+                          </p>
+                        )}
+                        <BachMaiPrescriptionSheet
+                          {...buildBachMaiPropsForPrescription(currentVisit, previous)}
+                        />
+                      </div>
+                    </details>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -651,17 +750,22 @@ function ReadVisit({
         />
       )}
 
-      {visitSubTab === 'clinical' && visit.isFinalized && (
-        <footer className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-slate-900">
-          Bác sĩ xác nhận: <strong>{visit.doctorName}</strong>
-          {visit.finalizedAt && (
-            <span className="block text-xs text-slate-600 mt-0.5">
-              Thời gian xác nhận:{' '}
-              {confirmationFormat.format(new Date(visit.finalizedAt))}
-            </span>
-          )}
-        </footer>
-      )}
+      {visitSubTab === 'clinical' &&
+        visit.isFinalized &&
+        !exam &&
+        !vitalItems.length &&
+        !homeMeds.length &&
+        !homeEnv && (
+          <footer className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-slate-900">
+            Bác sĩ xác nhận: <strong>{visit.doctorName}</strong>
+            {visit.finalizedAt && (
+              <span className="block text-xs text-slate-600 mt-0.5">
+                Thời gian xác nhận:{' '}
+                {confirmationFormat.format(new Date(visit.finalizedAt))}
+              </span>
+            )}
+          </footer>
+        )}
 
       {nationalSyncData && nationalDialogOpen && (
         <NationalPrescriptionDialog
@@ -683,7 +787,7 @@ export function VisitPage({
 }: {
   id: string;
   patientId?: string;
-  initialSubTab?: 'clinical' | 'prescription';
+  initialSubTab?: VisitDetailSubTab;
   inModal?: boolean;
 }) {
   const request = useCallback(
@@ -749,20 +853,6 @@ export function VisitPage({
         initialSubTab={initialSubTab}
         onRefresh={query.reload}
       />
-      {visit.prescriptionHistory?.map((previous) => (
-        <details
-          key={previous.id}
-          className="rounded-xl border border-slate-200 bg-white p-4"
-        >
-          <summary className="cursor-pointer font-semibold">
-            Xem bản đơn cũ · {dateLabel(previous.prescribedDate)} ·{' '}
-            {previous.prescriptionCode}
-          </summary>
-          <div className="mt-4">
-            <ReadVisit visit={{ ...visit, prescription: previous }} />
-          </div>
-        </details>
-      ))}
     </article>
   );
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
+  Building2,
   ChevronLeft,
   Download,
   FileText,
@@ -36,6 +37,7 @@ const EVENT_META: Record<
 > = {
   VISIT: { icon: Stethoscope, ring: 'bg-sky-100 text-sky-700' },
   PRESCRIPTION: { icon: Pill, ring: 'bg-amber-100 text-amber-700' },
+  REFERRAL: { icon: Building2, ring: 'bg-emerald-100 text-emerald-700' },
   DOCUMENT: { icon: FileText, ring: 'bg-slate-200 text-slate-700' },
 };
 

@@ -42,16 +42,19 @@ export function validateExamField(
   const str = typeof value === 'string' ? value.trim() : '';
 
   if (field === 'reasonForVisit') {
-    return str ? null : 'Vui lòng nhập lý do khám.';
+    if (!str) return 'Vui lòng nhập lý do khám.';
+    return str.length < 10 ? 'Lý do khám phải có ít nhất 10 ký tự.' : null;
   }
   if (field === 'examFindings') {
-    return str ? null : 'Vui lòng nhập kết quả thăm khám.';
+    if (!str) return 'Vui lòng nhập kết quả thăm khám.';
+    return str.length < 10 ? 'Kết quả thăm khám phải có ít nhất 10 ký tự.' : null;
   }
   if (field === 'primaryDiagnosis') {
-    return value ? null : 'Vui lòng chọn bệnh chính từ danh mục ICD-10.';
+    return null;
   }
   if (field === 'treatmentPlan') {
-    return str ? null : 'Vui lòng nhập kế hoạch điều trị.';
+    if (!str) return 'Vui lòng nhập kế hoạch điều trị.';
+    return str.length < 10 ? 'Kế hoạch điều trị phải có ít nhất 10 ký tự.' : null;
   }
   if (field === 'pulse') {
     if (!str) return ctx.requireVitals ? 'Vui lòng nhập mạch.' : null;

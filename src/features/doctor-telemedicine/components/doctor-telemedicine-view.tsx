@@ -3,11 +3,18 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Calendar, ClipboardEdit, VideoOff } from 'lucide-react';
+import { Calendar, ClipboardEdit, Video, VideoOff } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EncounterItem, encountersApi } from '@/lib/api/encounters.api';
+import { formatVnDate } from '@/lib/calendar-dates';
+import {
+  canEnterTelehealthRoom,
+  formatEncounterTime,
+  isTelehealthJoinWindowExpired,
+} from '@/lib/encounter-dual-lane';
 import {
   ConsultNoteEditor,
   FamilyClinicalSnapshotPanel,
@@ -22,12 +29,49 @@ function extractList(res: unknown): EncounterItem[] {
   return obj?.data ?? obj?.items ?? [];
 }
 
+function resolveHouseholdLabel(enc: EncounterItem): string {
+  const careGroupName = enc.contract?.careGroupName?.trim() || null;
+  const familyLabelName =
+    enc.contract?.familyUnit?.familyName?.trim() ||
+    enc.contract?.familyRepresentativeName?.trim() ||
+    enc.contract?.familyUnit?.representativeUser?.fullName?.trim() ||
+    enc.contract?.familyUnit?.representativeUser?.name?.trim() ||
+    enc.contract?.onSiteContactName?.trim() ||
+    null;
+  return (
+    careGroupName ??
+    familyLabelName ??
+    enc.patient?.fullName ??
+    enc.participants?.[0]?.patient?.fullName ??
+    'Đại diện gia đình'
+  );
+}
+
+function sortTelehealthQueue(list: EncounterItem[]): EncounterItem[] {
+  const getCreatedTs = (enc: EncounterItem) => {
+    if (!enc.createdAt) return 0;
+    const ms = Date.parse(enc.createdAt);
+    return Number.isFinite(ms) ? ms : 0;
+  };
+  return [...list].sort((a, b) => {
+    const aLive = a.encounterStatus === 'IN_PROGRESS' ? 0 : 1;
+    const bLive = b.encounterStatus === 'IN_PROGRESS' ? 0 : 1;
+    if (aLive !== bLive) return aLive - bLive;
+    const tsDiff = getCreatedTs(b) - getCreatedTs(a);
+    if (tsDiff !== 0) return tsDiff;
+    const aKey = `${String(a.scheduledDate || '').slice(0, 10)} ${formatEncounterTime(a.scheduledTime)}`;
+    const bKey = `${String(b.scheduledDate || '').slice(0, 10)} ${formatEncounterTime(b.scheduledTime)}`;
+    return bKey.localeCompare(aKey);
+  });
+}
+
 export function DoctorTelemedicineView() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const encounterIdParam = searchParams.get('encounterId');
 
   const [encounter, setEncounter] = useState<EncounterItem | null>(null);
+  const [telehealthQueue, setTelehealthQueue] = useState<EncounterItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [hasJoined, setHasJoined] = useState(false);
@@ -40,21 +84,30 @@ export function DoctorTelemedicineView() {
     (async () => {
       setLoading(true);
       setLoadError(null);
+      setHasJoined(false);
+      setEndConfirmOpen(false);
+      setEndError(null);
       try {
-        let selected: EncounterItem | null = null;
         if (encounterIdParam) {
-          // Link trực tiếp: lấy đúng ca theo ID (không phụ thuộc trang 1 của lịch).
-          selected = await encountersApi.getEncounterDetail(encounterIdParam);
+          // Link trực tiếp: lấy đúng ca theo ID để mở phòng khám.
+          const selected = await encountersApi.getEncounterDetail(encounterIdParam);
+          if (!cancelled) {
+            setTelehealthQueue([]);
+            setEncounter(selected);
+          }
         } else {
+          // Mở từ menu Khám qua video (chưa chọn ca): chỉ hiện danh sách ca Video để bác sĩ chủ động chọn mở phòng.
           const list = extractList(
             await encountersApi.getDoctorTimetable({ encounterType: 'TELEHEALTH' }),
           );
-          selected =
-            list.find((e) => e.encounterStatus === 'IN_PROGRESS') ??
-            list.find((e) => e.encounterStatus === 'CONFIRMED') ??
-            null;
+          const joinable = sortTelehealthQueue(
+            list.filter((e) => canEnterTelehealthRoom(e)),
+          );
+          if (!cancelled) {
+            setEncounter(null);
+            setTelehealthQueue(joinable);
+          }
         }
-        if (!cancelled) setEncounter(selected);
       } catch (err) {
         if (!cancelled) {
           setLoadError(err instanceof Error ? err.message : 'Không thể tải thông tin ca khám.');
@@ -70,8 +123,10 @@ export function DoctorTelemedicineView() {
   }, [encounterIdParam]);
 
   const activeEncounterId = encounter?.id ?? null;
+  const joinWindowClosed = encounter ? isTelehealthJoinWindowExpired(encounter) : false;
   const isJoinable =
     encounter?.encounterType === 'TELEHEALTH' &&
+    !joinWindowClosed &&
     (encounter?.encounterStatus === 'CONFIRMED' || encounter?.encounterStatus === 'IN_PROGRESS');
   const canTakeNotes =
     encounter?.encounterType === 'TELEHEALTH' &&
@@ -101,21 +156,21 @@ export function DoctorTelemedicineView() {
     );
   }
 
-  if (loadError || !encounter) {
+  if (loadError) {
     return (
       <Card className="mx-auto mt-8 max-w-lg">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <VideoOff className="h-5 w-5 text-muted-foreground" />
-            Chưa có ca khám Telehealth khả dụng
+            Không tải được phòng khám Telehealth
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4 text-sm text-muted-foreground">
-          <p>{loadError ?? 'Hiện không có ca khám trực tuyến nào đang chờ hoặc đang diễn ra.'}</p>
+          <p>{loadError}</p>
           <Button asChild>
-            <Link href="/doctor/encounters">
+            <Link href="/doctor/timetable">
               <Calendar className="mr-2 h-4 w-4" />
-              Quay lại danh sách ca khám
+              Xem lịch khám của tôi
             </Link>
           </Button>
         </CardContent>
@@ -123,16 +178,105 @@ export function DoctorTelemedicineView() {
     );
   }
 
+  if (!encounter) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-4 p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-lg font-bold tracking-tight sm:text-xl">
+              Khám qua Video (Telehealth)
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Chọn đúng hộ gia đình từ lịch hẹn Video rồi bấm &ldquo;Vào phòng Video&rdquo; để bắt đầu cuộc gọi.
+            </p>
+          </div>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/doctor/timetable">
+              <Calendar className="mr-1.5 h-4 w-4" />
+              Xem lịch khám của tôi
+            </Link>
+          </Button>
+        </div>
+
+        {telehealthQueue.length === 0 ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <VideoOff className="h-5 w-5 text-muted-foreground" />
+                Chưa có ca khám Telehealth khả dụng
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm text-muted-foreground">
+              <p>Hiện không có ca khám trực tuyến nào đang chờ hoặc đang diễn ra.</p>
+              <Button asChild>
+                <Link href="/doctor/timetable">
+                  <Calendar className="mr-2 h-4 w-4" />
+                  Quay lại lịch khám
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {telehealthQueue.map((item) => {
+              const itemHousehold = resolveHouseholdLabel(item);
+              const dateText = item.scheduledDate
+                ? formatVnDate(String(item.scheduledDate).slice(0, 10))
+                : '—';
+              const timeText = formatEncounterTime(item.scheduledTime);
+              const isLive = String(item.encounterStatus || '').toUpperCase() === 'IN_PROGRESS';
+              return (
+                <Card
+                  key={item.id}
+                  className="flex flex-col justify-between gap-3 border-slate-200 p-4"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Badge
+                        variant="outline"
+                        className={
+                          isLive
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                            : 'border-sky-200 bg-sky-50 text-sky-800'
+                        }
+                      >
+                        {isLive ? 'Đang trong phòng gọi' : 'Đã xếp lịch Video'}
+                      </Badge>
+                      <span className="text-xs font-semibold text-slate-700 tabular-nums">
+                        {timeText} · {dateText}
+                      </span>
+                    </div>
+                    <p className="text-sm font-bold text-slate-900">
+                      Hộ gia đình: {itemHousehold}
+                    </p>
+                    <p className="text-xs text-muted-foreground break-all">
+                      {item.contract?.contractNumber
+                        ? `HĐ #${item.contract.contractNumber} • `
+                        : ''}
+                      Mã ca: {item.id}
+                    </p>
+                  </div>
+                  <Button asChild size="sm" className="w-full gap-1.5">
+                    <Link href={`/doctor/telemedicine?encounterId=${item.id}`}>
+                      <Video className="h-4 w-4" />
+                      Vào phòng Video
+                    </Link>
+                  </Button>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const careGroupName = encounter.contract?.careGroupName?.trim() || null;
-  const patientName =
-    encounter.patient?.fullName ??
-    encounter.participants?.[0]?.patient?.fullName ??
-    careGroupName ??
-    'Đại diện gia đình';
+  const householdName = resolveHouseholdLabel(encounter);
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4 p-3 sm:p-4 lg:gap-6 lg:p-6 xl:grid-cols-12">
-      <div className="min-w-0 space-y-4 xl:col-span-8">
+      <div className="min-w-0 space-y-4 xl:col-span-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <h1 className="text-lg font-bold tracking-tight sm:text-xl">
@@ -140,7 +284,7 @@ export function DoctorTelemedicineView() {
               {careGroupName ? ` · ${careGroupName}` : ''}
             </h1>
             <p className="text-xs text-muted-foreground">
-              Bệnh nhân: {patientName}
+              Hộ gia đình: {householdName}
               {encounter.contract?.contractNumber ? ` • HĐ #${encounter.contract.contractNumber}` : ''}
               <span className="hidden break-all sm:inline"> • Mã ca: {encounter.id}</span>
             </p>
@@ -161,20 +305,31 @@ export function DoctorTelemedicineView() {
         </div>
 
         {!isJoinable ? (
-          <Card className="space-y-2 p-4 sm:p-6">
-            <h2 className="text-base font-bold">Ca khám không ở trạng thái vào phòng</h2>
+          <Card className="space-y-3 p-4 sm:p-6">
+            <h2 className="text-base font-bold">
+              {joinWindowClosed ? 'Phòng Video đã đóng' : 'Ca khám không ở trạng thái vào phòng'}
+            </h2>
             <p className="text-xs text-muted-foreground">
-              Trạng thái hiện tại: {encounter.encounterStatus}. Bạn vẫn có thể hoàn thiện ghi chú
-              tư vấn ở thẻ “Ghi chú khám”.
+              {joinWindowClosed
+                ? 'Đã quá thời gian vào phòng (cho phép trễ tối đa 120 phút sau giờ hẹn). Vui lòng đặt lại lịch tư vấn.'
+                : `Trạng thái hiện tại: ${encounter.encounterStatus}. Bạn vẫn có thể hoàn thiện ghi chú tư vấn ở thẻ “Ghi chú khám”.`}
             </p>
+            {joinWindowClosed && (
+              <Button asChild size="sm" variant="outline" className="w-fit">
+                <Link href="/doctor/timetable">
+                  <Calendar className="mr-1.5 h-4 w-4" />
+                  Xem lịch khám của tôi
+                </Link>
+              </Button>
+            )}
           </Card>
         ) : !hasJoined ? (
           <Card className="space-y-4 p-4 sm:p-6">
             <div className="space-y-1">
               <h2 className="text-base font-bold">Phòng chờ Bác sĩ (Pre-Join)</h2>
               <p className="text-xs text-muted-foreground">
-                Bệnh nhân: {patientName} · Trình duyệt sẽ hỏi quyền Micro &amp; Camera khi vào
-                phòng. Bạn có thể ghi chú cho bệnh nhân ngay trong lúc gọi ở thẻ “Ghi chú khám”.
+                Hộ gia đình: {householdName} · Trình duyệt sẽ hỏi quyền Micro &amp; Camera khi vào
+                phòng. Bạn có thể ghi chú cho gia đình ngay trong lúc gọi ở thẻ “Ghi chú khám”.
               </p>
             </div>
             <Button type="button" className="w-full sm:w-auto" onClick={() => setHasJoined(true)}>
@@ -184,7 +339,7 @@ export function DoctorTelemedicineView() {
         ) : (
           <TelehealthVideoStage
             roomState={roomState}
-            remoteLabel={patientName}
+            remoteLabel={householdName}
             allowScreenShare
             endCallLabel="Kết Thúc Ca Khám"
             onEndCall={() => setEndConfirmOpen(true)}
@@ -239,12 +394,12 @@ export function DoctorTelemedicineView() {
         )}
       </div>
 
-      <div className="min-w-0 xl:col-span-4">
-        <Tabs defaultValue={canTakeNotes ? 'notes' : 'chat'} className="flex h-[75dvh] min-h-[460px] flex-col xl:h-[680px]">
+      <div className="min-w-0 xl:col-span-5">
+        <Tabs defaultValue={canTakeNotes ? 'notes' : 'chat'} className="flex h-[75dvh] min-h-[480px] flex-col xl:h-[720px]">
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="notes" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Ghi chú khám</TabsTrigger>
             <TabsTrigger value="chat" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Chat y tế</TabsTrigger>
-            <TabsTrigger value="snapshot" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Hồ sơ</TabsTrigger>
+            <TabsTrigger value="snapshot" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Hồ sơ &amp; Lịch sử</TabsTrigger>
           </TabsList>
 
           <TabsContent value="notes" className="mt-3 flex-1 overflow-hidden">
@@ -267,7 +422,11 @@ export function DoctorTelemedicineView() {
           </TabsContent>
 
           <TabsContent value="snapshot" className="mt-3 flex-1 overflow-y-auto">
-            <FamilyClinicalSnapshotPanel encounterId={encounter.id} />
+            <FamilyClinicalSnapshotPanel
+              encounterId={encounter.id}
+              familyId={encounter.contract?.familyUnit?.id}
+              contractId={encounter.contractId || encounter.contract?.id}
+            />
           </TabsContent>
         </Tabs>
       </div>

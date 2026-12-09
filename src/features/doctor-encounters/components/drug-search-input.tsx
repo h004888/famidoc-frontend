@@ -4,10 +4,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { drugCatalogApi, type DrugCatalogItem } from '@/lib/api/drug-catalog.api';
 import { notifyApiError } from '@/lib/api/error-handler';
-import { FieldError } from './form-field';
+import { FieldError, RequiredLabel } from './form-field';
 
 export interface SelectedCatalogDrug {
   drugCatalogItemId: string;
@@ -44,8 +43,64 @@ export function DrugSearchInput({
   const [manualStrength, setManualStrength] = useState('');
   const [manualForm, setManualForm] = useState('');
   const [manualUnit, setManualUnit] = useState('');
-  const [manualErrors, setManualErrors] = useState<Record<string, string>>({});
+  const [manualTouched, setManualTouched] = useState<Record<string, boolean>>({});
+  const [manualSubmitted, setManualSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const manualFields = [
+    {
+      key: 'brandName',
+      inputId: `${id}-manual-name`,
+      label: 'Tên thuốc mới',
+      value: manualName,
+      setValue: setManualName,
+      requiredMessage: 'Vui lòng nhập tên thuốc.',
+    },
+    {
+      key: 'activeIngredient',
+      inputId: `${id}-manual-ing`,
+      label: 'Hoạt chất',
+      value: manualIngredient,
+      setValue: setManualIngredient,
+      requiredMessage: 'Vui lòng nhập hoạt chất.',
+    },
+    {
+      key: 'strength',
+      inputId: `${id}-manual-str`,
+      label: 'Hàm lượng',
+      value: manualStrength,
+      setValue: setManualStrength,
+      requiredMessage: 'Vui lòng nhập hàm lượng.',
+    },
+    {
+      key: 'dosageForm',
+      inputId: `${id}-manual-form`,
+      label: 'Dạng bào chế',
+      value: manualForm,
+      setValue: setManualForm,
+      requiredMessage: 'Vui lòng nhập dạng bào chế.',
+    },
+    {
+      key: 'unit',
+      inputId: `${id}-manual-unit`,
+      label: 'Đơn vị',
+      value: manualUnit,
+      setValue: setManualUnit,
+      requiredMessage: 'Vui lòng nhập đơn vị.',
+    },
+  ] as const;
+
+  type ManualFieldKey = (typeof manualFields)[number]['key'];
+
+  const markManualTouched = (field: ManualFieldKey) =>
+    setManualTouched((prev) => ({ ...prev, [field]: true }));
+
+  const getManualError = (
+    field: (typeof manualFields)[number],
+  ): string | undefined => {
+    if (!manualTouched[field.key] && !manualSubmitted) return undefined;
+    return !field.value.trim() ? field.requiredMessage : undefined;
+  };
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -107,14 +162,9 @@ export function DrugSearchInput({
   };
 
   const handleSaveManual = async () => {
-    const errs: Record<string, string> = {};
-    if (!manualName.trim()) errs.brandName = 'Vui lòng nhập tên thuốc.';
-    if (!manualIngredient.trim()) errs.activeIngredient = 'Vui lòng nhập hoạt chất.';
-    if (!manualStrength.trim()) errs.strength = 'Vui lòng nhập hàm lượng.';
-    if (!manualForm.trim()) errs.dosageForm = 'Vui lòng nhập dạng bào chế.';
-    if (!manualUnit.trim()) errs.unit = 'Vui lòng nhập đơn vị.';
-    setManualErrors(errs);
-    if (Object.keys(errs).length > 0) return;
+    setManualSubmitted(true);
+    const hasError = manualFields.some((f) => !f.value.trim());
+    if (hasError) return;
 
     setSubmitting(true);
     try {
@@ -189,6 +239,8 @@ export function DrugSearchInput({
                 onClick={() => {
                   setOpen(false);
                   setManualName(query.trim());
+                  setManualTouched({});
+                  setManualSubmitted(false);
                   setShowManualForm(true);
                 }}
               >
@@ -203,73 +255,35 @@ export function DrugSearchInput({
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2">
           <p className="text-xs font-bold text-slate-900">Thêm thuốc ngoài danh mục</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <Label htmlFor={`${id}-manual-name`} className="text-xs">
-                Tên thuốc mới *
-              </Label>
-              <Input
-                id={`${id}-manual-name`}
-                aria-invalid={Boolean(manualErrors.brandName)}
-                value={manualName}
-                onChange={(e) => setManualName(e.target.value)}
-              />
-              <FieldError message={manualErrors.brandName} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor={`${id}-manual-ing`} className="text-xs">
-                Hoạt chất *
-              </Label>
-              <Input
-                id={`${id}-manual-ing`}
-                aria-invalid={Boolean(manualErrors.activeIngredient)}
-                value={manualIngredient}
-                onChange={(e) => setManualIngredient(e.target.value)}
-              />
-              <FieldError message={manualErrors.activeIngredient} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor={`${id}-manual-str`} className="text-xs">
-                Hàm lượng *
-              </Label>
-              <Input
-                id={`${id}-manual-str`}
-                aria-invalid={Boolean(manualErrors.strength)}
-                value={manualStrength}
-                onChange={(e) => setManualStrength(e.target.value)}
-              />
-              <FieldError message={manualErrors.strength} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor={`${id}-manual-form`} className="text-xs">
-                Dạng bào chế *
-              </Label>
-              <Input
-                id={`${id}-manual-form`}
-                aria-invalid={Boolean(manualErrors.dosageForm)}
-                value={manualForm}
-                onChange={(e) => setManualForm(e.target.value)}
-              />
-              <FieldError message={manualErrors.dosageForm} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor={`${id}-manual-unit`} className="text-xs">
-                Đơn vị *
-              </Label>
-              <Input
-                id={`${id}-manual-unit`}
-                aria-invalid={Boolean(manualErrors.unit)}
-                value={manualUnit}
-                onChange={(e) => setManualUnit(e.target.value)}
-              />
-              <FieldError message={manualErrors.unit} />
-            </div>
+            {manualFields.map((field) => {
+              const err = getManualError(field);
+              return (
+                <div key={field.key} className="space-y-1">
+                  <RequiredLabel htmlFor={field.inputId} className="text-xs">
+                    {field.label}
+                  </RequiredLabel>
+                  <Input
+                    id={field.inputId}
+                    aria-invalid={Boolean(err)}
+                    value={field.value}
+                    onChange={(e) => field.setValue(e.target.value)}
+                    onBlur={() => markManualTouched(field.key)}
+                  />
+                  <FieldError message={err} />
+                </div>
+              );
+            })}
           </div>
           <div className="flex justify-end gap-2">
             <Button
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => setShowManualForm(false)}
+              onClick={() => {
+                setShowManualForm(false);
+                setManualTouched({});
+                setManualSubmitted(false);
+              }}
             >
               Hủy
             </Button>

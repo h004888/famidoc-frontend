@@ -306,7 +306,7 @@ class HttpClient {
   }
 
   get<T>(path: string, params?: Record<string, string | number | boolean | undefined>, options?: RequestInit): Promise<T> {
-    return this.request<T>(path, { ...options, method: 'GET' }, params);
+    return this.request<T>(path, { cache: 'no-store', ...options, method: 'GET' }, params);
   }
 
   async getBlob(path: string, options: RequestInit = {}): Promise<Blob> {

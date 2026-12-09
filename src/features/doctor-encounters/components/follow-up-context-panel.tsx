@@ -125,6 +125,10 @@ export function FollowUpContextPanel({
 
   const prev = context?.previousVisit ?? null;
   const referrals = context?.pendingReferrals ?? [];
+  const latestVisitReferrals = prev
+    ? referrals.filter((r) => !r.encounterId || r.encounterId === prev.encounterId)
+    : referrals;
+  const visibleReferrals = latestVisitReferrals.slice(0, 1);
   const activeDrawerDetail = drawerEncounterId
     ? visitCache[drawerEncounterId] ?? null
     : null;
@@ -157,7 +161,7 @@ export function FollowUpContextPanel({
     return () => controller.abort();
   }, [drawerEncounterId, patientId, visitCache, drawerReloadTick]);
 
-  if (!prev && referrals.length === 0) {
+  if (!prev && visibleReferrals.length === 0) {
     return null;
   }
 
@@ -212,18 +216,34 @@ export function FollowUpContextPanel({
 
   return (
     <>
-      <Card className="border-indigo-200 bg-indigo-50/40 p-4 space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm font-bold text-indigo-950">
-          <History className="w-4 h-4 text-indigo-600 shrink-0" />
-          <span>Dấu vết lịch sử khám gần nhất &amp; Chỉ định cần đối chiếu</span>
+      <Card className="gap-3 border-teal-200/80 bg-teal-50/30 p-4 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-teal-200 bg-white text-teal-700">
+            <History className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-slate-900">
+              Theo dõi từ lần khám trước &amp; Chỉ định cần đối chiếu
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              {[
+                prev ? `Lần khám ${formatDateVi(prev.scheduledDate)}` : null,
+                visibleReferrals.length > 0
+                  ? `${visibleReferrals.length} phiếu chỉ định`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          </div>
         </div>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="sm"
           onClick={() => setExpanded((v) => !v)}
-          className="h-7 px-2 text-xs text-indigo-800"
+          className="h-7 px-2.5 text-xs border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
         >
           {expanded ? (
             <>
@@ -251,15 +271,25 @@ export function FollowUpContextPanel({
           )}
 
           {prev && (
-            <div className="rounded-xl border border-indigo-200/80 bg-white p-3 space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-slate-900">
-                  Lần khám trước ({formatDateVi(prev.scheduledDate)}) — {prev.doctorName}
-                </span>
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                <div className="space-y-0.5">
+                  <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                    Lần khám trước · {formatDateVi(prev.scheduledDate)}
+                  </div>
+                  <div className="font-bold text-slate-900">{prev.doctorName}</div>
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700">
-                    {prev.icd10Code} · {prev.icd10Diagnosis}
-                  </Badge>
+                  {(prev.icd10Code || prev.icd10Diagnosis) && (
+                    <Badge
+                      variant="outline"
+                      className="border-teal-200 bg-teal-50/70 text-teal-900 font-medium"
+                    >
+                      {[prev.icd10Code, prev.icd10Diagnosis]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Badge>
+                  )}
                   <Button
                     type="button"
                     size="sm"
@@ -270,28 +300,46 @@ export function FollowUpContextPanel({
                         `Ngày ${formatDateVi(prev.scheduledDate)} · ${prev.doctorName}`,
                       )
                     }
-                    className="h-7 px-2.5 text-[11px] font-semibold border-indigo-200 bg-indigo-50/60 text-indigo-800 hover:bg-indigo-100"
+                    className="h-7 px-2.5 text-[11px] font-semibold border-teal-200 bg-teal-50/50 text-teal-800 hover:bg-teal-100/70"
                   >
                     <FileText className="w-3 h-3 mr-1" />
                     Xem hồ sơ cũ
                   </Button>
                 </div>
               </div>
-              {prev.treatmentPlan && (
-                <p className="text-slate-600">
-                  <strong>Kế hoạch xử trí trước:</strong> {prev.treatmentPlan}
-                </p>
-              )}
-              {prev.prescription && prev.prescription.details.length > 0 && (
-                <p className="text-slate-600">
-                  <strong>Đơn thuốc trước:</strong>{' '}
-                  {prev.prescription.details.map((d) => d.medicineName).join(', ')}
-                </p>
-              )}
+
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {prev.treatmentPlan && (
+                  <div className="rounded-lg bg-slate-50/80 px-3 py-2 space-y-0.5">
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      Kế hoạch xử trí trước
+                    </span>
+                    <p className="text-slate-800 leading-relaxed">{prev.treatmentPlan}</p>
+                  </div>
+                )}
+                {prev.prescription && prev.prescription.details.length > 0 && (
+                  <div className="rounded-lg bg-slate-50/80 px-3 py-2 space-y-1">
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      Đơn thuốc trước ({prev.prescription.details.length} thuốc)
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {prev.prescription.details.map((d, idx) => (
+                        <span
+                          key={`${d.medicineName}-${idx}`}
+                          className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800"
+                        >
+                          {d.medicineName}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {prev.patientAdherenceStatus && (
-                <div className="flex flex-wrap items-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2">
                   <span className="font-semibold text-slate-700">
-                    Bệnh nhân tự cập nhật tuân thủ:
+                    Tuân thủ điều trị:
                   </span>
                   <Badge
                     variant="outline"
@@ -313,7 +361,7 @@ export function FollowUpContextPanel({
             </div>
           )}
 
-          {referrals.map((ref) => {
+          {visibleReferrals.map((ref) => {
             const effectiveStatus = reviewedIds[ref.id] ? 'REVIEWED' : ref.status;
             const statusMeta = REFERRAL_STATUS_LABELS[effectiveStatus];
             return (

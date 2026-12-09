@@ -12,7 +12,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { encountersApi, type EncounterItem } from '@/lib/api/encounters.api';
-import { canFamilyConfirmAttendance } from '@/lib/encounter-dual-lane';
+import {
+  canEnterTelehealthRoom,
+  canFamilyConfirmAttendance,
+} from '@/lib/encounter-dual-lane';
 import type { Appointment } from './family-appointments.utils';
 
 interface AppointmentDetailDialogProps {
@@ -88,9 +91,17 @@ export function AppointmentDetailDialog({
                 </div>
               </div>
               <div className="flex flex-wrap justify-end gap-2">
-                {appointment.type === 'telehealth' &&
-                  (appointment.status === 'confirmed' ||
-                    appointment.status === 'in_progress') && (
+                {(() => {
+                  const rawEnc = rawEncounters.find(
+                    (e) => e.id === appointment.id,
+                  );
+                  const canJoin = rawEnc
+                    ? canEnterTelehealthRoom(rawEnc)
+                    : appointment.type === 'telehealth' &&
+                      (appointment.status === 'confirmed' ||
+                        appointment.status === 'in_progress');
+                  if (!canJoin) return null;
+                  return (
                     <Button asChild size="sm">
                       <Link
                         href={`/family/telemedicine?encounterId=${appointment.id}`}
@@ -98,7 +109,8 @@ export function AppointmentDetailDialog({
                         Vào phòng khám Video
                       </Link>
                     </Button>
-                  )}
+                  );
+                })()}
                 {(() => {
                   const rawEnc = rawEncounters.find(
                     (e) => e.id === appointment.id,

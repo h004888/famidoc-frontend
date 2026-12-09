@@ -73,6 +73,43 @@ export function parseVnEncounterStart(
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+const TELEHEALTH_JOIN_LATE_MINUTES = 120;
+
+export function isTelehealthJoinWindowExpired(
+  encounter: Pick<
+    EncounterItem,
+    'encounterType' | 'encounterStatus' | 'scheduledDate' | 'scheduledTime'
+  >,
+  now: Date = new Date(),
+): boolean {
+  const type = String(encounter.encounterType || '').toUpperCase();
+  if (type !== 'TELEHEALTH' && type !== 'TELEMEDICINE') return false;
+  if (String(encounter.encounterStatus || '').toUpperCase() !== 'CONFIRMED') {
+    return false;
+  }
+  const start = parseVnEncounterStart(
+    encounter.scheduledDate,
+    encounter.scheduledTime,
+  );
+  if (!start) return false;
+  return now.getTime() > start.getTime() + TELEHEALTH_JOIN_LATE_MINUTES * 60 * 1000;
+}
+
+export function canEnterTelehealthRoom(
+  encounter: Pick<
+    EncounterItem,
+    'encounterType' | 'encounterStatus' | 'scheduledDate' | 'scheduledTime'
+  >,
+  now: Date = new Date(),
+): boolean {
+  const type = String(encounter.encounterType || '').toUpperCase();
+  if (type !== 'TELEHEALTH' && type !== 'TELEMEDICINE') return false;
+  const status = String(encounter.encounterStatus || '').toUpperCase();
+  if (status === 'IN_PROGRESS') return true;
+  if (status !== 'CONFIRMED') return false;
+  return !isTelehealthJoinWindowExpired(encounter, now);
+}
+
 export function isEncounterActiveToday(
   encounter: Pick<EncounterItem, 'scheduledDate' | 'encounterStatus'>,
   now: Date = new Date(),
@@ -245,10 +282,14 @@ export function deriveDualLaneState(
     };
   }
 
-  if (familyConfirmed && hasFinalizedRecord) {
+  const isCompletedVisit =
+    (familyConfirmed && hasFinalizedRecord) ||
+    (!isHomeVisit && status === 'COMPLETED');
+
+  if (isCompletedVisit) {
     return {
       reconciledStatus: 'COMPLETED',
-      familyConfirmed: true,
+      familyConfirmed: isHomeVisit ? true : familyConfirmed,
       familyReportedNoShow: false,
       doctorFinalizedCount,
       doctorDraftCount,
@@ -258,15 +299,19 @@ export function deriveDualLaneState(
       autoClosedByTimeout: false,
       allowReview: true,
       autoCloseLocked: false,
-      familyStatusLabel: 'Hoàn tất • Đã có kết quả',
-      doctorStatusLabel: `Đã chốt (${Math.max(1, doctorFinalizedCount)} phiếu)`,
+      familyStatusLabel: isHomeVisit
+        ? 'Hoàn tất • Đã có kết quả'
+        : 'Hoàn tất • Đã tư vấn Video',
+      doctorStatusLabel: isHomeVisit
+        ? `Đã chốt (${Math.max(1, doctorFinalizedCount)} phiếu)`
+        : 'Đã gửi lời dặn',
     };
   }
 
-  if (familyConfirmed && !hasFinalizedRecord) {
+  if ((familyConfirmed && !hasFinalizedRecord) || (!isHomeVisit && status === 'WRAP_UP')) {
     return {
       reconciledStatus: 'PENDING_RECORD',
-      familyConfirmed: true,
+      familyConfirmed: isHomeVisit ? true : familyConfirmed,
       familyReportedNoShow: false,
       doctorFinalizedCount,
       doctorDraftCount,
@@ -276,8 +321,14 @@ export function deriveDualLaneState(
       autoClosedByTimeout: false,
       allowReview: false,
       autoCloseLocked: false,
-      familyStatusLabel: 'Chờ bác sĩ gửi hồ sơ',
-      doctorStatusLabel: doctorDraftCount > 0 ? 'Đang Nháp' : 'Chưa ghi nhận',
+      familyStatusLabel: isHomeVisit
+        ? 'Chờ bác sĩ gửi hồ sơ'
+        : 'Chờ bác sĩ gửi lời dặn',
+      doctorStatusLabel: isHomeVisit
+        ? doctorDraftCount > 0
+          ? 'Đang Nháp'
+          : 'Chưa ghi nhận'
+        : 'Đang viết lời dặn',
     };
   }
 

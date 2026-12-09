@@ -1,14 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DoctorTelemedicineView } from '../components/doctor-telemedicine-view';
 import { encountersApi } from '@/lib/api/encounters.api';
 
 const pushMock = vi.fn();
 const endCallMock = vi.fn().mockResolvedValue(null);
+let mockSearchQuery = 'encounterId=enc-doc-1';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock }),
-  useSearchParams: () => new URLSearchParams('encounterId=enc-doc-1'),
+  useSearchParams: () => new URLSearchParams(mockSearchQuery),
 }));
 
 vi.mock('@/lib/api/encounters.api', () => ({
@@ -63,12 +64,22 @@ vi.mock('@/features/telehealth-shared', () => ({
 }));
 
 describe('DoctorTelemedicineView', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSearchQuery = 'encounterId=enc-doc-1';
+  });
+
   it('không hiển thị REC giả và gọi endCall khi bấm Kết Thúc Ca Khám', async () => {
     (encountersApi.getEncounterDetail as any).mockResolvedValue({
       id: 'enc-doc-1',
       encounterType: 'TELEHEALTH',
       encounterStatus: 'IN_PROGRESS',
       patient: { fullName: 'Nguyễn Văn B' },
+      contract: {
+        id: 'con-1',
+        contractNumber: 'MC-261124-TEST01',
+        familyUnit: { id: 'fam-1', familyName: 'Gia đình Trần Minh Tuấn' },
+      },
     });
 
     render(<DoctorTelemedicineView />);
@@ -76,6 +87,9 @@ describe('DoctorTelemedicineView', () => {
     await waitFor(() => {
       expect(screen.getByText('Phòng Khám Bác Sĩ (Telehealth)')).toBeTruthy();
     });
+
+    expect(screen.queryByText(/Bệnh nhân:/i)).toBeNull();
+    expect(screen.getAllByText(/Hộ gia đình: Gia đình Trần Minh Tuấn/i).length).toBeGreaterThanOrEqual(1);
 
     expect(screen.queryByText('REC')).toBeNull();
     expect(screen.queryByText('00:14:32')).toBeNull();
@@ -97,5 +111,87 @@ describe('DoctorTelemedicineView', () => {
       expect(endCallMock).toHaveBeenCalled();
       expect(pushMock).toHaveBeenCalledWith('/doctor/encounters/enc-doc-1/wrap-up');
     });
+  });
+
+  it('khi chưa có encounterId trên URL thì hiện danh sách các ca Video còn hạn và ẩn ca CONFIRMED đã quá hạn 120 phút', async () => {
+    mockSearchQuery = '';
+    (encountersApi.getDoctorTimetable as any).mockResolvedValue({
+      data: [
+        {
+          id: 'enc-vid-expired',
+          contractId: 'con-0',
+          scheduledDate: '2026-11-25',
+          scheduledTime: '14:00',
+          encounterType: 'TELEHEALTH',
+          encounterStatus: 'CONFIRMED',
+          contract: {
+            contractNumber: 'MC-EXPIRED',
+            familyUnit: { id: 'fam-0', familyName: 'Gia đình Đã Quá Hạn' },
+          },
+          patient: { fullName: 'Người Quá Hạn' },
+        },
+        {
+          id: 'enc-vid-1',
+          contractId: 'con-1',
+          scheduledDate: '2099-12-09',
+          scheduledTime: '09:00',
+          encounterType: 'TELEHEALTH',
+          encounterStatus: 'CONFIRMED',
+          contract: {
+            contractNumber: 'MC-261209-01',
+            familyUnit: { id: 'fam-1', familyName: 'Gia đình Trần Minh Tuấn' },
+          },
+          patient: { fullName: 'Trần Minh Tuấn' },
+        },
+        {
+          id: 'enc-vid-2',
+          contractId: 'con-2',
+          scheduledDate: '2099-12-09',
+          scheduledTime: '14:00',
+          encounterType: 'TELEHEALTH',
+          encounterStatus: 'IN_PROGRESS',
+          contract: {
+            contractNumber: 'MC-261209-02',
+            familyUnit: { id: 'fam-2', familyName: 'Gia đình Lê Thị Mai' },
+          },
+          patient: { fullName: 'Lê Thị Mai' },
+        },
+      ],
+    });
+
+    render(<DoctorTelemedicineView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Khám qua Video (Telehealth)')).toBeTruthy();
+    });
+
+    expect(encountersApi.getEncounterDetail).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Tham gia phòng ngay' })).toBeNull();
+    expect(screen.queryByText(/Gia đình Đã Quá Hạn/i)).toBeNull();
+    expect(screen.getByText(/Hộ gia đình: Gia đình Lê Thị Mai/i)).toBeTruthy();
+    expect(screen.getByText(/Hộ gia đình: Gia đình Trần Minh Tuấn/i)).toBeTruthy();
+
+    const joinLinks = screen.getAllByRole('link', { name: /Vào phòng Video/i });
+    expect(joinLinks[0]).toHaveAttribute('href', '/doctor/telemedicine?encounterId=enc-vid-2');
+    expect(joinLinks[1]).toHaveAttribute('href', '/doctor/telemedicine?encounterId=enc-vid-1');
+  });
+
+  it('hiển thị Phòng Video đã đóng và ẩn nút Tham gia phòng ngay khi mở trực tiếp ca CONFIRMED đã quá giờ hẹn > 120 phút', async () => {
+    mockSearchQuery = 'encounterId=enc-expired';
+    (encountersApi.getEncounterDetail as any).mockResolvedValue({
+      id: 'enc-expired',
+      encounterType: 'TELEHEALTH',
+      encounterStatus: 'CONFIRMED',
+      scheduledDate: '2026-11-25',
+      scheduledTime: '14:00',
+      patient: { fullName: 'Lê Thị Mai' },
+    });
+
+    render(<DoctorTelemedicineView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Phòng Video đã đóng')).toBeTruthy();
+    });
+    expect(screen.queryByRole('button', { name: 'Tham gia phòng ngay' })).toBeNull();
   });
 });

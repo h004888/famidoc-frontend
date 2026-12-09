@@ -218,4 +218,183 @@ describe('DoctorTimetableView (D2)', () => {
     );
     expect(normalModalRescheduleLink).toBeUndefined();
   });
+
+  it('ẩn nút Mở ca / Mở Workspace Ca khám và nút Chi tiết dẫn vào xem hồ sơ khám khi ca khám hôm nay đã hoàn tất (COMPLETED / doctorCompletedAt)', async () => {
+    const vnDateFmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const todayIso = vnDateFmt.format(new Date());
+
+    vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-today-done',
+          contractId: 'c-1',
+          doctorId: 'doc-1',
+          scheduledDate: todayIso,
+          scheduledTime: '13:30:00',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'COMPLETED',
+          doctorCompletedAt: '2026-12-08T10:30:00.000Z',
+          clinicalEmrs: [{ id: 'emr-1', patientId: 'p-1', isFinalized: true }],
+          patient: { id: 'p-1', fullName: 'Hộ Trần Minh Tuấn' },
+        },
+      ] as any,
+      pagination: { page: 1, pageSize: 100, totalItems: 1, totalPages: 1 },
+    });
+
+    render(<DoctorTimetableView />);
+
+    await screen.findAllByText(/Hộ Trần Minh Tuấn/i);
+    expect(screen.queryByRole('link', { name: /Mở ca/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('ACTIVE')).not.toBeInTheDocument();
+    expect(screen.getByText('Hoàn tất')).toBeInTheDocument();
+
+    const detailLink = screen.getByRole('link', { name: /Chi tiết/i });
+    expect(detailLink).toHaveAttribute(
+      'href',
+      '/doctor/encounters?encounterId=enc-today-done',
+    );
+  });
+
+  it('nút Chi tiết của ca Video (TELEHEALTH) đã hoàn tất trỏ thẳng tới trang wrap-up', async () => {
+    const vnDateFmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const todayIso = vnDateFmt.format(new Date());
+
+    vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-video-done',
+          contractId: 'c-1',
+          doctorId: 'doc-1',
+          scheduledDate: todayIso,
+          scheduledTime: '14:00:00',
+          encounterType: 'TELEHEALTH',
+          category: 'AD_HOC_TELEHEALTH',
+          encounterStatus: 'COMPLETED',
+          doctorCompletedAt: '2026-12-09T07:30:00.000Z',
+          clinicalEmrs: [],
+          patient: { id: 'p-1', fullName: 'Hộ Lê Thị Mai' },
+        },
+      ] as any,
+      pagination: { page: 1, pageSize: 100, totalItems: 1, totalPages: 1 },
+    });
+
+    render(<DoctorTimetableView />);
+
+    await screen.findAllByText(/Hộ Lê Thị Mai/i);
+    expect(screen.getByRole('link', { name: /Chi tiết/i })).toHaveAttribute(
+      'href',
+      '/doctor/encounters/enc-video-done/wrap-up',
+    );
+  });
+
+  it('không hiển thị nhãn đếm số gia đình ở tiêu đề lịch hôm nay', async () => {
+    const vnDateFmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const todayIso = vnDateFmt.format(new Date());
+
+    vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-1',
+          contractId: 'c-same',
+          doctorId: 'doc-1',
+          scheduledDate: todayIso,
+          scheduledTime: '09:00:00',
+          encounterType: 'TELEHEALTH',
+          encounterStatus: 'CONFIRMED',
+          clinicalEmrs: [],
+          contract: { contractNumber: 'HD-1', familyUnit: { id: 'fam-1' } },
+          patient: { id: 'p-1', fullName: 'Hộ Trần Minh Tuấn' },
+        },
+      ] as any,
+      pagination: { page: 1, pageSize: 100, totalItems: 1, totalPages: 1 },
+    });
+
+    render(<DoctorTimetableView />);
+
+    await screen.findAllByText(/Hộ Trần Minh Tuấn/i);
+    expect(screen.queryByText(/^\d+\s+gia đình/i)).not.toBeInTheDocument();
+  });
+
+  it('xếp ca chưa hoàn tất và lịch tạo mới nhất lên đầu danh sách Gia đình phải đi khám hôm nay', async () => {
+    const vnDateFmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const todayIso = vnDateFmt.format(new Date());
+
+    vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-old-done',
+          contractId: 'c-1',
+          doctorId: 'doc-1',
+          scheduledDate: todayIso,
+          scheduledTime: '09:00:00',
+          createdAt: '2026-12-08T01:00:00.000Z',
+          encounterType: 'TELEHEALTH',
+          encounterStatus: 'COMPLETED',
+          doctorCompletedAt: '2026-12-08T02:00:00.000Z',
+          clinicalEmrs: [{ id: 'emr-1', patientId: 'p-1', isFinalized: true }],
+          contract: { contractNumber: 'HD-OLD-DONE' },
+          patient: { id: 'p-1', fullName: 'Hộ Đã Xong Sáng' },
+        },
+        {
+          id: 'enc-active-older',
+          contractId: 'c-2',
+          doctorId: 'doc-1',
+          scheduledDate: todayIso,
+          scheduledTime: '13:30:00',
+          createdAt: '2026-12-08T03:00:00.000Z',
+          encounterType: 'HOME_VISIT',
+          encounterStatus: 'CONFIRMED',
+          clinicalEmrs: [],
+          contract: { contractNumber: 'HD-ACTIVE-OLD' },
+          patient: { id: 'p-2', fullName: 'Hộ Active Cũ' },
+        },
+        {
+          id: 'enc-active-newest',
+          contractId: 'c-3',
+          doctorId: 'doc-1',
+          scheduledDate: todayIso,
+          scheduledTime: '23:29:00',
+          createdAt: '2026-12-08T16:00:00.000Z',
+          encounterType: 'HOME_VISIT',
+          encounterStatus: 'CONFIRMED',
+          clinicalEmrs: [],
+          contract: { contractNumber: 'HD-ACTIVE-NEW' },
+          patient: { id: 'p-3', fullName: 'Hộ Lịch Mới Nhất' },
+        },
+      ] as any,
+      pagination: { page: 1, pageSize: 100, totalItems: 3, totalPages: 1 },
+    });
+
+    render(<DoctorTimetableView />);
+
+    await screen.findAllByText(/Hộ Lịch Mới Nhất/i);
+    const bodyText = document.body.textContent ?? '';
+    const idxNewest = bodyText.indexOf('Hộ Lịch Mới Nhất');
+    const idxActiveOld = bodyText.indexOf('Hộ Active Cũ');
+    const idxDone = bodyText.indexOf('Hộ Đã Xong Sáng');
+    expect(idxNewest).toBeGreaterThan(-1);
+    expect(idxActiveOld).toBeGreaterThan(idxNewest);
+    expect(idxDone).toBeGreaterThan(idxActiveOld);
+  });
 });

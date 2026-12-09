@@ -36,8 +36,8 @@ const visit: BookVisitDetail = {
 
 function fill() {
   for (const [label, value] of [
-    ["Nơi cư trú *", "Địa chỉ người bệnh"],
-    ["Số điện thoại *", "0901234567"],
+    ["Nơi cư trú", "Địa chỉ người bệnh"],
+    ["Số điện thoại", "0901234567"],
     ["Tên thuốc", "Tên thương mại"],
     ["Hoạt chất", "Hoạt chất"],
     ["Hàm lượng / nồng độ", "500mg"],
@@ -173,7 +173,7 @@ it("prefills a replacement, keeps the saved exam and sends the old ID plus reaso
   );
   expect(screen.queryByLabelText("Lý do khám")).not.toBeInTheDocument();
   expect(screen.getByLabelText("Tên thuốc")).toHaveValue("Tên thương mại");
-  expect(screen.getByLabelText("Nơi cư trú *")).toHaveValue("Địa chỉ đã lưu");
+  expect(screen.getByLabelText("Nơi cư trú")).toHaveValue("Địa chỉ đã lưu");
   fireEvent.click(
     screen.getByRole("checkbox", { name: /Tôi xác nhận nội dung/ }),
   );
