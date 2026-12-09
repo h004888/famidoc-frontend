@@ -6,7 +6,7 @@ import { ServerAuthSessionBoundary } from '@/features/auth/components/server-aut
 export const metadata: Metadata = {
   title: 'Mạng Lưới Bệnh Viện & Cơ Sở Y Tế Đối Tác',
   description:
-    'Danh sách hơn 18 bệnh viện tuyến trung ương và phòng khám đa khoa kỹ thuật cao liên kết bảo trợ y tế gia đình FamiDoc.',
+    'Danh sách các bệnh viện và phòng khám đa khoa đối tác liên kết bảo trợ y tế gia đình trên hệ thống FamiDoc.',
 };
 
 export default function FacilitiesPage() {

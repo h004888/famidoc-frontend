@@ -341,6 +341,54 @@ describe('Task 3: Typed API Client Services (Patients, Contracts, Auth)', () => 
       );
       fetchSpy.mockRestore();
     });
+
+    it('calls GET /api/v1/public/facilities via getFacilitiesPage with filters and pagination metadata', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [
+            {
+              id: 'fac-2',
+              facilityName: 'Bệnh viện Bạch Mai',
+              facilityTier: 'CENTRAL',
+              facilityTierName: 'Bệnh viện Tuyến Trung ương',
+              totalActiveDoctors: 12,
+            },
+          ],
+          meta: {
+            total: 35,
+            page: 2,
+            limit: 6,
+            totalPages: 6,
+          },
+        }),
+      } as Response);
+
+      const res = await publicApi.getFacilitiesPage({
+        city: 'Hà Nội',
+        facilityTier: 'CENTRAL',
+        onlyWithDoctors: true,
+        page: 2,
+        limit: 6,
+      });
+
+      expect(res.items).toHaveLength(1);
+      expect(res.items[0].totalActiveDoctors).toBe(12);
+      expect(res.pagination).toEqual({
+        page: 2,
+        pageSize: 6,
+        totalRecords: 35,
+        totalPages: 6,
+        hasNextPage: true,
+        hasPreviousPage: true,
+      });
+      expect(fetchSpy).toHaveBeenCalledWith(
+        expect.stringMatching(/\/api\/v1\/public\/facilities\?.*facilityTier=CENTRAL.*onlyWithDoctors=true/),
+        expect.objectContaining({ method: 'GET' })
+      );
+      fetchSpy.mockRestore();
+    });
   });
 
   describe('httpClient Dual-Storage token lifecycle (Remember Me)', () => {

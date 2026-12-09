@@ -17,6 +17,8 @@ export interface PublicDoctorsQuery {
   onlyAvailable?: boolean;
   page?: number;
   limit?: number;
+  sortBy?: 'ratingAvg' | 'experienceYears' | 'doctorName';
+  sortOrder?: 'asc' | 'desc';
 }
 
 export interface PublicPackagesQuery {
@@ -270,6 +272,20 @@ export interface ConsultationResponseDto {
   };
 }
 
+export interface PublicFacilitiesQuery {
+  search?: string;
+  city?: string;
+  facilityTier?: FacilityTier;
+  onlyWithDoctors?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+export interface PublicFacilitiesResponse {
+  items: PublicFacilityDto[];
+  pagination?: PaginationMeta;
+}
+
 export interface PublicFacilityFeaturedDoctorDto {
   id: string;
   doctorName?: string;
@@ -291,12 +307,17 @@ export interface PublicFacilityDto {
   facility_name?: string;
   type?: string;
   tier?: string;
+  facilityTier?: FacilityTier;
+  technicalLevel?: 'INITIAL' | 'BASIC' | 'SPECIALIZED' | null;
+  facilityTierName?: string | null;
+  totalActiveDoctors?: number;
   status?: string;
   address?: string;
   city?: string;
   phone?: string;
   hotline?: string;
-  email?: string;
+  email?: string | null;
+  contactEmail?: string | null;
   websiteUrl?: string;
   website?: string;
   workingHours?: string;
@@ -397,41 +418,87 @@ export const publicApi = {
     return { items: [] };
   },
 
-  getFacilities: async (params?: {
-    search?: string;
-    page?: number;
-    limit?: number;
-  }): Promise<PublicFacilityDto[]> => {
+  getFacilities: async (params?: PublicFacilitiesQuery): Promise<PublicFacilityDto[]> => {
+    const { items } = await publicApi.getFacilitiesPage(params);
+    return items;
+  },
+
+  getFacilitiesPage: async (params?: PublicFacilitiesQuery): Promise<PublicFacilitiesResponse> => {
+    interface RawFacilitiesMeta {
+      total?: number;
+      page?: number;
+      limit?: number;
+      totalPages?: number;
+      pagination?: PaginationMeta;
+    }
+
+    const normalizePagination = (
+      pagination?: PaginationMeta,
+      meta?: RawFacilitiesMeta
+    ): PaginationMeta | undefined => {
+      if (pagination) return pagination;
+      if (
+        meta &&
+        (typeof meta.total === 'number' ||
+          typeof meta.page === 'number' ||
+          typeof meta.totalPages === 'number')
+      ) {
+        const page = meta.page ?? params?.page ?? 1;
+        const pageSize = meta.limit ?? params?.limit ?? 10;
+        const totalRecords = meta.total ?? 0;
+        const totalPages = meta.totalPages ?? (Math.ceil(totalRecords / Math.max(1, pageSize)) || 1);
+        return {
+          page,
+          pageSize,
+          totalRecords,
+          totalPages,
+          hasNextPage: page < totalPages,
+          hasPreviousPage: page > 1,
+        };
+      }
+      return undefined;
+    };
+
     const res = await httpClient.get<
-      RawPublicEnvelopeResponse<PublicFacilityDto[]> | PublicFacilityDto[] | { items?: PublicFacilityDto[]; data?: { items?: PublicFacilityDto[] } }
+      | RawPublicEnvelopeResponse<PublicFacilityDto[] | { items?: PublicFacilityDto[]; meta?: RawFacilitiesMeta }>
+      | PublicFacilityDto[]
+      | { items?: PublicFacilityDto[]; meta?: RawFacilitiesMeta; pagination?: PaginationMeta }
     >(
       '/api/v1/public/facilities',
-      params as Record<string, string | number | boolean | undefined> | undefined,
+      params as Record<string, string | number | boolean | undefined> | undefined
     );
 
     if (Array.isArray(res)) {
-      return res;
+      return { items: res };
     }
 
     if (res && typeof res === 'object') {
-      if ('data' in res && Array.isArray((res as { data?: unknown }).data)) {
-        return (res as { data: PublicFacilityDto[] }).data;
-      }
-      if (
-        'data' in res &&
-        (res as { data?: unknown }).data &&
-        typeof (res as { data?: unknown }).data === 'object' &&
-        'items' in ((res as { data: { items?: unknown } }).data) &&
-        Array.isArray((res as { data: { items: PublicFacilityDto[] } }).data.items)
-      ) {
-        return (res as { data: { items: PublicFacilityDto[] } }).data.items;
+      const topMeta = (res as { meta?: RawFacilitiesMeta }).meta;
+      if ('data' in res) {
+        const data = (res as RawPublicEnvelopeResponse<PublicFacilityDto[] | { items?: PublicFacilityDto[]; meta?: RawFacilitiesMeta }>).data;
+        if (Array.isArray(data)) {
+          return {
+            items: data,
+            pagination: normalizePagination(topMeta?.pagination, topMeta),
+          };
+        }
+        if (data && typeof data === 'object' && Array.isArray(data.items)) {
+          return {
+            items: data.items,
+            pagination: normalizePagination(data.meta?.pagination ?? topMeta?.pagination, data.meta ?? topMeta),
+          };
+        }
       }
       if ('items' in res && Array.isArray((res as { items?: unknown }).items)) {
-        return (res as { items: PublicFacilityDto[] }).items;
+        const payload = res as { items: PublicFacilityDto[]; meta?: RawFacilitiesMeta; pagination?: PaginationMeta };
+        return {
+          items: payload.items,
+          pagination: normalizePagination(payload.pagination ?? payload.meta?.pagination, payload.meta),
+        };
       }
     }
 
-    return [];
+    return { items: [] };
   },
 
   getFacilityDetail: async (id: string): Promise<PublicFacilityDto | null> => {

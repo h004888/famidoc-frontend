@@ -101,8 +101,8 @@ export function PackagesCatalogView({ initialPackages }: PackagesCatalogViewProp
           style={{ backgroundImage: "url('/images/medsev/service-details-bg.jpg')" }}
         >
           <div className="absolute inset-0 bg-[#0037c1]/85" />
-          <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white">
+          <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+            <h1 className="text-3xl sm:text-4xl lg:text-[42px] xl:text-5xl font-bold tracking-tight text-white text-balance">
               Gói Bác Sĩ Gia Đình &amp; Bảng Giá Dịch Vụ
             </h1>
             <p className="text-sm sm:text-base text-blue-100 max-w-2xl mx-auto leading-relaxed">

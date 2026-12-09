@@ -22,7 +22,7 @@ const PILLARS = [
     description:
       'Kết nối video HD trực tiếp với bác sĩ phụ trách mọi lúc, giải đáp triệu chứng và hướng dẫn điều trị kịp thời mà không cần chờ đợi.',
     badge: 'Hỗ trợ 24/7',
-    href: '/blog/tu-van-telehealth-247',
+    href: '/blog/tu-van-telehealth',
   },
   {
     num: 'Bước 03',

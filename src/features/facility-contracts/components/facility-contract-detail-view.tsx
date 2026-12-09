@@ -13,6 +13,7 @@ import {
   Clock,
   Download,
   FileText,
+  MessageSquare,
   Percent,
   ShieldCheck,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ import {
 } from '@/lib/api/contracts.api';
 import { extractErrorMessage } from '@/lib/api';
 import { FACILITY_GATE_REFRESH_EVENT } from '@/components/layout/facility-verification-gate';
+import { B2bPricingTierCard } from '@/components/shared/b2b-pricing-tier-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -144,7 +146,7 @@ export function FacilityContractDetailView({
 
   const handleExecuteReject = async () => {
     const trimmed = rejectionReason.trim();
-    if (!contract || trimmed.length < 5 || trimmed.length > 500) return;
+    if (!contract || trimmed.length < 5 || trimmed.length > 200) return;
     setIsSigning(true);
     try {
       await contractsApi.rejectStaffingContract(contract.id, trimmed);
@@ -174,7 +176,7 @@ export function FacilityContractDetailView({
 
   const handleRequestTermination = async () => {
     const trimmed = termReqReason.trim();
-    if (!contract || trimmed.length < 5) return;
+    if (!contract || trimmed.length < 5 || trimmed.length > 200) return;
     setIsSigning(true);
     try {
       await contractsApi.requestStaffingTermination(contract.id, trimmed);
@@ -419,15 +421,29 @@ export function FacilityContractDetailView({
             </div>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => router.push('/facility/contracts')}
-            className="min-h-[44px] cursor-pointer self-start rounded-md border-border bg-background px-3.5 text-xs font-semibold text-foreground hover:bg-surface-subtle sm:self-auto"
-          >
-            <ArrowLeft className="size-4" strokeWidth={2} />
-            <span>Quay lại danh sách</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <Button
+              asChild
+              variant="outline"
+              className="min-h-[44px] cursor-pointer rounded-md border-indigo-200 bg-indigo-50/70 px-3.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+            >
+              <Link
+                href={`/facility/complaints?tab=B2B&b2bContractId=${encodeURIComponent(contract.id)}`}
+              >
+                <MessageSquare className="size-4" strokeWidth={2} />
+                <span>Khiếu nại / Thương lượng giá &amp; HĐ</span>
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => router.push('/facility/contracts')}
+              className="min-h-[44px] cursor-pointer rounded-md border-border bg-background px-3.5 text-xs font-semibold text-foreground hover:bg-surface-subtle"
+            >
+              <ArrowLeft className="size-4" strokeWidth={2} />
+              <span>Quay lại danh sách</span>
+            </Button>
+          </div>
         </header>
 
         {/* 1-Row Key-Terms Summary Strip */}
@@ -478,6 +494,9 @@ export function FacilityContractDetailView({
             </div>
           </CardContent>
         </Card>
+
+        {/* Phân hạng Cơ sở Y tế & Biểu phụ thu áp dụng */}
+        <B2bPricingTierCard appliedPricing={contract.appliedPricing} />
 
         {/* Full-Width Signed PDF Viewer when ACTIVE with PDF */}
         {hasSignedPdf ? (
@@ -814,11 +833,22 @@ export function FacilityContractDetailView({
               <textarea
                 id="detail-term-reason"
                 rows={3}
+                minLength={5}
+                maxLength={200}
                 value={termReqReason}
                 onChange={(e) => setTermReqReason(e.target.value)}
-                placeholder="Nhập lý do tối thiểu 5 ký tự..."
+                placeholder="Nhập lý do từ 5 đến 200 ký tự..."
                 className="w-full rounded-md border border-border bg-background p-3 text-sm text-foreground placeholder:text-placeholder focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
               />
+              <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
+                <span>
+                  {termReqReason.trim().length > 0 &&
+                  termReqReason.trim().length < 5
+                    ? 'Vui lòng nhập tối thiểu 5 ký tự.'
+                    : 'Tối thiểu 5, tối đa 200 ký tự'}
+                </span>
+                <span>{termReqReason.trim().length}/200</span>
+              </div>
             </div>
             <DialogFooter className="gap-2 pt-2">
               <Button
@@ -833,7 +863,11 @@ export function FacilityContractDetailView({
               <Button
                 type="button"
                 variant="destructive"
-                disabled={isSigning || termReqReason.trim().length < 5}
+                disabled={
+                  isSigning ||
+                  termReqReason.trim().length < 5 ||
+                  termReqReason.trim().length > 200
+                }
                 onClick={() => void handleRequestTermination()}
                 className="min-h-[44px] cursor-pointer rounded-md text-sm font-semibold"
               >
@@ -858,7 +892,7 @@ export function FacilityContractDetailView({
                 Yêu cầu điều chỉnh điều khoản B2B
               </DialogTitle>
               <DialogDescription className="text-sm text-muted-foreground">
-                Nhập nội dung đề xuất điều chỉnh (5–500 ký tự) để gửi lại cho
+                Nhập nội dung đề xuất điều chỉnh (5–200 ký tự) để gửi lại cho
                 FamiDoc xem xét.
               </DialogDescription>
             </DialogHeader>
@@ -874,7 +908,7 @@ export function FacilityContractDetailView({
                 id="detail-reject-reason"
                 rows={3}
                 minLength={5}
-                maxLength={500}
+                maxLength={200}
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
                 placeholder="Ví dụ: Cơ sở y tế đề xuất điều chỉnh tỷ lệ phân chia hoặc ngày đối soát..."
@@ -885,9 +919,9 @@ export function FacilityContractDetailView({
                   {rejectionReason.trim().length > 0 &&
                   rejectionReason.trim().length < 5
                     ? 'Vui lòng nhập tối thiểu 5 ký tự.'
-                    : 'Tối thiểu 5 ký tự'}
+                    : 'Tối thiểu 5, tối đa 200 ký tự'}
                 </span>
-                <span>{rejectionReason.trim().length}/500</span>
+                <span>{rejectionReason.trim().length}/200</span>
               </div>
             </div>
 
@@ -911,7 +945,7 @@ export function FacilityContractDetailView({
                 disabled={
                   isSigning ||
                   rejectionReason.trim().length < 5 ||
-                  rejectionReason.trim().length > 500
+                  rejectionReason.trim().length > 200
                 }
                 onClick={() => void handleExecuteReject()}
                 className="min-h-[44px] cursor-pointer rounded-md text-sm font-semibold"

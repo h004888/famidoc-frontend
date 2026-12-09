@@ -10,6 +10,9 @@ export type ComplaintCategory =
   | 'FAMILY_UNCOOPERATIVE'
   | 'FAMILY_NO_SHOW'
   | 'FAMILY_INAPPROPRIATE_BEHAVIOR'
+  | 'B2B_CONTRACT_REVISION'
+  | 'FACILITY_TIER_DISPUTE'
+  | 'B2B_PRICING_DISPUTE'
   | 'OTHER';
 
 export const COMPLAINT_CATEGORY_LABELS: Record<string, string> = {
@@ -24,6 +27,10 @@ export const COMPLAINT_CATEGORY_LABELS: Record<string, string> = {
   FAMILY_UNCOOPERATIVE: 'Gia đình không phối hợp khi khám',
   FAMILY_NO_SHOW: 'Gia đình vắng nhà / không nghe máy khi bác sĩ đến',
   FAMILY_INAPPROPRIATE_BEHAVIOR: 'Thái độ ứng xử thiếu tôn trọng với bác sĩ',
+  // Danh mục phía Cơ sở y tế gửi lên Nền tảng (Hợp đồng 2 bên B2B)
+  B2B_CONTRACT_REVISION: 'Đề nghị sửa đổi điều khoản hợp đồng 2 bên',
+  FACILITY_TIER_DISPUTE: 'Khiếu nại phân hạng cơ sở y tế chưa chính xác',
+  B2B_PRICING_DISPUTE: 'Thương lượng mức giá & phụ thu gói dịch vụ',
   OTHER: 'Sự cố khác',
   // Dự phòng hiển thị tiếng Việt cho dữ liệu cũ nếu có trong lịch sử
   BILLING: 'Thanh toán & Gói dịch vụ',
@@ -33,6 +40,39 @@ export const COMPLAINT_CATEGORY_LABELS: Record<string, string> = {
 export function isPlatformSystemComplaint(category?: string | null): boolean {
   return category === 'PLATFORM_SYSTEM_ERROR';
 }
+
+export function isFacilityB2bComplaint(item?: {
+  complainantUser?: { role?: string | null } | null;
+  b2bContractId?: string | null;
+} | null): boolean {
+  return (
+    item?.complainantUser?.role === 'HEALTHCARE_FACILITY' ||
+    Boolean(item?.b2bContractId)
+  );
+}
+
+export const FACILITY_B2B_COMPLAINT_CATEGORIES: Array<{
+  value: ComplaintCategory;
+  label: string;
+}> = [
+  {
+    value: 'B2B_PRICING_DISPUTE',
+    label: COMPLAINT_CATEGORY_LABELS.B2B_PRICING_DISPUTE,
+  },
+  {
+    value: 'FACILITY_TIER_DISPUTE',
+    label: COMPLAINT_CATEGORY_LABELS.FACILITY_TIER_DISPUTE,
+  },
+  {
+    value: 'B2B_CONTRACT_REVISION',
+    label: COMPLAINT_CATEGORY_LABELS.B2B_CONTRACT_REVISION,
+  },
+  {
+    value: 'PLATFORM_SYSTEM_ERROR',
+    label: COMPLAINT_CATEGORY_LABELS.PLATFORM_SYSTEM_ERROR,
+  },
+  { value: 'OTHER', label: COMPLAINT_CATEGORY_LABELS.OTHER },
+];
 
 export const FAMILY_COMPLAINT_CATEGORIES: Array<{
   value: ComplaintCategory;
@@ -114,6 +154,7 @@ export function getComplaintCategoryLabel(category?: string | null): string {
 }
 
 export interface ComplaintPartySource {
+  b2bContractId?: string | null;
   complainantUser?: { fullName?: string | null; role?: string | null } | null;
   contract?: {
     contractNumber?: string | null;
@@ -124,6 +165,11 @@ export interface ComplaintPartySource {
       representativeUser?: { fullName?: string | null } | null;
     } | null;
   } | null;
+  b2bContract?: {
+    id?: string;
+    contractCode?: string | null;
+    facility?: { facilityName?: string | null } | null;
+  } | null;
 }
 
 export function resolveComplaintParties(
@@ -131,6 +177,7 @@ export function resolveComplaintParties(
   fallback?: ComplaintPartySource | null,
 ): {
   isDoctorFiled: boolean;
+  isFacilityB2bFiled: boolean;
   familyName: string;
   doctorName: string;
   facilityName: string;
@@ -139,10 +186,32 @@ export function resolveComplaintParties(
   const role =
     primary?.complainantUser?.role ?? fallback?.complainantUser?.role ?? null;
   const isDoctorFiled = role === 'DOCTOR';
+  const isFacilityB2bFiled =
+    role === 'HEALTHCARE_FACILITY' ||
+    Boolean(primary?.b2bContractId || fallback?.b2bContractId);
   const complainantFullName =
     primary?.complainantUser?.fullName?.trim() ||
     fallback?.complainantUser?.fullName?.trim() ||
     '';
+
+  const facilityName =
+    primary?.b2bContract?.facility?.facilityName?.trim() ||
+    fallback?.b2bContract?.facility?.facilityName?.trim() ||
+    primary?.contract?.facility?.facilityName?.trim() ||
+    fallback?.contract?.facility?.facilityName?.trim() ||
+    (isFacilityB2bFiled && complainantFullName ? complainantFullName : '') ||
+    'Chưa xác định cơ sở y tế';
+
+  if (isFacilityB2bFiled) {
+    return {
+      isDoctorFiled: false,
+      isFacilityB2bFiled: true,
+      familyName: facilityName,
+      doctorName: 'Nền tảng FamiDoc',
+      facilityName,
+      doctorWithFacility: 'Nền tảng FamiDoc (Hợp đồng 2 bên B2B)',
+    };
+  }
 
   const repName =
     primary?.contract?.familyUnit?.representativeUser?.fullName?.trim() ||
@@ -165,13 +234,9 @@ export function resolveComplaintParties(
     (isDoctorFiled && complainantFullName ? complainantFullName : '') ||
     'Chưa phân công bác sĩ';
 
-  const facilityName =
-    primary?.contract?.facility?.facilityName?.trim() ||
-    fallback?.contract?.facility?.facilityName?.trim() ||
-    'Chưa xác định cơ sở y tế';
-
   return {
     isDoctorFiled,
+    isFacilityB2bFiled: false,
     familyName,
     doctorName,
     facilityName,
