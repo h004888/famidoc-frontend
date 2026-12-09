@@ -218,6 +218,34 @@ export function AdminStaffingDetailView({
           )}
         </div>
 
+        {/* Tóm tắt Mã hợp đồng & Ngày tạo / hiệu lực */}
+        <Card className="gap-0 rounded-2xl border-slate-200 bg-white px-4 py-3 shadow-xs sm:px-5">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+            <div>
+              <span className="text-slate-500">Mã hợp đồng B2B: </span>
+              <span className="font-bold tabular-nums text-slate-900 break-words">
+                {item.contractNumber}
+              </span>
+            </div>
+            <div>
+              <span className="text-slate-500">Ngày tạo / Hiệu lực từ: </span>
+              <span className="font-semibold tabular-nums text-slate-800">
+                {item.validFrom
+                  ? new Date(item.validFrom).toLocaleDateString('vi-VN')
+                  : '—'}
+              </span>
+            </div>
+            {item.validTo && (
+              <div>
+                <span className="text-slate-500">Đến ngày: </span>
+                <span className="font-semibold tabular-nums text-slate-800">
+                  {new Date(item.validTo).toLocaleDateString('vi-VN')}
+                </span>
+              </div>
+            )}
+          </div>
+        </Card>
+
         {/* Trạng thái 1: Admin chưa ký -> Khung ký Documenso toàn trang */}
         {!item.adminSigned && !isAllSigned && (
           <B2bDocumensoSignPanel

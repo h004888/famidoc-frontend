@@ -3,23 +3,36 @@ import type { ComplaintOutcome, ComplaintStatus } from './api/admin.api';
 export type ComplaintCategory =
   | 'DOCTOR_ABSENT'
   | 'MISSED_VISIT'
+  | 'CLINICAL_QUALITY'
+  | 'ATTITUDE'
   | 'UNAUTHORIZED_FEE'
+  | 'PLATFORM_SYSTEM_ERROR'
   | 'FAMILY_UNCOOPERATIVE'
+  | 'FAMILY_NO_SHOW'
+  | 'FAMILY_INAPPROPRIATE_BEHAVIOR'
   | 'OTHER';
 
 export const COMPLAINT_CATEGORY_LABELS: Record<string, string> = {
-  // Danh mục chuẩn khớp 100% với SubmitIncidentComplaintDto ở backend
-  DOCTOR_ABSENT: 'Bác sĩ vắng mặt / Không đến khám',
-  MISSED_VISIT: 'Bỏ ca / Trễ hẹn khám',
+  // Danh mục phía Gia đình (rõ ràng từng vấn đề cụ thể, khớp 100% với backend)
+  DOCTOR_ABSENT: 'Bác sĩ không đến khám theo lịch',
+  MISSED_VISIT: 'Bác sĩ đến trễ hoặc hủy lịch đột xuất',
+  CLINICAL_QUALITY: 'Chất lượng khám chữa bệnh chưa đạt yêu cầu',
+  ATTITUDE: 'Thái độ giao tiếp của bác sĩ chưa phù hợp',
   UNAUTHORIZED_FEE: 'Thu thêm phụ phí ngoài hợp đồng',
-  FAMILY_UNCOOPERATIVE: 'Gia đình chưa phối hợp theo lịch hẹn',
-  OTHER: 'Sự cố / Phản ánh dịch vụ khác',
+  PLATFORM_SYSTEM_ERROR: 'Lỗi hệ thống / nền tảng FamiDoc',
+  // Danh mục phía Bác sĩ (tách bạch từng sự cố cụ thể)
+  FAMILY_UNCOOPERATIVE: 'Gia đình không phối hợp khi khám',
+  FAMILY_NO_SHOW: 'Gia đình vắng nhà / không nghe máy khi bác sĩ đến',
+  FAMILY_INAPPROPRIATE_BEHAVIOR: 'Thái độ ứng xử thiếu tôn trọng với bác sĩ',
+  OTHER: 'Sự cố khác',
   // Dự phòng hiển thị tiếng Việt cho dữ liệu cũ nếu có trong lịch sử
-  CLINICAL_QUALITY: 'Chất lượng chuyên môn y tế',
-  ATTITUDE: 'Thái độ & Quy tắc ứng xử',
   BILLING: 'Thanh toán & Gói dịch vụ',
   COMMUNICATION: 'Liên lạc & Phối hợp',
 };
+
+export function isPlatformSystemComplaint(category?: string | null): boolean {
+  return category === 'PLATFORM_SYSTEM_ERROR';
+}
 
 export const FAMILY_COMPLAINT_CATEGORIES: Array<{
   value: ComplaintCategory;
@@ -28,8 +41,17 @@ export const FAMILY_COMPLAINT_CATEGORIES: Array<{
   { value: 'DOCTOR_ABSENT', label: COMPLAINT_CATEGORY_LABELS.DOCTOR_ABSENT },
   { value: 'MISSED_VISIT', label: COMPLAINT_CATEGORY_LABELS.MISSED_VISIT },
   {
+    value: 'CLINICAL_QUALITY',
+    label: COMPLAINT_CATEGORY_LABELS.CLINICAL_QUALITY,
+  },
+  { value: 'ATTITUDE', label: COMPLAINT_CATEGORY_LABELS.ATTITUDE },
+  {
     value: 'UNAUTHORIZED_FEE',
     label: COMPLAINT_CATEGORY_LABELS.UNAUTHORIZED_FEE,
+  },
+  {
+    value: 'PLATFORM_SYSTEM_ERROR',
+    label: COMPLAINT_CATEGORY_LABELS.PLATFORM_SYSTEM_ERROR,
   },
   { value: 'OTHER', label: COMPLAINT_CATEGORY_LABELS.OTHER },
 ];
@@ -42,13 +64,25 @@ export const DOCTOR_COMPLAINT_CATEGORIES: Array<{
     value: 'FAMILY_UNCOOPERATIVE',
     label: COMPLAINT_CATEGORY_LABELS.FAMILY_UNCOOPERATIVE,
   },
+  {
+    value: 'FAMILY_NO_SHOW',
+    label: COMPLAINT_CATEGORY_LABELS.FAMILY_NO_SHOW,
+  },
+  {
+    value: 'FAMILY_INAPPROPRIATE_BEHAVIOR',
+    label: COMPLAINT_CATEGORY_LABELS.FAMILY_INAPPROPRIATE_BEHAVIOR,
+  },
+  {
+    value: 'PLATFORM_SYSTEM_ERROR',
+    label: COMPLAINT_CATEGORY_LABELS.PLATFORM_SYSTEM_ERROR,
+  },
   { value: 'OTHER', label: COMPLAINT_CATEGORY_LABELS.OTHER },
 ];
 
 export const COMPLAINT_STATUS_LABELS: Record<ComplaintStatus, string> = {
-  SUBMITTED: 'Chờ thụ lý',
+  SUBMITTED: 'Chờ Admin xác nhận',
   INVESTIGATING: 'Đang xác minh',
-  RESOLVED: 'Đã kết luận',
+  RESOLVED: 'Đã giải quyết',
   CLOSED: 'Đã đóng',
 };
 
@@ -58,19 +92,19 @@ export const COMPLAINT_OUTCOME_DESCRIPTIONS: Record<
 > = {
   NO_VIOLATION: {
     label: 'Không có vi phạm',
-    desc: 'Sự việc do yếu tố khách quan hoặc hiểu lầm thông tin, không phát hiện vi phạm y tế.',
+    desc: 'Đã xác minh không có lỗi vi phạm từ các bên liên quan.',
   },
   WARNING: {
-    label: 'Nhắc nhở / Khiển trách',
-    desc: 'Nhắc nhở bác sĩ hoặc cá nhân liên quan tuân thủ nghiêm túc quy tắc ứng xử và tác phong.',
+    label: 'Nhắc nhở rút kinh nghiệm',
+    desc: 'Gửi nhắc nhở tới bác sĩ hoặc bên liên quan để khắc phục tác phong, quy trình làm việc.',
   },
   SERVICE_CORRECTION: {
-    label: 'Điều chỉnh dịch vụ',
-    desc: 'Đổi bác sĩ gia đình phụ trách mới, bù buổi khám hoặc điều chỉnh quyền lợi gói dịch vụ.',
+    label: 'Bù lượt khám hoặc khắc phục sự cố',
+    desc: 'Hoàn trả lượt khám bị ảnh hưởng, sắp xếp lại lịch khám hoặc khắc phục lỗi hệ thống cho gia đình.',
   },
   REFERRED_TO_FACILITY: {
-    label: 'Chuyển CSYT xử lý chuyên môn',
-    desc: 'Chuyển hồ sơ sang Hội đồng chuyên môn của Cơ sở Y tế để xem xét trách nhiệm chuyên khoa.',
+    label: 'Chuyển Cơ sở y tế xử lý nội bộ',
+    desc: 'Chuyển hồ sơ về Cơ sở y tế quản lý bác sĩ để xem xét và xử lý theo quy định nội bộ.',
   },
 };
 

@@ -75,10 +75,11 @@ export function CreateComplaintModal({
           <DialogTitle className="mt-0.5 text-base font-bold text-white sm:text-lg">
             Tạo Phiếu Khiếu Nại Dịch Vụ Y Tế
           </DialogTitle>
-          <DialogDescription className="text-xs text-rose-100/90">
-            Khiếu nại sẽ được Ban quản trị thụ lý, gửi Cơ sở y tế xác minh và
-            công bố kết luận trực tiếp trên tài khoản của gia đình.
-          </DialogDescription>
+          {/* <DialogDescription className="text-xs text-rose-100/90">
+            Admin xác nhận khiếu nại: sự cố khám chữa/lịch khám sẽ chuyển tiếp
+            tới CSYT &amp; Bác sĩ xác minh; lỗi hệ thống/nền tảng sẽ do Admin
+            giải quyết và gửi kết quả trực tiếp cho gia đình.
+          </DialogDescription> */}
         </DialogHeader>
 
         <form
@@ -174,6 +175,11 @@ export function CreateComplaintModal({
                   </option>
                 ))}
               </select>
+              <p className="text-[11px] text-slate-500">
+                {category === 'PLATFORM_SYSTEM_ERROR'
+                  ? 'Lỗi hệ thống/nền tảng sẽ được gửi thẳng tới Admin để xử lý và gửi kết quả giải quyết trực tiếp cho gia đình.'
+                  : 'Sự cố về khám chữa/lịch khám/dịch vụ sẽ được Admin xác nhận và chuyển tiếp tới CSYT & Bác sĩ xác minh trước khi giải quyết.'}
+              </p>
             </div>
 
             <div className="space-y-1.5">

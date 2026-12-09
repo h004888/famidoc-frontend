@@ -76,6 +76,11 @@ describe('DoctorComplaintsView', () => {
 
     render(<DoctorComplaintsView />);
 
+    // Chuyển sang tab Gia Đình Phản Ánh & Giải Trình
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Gia Đình Phản Ánh & Giải Trình/i }),
+    );
+
     expect(await screen.findByText('Cần bác sĩ giải trình')).toBeInTheDocument();
     // Nút Gửi giải trình nằm ngay thanh thao tác phía dưới cạnh Làm mới
     fireEvent.click(screen.getByRole('button', { name: 'Gửi giải trình' }));
@@ -135,9 +140,9 @@ describe('DoctorComplaintsView', () => {
 
     render(<DoctorComplaintsView />);
 
-    // Chuyển sang tab Phản Ánh Bác Sĩ Đã Gửi
+    // Tab đầu tiên là Phản Ánh Của Bác Sĩ
     fireEvent.click(
-      await screen.findByRole('button', { name: /Phản Ánh Bác Sĩ Đã Gửi/i }),
+      await screen.findByRole('button', { name: /Phản Ánh Của Bác Sĩ/i }),
     );
 
     // 1. Tạo phản ánh mới từ Bác sĩ

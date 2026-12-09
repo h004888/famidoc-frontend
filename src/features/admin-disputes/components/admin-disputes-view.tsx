@@ -210,7 +210,7 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
         <>
           <PageHeader
             title="Khiếu nại của cơ sở"
-            description="Gửi kết quả xác minh chuyên môn cho Admin để hoàn tất phán quyết."
+            description="Gửi kết quả xác minh chuyên môn cho Admin để hoàn tất giải quyết khiếu nại."
           />
           <ComplaintList facility />
         </>
@@ -230,7 +230,7 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
             <div className="flex items-center gap-2 mb-3">
               <Scale className="h-5 w-5 text-primary" aria-hidden="true" />
               <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-primary">
-                Quy trình Thụ lý &amp; Phán quyết Khiếu nại Y tế (4 Bước)
+                Quy trình Xác nhận &amp; Giải quyết Khiếu nại (4 Bước)
               </h2>
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -239,8 +239,8 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
                   1
                 </span>
                 <div className="text-xs">
-                  <div className="font-bold text-slate-900">Tiếp nhận phản ánh</div>
-                  <p className="mt-0.5 text-slate-500">Gia đình hoặc Bác sĩ gửi đơn sự cố.</p>
+                  <div className="font-bold text-slate-900">Tiếp nhận khiếu nại</div>
+                  <p className="mt-0.5 text-slate-500">Gia đình hoặc Bác sĩ gửi phản ánh sự cố.</p>
                 </div>
               </div>
 
@@ -249,8 +249,8 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
                   2
                 </span>
                 <div className="text-xs">
-                  <div className="font-bold text-slate-900">Admin Thụ lý hồ sơ</div>
-                  <p className="mt-0.5 text-slate-500">Kích hoạt lệnh yêu cầu CSYT giải trình.</p>
+                  <div className="font-bold text-slate-900">Admin xác nhận khiếu nại</div>
+                  <p className="mt-0.5 text-slate-500">Chuyển CSYT &amp; Bác sĩ (lỗi dịch vụ) hoặc xử lý trực tiếp (lỗi hệ thống).</p>
                 </div>
               </div>
 
@@ -259,8 +259,8 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
                   3
                 </span>
                 <div className="text-xs">
-                  <div className="font-bold text-slate-900">CSYT Xác minh y khoa</div>
-                  <p className="mt-0.5 text-slate-500">Kiểm tra bệnh án và nộp báo cáo.</p>
+                  <div className="font-bold text-slate-900">CSYT &amp; Bác sĩ xác minh</div>
+                  <p className="mt-0.5 text-slate-500">Giải trình và nộp biên bản (áp dụng cho sự cố khám chữa/dịch vụ).</p>
                 </div>
               </div>
 
@@ -269,8 +269,8 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
                   4
                 </span>
                 <div className="text-xs">
-                  <div className="font-bold text-slate-900">Admin Ra Phán Quyết</div>
-                  <p className="mt-0.5 text-slate-500">Ghi kết luận &amp; Đóng hồ sơ vụ việc.</p>
+                  <div className="font-bold text-slate-900">Admin giải quyết &amp; Đóng</div>
+                  <p className="mt-0.5 text-slate-500">Gửi kết quả giải quyết và hoàn tất đóng hồ sơ.</p>
                 </div>
               </div>
             </div>
@@ -651,14 +651,17 @@ function ComplaintList({
                     : item,
                   false,
                 );
+                const isPlatformComplaint =
+                  item.complaintCategory === 'PLATFORM_SYSTEM_ERROR';
                 const isAwaitingInvestigate = item.status === 'SUBMITTED';
                 const isAwaitingFacility =
                   !isDoctorFiled &&
+                  !isPlatformComplaint &&
                   item.status === 'INVESTIGATING' &&
                   !item.facilityReviewedAt;
                 const isReadyToResolve =
                   item.status === 'INVESTIGATING' &&
-                  (isDoctorFiled || Boolean(item.facilityReviewedAt));
+                  (isDoctorFiled || isPlatformComplaint || Boolean(item.facilityReviewedAt));
                 const isResolved = item.status === 'RESOLVED';
 
                 return (
@@ -684,7 +687,7 @@ function ComplaintList({
                         {isAwaitingInvestigate && (
                           <Badge className="bg-rose-600 hover:bg-rose-700 text-white border-0 text-[10px] font-bold gap-1 rounded-full px-2 py-0">
                             <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
-                            Cần Admin Thụ lý
+                            Cần Admin xác nhận
                           </Badge>
                         )}
                         {isAwaitingFacility && (
@@ -696,9 +699,11 @@ function ComplaintList({
                         {isReadyToResolve && (
                           <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white border-0 text-[10px] font-bold gap-1 rounded-full px-2 py-0">
                             <Gavel className="h-2.5 w-2.5" aria-hidden="true" />
-                            {isDoctorFiled
-                              ? 'Xử lý trực tiếp · Sẵn sàng ra Phán quyết'
-                              : 'CSYT đã xong · Sẵn sàng ra Phán quyết'}
+                            {isPlatformComplaint
+                              ? 'Lỗi hệ thống · Sẵn sàng giải quyết trực tiếp'
+                              : isDoctorFiled
+                                ? 'Xử lý trực tiếp · Sẵn sàng giải quyết'
+                                : 'CSYT đã xong · Sẵn sàng giải quyết'}
                           </Badge>
                         )}
                         {isResolved && (
@@ -778,12 +783,12 @@ function ComplaintList({
                         {isAwaitingInvestigate ? (
                           <>
                             <PlayCircle className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
-                            <span>Thụ lý ngay</span>
+                            <span>Admin xác nhận</span>
                           </>
                         ) : isReadyToResolve ? (
                           <>
                             <Gavel className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
-                            <span>Ra phán quyết</span>
+                            <span>Giải quyết</span>
                           </>
                         ) : (
                           <span>Xem chi tiết</span>

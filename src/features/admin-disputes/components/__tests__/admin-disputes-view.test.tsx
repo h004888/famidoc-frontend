@@ -145,13 +145,13 @@ describe('Admin complaint tabs', () => {
     render(<AdminDisputesView />);
 
     expect(await screen.findByText('CP-FAMILY')).toBeInTheDocument();
-    const actionBtn = screen.getByRole('button', { name: /Thụ lý ngay|Xem chi tiết CP-FAMILY/i });
+    const actionBtn = screen.getByRole('button', { name: /Admin xác nhận|Xem chi tiết CP-FAMILY/i });
     fireEvent.click(actionBtn);
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText(/Quy trình Thụ lý & Phán quyết Khiếu nại/i)).toBeInTheDocument();
+    expect(screen.getByText(/Quy trình Xác nhận & Giải quyết Khiếu nại/i)).toBeInTheDocument();
 
-    const investigateBtn = screen.getByRole('button', { name: /Tiếp nhận & Thụ lý hồ sơ/i });
+    const investigateBtn = screen.getByRole('button', { name: /Admin xác nhận/i });
     fireEvent.click(investigateBtn);
 
     await waitFor(() => {
@@ -187,17 +187,17 @@ describe('Admin complaint tabs', () => {
     render(<AdminDisputesView />);
 
     expect(await screen.findByText('CP-FAMILY')).toBeInTheDocument();
-    const actionBtn = screen.getByRole('button', { name: /Ra phán quyết|Xem chi tiết CP-FAMILY/i });
+    const actionBtn = screen.getByRole('button', { name: /Giải quyết|Xem chi tiết CP-FAMILY/i });
     fireEvent.click(actionBtn);
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText(/Giải trình chuyên môn từ BV Bạch Mai/i)).toBeInTheDocument();
 
     // Fill notes & submit resolution
-    const notesInput = screen.getByLabelText(/Nội dung phán quyết & Hướng khắc phục/i);
+    const notesInput = screen.getByLabelText(/Nội dung giải quyết & Hướng khắc phục/i);
     fireEvent.change(notesInput, { target: { value: 'Đổi bác sĩ và bù 1 ca khám cho gia đình.' } });
 
-    const resolveBtn = screen.getByRole('button', { name: /Ban hành Phán Quyết/i });
+    const resolveBtn = screen.getByRole('button', { name: /Gửi kết quả giải quyết/i });
     fireEvent.click(resolveBtn);
 
     await waitFor(() => {
@@ -223,9 +223,9 @@ describe('Admin complaint tabs', () => {
 
     render(<AdminDisputesView />);
 
-    expect(await screen.findByText('Bác sĩ vắng mặt / Không đến khám')).toBeInTheDocument();
+    expect(await screen.findByText('Bác sĩ không đến khám theo lịch')).toBeInTheDocument();
     expect(screen.getByText('Thu thêm phụ phí ngoài hợp đồng')).toBeInTheDocument();
-    expect(screen.getByText('Sự cố / Phản ánh dịch vụ khác')).toBeInTheDocument();
+    expect(screen.getByText('Sự cố khác')).toBeInTheDocument();
   });
 
   it('shows Admin-only Xem xét lại & Câu hỏi tab and loads complaint support cases', async () => {
@@ -451,7 +451,7 @@ describe('Admin complaint tabs', () => {
     await user.click(screen.getByRole('tab', { name: 'Bác sĩ' }));
 
     expect(
-      await screen.findByText('Xử lý trực tiếp · Sẵn sàng ra Phán quyết'),
+      await screen.findByText('Xử lý trực tiếp · Sẵn sàng giải quyết'),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Xem chi tiết CP-DOC-001' }));
 
@@ -459,7 +459,7 @@ describe('Admin complaint tabs', () => {
       await screen.findByText(/Gia đình xin lỗi vì có việc đột xuất ngoài dự kiến\./),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Ban hành Phán Quyết/i }),
+      screen.getByRole('button', { name: /Gửi kết quả giải quyết/i }),
     ).toBeInTheDocument();
   });
 });

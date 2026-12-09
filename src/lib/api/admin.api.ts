@@ -99,7 +99,7 @@ export interface AdminFinanceReport {
 }
 
 export const complaintStatusLabel: Record<ComplaintStatus, string> = {
-  SUBMITTED: 'Chờ thụ lý', INVESTIGATING: 'Đang xác minh', RESOLVED: 'Đã kết luận', CLOSED: 'Đã đóng',
+  SUBMITTED: 'Chờ Admin xác nhận', INVESTIGATING: 'Đang xác minh', RESOLVED: 'Đã giải quyết', CLOSED: 'Đã đóng',
 };
 
 export type ComplaintSortOption = 'newest' | 'oldest' | 'code_asc' | 'code_desc' | 'status';

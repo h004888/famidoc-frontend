@@ -619,7 +619,6 @@ export function AdminContractsView() {
                     <th className="px-3 py-3">Mã hợp đồng</th>
                     <th className="px-3 py-3">Đối tác / Chủ hộ</th>
                     <th className="px-3 py-3">Nội dung / Gói</th>
-                    <th className="hidden px-3 py-3 lg:table-cell">Ngày tạo</th>
                     <th className="px-3 py-3">Trạng thái</th>
                     <th className="px-4 py-3 text-right">Thao tác</th>
                   </tr>
@@ -644,10 +643,7 @@ export function AdminContractsView() {
                         </Badge>
                       </td>
                       <td className="px-3 py-3">
-                        <span
-                          title={row.contractNumber}
-                          className="block max-w-[130px] truncate text-xs font-medium tabular-nums text-slate-600"
-                        >
+                        <span className="block break-words text-xs font-medium tabular-nums text-slate-700">
                           {row.contractNumber}
                         </span>
                       </td>
@@ -666,9 +662,6 @@ export function AdminContractsView() {
                         <p className="mt-0.5 text-xs font-semibold tabular-nums text-slate-700">
                           {row.contentSub}
                         </p>
-                      </td>
-                      <td className="hidden whitespace-nowrap px-3 py-3 text-xs tabular-nums text-slate-600 lg:table-cell">
-                        {formatShortDate(row.createdAt)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3">
                         <Badge

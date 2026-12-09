@@ -109,36 +109,36 @@ function getDoctorComplaintTone(item: ComplaintItem) {
 const DOCTOR_EXPLAIN_WORKFLOW_STEPS = [
   {
     title: '1. Gia đình gửi phản ánh',
-    desc: 'Hộ gia đình phản ánh sự cố dịch vụ và Ban quản trị FamiDoc tiếp nhận thụ lý hồ sơ.',
+    desc: 'Hộ gia đình gửi khiếu nại sự cố dịch vụ và Admin xác nhận, chuyển tiếp sang CSYT & Bác sĩ.',
   },
   {
     title: '2. Bác sĩ giải trình & CSYT xác minh',
     desc: 'Bác sĩ bấm Gửi giải trình để trình bày tình huống thực tế kèm tối đa 5 ảnh bằng chứng song song với xác minh của CSYT.',
   },
   {
-    title: '3. Ban quản trị phán quyết',
-    desc: 'Admin đối chiếu đầy đủ thông tin hai phía, công bố kết luận công bằng và hoàn tất đóng hồ sơ.',
+    title: '3. Admin giải quyết & Đóng hồ sơ',
+    desc: 'Admin đối chiếu đầy đủ thông tin hai phía, gửi kết quả giải quyết công bằng và hoàn tất đóng hồ sơ.',
   },
 ] as const;
 
 const DOCTOR_FILED_WORKFLOW_STEPS = [
   {
     title: '1. Bác sĩ gửi phản ánh',
-    desc: 'Bác sĩ chọn hộ gia đình đang quản lý, mô tả sự cố và đính kèm tối đa 5 bằng chứng gửi thẳng lên Ban quản trị (CSYT chỉ nắm bắt thông tin).',
+    desc: 'Bác sĩ chọn hộ gia đình đang quản lý, mô tả sự cố và đính kèm tối đa 5 bằng chứng gửi thẳng lên Admin (CSYT chỉ nắm bắt thông tin).',
   },
   {
-    title: '2. Gia đình giải trình',
-    desc: 'Sau khi Ban quản trị thụ lý, hộ gia đình xem phản ánh và gửi giải trình đối chất kèm bằng chứng.',
+    title: '2. Admin xác nhận & Gia đình giải trình',
+    desc: 'Sau khi Admin xác nhận khiếu nại, hộ gia đình xem phản ánh và gửi giải trình đối chất kèm bằng chứng.',
   },
   {
-    title: '3. Phán quyết & Xác nhận đóng',
-    desc: 'Admin ban hành kết luận xử lý; bác sĩ xác nhận đồng ý kết quả để hoàn tất đóng hồ sơ.',
+    title: '3. Giải quyết & Xác nhận đóng',
+    desc: 'Admin gửi kết quả giải quyết; bác sĩ xác nhận đồng ý kết quả để hoàn tất đóng hồ sơ.',
   },
 ] as const;
 
 export function DoctorComplaintsView() {
   const [activeTab, setActiveTab] = useState<'family_reports' | 'doctor_filed'>(
-    'family_reports',
+    'doctor_filed',
   );
   const [statusFilter, setStatusFilter] = useState<ComplaintStatus | ''>('');
   const [items, setItems] = useState<ComplaintItem[]>([]);
@@ -399,6 +399,25 @@ export function DoctorComplaintsView() {
         <div className="flex flex-wrap items-center gap-4 border-b border-slate-200 pt-1">
           <button
             type="button"
+            onClick={() => setActiveTab('doctor_filed')}
+            className={cn(
+              'pb-3 px-1 text-sm font-semibold transition-all border-b-2 flex items-center gap-2 cursor-pointer',
+              !isFamilyReportsTab
+                ? 'border-[#2E37A4] text-[#2E37A4]'
+                : 'border-transparent text-slate-500 hover:text-slate-800',
+            )}
+          >
+            <UsersRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Phản Ánh Của Bác Sĩ ({doctorFiledItems.length})</span>
+            {pendingConfirmItems.length > 0 && (
+              <span className="inline-flex items-center rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                {pendingConfirmItems.length} chờ xác nhận
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTab('family_reports')}
             className={cn(
               'pb-3 px-1 text-sm font-semibold transition-all border-b-2 flex items-center gap-2 cursor-pointer',
@@ -412,25 +431,6 @@ export function DoctorComplaintsView() {
             {pendingExplanationItems.length > 0 && (
               <span className="inline-flex items-center rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white">
                 {pendingExplanationItems.length} cần giải trình
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('doctor_filed')}
-            className={cn(
-              'pb-3 px-1 text-sm font-semibold transition-all border-b-2 flex items-center gap-2 cursor-pointer',
-              !isFamilyReportsTab
-                ? 'border-[#2E37A4] text-[#2E37A4]'
-                : 'border-transparent text-slate-500 hover:text-slate-800',
-            )}
-          >
-            <UsersRound className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Phản Ánh Bác Sĩ Đã Gửi ({doctorFiledItems.length})</span>
-            {pendingConfirmItems.length > 0 && (
-              <span className="inline-flex items-center rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white">
-                {pendingConfirmItems.length} chờ xác nhận
               </span>
             )}
           </button>
@@ -479,9 +479,9 @@ export function DoctorComplaintsView() {
                 className="h-9 w-full sm:w-56 rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer shadow-2xs"
               >
                 <option value="">Tất cả trạng thái</option>
-                <option value="SUBMITTED">Chờ thụ lý</option>
+                <option value="SUBMITTED">Chờ Admin xác nhận</option>
                 <option value="INVESTIGATING">Đang xác minh</option>
-                <option value="RESOLVED">Đã kết luận</option>
+                <option value="RESOLVED">Đã giải quyết</option>
                 <option value="CLOSED">Đã đóng</option>
               </select>
             </label>
@@ -552,7 +552,7 @@ export function DoctorComplaintsView() {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-slate-400" aria-hidden="true" />
-              <span>Đã xử lý xong (Đã kết luận / Đã đóng)</span>
+              <span>Đã xử lý xong (Đã giải quyết / Đã đóng)</span>
             </span>
           </div>
         </CardContent>
@@ -584,7 +584,7 @@ export function DoctorComplaintsView() {
           </p>
           <p className="max-w-xl text-xs text-slate-500">
             {isFamilyReportsTab
-              ? 'Khi hộ gia đình gửi khiếu nại và Ban quản trị thụ lý, hồ sơ sẽ hiển thị ngay tại đây để bác sĩ xem và bấm Gửi giải trình kèm ảnh bằng chứng.'
+              ? 'Khi hộ gia đình gửi khiếu nại và Admin xác nhận chuyển tiếp, hồ sơ sẽ hiển thị ngay tại đây để bác sĩ xem và bấm Gửi giải trình kèm ảnh bằng chứng.'
               : 'Khi hộ gia đình chưa phối hợp theo lịch hẹn hoặc có sự cố phát sinh, bấm Gửi phản ánh hộ gia đình ở thanh phía trên để báo trực tiếp tới Ban quản trị.'}
           </p>
         </div>
@@ -660,7 +660,7 @@ export function DoctorComplaintsView() {
                       )}
                       {needsDoctorConfirm && (
                         <Badge className="bg-emerald-600 text-white border-0 text-[11px] font-bold rounded-full px-2.5 py-0.5">
-                          Đã có phán quyết · Chờ xác nhận đóng
+                          Đã có kết quả giải quyết · Chờ xác nhận đóng
                         </Badge>
                       )}
                       {evidenceCount > 0 && (
@@ -1064,7 +1064,7 @@ export function DoctorComplaintsView() {
                         <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                         <span>
                           {active.status === 'SUBMITTED'
-                            ? 'Hồ sơ đang chờ Quản trị viên thụ lý. Khi chuyển sang bước xác minh, bạn có thể gửi giải trình trực tiếp tại đây.'
+                            ? 'Hồ sơ đang chờ Admin xác nhận khiếu nại. Khi chuyển sang bước xác minh, bạn có thể gửi giải trình trực tiếp tại đây.'
                             : 'Hồ sơ đã hoàn tất giai đoạn xác minh.'}
                         </span>
                       </div>
@@ -1087,12 +1087,12 @@ export function DoctorComplaintsView() {
                   </section>
                 )}
 
-                {/* 4. Phán quyết Admin + Nút Bác sĩ xác nhận đóng (nếu Bác sĩ là người gửi) */}
+                {/* 4. Kết quả giải quyết của Admin + Nút Bác sĩ xác nhận đóng (nếu Bác sĩ là người gửi) */}
                 {active.resolutionNotes && (
                   <section className="space-y-2">
                     <h4 className="flex items-center gap-1.5 border-b border-slate-100 pb-2 font-bold text-slate-900 text-sm">
                       <Gavel className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-                      <span>Phán quyết &amp; Kết luận của Ban quản trị</span>
+                      <span>Kết quả giải quyết của Admin</span>
                     </h4>
                     <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
                       {active.resolutionOutcome && (

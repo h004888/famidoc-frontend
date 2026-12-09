@@ -1,12 +1,12 @@
 'use client';
 
-import { RefreshCw } from 'lucide-react';
+import { Eye, Pencil, RefreshCw } from 'lucide-react';
 import type { DoctorEncounterReview } from './family-feedback.utils';
 
 interface FamilyReviewsTabProps {
   encounters: DoctorEncounterReview[];
   encountersLoading: boolean;
-  onOpenReview: (enc: DoctorEncounterReview) => void;
+  onOpenReview: (enc: DoctorEncounterReview, mode?: 'view' | 'edit') => void;
 }
 
 export function FamilyReviewsTab({
@@ -191,7 +191,7 @@ export function FamilyReviewsTab({
                   {enc.status === 'pending' ? (
                     <button
                       type="button"
-                      onClick={() => onOpenReview(enc)}
+                      onClick={() => onOpenReview(enc, 'edit')}
                       className="px-4 py-2 bg-[#2E37A4] hover:bg-[#222982] text-white rounded-xl text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-[16px]">
@@ -200,7 +200,7 @@ export function FamilyReviewsTab({
                       <span>Đánh giá ca khám</span>
                     </button>
                   ) : (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
                       <div
                         className="flex items-center text-amber-500"
                         aria-label={`${enc.overallRating ?? 0} trên 5 sao`}
@@ -227,13 +227,24 @@ export function FamilyReviewsTab({
                           {enc.overallRating ?? 0}/5
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => onOpenReview(enc)}
-                        className="text-xs text-[#2E37A4] hover:underline font-semibold ml-2 cursor-pointer"
-                      >
-                        Xem / Sửa
-                      </button>
+                      <div className="ml-1 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onOpenReview(enc, 'view')}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                        >
+                          <Eye className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                          <span>Xem</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onOpenReview(enc, 'edit')}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#2E37A4]/25 bg-blue-50/70 px-2.5 py-1.5 text-xs font-semibold text-[#2E37A4] hover:bg-blue-100/80 transition-colors cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Sửa</span>
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>

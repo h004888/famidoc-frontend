@@ -39,6 +39,7 @@ import {
 import {
   COMPLAINT_OUTCOME_DESCRIPTIONS,
   getComplaintCategoryLabel,
+  isPlatformSystemComplaint,
   resolveComplaintParties,
 } from '@/lib/complaint-labels';
 import { useAdminQuery } from '@/hooks/use-admin-query';
@@ -93,15 +94,19 @@ export function ComplaintDialog({
 
   const isDoctorFiled =
     (data?.complainantUser?.role ?? item.complainantUser?.role) === 'DOCTOR';
+  const isPlatformComplaint = isPlatformSystemComplaint(
+    data?.complaintCategory ?? item.complaintCategory,
+  );
   const canRespond =
     facility &&
     !isDoctorFiled &&
+    !isPlatformComplaint &&
     data?.status === 'INVESTIGATING' &&
     !data.facilityReviewedAt;
   const canResolve =
     !facility &&
     data?.status === 'INVESTIGATING' &&
-    (isDoctorFiled || Boolean(data.facilityReviewedAt));
+    (isDoctorFiled || isPlatformComplaint || Boolean(data.facilityReviewedAt));
   const canInvestigate = !facility && data?.status === 'SUBMITTED';
   const canClose = !facility && data?.status === 'RESOLVED';
 
@@ -132,9 +137,13 @@ export function ComplaintDialog({
       );
       toast.success(
         action === 'INVESTIGATE'
-          ? 'Đã thụ lý hồ sơ và gửi thông báo yêu cầu CSYT xác minh.'
+          ? isPlatformComplaint
+            ? 'Admin đã xác nhận khiếu nại lỗi hệ thống. Bạn có thể gửi kết quả giải quyết trực tiếp cho gia đình.'
+            : isDoctorFiled
+              ? 'Admin đã xác nhận phản ánh từ bác sĩ và chuyển sang bước xem xét.'
+              : 'Admin đã xác nhận khiếu nại và chuyển tiếp cho CSYT & Bác sĩ xác minh.'
           : action === 'RESOLVE'
-            ? 'Đã ban hành phán quyết giải quyết khiếu nại thành công.'
+            ? 'Đã gửi kết quả giải quyết khiếu nại thành công.'
             : action === 'CLOSE'
               ? 'Đã đóng hồ sơ khiếu nại và lưu trữ kiểm toán.'
               : 'Đã gửi biên bản xác minh chuyên môn thành công.'
@@ -230,7 +239,7 @@ export function ComplaintDialog({
                     )}
                   >
                     <div className="text-[10px] font-semibold text-slate-500">Bước 1</div>
-                    <div>Tiếp nhận &amp; Thụ lý</div>
+                    <div>Admin xác nhận khiếu nại</div>
                   </div>
 
                   {/* Step 2: INVESTIGATING */}
@@ -246,9 +255,11 @@ export function ComplaintDialog({
                   >
                     <div className="text-[10px] font-semibold text-slate-500">Bước 2</div>
                     <div>
-                      {isDoctorFiled
-                        ? 'Gia đình giải trình & Admin xem xét'
-                        : 'Cơ sở y tế xác minh'}
+                      {isPlatformComplaint
+                        ? 'Admin kiểm tra lỗi hệ thống'
+                        : isDoctorFiled
+                          ? 'Gia đình giải trình & Admin xem xét'
+                          : 'CSYT & Bác sĩ xác minh'}
                     </div>
                   </div>
 
@@ -262,7 +273,7 @@ export function ComplaintDialog({
                     )}
                   >
                     <div className="text-[10px] font-semibold text-slate-500">Bước 3</div>
-                    <div>Quản trị viên phán quyết</div>
+                    <div>Admin giải quyết</div>
                   </div>
                 </div>
               </div>
@@ -396,7 +407,7 @@ export function ComplaintDialog({
                       <div className="flex items-start gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
                         <Info className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
                         <span>
-                          Hộ gia đình chưa gửi giải trình bổ sung. Ban quản trị có thể làm việc trực tiếp và ban hành phán quyết mà không cần chờ xác minh từ Cơ sở y tế.
+                          Hộ gia đình chưa gửi giải trình bổ sung. Admin có thể làm việc trực tiếp và gửi kết quả giải quyết mà không cần chờ xác minh từ Cơ sở y tế.
                         </span>
                       </div>
                     )}
@@ -481,12 +492,19 @@ export function ComplaintDialog({
                         <div>
                           {data.status === 'SUBMITTED' ? (
                             <span>
-                              Hồ sơ đang ở trạng thái <strong>Chờ thụ lý</strong>. Quản trị viên vui lòng bấm nút{' '}
-                              <em>&ldquo;Thụ lý hồ sơ&rdquo;</em> phía dưới để chính thức yêu cầu Cơ sở Y tế vào cuộc xác minh.
+                              Hồ sơ đang ở trạng thái <strong>Chờ Admin xác nhận</strong>. Quản trị viên vui lòng bấm nút{' '}
+                              <em>&ldquo;Admin xác nhận khiếu nại&rdquo;</em> phía dưới để{' '}
+                              {isPlatformComplaint
+                                ? 'tiếp nhận và gửi kết quả giải quyết trực tiếp cho gia đình.'
+                                : 'chuyển tiếp cho CSYT và Bác sĩ xác minh, giải trình.'}
+                            </span>
+                          ) : isPlatformComplaint ? (
+                            <span>
+                              Đây là khiếu nại <strong>lỗi hệ thống / nền tảng</strong> — Admin xử lý và gửi kết quả giải quyết trực tiếp cho gia đình (không cần CSYT xác minh).
                             </span>
                           ) : (
                             <span>
-                              Đang chờ Cơ sở Y tế <strong>{data.contract?.facility?.facilityName || 'bảo trợ'}</strong> kiểm tra bệnh án lâm sàng và gửi biên bản xác minh. Admin sẽ ra phán quyết ngay khi CSYT hoàn tất phản hồi.
+                              Đang chờ Cơ sở Y tế <strong>{data.contract?.facility?.facilityName || 'bảo trợ'}</strong> kiểm tra bệnh án lâm sàng và gửi biên bản xác minh. Admin sẽ gửi kết quả giải quyết ngay khi CSYT hoàn tất phản hồi.
                             </span>
                           )}
                         </div>
@@ -496,12 +514,12 @@ export function ComplaintDialog({
                 </>
               )}
 
-              {/* KHỐI 3: PHÁN QUYẾT & KẾT LUẬN CỦA ADMIN */}
+              {/* KHỐI 3: KẾT QUẢ GIẢI QUYẾT CỦA ADMIN */}
               {(data.resolutionNotes || canResolve) && (
                 <section className="space-y-3">
                   <h4 className="flex items-center gap-1.5 font-bold text-slate-900 text-xs sm:text-sm border-b border-slate-100 pb-1.5">
                     <Gavel className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-                    <span>Phán quyết &amp; Kết luận của Quản trị viên (Super Admin)</span>
+                    <span>Kết quả giải quyết của Quản trị viên (Admin)</span>
                   </h4>
 
                   {/* Đã có kết luận */}
@@ -519,12 +537,12 @@ export function ComplaintDialog({
                     </div>
                   )}
 
-                  {/* Admin đang ra phán quyết */}
+                  {/* Admin đang gửi kết quả giải quyết */}
                   {canResolve && (
                     <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/30 p-4">
                       <div className="space-y-1.5">
                         <Label htmlFor="complaint-outcome" className="text-xs font-bold text-slate-800">
-                          Hình thức xử lý kết luận: <span className="text-rose-500">*</span>
+                          Kết quả giải quyết: <span className="text-rose-500">*</span>
                         </Label>
                         <select
                           id="complaint-outcome"
@@ -545,7 +563,7 @@ export function ComplaintDialog({
 
                       <div className="space-y-1.5">
                         <Label htmlFor="complaint-notes" className="text-xs font-bold text-slate-800">
-                          Nội dung phán quyết &amp; Hướng khắc phục: <span className="text-rose-500">*</span>
+                          Nội dung giải quyết &amp; Hướng khắc phục: <span className="text-rose-500">*</span>
                         </Label>
                         <Textarea
                           id="complaint-notes"
@@ -609,7 +627,7 @@ export function ComplaintDialog({
                 disabled={busy}
                 className="rounded-xl bg-white text-xs font-semibold cursor-pointer"
               >
-                Đóng
+                Đóng cửa sổ
               </Button>
 
               {(canInvestigate || canClose || canResolve || canRespond) && (
@@ -632,17 +650,23 @@ export function ComplaintDialog({
                   ) : canInvestigate ? (
                     <>
                       <PlayCircle className="h-4 w-4 mr-1.5" aria-hidden="true" />
-                      <span>Tiếp nhận &amp; Thụ lý hồ sơ</span>
+                      <span>
+                        {isPlatformComplaint
+                          ? 'Admin xác nhận khiếu nại'
+                          : isDoctorFiled
+                            ? 'Admin xác nhận phản ánh'
+                            : 'Admin xác nhận & chuyển CSYT / BS'}
+                      </span>
                     </>
                   ) : canClose ? (
                     <>
                       <Archive className="h-4 w-4 mr-1.5" aria-hidden="true" />
-                      <span>Đóng &amp; Lưu trữ hồ sơ</span>
+                      <span>Hoàn tất &amp; Lưu trữ hồ sơ</span>
                     </>
                   ) : (
                     <>
                       <Gavel className="h-4 w-4 mr-1.5" aria-hidden="true" />
-                      <span>Ban hành Phán Quyết</span>
+                      <span>Gửi kết quả giải quyết</span>
                     </>
                   )}
                 </Button>

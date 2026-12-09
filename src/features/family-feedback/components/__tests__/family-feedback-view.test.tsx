@@ -127,7 +127,7 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     expect(
       screen.getByText('Thu thêm phụ phí ngoài hợp đồng'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Điều chỉnh dịch vụ')).toBeInTheDocument();
+    expect(screen.getByText('Bù lượt khám hoặc khắc phục sự cố')).toBeInTheDocument();
     expect(
       screen.getByText(/Ban quản trị yêu cầu CSYT bù 01 buổi khám tại nhà/),
     ).toBeInTheDocument();
@@ -168,7 +168,10 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     });
 
     fireEvent.click(
-      screen.getByRole('button', { name: /Gửi khiếu nại dịch vụ/ }),
+      await screen.findByRole('button', { name: /Khiếu Nại & Sự Cố Dịch Vụ/ }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Gửi khiếu nại mới/ }),
     );
     const dialog = within(await screen.findByRole('dialog'));
 
@@ -422,7 +425,14 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     expect(await screen.findByText('5.0 / 5.0')).toBeInTheDocument();
     expect(screen.getByText('5/5')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Xem / Sửa' }));
+    // Tách rõ 2 nút Xem (chế độ chỉ đọc, không có nút sửa) và Sửa (chế độ chỉnh sửa)
+    fireEvent.click(screen.getByRole('button', { name: 'Xem' }));
+    expect(screen.getByText(/Chi Tiết Đánh Giá:/)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Chỉnh sửa đánh giá' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa' }));
     fireEvent.click(screen.getByRole('button', { name: 'Chọn 3 sao chung' }));
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Cần đúng giờ hơn' },

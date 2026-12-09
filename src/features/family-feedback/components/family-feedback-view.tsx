@@ -135,6 +135,7 @@ export function FamilyFeedbackView() {
   // Modal Review State
   const [selectedEncounterForReview, setSelectedEncounterForReview] =
     useState<DoctorEncounterReview | null>(null);
+  const [reviewModalMode, setReviewModalMode] = useState<'view' | 'edit'>('edit');
   const [ratingOverall, setRatingOverall] = useState<number>(5);
   const [ratingExpertise, setRatingExpertise] = useState<number>(5);
   const [ratingManner, setRatingManner] = useState<number>(5);
@@ -455,9 +456,13 @@ export function FamilyFeedbackView() {
     }
   };
 
-  const handleOpenReview = (enc: DoctorEncounterReview) => {
+  const handleOpenReview = (
+    enc: DoctorEncounterReview,
+    mode?: 'view' | 'edit',
+  ) => {
     const baseRating = enc.overallRating ?? 5;
     setSelectedEncounterForReview(enc);
+    setReviewModalMode(mode ?? (enc.status === 'reviewed' ? 'view' : 'edit'));
     setRatingOverall(baseRating);
     setRatingExpertise(enc.expertiseRating ?? baseRating);
     setRatingManner(enc.mannerRating ?? baseRating);
@@ -592,7 +597,7 @@ export function FamilyFeedbackView() {
       setComplaintsPage(1);
       await loadComplaints(1, '');
       toast.success(
-        `Đã gửi khiếu nại ${created.complaintCode} đến Ban Quản Trị FamiDoc để tiếp nhận thụ lý.`,
+        `Đã gửi khiếu nại ${created.complaintCode} đến Admin FamiDoc để xác nhận và xử lý.`,
       );
     } catch (cause) {
       setDisputeSubmitError(
@@ -635,7 +640,7 @@ export function FamilyFeedbackView() {
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200/60">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                  <span>Tiếp nhận &amp; Theo dõi minh bạch 3 bước</span>
+                  <span>Tiếp nhận &amp; Theo dõi minh bạch 4 bước</span>
                 </span>
               </div>
 
@@ -645,28 +650,10 @@ export function FamilyFeedbackView() {
 
               <p className="text-sm text-slate-600 max-w-3xl leading-relaxed">
                 Đánh giá trải nghiệm sau mỗi ca khám, gửi phản ánh sự cố và theo
-                dõi trực tiếp biên bản xác minh từ Cơ sở y tế cùng phán quyết
-                chính thức của Ban quản trị FamiDoc.
+                dõi trực tiếp biên bản xác minh từ Cơ sở y tế cùng kết quả giải
+                quyết chính thức của Admin FamiDoc.
               </p>
             </div>
-
-            {activeTab !== 'doctor_reports' && (
-              <div className="flex flex-wrap items-center gap-3 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDisputeSubmitError('');
-                    setShowCreateDisputeModal(true);
-                  }}
-                  className="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-sm font-semibold transition-all shadow-xs cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-[19px]">
-                    report_problem
-                  </span>
-                  <span>Gửi khiếu nại dịch vụ</span>
-                </button>
-              </div>
-            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-4 pt-3 border-b border-slate-200">
@@ -791,6 +778,8 @@ export function FamilyFeedbackView() {
 
       <DoctorReviewModal
         encounter={selectedEncounterForReview}
+        mode={reviewModalMode}
+        onSwitchToEdit={() => setReviewModalMode('edit')}
         ratingOverall={ratingOverall}
         ratingExpertise={ratingExpertise}
         ratingManner={ratingManner}

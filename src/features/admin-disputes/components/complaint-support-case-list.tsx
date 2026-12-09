@@ -116,7 +116,7 @@ export function ComplaintSupportCaseList() {
               Yêu cầu xem xét lại &amp; Câu hỏi từ gia đình
             </h2>
             <p className="text-xs text-slate-500">
-              Hiển thị đầy đủ khiếu nại gốc, biên bản CSYT và phán quyết cũ bên cạnh
+              Hiển thị đầy đủ khiếu nại gốc, biên bản CSYT và kết quả giải quyết trước đó bên cạnh
               phản hồi mới của gia đình.
               {data ? ` Tổng số: ${data.total} hồ sơ.` : ''}
             </p>
@@ -424,7 +424,7 @@ export function ComplaintSupportCaseList() {
                       <section className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 space-y-1.5">
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <span className="text-xs font-bold text-emerald-950">
-                            3. Phán quyết gốc (giữ nguyên)
+                            3. Kết quả giải quyết ban đầu (giữ nguyên)
                           </span>
                           {caseDetail.complaint.resolutionOutcome && (
                             <Badge className="bg-emerald-600 text-white text-[10px]">
@@ -438,7 +438,7 @@ export function ComplaintSupportCaseList() {
                         </div>
                         <p className="whitespace-pre-wrap break-words text-xs text-slate-800 leading-relaxed">
                           {caseDetail.complaint.resolutionNotes ||
-                            'Không có ghi chú phán quyết.'}
+                            'Không có ghi chú giải quyết.'}
                         </p>
                       </section>
                     </>

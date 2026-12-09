@@ -76,12 +76,16 @@ describe('AdminDashboardView', () => {
     await screen.findByText('Còn lại sau chi trả');
   });
 
-  it('opens the actual complaint from the overview response', async () => {
-    vi.mocked(adminApi.overview).mockResolvedValue(stats);
+  it('opens the actual complaint from the overview response via Xem chi tiết', async () => {
+    const longDesc = 'Gia đình phản ánh bác sĩ đến muộn hơn 45 phút so với lịch hẹn đã xác nhận và không có thông báo trước cho người nhà dù gia đình đã liên hệ nhiều lần qua điện thoại hỗ trợ.';
+    vi.mocked(adminApi.overview).mockResolvedValue({
+      ...stats,
+      queue: [{ ...stats.queue[0], description: longDesc }],
+    });
     render(<AdminDashboardView />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Xem nhanh' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem chi tiết' }));
     expect(screen.getByRole('heading', { name: 'Khiếu nại DISP-004' })).toBeInTheDocument();
-    expect(screen.getByText('Lịch khám chưa được xác nhận.')).toBeInTheDocument();
+    expect(screen.getByText(longDesc)).toBeInTheDocument();
   });
 
   it('shows API errors without replacing them with sample metrics', async () => {

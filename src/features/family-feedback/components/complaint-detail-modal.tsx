@@ -187,7 +187,7 @@ export function ComplaintDetailModal({
                     )}
                   >
                     <div className="text-[10px] text-slate-500">Bước 1</div>
-                    <div>Chờ Admin thụ lý</div>
+                    <div>Chờ Admin xác nhận</div>
                   </div>
                   <div
                     className={cn(
@@ -202,9 +202,11 @@ export function ComplaintDetailModal({
                   >
                     <div className="text-[10px] text-slate-500">Bước 2</div>
                     <div>
-                      {complaintDetail.complainantUser?.role === 'DOCTOR'
-                        ? 'Gia đình giải trình & Admin xem xét'
-                        : 'CSYT xác minh'}
+                      {complaintDetail.complaintCategory === 'PLATFORM_SYSTEM_ERROR'
+                        ? 'Admin kiểm tra lỗi hệ thống'
+                        : complaintDetail.complainantUser?.role === 'DOCTOR'
+                          ? 'Gia đình giải trình & Admin xem xét'
+                          : 'CSYT & Bác sĩ xác minh'}
                     </div>
                   </div>
                   <div
@@ -219,8 +221,8 @@ export function ComplaintDetailModal({
                     <div className="text-[10px] text-slate-500">Bước 3</div>
                     <div>
                       {complaintDetail.status === 'CLOSED'
-                        ? 'Đã kết luận & Đóng hồ sơ'
-                        : 'Admin ra phán quyết'}
+                        ? 'Đã giải quyết & Đóng hồ sơ'
+                        : 'Admin giải quyết'}
                     </div>
                   </div>
                 </div>
@@ -478,7 +480,7 @@ export function ComplaintDetailModal({
                       />
                       <span>
                         {complaintDetail.status === 'SUBMITTED'
-                          ? 'Hồ sơ đang chờ Ban quản trị FamiDoc thụ lý. Khi chuyển sang bước xem xét, gia đình có thể gửi giải trình trực tiếp tại đây.'
+                          ? 'Hồ sơ đang chờ Admin xác nhận khiếu nại. Khi chuyển sang bước xem xét, gia đình có thể gửi giải trình trực tiếp tại đây.'
                           : 'Hồ sơ đã hoàn tất giai đoạn giải trình.'}
                       </span>
                     </div>
@@ -554,9 +556,11 @@ export function ComplaintDetailModal({
                           aria-hidden="true"
                         />
                         <span>
-                          {complaintDetail.status === 'SUBMITTED'
-                            ? 'Hồ sơ đang chờ Ban quản trị FamiDoc thụ lý và chuyển sang Cơ sở y tế xác minh.'
-                            : 'Ban quản trị đã yêu cầu Cơ sở y tế kiểm tra và gửi biên bản xác minh chuyên môn.'}
+                          {complaintDetail.complaintCategory === 'PLATFORM_SYSTEM_ERROR'
+                            ? 'Khiếu nại lỗi hệ thống/nền tảng do Admin kiểm tra và gửi kết quả giải quyết trực tiếp cho gia đình.'
+                            : complaintDetail.status === 'SUBMITTED'
+                              ? 'Hồ sơ đang chờ Admin xác nhận khiếu nại và chuyển tiếp cho Cơ sở y tế & Bác sĩ xác minh.'
+                              : 'Admin đã xác nhận và chuyển tiếp cho Cơ sở y tế kiểm tra, gửi biên bản xác minh chuyên môn.'}
                         </span>
                       </div>
                     )}
@@ -564,14 +568,14 @@ export function ComplaintDetailModal({
                 </>
               )}
 
-              {/* Phán quyết của Admin */}
+              {/* Kết quả giải quyết của Admin */}
               <section className="space-y-2">
                 <h4 className="flex items-center gap-1.5 border-b border-slate-100 pb-1.5 font-bold text-slate-900">
                   <Gavel
                     className="size-4 text-emerald-600 shrink-0"
                     aria-hidden="true"
                   />
-                  <span>Phán quyết &amp; Kết luận của Ban quản trị</span>
+                  <span>Kết quả giải quyết của Admin</span>
                 </h4>
                 {complaintDetail.resolutionNotes ? (
                   <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 space-y-2">
@@ -625,7 +629,7 @@ export function ComplaintDetailModal({
                   </div>
                 ) : (
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
-                    Chưa có phán quyết cuối cùng. Ban quản trị sẽ công bố kết
+                    Chưa có kết quả giải quyết cuối cùng. Admin sẽ gửi kết
                     luận ngay sau khi Cơ sở y tế hoàn tất xác minh.
                   </div>
                 )}
@@ -737,7 +741,7 @@ export function ComplaintDetailModal({
                             </div>
                             <p className="text-[11px] text-slate-600 leading-relaxed">
                               {composerMode === 'APPEAL'
-                                ? 'Hệ thống giữ nguyên phán quyết đã trả và đính kèm phản hồi mới vào cùng hồ sơ để Ban quản trị xem lại toàn bộ quá trình.'
+                                ? 'Hệ thống giữ nguyên kết quả giải quyết đã trả và đính kèm phản hồi mới vào cùng hồ sơ để Admin xem lại toàn bộ quá trình.'
                                 : 'Đặt câu hỏi làm rõ về quyết định mà không cần mở lại hồ sơ khiếu nại.'}
                             </p>
                           </div>
