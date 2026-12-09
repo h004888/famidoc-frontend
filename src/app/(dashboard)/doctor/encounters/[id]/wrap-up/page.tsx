@@ -95,6 +95,9 @@ export default function DoctorEncounterWrapUpPage({
 
   const isCompleted =
     encounter?.encounterStatus === 'COMPLETED' || Boolean(encounter?.doctorCompletedAt);
+  const isUnstartedConfirmed =
+    encounter?.encounterType === 'TELEHEALTH' &&
+    String(encounter?.encounterStatus || '').toUpperCase() === 'CONFIRMED';
   const missingNotes = selectedPatientIds.filter(
     (pid) => !notes.some((n) => n.patientId === pid && n.conditionSummary.trim()),
   );
@@ -229,6 +232,26 @@ export default function DoctorEncounterWrapUpPage({
           )}
         </section>
 
+        {isUnstartedConfirmed && (
+          <div
+            role="alert"
+            className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div>
+              <p className="font-semibold">Buổi Tư vấn Video chưa bắt đầu (chờ vào phòng)</p>
+              <p className="mt-0.5 text-amber-900">
+                Bác sĩ cần vào phòng Video ít nhất 1 lần trước khi chốt hồ sơ &amp; gửi lời dặn cho gia đình.
+              </p>
+            </div>
+            <Button asChild size="sm" className="shrink-0">
+              <Link href={`/doctor/telemedicine?encounterId=${encodeURIComponent(id)}`}>
+                <Video className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                Vào phòng Video ngay
+              </Link>
+            </Button>
+          </div>
+        )}
+
         <div className="flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-2">
           <Button asChild variant="outline" size="sm">
             <Link href="/doctor/encounters">
@@ -244,7 +267,7 @@ export default function DoctorEncounterWrapUpPage({
             <Button
               type="button"
               size="sm"
-              disabled={submitting || selectedPatientIds.length === 0}
+              disabled={submitting || isUnstartedConfirmed || selectedPatientIds.length === 0}
               onClick={() => void handleComplete()}
             >
               {submitting ? 'Đang lưu...' : '✓ Hoàn tất & Gửi lời dặn cho gia đình'}

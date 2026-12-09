@@ -566,4 +566,37 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
       expect(screen.getAllByText(/Vắng — Về quê/i).length).toBeGreaterThanOrEqual(1);
     });
   });
+
+  it('báo rõ giờ bắt đầu ca khi chưa đến khung giờ ca khám dù cùng ngày hẹn và giữ fallback TELEHEALTH CONFIRMED chỉ vào phòng Video', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-09T02:00:00Z')); // 09:00 VN
+    vi.mocked(encountersApi.getEncounterDetail).mockResolvedValueOnce({
+      ...baseEncounter,
+      encounterStatus: 'CONFIRMED',
+      scheduledDate: '2026-12-09',
+      scheduledTime: '14:00:00',
+      slotWindow: 'AFTERNOON',
+      familyConfirmedArrivalAt: null,
+      sessionDeadlines: {
+        sessionStartAt: '2026-12-09T06:30:00.000Z', // 13:30 VN
+      },
+    } as any);
+
+    const { unmount } = render(<DoctorVisitWorkspace encounterId="enc-ws-1" />);
+    expect(
+      await screen.findByText(/Chưa đến khung giờ ca khám \(bắt đầu lúc 13:30\)/i),
+    ).toBeInTheDocument();
+    unmount();
+    vi.useRealTimers();
+
+    vi.mocked(encountersApi.getEncounterDetail).mockResolvedValueOnce({
+      ...baseEncounter,
+      encounterType: 'TELEHEALTH',
+      encounterStatus: 'CONFIRMED',
+    } as any);
+
+    render(<DoctorVisitWorkspace encounterId="enc-ws-1" />);
+    expect(await screen.findByRole('link', { name: /Vào phòng Tư vấn Video/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Hoàn tất & ghi lời dặn/i })).not.toBeInTheDocument();
+  });
 });

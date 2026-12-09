@@ -16,7 +16,11 @@ import {
   canEnterTelehealthRoom,
   canFamilyConfirmAttendance,
 } from '@/lib/encounter-dual-lane';
-import type { Appointment } from './family-appointments.utils';
+import {
+  canRequestRescheduleByDeadline,
+  FAMILY_RESCHEDULE_LIMIT,
+  type Appointment,
+} from './family-appointments.utils';
 
 interface AppointmentDetailDialogProps {
   appointment: Appointment | null;
@@ -166,16 +170,36 @@ export function AppointmentDetailDialog({
                 {(appointment.status === 'confirmed' ||
                   (appointment.status === 'requested' &&
                     appointment.needsReschedule)) &&
-                  !appointment.pendingReschedule && (
-                    <Button asChild variant="outline" size="sm">
-                      <Link
-                        href={`/family/appointments/${appointment.id}/reschedule`}
-                        onClick={onClose}
-                      >
-                        Đề xuất đổi lịch
-                      </Link>
-                    </Button>
-                  )}
+                  !appointment.pendingReschedule &&
+                  (() => {
+                    const usage = appointment.rescheduleUsage;
+                    const familyUsed = usage?.familyUsed ?? 0;
+                    const familyLimit = usage?.familyLimit ?? FAMILY_RESCHEDULE_LIMIT;
+                    const isLimitReached =
+                      !appointment.needsReschedule && familyUsed >= familyLimit;
+                    if (isLimitReached) {
+                      return (
+                        <span className="text-[11px] font-medium text-slate-500">
+                          Đã hết lượt đổi lịch ({familyUsed}/{familyLimit}).
+                        </span>
+                      );
+                    }
+                    return Boolean(appointment.needsReschedule) ||
+                      canRequestRescheduleByDeadline(appointment.date) ? (
+                      <Button asChild variant="outline" size="sm">
+                        <Link
+                          href={`/family/appointments/${appointment.id}/reschedule`}
+                          onClick={onClose}
+                        >
+                          Đề xuất đổi lịch
+                        </Link>
+                      </Button>
+                    ) : (
+                      <span className="text-[11px] text-slate-500">
+                        Đã quá hạn đổi lịch (trước 20:00 tối hôm trước).
+                      </span>
+                    );
+                  })()}
               </div>
             </div>
           </>

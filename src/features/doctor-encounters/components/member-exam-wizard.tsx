@@ -33,12 +33,14 @@ import {
   type SelectedDiagnosis,
 } from './diagnosis-section';
 import { FollowUpContextPanel } from './follow-up-context-panel';
+import { FacilitySuggestionInput } from './facility-suggestion-input';
 import { buildClinicalContext } from '../lib/prescription-context';
 import { findAllergyConflicts } from '../lib/drug-allergy-check';
 import { isNegativeDoseText } from '../lib/prescription-quantity';
 import {
   getRequiredVitalKeys,
   validateExamForm,
+  validateReferralFields,
   VITAL_REQUIRED_MESSAGES,
   type RequiredVitalKey,
 } from '../lib/exam-validation';
@@ -294,17 +296,12 @@ export function MemberExamWizard({
       },
       { requireVitals: false },
     );
-    const referralErrors: Record<string, string> = {};
-    if (includeReferral) {
-      if (!referralTargetFacility.trim()) {
-        referralErrors.referralTargetFacility =
-          'Vui lòng nhập cơ sở y tế hoặc chuyên khoa gợi ý.';
-      }
-      if (!referralReason.trim()) {
-        referralErrors.referralReason =
-          'Vui lòng nhập lý do & nội dung cần kiểm tra.';
-      }
-    }
+    const referralErrors = includeReferral
+      ? validateReferralFields({
+          referralTargetFacility,
+          referralReason,
+        })
+      : {};
     return { ...base, ...referralErrors, ...apiErrors };
   }, [
     chiefComplaint,
@@ -645,17 +642,12 @@ export function MemberExamWizard({
         requiredVitalErrors[k] = VITAL_REQUIRED_MESSAGES[k as RequiredVitalKey];
       }
     });
-    const referralErrors: Record<string, string> = {};
-    if (includeReferral) {
-      if (!referralTargetFacility.trim()) {
-        referralErrors.referralTargetFacility =
-          'Vui lòng nhập cơ sở y tế hoặc chuyên khoa gợi ý.';
-      }
-      if (!referralReason.trim()) {
-        referralErrors.referralReason =
-          'Vui lòng nhập lý do & nội dung cần kiểm tra.';
-      }
-    }
+    const referralErrors = includeReferral
+      ? validateReferralFields({
+          referralTargetFacility,
+          referralReason,
+        })
+      : {};
     const errorCount =
       Object.keys(baseErrors).length +
       Object.keys(requiredVitalErrors).length +
@@ -688,16 +680,6 @@ export function MemberExamWizard({
     if (validDrugs.length > 0 && !recipientId) {
       toast.error(
         'Hộ gia đình chưa có người đại diện nhận đơn — không thể gửi đơn thuốc. Liên hệ quản trị.',
-      );
-      return;
-    }
-
-    if (
-      includeReferral &&
-      (!referralTargetFacility.trim() || !referralReason.trim())
-    ) {
-      toast.error(
-        'Vui lòng nhập cơ sở/chuyên khoa gợi ý và nội dung cần kiểm tra cho phiếu chỉ định.',
       );
       return;
     }
@@ -1417,17 +1399,17 @@ export function MemberExamWizard({
                     >
                       Cơ sở y tế / Chuyên khoa gợi ý
                     </RequiredLabel>
-                    <Input
-                      ref={referralTargetFacilityRef}
+                    <FacilitySuggestionInput
+                      inputRef={referralTargetFacilityRef}
                       id="referral-target-facility"
-                      aria-invalid={Boolean(getExamError('referralTargetFacility'))}
+                      ariaInvalid={Boolean(getExamError('referralTargetFacility'))}
                       value={referralTargetFacility}
-                      onChange={(e) => {
-                        setReferralTargetFacility(e.target.value);
+                      onChange={(next) => {
+                        setReferralTargetFacility(next);
                         clearApiError('referralTargetFacility');
                       }}
                       onBlur={() => markTouched('referralTargetFacility')}
-                      placeholder="VD: Khoa Tim mạch - BV Bạch Mai"
+                      placeholder="Chọn bệnh viện gợi ý hoặc nhập chuyên khoa (VD: Bệnh viện Bạch Mai)"
                     />
                     <FieldError
                       message={getExamError('referralTargetFacility')}
