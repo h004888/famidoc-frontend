@@ -2,13 +2,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   facilityOversightApi,
-  type ClinicalRecord,
   type DoctorActivity,
   type OversightEncounter,
   type OversightEncounterDetail,
 } from '@/lib/api/facility-oversight.api';
-import { EncounterOversightSheet } from '../encounter-oversight-sheet';
+import { FacilityEncounterDetailView } from '../facility-encounter-detail-view';
+import { FacilityEncountersView } from '../facility-encounters-view';
 import { DoctorActivityPanel } from '../doctor-activity-panel';
+
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 vi.mock('@/lib/api/facility-oversight.api', () => ({
   facilityOversightApi: {
@@ -44,117 +48,155 @@ const encounter: OversightEncounter = {
   hasOpenComplaint: false,
 };
 
-function detail(overrides: Partial<OversightEncounterDetail['clinicalAccess']> = {}): OversightEncounterDetail {
+function detail(overrides: Partial<OversightEncounterDetail> = {}): OversightEncounterDetail {
   return {
     ...encounter,
-    clinicalAccess: { requiresReason: true, minReasonLength: 20, history: [], ...overrides },
+    rescheduleCount: 1,
+    quickTags: ['Theo dõi ho'],
+    patients: [{ id: 'P-1', fullName: 'Trần Bình', attendanceStatus: 'ATTENDED', absenceReason: null }],
+    timeline: {
+      confirmedAt: '2026-11-05T08:00:00.000Z',
+      onTheWayAt: null,
+      arrivedAt: null,
+      familyConfirmedArrivalAt: null,
+      doctorCompletedAt: '2026-11-06T05:00:00.000Z',
+    },
+    telehealthSession: {
+      startedAt: '2026-11-06T04:00:00.000Z',
+      endedAt: '2026-11-06T04:25:00.000Z',
+      durationSeconds: 1500,
+      networkQualityScore: 'GOOD',
+      isFallbackChat: false,
+      doctorJoinedAt: '2026-11-06T03:59:00.000Z',
+      familyJoinedAt: '2026-11-06T04:00:00.000Z',
+    },
+    homeEnvironment: null,
+    review: {
+      ratingStars: 4,
+      reviewComment: 'Bác sĩ tư vấn kỹ càng',
+      createdAt: '2026-11-06T06:00:00.000Z',
+    },
+    medicalRecords: [
+      {
+        id: 'EMR-1',
+        patient: { id: 'P-1', fullName: 'Trần Bình' },
+        chiefComplaint: 'Ho kéo dài',
+        anamnesis: 'Ho khan 5 ngày, không sốt',
+        informantName: 'Trần Văn Nam',
+        informantRelation: 'Con trai',
+        generalExam: 'Tỉnh táo, da niêm hồng',
+        clinicalFindings: 'Phổi thô',
+        primaryDiagnosis: { icd10Code: 'J20.9', name: 'Viêm phế quản cấp' },
+        diagnoses: [{ icd10Code: 'J20.9', name: 'Viêm phế quản cấp', isPrimary: true }],
+        treatmentPlan: 'Điều trị triệu chứng',
+        selfCareNotes: 'Uống nhiều nước ấm',
+        progression: 'IMPROVED',
+        patientAdherenceStatus: 'GOOD',
+        patientAdherenceNote: 'Tuân thủ tốt',
+        followUpDate: null,
+        isFinalized: true,
+        finalizedAt: '2026-11-06T05:00:00.000Z',
+        vitalSigns: [
+          {
+            systolicBp: 120,
+            diastolicBp: 80,
+            heartRate: 76,
+            temperature: 36.8,
+            spo2: 98,
+            respiratoryRate: 18,
+            weightKg: 62,
+            heightCm: 168,
+            bloodGlucose: null,
+            glucoseContext: null,
+            isAbnormalAlert: false,
+            recordedAt: '2026-11-06T04:10:00.000Z',
+          },
+        ],
+        homeMedications: [
+          {
+            id: 'HM-1',
+            medicationName: 'Siro ho thảo dược',
+            source: 'SELF_BOUGHT',
+            assessment: 'CONTINUE',
+            notes: 'Dùng thêm 3 ngày',
+          },
+        ],
+        referralOrder: null,
+        prescriptions: [
+          {
+            id: 'RX-1',
+            prescriptionCode: 'DT-001',
+            prescribedDate: '2026-11-06',
+            status: 'ACTIVE',
+            instructions: null,
+            items: [
+              {
+                medicationName: 'Paracetamol',
+                activeIngredient: null,
+                strength: '500mg',
+                administrationRoute: 'Uống',
+                dosage: '1 viên',
+                quantity: 10,
+                unit: 'Viên',
+                frequency: '2 lần/ngày',
+                durationDays: 5,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    consultNotes: [],
+    clinicalAccess: {
+      requiresReason: false,
+      minReasonLength: 20,
+      history: [{ accessedAt: '2026-11-06T07:00:00.000Z', basis: 'AUTO_FACILITY_OVERSIGHT', reason: null }],
+    },
+    ...overrides,
   };
 }
 
-const clinicalRecord: ClinicalRecord = {
-  encounter,
-  basis: 'QUALITY_AUDIT',
-  medicalRecords: [
-    {
-      id: 'EMR-1',
-      patient: { id: 'P-1', fullName: 'Trần Bình' },
-      chiefComplaint: 'Ho kéo dài',
-      clinicalFindings: 'Phổi thô',
-      primaryDiagnosis: { icd10Code: 'J20.9', name: 'Viêm phế quản cấp' },
-      diagnoses: [{ icd10Code: 'J20.9', name: 'Viêm phế quản cấp', isPrimary: true }],
-      treatmentPlan: 'Điều trị triệu chứng',
-      selfCareNotes: null,
-      followUpDate: null,
-      isFinalized: true,
-      finalizedAt: '2026-11-06T05:00:00.000Z',
-      vitalSigns: [],
-      prescriptions: [
-        {
-          id: 'RX-1',
-          prescriptionCode: 'DT-001',
-          prescribedDate: '2026-11-06',
-          status: 'ACTIVE',
-          instructions: null,
-          items: [
-            {
-              medicationName: 'Paracetamol',
-              activeIngredient: null,
-              strength: '500mg',
-              administrationRoute: 'Uống',
-              dosage: '1 viên',
-              quantity: 10,
-              unit: 'Viên',
-              frequency: '2 lần/ngày',
-              durationDays: 5,
-            },
-          ],
-        },
-      ],
-    },
-  ],
-  consultNotes: [],
-};
-
-describe('EncounterOversightSheet (CSYT – tầng A/B)', () => {
+describe('FacilityEncounterDetailView (CSYT – trang chi tiết đầy đủ)', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('chỉ hiển thị thông tin vận hành, không tải hồ sơ chuyên môn khi chưa mở', async () => {
+  it('hiển thị đầy đủ diễn biến buổi khám, đánh giá, bệnh án SOAP và đơn thuốc ngay khi mở', async () => {
     vi.mocked(facilityOversightApi.encounter).mockResolvedValue(detail());
-    render(<EncounterOversightSheet encounterId="ENC-1" onClose={() => {}} />);
+    render(<FacilityEncounterDetailView encounterId="ENC-1" />);
 
     expect(await screen.findByText('Gia đình Trần')).toBeInTheDocument();
-    expect(screen.getByText(/1 bệnh án · 1 đơn thuốc/)).toBeInTheDocument();
-    expect(screen.queryByText('Viêm phế quản cấp')).not.toBeInTheDocument();
-    expect(facilityOversightApi.openClinicalRecord).not.toHaveBeenCalled();
-  });
-
-  it('chặn lý do ngắn hơn 20 ký tự và mở hồ sơ khi lý do hợp lệ', async () => {
-    vi.mocked(facilityOversightApi.encounter).mockResolvedValue(detail());
-    vi.mocked(facilityOversightApi.openClinicalRecord).mockResolvedValue(clinicalRecord);
-    render(<EncounterOversightSheet encounterId="ENC-1" onClose={() => {}} />);
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Xem hồ sơ chuyên môn' }));
-    const reason = screen.getByLabelText('Lý do kiểm tra chất lượng');
-    const submit = screen.getByRole('button', { name: 'Xác nhận và mở hồ sơ' });
-
-    fireEvent.change(reason, { target: { value: 'Quá ngắn' } });
-    expect(submit).toBeDisabled();
-
-    const valid = 'Hậu kiểm chất lượng kê đơn quý 4';
-    fireEvent.change(reason, { target: { value: valid } });
-    expect(submit).toBeEnabled();
-    fireEvent.click(submit);
-
-    await waitFor(() => expect(facilityOversightApi.openClinicalRecord).toHaveBeenCalledWith('ENC-1', valid));
-    expect(await screen.findByText('Paracetamol', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('“Bác sĩ tư vấn kỹ càng”')).toBeInTheDocument();
+    expect(screen.getByText('25 phút')).toBeInTheDocument();
+    expect(screen.getByText('Ho khan 5 ngày, không sốt')).toBeInTheDocument();
+    expect(screen.getByText('Tỉnh táo, da niêm hồng')).toBeInTheDocument();
+    expect(screen.getByText('Siro ho thảo dược')).toBeInTheDocument();
+    expect(screen.getByText(/Paracetamol/)).toBeInTheDocument();
     expect(screen.getAllByText(/Viêm phế quản cấp/).length).toBeGreaterThan(0);
-    expect(screen.getByText(`“${valid}”`)).toBeInTheDocument();
-  });
-
-  it('ca có khiếu nại đang mở: mở trực tiếp, không cần lý do', async () => {
-    vi.mocked(facilityOversightApi.encounter).mockResolvedValue({
-      ...detail({ requiresReason: false }),
-      hasOpenComplaint: true,
-    });
-    vi.mocked(facilityOversightApi.openClinicalRecord).mockResolvedValue({
-      ...clinicalRecord,
-      basis: 'OPEN_COMPLAINT',
-    });
-    render(<EncounterOversightSheet encounterId="ENC-1" onClose={() => {}} />);
-
-    expect(await screen.findByText('Có khiếu nại đang mở')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Xem hồ sơ chuyên môn' }));
-    await waitFor(() => expect(facilityOversightApi.openClinicalRecord).toHaveBeenCalledWith('ENC-1', undefined));
     expect(screen.queryByLabelText('Lý do kiểm tra chất lượng')).not.toBeInTheDocument();
   });
 
-  it('báo lỗi khi máy chủ từ chối mở hồ sơ', async () => {
-    vi.mocked(facilityOversightApi.encounter).mockResolvedValue(detail({ requiresReason: false }));
-    vi.mocked(facilityOversightApi.openClinicalRecord).mockRejectedValue(new Error('Không có quyền'));
-    render(<EncounterOversightSheet encounterId="ENC-1" onClose={() => {}} />);
+  it('báo lỗi khi không tải được chi tiết ca khám', async () => {
+    vi.mocked(facilityOversightApi.encounter).mockRejectedValue(new Error('Không có quyền'));
+    render(<FacilityEncounterDetailView encounterId="ENC-1" />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Xem hồ sơ chuyên môn' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Không có quyền');
+  });
+});
+
+describe('FacilityEncountersView', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('nút Xem chi tiết điều hướng sang trang chi tiết toàn màn hình', async () => {
+    vi.mocked(facilityOversightApi.filters).mockResolvedValue({ doctors: [encounter.doctor] });
+    vi.mocked(facilityOversightApi.encounters).mockResolvedValue({
+      items: [encounter],
+      total: 1,
+      page: 1,
+      limit: 20,
+    });
+    render(<FacilityEncountersView />);
+
+    const link = await screen.findByRole('link', { name: 'Xem chi tiết' });
+    expect(link).toHaveAttribute('href', '/facility/encounters/ENC-1');
   });
 });
 
@@ -192,7 +234,7 @@ describe('DoctorActivityPanel', () => {
     expect(screen.getByText('4.5 ★')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Gia đình Trần/ })).toHaveAttribute(
       'href',
-      '/facility/encounters?doctorId=DOC-1&encounterId=ENC-1',
+      '/facility/encounters/ENC-1?doctorId=DOC-1',
     );
     expect(facilityOversightApi.doctorActivity).toHaveBeenCalledWith(
       'DOC-1',

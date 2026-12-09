@@ -145,7 +145,7 @@ export function DoctorActivityPanel({ doctorId }: { doctorId: string }) {
                   return (
                     <li key={item.id}>
                       <Link
-                        href={`${historyHref}&encounterId=${encodeURIComponent(item.id)}`}
+                        href={`/facility/encounters/${encodeURIComponent(item.id)}?doctorId=${encodeURIComponent(doctorId)}`}
                         className="flex flex-col gap-1.5 p-3 hover:bg-slate-50 sm:flex-row sm:items-center sm:justify-between"
                       >
                         <span className="min-w-0">

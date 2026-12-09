@@ -64,12 +64,12 @@ describe('getAdminNotificationAction', () => {
     const overdueAction = getAdminNotificationAction(overdue);
     expect(overdueAction).toEqual(
       expect.objectContaining({
-        href: '/admin/telehealth',
-        type: 'Cảnh báo ca khám',
+        href: '/admin/disputes?tab=DUAL_LANE',
+        type: 'Quá hạn hồ sơ',
       }),
     );
     expect(getNotificationDetailHref('admin', overdue, overdueAction.href)).toBe(
-      '/admin/telehealth',
+      '/admin/disputes?tab=DUAL_LANE',
     );
   });
 

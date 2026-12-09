@@ -223,12 +223,6 @@ export function FacilityFamilyPackagesPanel({
                     <p className="font-semibold text-slate-900">{item.familyName}</p>
                     <p className="mt-0.5 text-xs text-slate-500">
                       {item.memberCount.toLocaleString('vi-VN')} thành viên
-                      {item.contractNumber ? (
-                        <>
-                          {' · '}
-                          <span className="tabular-nums">{item.contractNumber}</span>
-                        </>
-                      ) : null}
                     </p>
                   </TableCell>
 

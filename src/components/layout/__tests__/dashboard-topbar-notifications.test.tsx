@@ -301,8 +301,9 @@ describe('DashboardTopbarNotifications - Nút thông báo tiếp nhận 2 loại
     expect(await screen.findByText('Sự cố bác sĩ bất khả kháng mới')).toBeInTheDocument();
     expect(screen.getByText(/Sự cố bác sĩ/i, { selector: 'strong' })).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: /Xem chi tiết: Sự cố bác sĩ bất khả kháng mới/i }),
+      screen.getByRole('link', { name: 'Xem chi tiết: Sự cố bác sĩ bất khả kháng mới' }),
     ).toHaveAttribute('href', '/admin/contracts');
+    expect(screen.queryByRole('link', { name: /Xử lý sự cố bác sĩ/i })).not.toBeInTheDocument();
   });
 
   it('supports quick pagination inside the topbar dropdown when total exceeds 8 notifications', async () => {

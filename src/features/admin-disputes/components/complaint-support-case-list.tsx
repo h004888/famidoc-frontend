@@ -40,7 +40,11 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh',
 });
 
-export function ComplaintSupportCaseList() {
+export function ComplaintSupportCaseList({
+  initialSupportCaseId,
+}: {
+  initialSupportCaseId?: string | null;
+} = {}) {
   const [page, setPage] = useState(1);
   const [typeFilter, setTypeFilter] = useState<
     'COMPLAINT' | 'COMPLAINT_APPEAL' | 'COMPLAINT_QUESTION'
@@ -52,6 +56,9 @@ export function ComplaintSupportCaseList() {
 
   const [selectedSummary, setSelectedSummary] =
     useState<SupportCaseSummary | null>(null);
+  const [deepLinkedCaseId, setDeepLinkedCaseId] = useState<string | null>(
+    initialSupportCaseId?.trim() || null,
+  );
   const [caseDetail, setCaseDetail] = useState<SupportCaseDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
@@ -102,10 +109,22 @@ export function ComplaintSupportCaseList() {
   }, []);
 
   const handleOpen = (item: SupportCaseSummary) => {
+    setDeepLinkedCaseId(null);
     setSelectedSummary(item);
     setCaseDetail(null);
     void loadDetail(item.id);
   };
+
+  useEffect(() => {
+    const trimmed = initialSupportCaseId?.trim() || null;
+    if (!trimmed) return;
+    setDeepLinkedCaseId(trimmed);
+    setSelectedSummary(null);
+    setCaseDetail(null);
+    void loadDetail(trimmed);
+  }, [initialSupportCaseId, loadDetail]);
+
+  const activeCaseHeader = selectedSummary ?? caseDetail;
 
   return (
     <>
@@ -300,10 +319,11 @@ export function ComplaintSupportCaseList() {
       </Card>
 
       <Dialog
-        open={Boolean(selectedSummary)}
+        open={Boolean(selectedSummary || deepLinkedCaseId)}
         onOpenChange={(open) => {
           if (!open) {
             setSelectedSummary(null);
+            setDeepLinkedCaseId(null);
             setCaseDetail(null);
             setDetailError('');
           }
@@ -313,15 +333,15 @@ export function ComplaintSupportCaseList() {
           <DialogHeader className="shrink-0 bg-gradient-to-r from-[#09253b] to-[#0037c1] p-4 text-left text-white sm:p-5">
             <div className="flex flex-wrap items-center gap-2 pr-8 text-xs text-blue-100">
               <span>
-                {selectedSummary
-                  ? SUPPORT_CASE_TYPE_LABELS[selectedSummary.caseType]
+                {activeCaseHeader
+                  ? SUPPORT_CASE_TYPE_LABELS[activeCaseHeader.caseType]
                   : 'Hồ sơ xem xét lại'}
               </span>
-              {selectedSummary && (
+              {activeCaseHeader && (
                 <>
                   <span aria-hidden="true">•</span>
                   <span className="rounded bg-white/15 px-1.5 py-0.5 tabular-nums text-[11px] text-white">
-                    {selectedSummary.caseCode}
+                    {activeCaseHeader.caseCode}
                   </span>
                 </>
               )}
@@ -332,21 +352,21 @@ export function ComplaintSupportCaseList() {
                 : selectedSummary?.complaint?.complaintCode ||
                   'Chi tiết hồ sơ trao đổi'}
             </DialogTitle>
-            {selectedSummary && (
+            {activeCaseHeader && (
               <DialogDescription className="text-xs text-blue-100/90">
                 Gia đình khiếu nại:{' '}
-                <strong className="text-white">{selectedSummary.familyUser.fullName}</strong>
+                <strong className="text-white">{activeCaseHeader.familyUser.fullName}</strong>
                 {' • '}Bác sĩ:{' '}
                 <strong className="text-white">
                   {caseDetail?.contract.doctorName ||
-                    selectedSummary.contract.doctorName ||
+                    activeCaseHeader.contract.doctorName ||
                     'Chưa phân công bác sĩ'}
                 </strong>{' '}
                 (thuộc{' '}
                 <strong className="text-white">
-                  {caseDetail?.contract.facilityName || selectedSummary.contract.facilityName}
+                  {caseDetail?.contract.facilityName || activeCaseHeader.contract.facilityName}
                 </strong>
-                ) • Hợp đồng: {selectedSummary.contract.contractNumber}
+                ) • Hợp đồng: {activeCaseHeader.contract.contractNumber}
               </DialogDescription>
             )}
           </DialogHeader>

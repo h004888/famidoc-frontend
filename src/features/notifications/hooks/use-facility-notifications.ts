@@ -37,12 +37,31 @@ export function getFacilityNotificationAction(item: FacilityNotification) {
     };
   }
 
+  if (type === 'ENCOUNTER_RECORD_OVERDUE_ESCALATION') {
+    return {
+      href: item.referenceId
+        ? `/facility/encounters?encounterId=${encodeURIComponent(item.referenceId)}`
+        : '/facility/encounters',
+      label: 'Xem ca khám quá hạn',
+      icon: 'assignment_late',
+      type: 'Quá hạn hồ sơ',
+    };
+  }
+
   if (type.startsWith('ENCOUNTER_') || type.startsWith('RESCHEDULE_')) {
     return {
-      href: '/facility/coordination',
-      label: 'Xem điều phối',
+      href: '/facility/schedules',
+      label: 'Xem lịch khám',
       icon: 'calendar_month',
       type: 'Điều phối khám',
+    };
+  }
+  if (type === 'RENEWAL_ACTIVATION_BLOCKED') {
+    return {
+      href: '/facility/contracts?type=FOUR_PARTY',
+      label: 'Xem hợp đồng gia hạn',
+      icon: 'contract_edit',
+      type: 'Gia hạn bị chặn',
     };
   }
   if (
