@@ -53,11 +53,12 @@ vi.mock('@/lib/api/reviews.api', () => ({
 }));
 
 function todayIso() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
 }
 
 describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () => {
@@ -98,7 +99,7 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
           contractId: 'c-1',
           doctorId: 'd-1',
           scheduledDate: todayIso(),
-          scheduledTime: '1970-01-01T00:02:00.000Z',
+          scheduledTime: '1970-01-01T23:59:00.000Z',
           encounterType: 'TELEHEALTH',
           category: 'AD_HOC_ON_DEMAND',
           encounterStatus: 'CONFIRMED',
@@ -148,7 +149,7 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     expect(screen.getAllByText(/Phía Bác sĩ:/i).length).toBeGreaterThan(0);
     expect(screen.queryByText(/1970-/)).not.toBeInTheDocument();
     expect(screen.getByText(/00:01 • Khám tại nhà/i)).toBeInTheDocument();
-    expect(screen.getByText(/00:02 • Khám trực tuyến/i)).toBeInTheDocument();
+    expect(screen.getByText(/23:59 • Khám trực tuyến/i)).toBeInTheDocument();
     expect(screen.queryByText(/Đang di chuyển/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Đã đến nơi/i)).not.toBeInTheDocument();
 
