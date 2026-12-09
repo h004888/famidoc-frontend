@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { MedicalBookView } from '@/features/prescriptions/components/medical-book-view';
 
-export const metadata: Metadata = { title: 'Sổ khám gia đình | FamiDoc' };
+export const metadata: Metadata = { title: 'Sổ khám gia đình' };
 
 type PageProps = {
   searchParams: Promise<{

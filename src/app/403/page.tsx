@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: '403 - Không Có Quyền Truy Cập | FamiDoc Pro',
+  title: '403 - Không Có Quyền Truy Cập',
   description: 'Bạn không có quyền truy cập vào trang này trên hệ thống FamiDoc Pro.',
 };
 

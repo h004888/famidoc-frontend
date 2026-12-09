@@ -12,7 +12,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   return {
-    title: `Chi Tiết Gói Chăm Sóc Sức Khỏe | FamiDoc Pro`,
+    title: `Chi Tiết Gói Chăm Sóc Sức Khỏe`,
     description: `Bảng đối chiếu quyền lợi y tế, bác sĩ chuyên khoa phụ trách và cam kết dịch vụ cho gói ${id}.`,
   };
 }

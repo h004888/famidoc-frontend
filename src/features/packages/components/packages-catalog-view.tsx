@@ -157,7 +157,8 @@ export function PackagesCatalogView({ initialPackages }: PackagesCatalogViewProp
               Danh Mục Gói Chăm Sóc Sức Khỏe
             </h2>
             <p className="text-xs sm:text-sm text-slate-600">
-              Toàn bộ thông số giá và hạn mức dưới đây được đồng bộ trực tiếp từ hệ thống gói dịch vụ đang phát hành.
+              Toàn bộ thông số giá và hạn mức dưới đây là giá niêm yết, được đồng bộ từ hệ thống gói dịch vụ đang
+              phát hành. Giá cuối cùng được cập nhật theo hạng cơ sở y tế và trình độ bác sĩ khi bạn chọn bác sĩ.
             </p>
           </div>
 
@@ -397,7 +398,7 @@ export function PackagesCatalogView({ initialPackages }: PackagesCatalogViewProp
 
                   <div className="pt-3 border-t border-slate-200">
                     <div className="text-xs text-slate-500 font-medium">
-                      TỔNG DỰ TOÁN THANH TOÁN:
+                      Giá niêm yết (chưa gồm phụ thu hạng CSYT/trình độ bác sĩ):
                     </div>
                     <div className="text-2xl font-bold text-[#0037c1] tabular-nums mt-0.5">
                       {formatVnd(totalEstimatedPrice)}

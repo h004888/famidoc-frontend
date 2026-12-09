@@ -63,6 +63,25 @@ export interface PricingPolicySnapshot {
   createdAt: string | null;
 }
 
+/** Một dòng phụ thu theo hạng CSYT, nạp từ bảng facility_tiers phía backend. */
+export interface PricingFacilityTierOption {
+  tier: FacilityTier;
+  label: string;
+  /** Tên các hạng catalog gộp về tier này (VD: Hạng Đặc biệt, Hạng I). */
+  items: string[];
+}
+
+/** Một dòng phụ thu theo nhóm trình độ bác sĩ, nạp từ enum DoctorPriceGroup. */
+export interface PricingDoctorGroupOption {
+  group: DoctorPriceGroup;
+  label: string;
+}
+
+export interface PricingPolicyOptions {
+  facilityTiers: PricingFacilityTierOption[];
+  doctorGroups: PricingDoctorGroupOption[];
+}
+
 export interface PublicPricingPolicy {
   version: number;
   facilityTiers: Array<{ tier: FacilityTier; label: string } & SurchargeRate>;
@@ -113,6 +132,13 @@ export const pricingPolicyApi = {
   }> => {
     const res = await httpClient.get<unknown>('/api/v1/admin/pricing-policy');
     return unwrapApiEnvelope(res);
+  },
+
+  getAdminOptions: async (): Promise<PricingPolicyOptions> => {
+    const res = await httpClient.get<unknown>(
+      '/api/v1/admin/pricing-policy/options',
+    );
+    return unwrapApiEnvelope<PricingPolicyOptions>(res);
   },
 
   publish: async (payload: PublishPricingPolicyPayload): Promise<PricingPolicySnapshot> => {

@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { BookingSummaryStep } from '@/features/booking';
 
 export const metadata: Metadata = {
-  title: 'Xác nhận gói chăm sóc | FamiDoc',
+  title: 'Xác nhận gói chăm sóc',
   description:
     'Xác nhận bác sĩ gia đình, cơ sở y tế phụ trách, gói chăm sóc và thành viên trước khi khởi tạo hợp đồng 4 bên.',
 };

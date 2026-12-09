@@ -1,11 +1,23 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import {
   DoctorPackageSelector,
   calculatePackagePrice,
   clampSelectorMemberCount,
 } from '../doctor-package-selector';
 import type { PublicDoctorCarePackageDto } from '@/lib/api';
+import {
+  quoteCarePackage,
+  type CarePackageQuoteDto,
+} from '@/lib/api/pricing-policy.api';
+
+vi.mock('@/lib/api/pricing-policy.api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api/pricing-policy.api')>();
+  return {
+    ...actual,
+    quoteCarePackage: vi.fn(),
+  };
+});
 
 const samplePackages: PublicDoctorCarePackageDto[] = [
   {
@@ -38,7 +50,59 @@ const samplePackages: PublicDoctorCarePackageDto[] = [
   },
 ];
 
+/** Phụ thu hạng giả lập: CSYT trung ương + PGS/GS (200.000đ/lượt nhà, 80.000đ/lượt video). */
+const PER_VISIT = 200000;
+const PER_VIDEO = 80000;
+
+function buildQuote(
+  pkg: PublicDoctorCarePackageDto,
+  memberCount: number
+): CarePackageQuoteDto {
+  const extra = Math.max(0, memberCount - pkg.includedMembers);
+  const additionalMembersTotalVnd =
+    extra * pkg.additionalMemberMonthlyPrice * pkg.durationMonths;
+  const tierTotal =
+    pkg.periodicVisitsQuota * PER_VISIT + pkg.telehealthQuota * PER_VIDEO;
+  return {
+    members: {
+      requestedCount: memberCount,
+      includedCount: pkg.includedMembers,
+      additionalCount: extra,
+      maxCount: pkg.maxMembers,
+    },
+    pricing: {
+      facilityTier: 'CENTRAL',
+      doctorGroup: 'GROUP_3',
+      pricingPolicyVersion: 1,
+      doctorSurchargePerVisitVnd: PER_VISIT,
+      tierSurchargePerVideoVnd: PER_VIDEO,
+      doctorSurchargeTotalVnd: tierTotal,
+      basePriceVnd: pkg.basePrice,
+      additionalMembersTotalVnd,
+      totalPriceVnd: pkg.basePrice + additionalMembersTotalVnd + tierTotal,
+    },
+    benefits: {
+      quotas: {
+        homeVisits: pkg.periodicVisitsQuota,
+        videoConsultations: pkg.telehealthQuota,
+      },
+    },
+  };
+}
+
+function stubQuoteSuccess() {
+  vi.mocked(quoteCarePackage).mockImplementation(async (packageId, payload) => {
+    const pkg = samplePackages.find((p) => p.id === packageId)!;
+    return buildQuote(pkg, payload.memberCount);
+  });
+}
+
 describe('DoctorPackageSelector', () => {
+  beforeEach(() => {
+    vi.mocked(quoteCarePackage).mockReset();
+    stubQuoteSuccess();
+  });
+
   it('calculates base and extra member fees correctly', () => {
     expect(calculatePackagePrice(samplePackages[1], 3)).toEqual({
       extraMembers: 0,
@@ -59,7 +123,7 @@ describe('DoctorPackageSelector', () => {
     expect(clampSelectorMemberCount(9, 3, 6)).toBe(6);
   });
 
-  it('resets to includedMembers when switching packages, locks bounds, and builds booking link', () => {
+  it('resets to includedMembers when switching packages, locks bounds, and builds booking link', async () => {
     render(
       <DoctorPackageSelector
         doctorId="doc-1"
@@ -74,7 +138,10 @@ describe('DoctorPackageSelector', () => {
     expect(screen.getByText('Mặc định 3 người · Tối đa 6 người')).toBeInTheDocument();
 
     expect(screen.getByTestId('selected-members-count')).toHaveTextContent('1 người');
-    expect(screen.getByTestId('estimated-package-total')).toHaveTextContent('1.000.000đ');
+    // Tổng tiền lấy từ quote backend (gồm phụ thu hạng), không dùng giá nội bộ.
+    await waitFor(() => {
+      expect(screen.getByTestId('estimated-package-total')).toHaveTextContent('1.280.000đ');
+    });
 
     const decreaseBtn = screen.getByRole('button', { name: 'Giảm số thành viên' });
     const increaseBtn = screen.getByRole('button', { name: 'Tăng số thành viên' });
@@ -82,23 +149,32 @@ describe('DoctorPackageSelector', () => {
 
     fireEvent.click(increaseBtn);
     expect(screen.getByTestId('selected-members-count')).toHaveTextContent('2 người');
-    expect(screen.getByTestId('estimated-package-total')).toHaveTextContent('1.075.000đ');
+    await waitFor(() => {
+      expect(screen.getByTestId('estimated-package-total')).toHaveTextContent('1.355.000đ');
+    });
     expect(increaseBtn).toBeDisabled();
 
     // Chuyển sang gói Đồng hành -> tự đặt về mặc định 3 người và khóa nút giảm tại 3
     fireEvent.click(screen.getByRole('button', { name: /Đồng hành/i }));
     expect(screen.getByTestId('selected-members-count')).toHaveTextContent('3 người');
-    expect(screen.getByTestId('estimated-package-total')).toHaveTextContent('2.850.000đ');
+    await waitFor(() => {
+      expect(screen.getByTestId('estimated-package-total')).toHaveTextContent('3.770.000đ');
+    });
     expect(decreaseBtn).toBeDisabled();
 
     // Tăng từ 3 lên 6 (trần tối đa) và khóa nút tăng ở 6
     fireEvent.click(increaseBtn);
     expect(screen.getByTestId('selected-members-count')).toHaveTextContent('4 người');
-    expect(screen.getByTestId('estimated-package-total')).toHaveTextContent('3.075.000đ');
+    await waitFor(() => {
+      expect(screen.getByTestId('estimated-package-total')).toHaveTextContent('3.995.000đ');
+    });
 
     fireEvent.click(increaseBtn);
     fireEvent.click(increaseBtn);
     expect(screen.getByTestId('selected-members-count')).toHaveTextContent('6 người');
+    await waitFor(() => {
+      expect(screen.getByTestId('estimated-package-total')).toHaveTextContent('4.445.000đ');
+    });
     expect(increaseBtn).toBeDisabled();
 
     // Chuyển ngược về gói Trải nghiệm -> reset về 1 người (includedMembers)
@@ -108,14 +184,16 @@ describe('DoctorPackageSelector', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Đồng hành/i }));
     fireEvent.click(increaseBtn);
-    const ctaLink = screen.getByRole('link', { name: /Đăng ký dịch vụ với bác sĩ/i });
+    const ctaLink = await screen.findByRole('link', {
+      name: /Đăng ký dịch vụ với bác sĩ/i,
+    });
     expect(ctaLink).toHaveAttribute(
       'href',
       '/booking?packageId=pkg-3m&doctorId=doc-1&facilityId=fac-1&members=4'
     );
   });
 
-  it('pre-selects the package passed from /doctors?packageId by packageCode or id', () => {
+  it('pre-selects the package passed from /doctors?packageId by packageCode or id', async () => {
     const first = render(
       <DoctorPackageSelector
         doctorId="doc-1"
@@ -128,7 +206,9 @@ describe('DoctorPackageSelector', () => {
     );
 
     expect(screen.getByTestId('selected-members-count')).toHaveTextContent('3 người');
-    expect(screen.getByTestId('estimated-package-total')).toHaveTextContent('2.850.000đ');
+    await waitFor(() => {
+      expect(screen.getByTestId('estimated-package-total')).toHaveTextContent('3.770.000đ');
+    });
     expect(screen.getByRole('button', { name: /Đồng hành/i })).toHaveAttribute(
       'aria-pressed',
       'true'
@@ -163,7 +243,7 @@ describe('DoctorPackageSelector', () => {
     expect(screen.getByTestId('selected-members-count')).toHaveTextContent('1 người');
   });
 
-  it('disables registration when doctor is full-quota, paused unavailable, or missing facility', () => {
+  it('disables registration when doctor is full-quota, paused unavailable, or missing facility', async () => {
     const { rerender } = render(
       <DoctorPackageSelector
         doctorId="doc-1"
@@ -213,8 +293,108 @@ describe('DoctorPackageSelector', () => {
     expect(
       screen.getByRole('button', { name: /Đăng ký dịch vụ với bác sĩ/i })
     ).toBeDisabled();
+    await waitFor(() => {
+      expect(
+        screen.getByText('Bác sĩ chưa gắn cơ sở y tế phụ trách để đăng ký gói.')
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('hiện "Đang tính giá" + khóa CTA khi quote chưa về', () => {
+    vi.mocked(quoteCarePackage).mockImplementation(() => new Promise(() => {}));
+
+    render(
+      <DoctorPackageSelector
+        doctorId="doc-1"
+        doctorName="BS Test"
+        isAvailable={true}
+        facilityId="fac-1"
+        carePackages={samplePackages}
+      />
+    );
+
+    expect(screen.getByTestId('estimated-package-total')).toHaveTextContent('Đang tính giá');
+    expect(screen.getByTestId('selector-price-skeleton')).toBeInTheDocument();
+    expect(screen.queryByText('1.280.000đ')).toBeNull();
     expect(
-      screen.getByText('Bác sĩ chưa gắn cơ sở y tế phụ trách để đăng ký gói.')
+      screen.getByRole('button', { name: /Đăng ký dịch vụ với bác sĩ/i })
+    ).toBeDisabled();
+  });
+
+  it('hiện "Không tính được giá" + khóa CTA khi quote lỗi', async () => {
+    vi.mocked(quoteCarePackage).mockRejectedValue(new Error('pricing unavailable'));
+
+    render(
+      <DoctorPackageSelector
+        doctorId="doc-1"
+        doctorName="BS Test"
+        isAvailable={true}
+        facilityId="fac-1"
+        carePackages={samplePackages}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('estimated-package-total')).toHaveTextContent(
+        'Không tính được giá'
+      );
+    });
+    expect(
+      screen.getByRole('button', { name: /Đăng ký dịch vụ với bác sĩ/i })
+    ).toBeDisabled();
+    expect(screen.queryByTestId('selector-price-skeleton')).toBeNull();
+  });
+
+  it('hiện tổng từ quote + breakdown "Phụ thu hạng" và chú thích chưa gồm phụ thu trên tile', async () => {
+    render(
+      <DoctorPackageSelector
+        doctorId="doc-1"
+        doctorName="BS Test"
+        isAvailable={true}
+        facilityId="fac-1"
+        carePackages={samplePackages}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('estimated-package-total')).toHaveTextContent('1.280.000đ');
+    });
+    const tierBreakdown = screen.getByTestId('selector-tier-surcharge');
+    expect(tierBreakdown).toHaveTextContent('Phụ thu hạng');
+    expect(tierBreakdown).toHaveTextContent('+280.000đ');
+    expect(
+      screen.getByText(/Giá trên thẻ gói là giá niêm yết, chưa gồm phụ thu hạng/i)
     ).toBeInTheDocument();
+  });
+
+  it('không hiện giá của bác sĩ cũ khi đổi doctorId và quote mới chưa về', async () => {
+    const { rerender } = render(
+      <DoctorPackageSelector
+        doctorId="doc-1"
+        doctorName="BS Test"
+        isAvailable={true}
+        facilityId="fac-1"
+        carePackages={samplePackages}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('estimated-package-total')).toHaveTextContent('1.280.000đ');
+    });
+
+    vi.mocked(quoteCarePackage).mockImplementation(() => new Promise(() => {}));
+
+    rerender(
+      <DoctorPackageSelector
+        doctorId="doc-2"
+        doctorName="BS Test"
+        isAvailable={true}
+        facilityId="fac-1"
+        carePackages={samplePackages}
+      />
+    );
+
+    expect(screen.getByTestId('estimated-package-total')).toHaveTextContent('Đang tính giá');
+    expect(screen.queryByText('1.280.000đ')).toBeNull();
   });
 });

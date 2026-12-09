@@ -3,8 +3,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DoctorMatchingWizard } from '../doctor-matching-wizard';
 import { matchingApi, publicApi } from '@/lib/api';
+import { quoteCarePackage } from '@/lib/api/pricing-policy.api';
 
 const pushMock = vi.fn();
+
+vi.mock('@/lib/api/pricing-policy.api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api/pricing-policy.api')>();
+  return {
+    ...actual,
+    quoteCarePackage: vi.fn(),
+  };
+});
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock }),
@@ -53,6 +62,21 @@ vi.mock('@/lib/api', async (importOriginal) => {
 describe('DoctorMatchingWizard (/doctors/matching - Task 6.1)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(quoteCarePackage).mockResolvedValue({
+      members: { requestedCount: 4, includedCount: 3, additionalCount: 1, maxCount: 6 },
+      pricing: {
+        facilityTier: 'PROVINCIAL',
+        doctorGroup: 'GROUP_2',
+        pricingPolicyVersion: 1,
+        doctorSurchargePerVisitVnd: 200000,
+        tierSurchargePerVideoVnd: 70000,
+        doctorSurchargeTotalVnd: 2000000,
+        basePriceVnd: 2850000,
+        additionalMembersTotalVnd: 225000,
+        totalPriceVnd: 5075000,
+      },
+      benefits: { quotas: { homeVisits: 3, videoConsultations: 20 } },
+    });
     vi.mocked(publicApi.getPackages).mockResolvedValue({
       items: [
         {
@@ -196,6 +220,17 @@ describe('DoctorMatchingWizard (/doctors/matching - Task 6.1)', () => {
       expect(top1).toHaveTextContent('BS. Nguyễn Văn An');
       expect(top1).toHaveTextContent('So sánh độ phù hợp với nhu cầu gia đình');
       expect(top1).toHaveTextContent('Khớp chuyên khoa Y học gia đình');
+
+      // Giá Top-1 lấy từ quote theo đúng phiên ghép nối
+      expect(quoteCarePackage).toHaveBeenCalledWith('pkg-1', {
+        matchingSessionId: 'sess-track-b-1',
+        memberCount: 4,
+      });
+      const top1Price = screen.getByTestId('matching-top1-price');
+      expect(top1Price).toHaveTextContent('5.075.000đ');
+      expect(top1Price).toHaveTextContent('Phụ thu hạng');
+      expect(top1Price).toHaveTextContent('+2.000.000đ');
+
       expect(
         screen.getByRole('link', { name: /Chọn bác sĩ này & Tiếp tục đặt gói/i })
       ).toHaveAttribute('href', '/booking?matchSessionId=sess-track-b-1');
@@ -208,7 +243,7 @@ describe('DoctorMatchingWizard (/doctors/matching - Task 6.1)', () => {
         screen.getByRole('link', { name: 'Chọn bác sĩ này' })
       ).toHaveAttribute(
         'href',
-        '/booking?packageId=pkg-1&doctorId=doc-2&facilityId=fac-2&members=4'
+        '/booking?packageId=pkg-1&doctorId=doc-2&facilityId=fac-2&members=4&matchSessionId=sess-track-b-1'
       );
     });
   });

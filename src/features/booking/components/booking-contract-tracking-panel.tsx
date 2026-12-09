@@ -1225,6 +1225,15 @@ export function BookingContractTrackingPanel({
                   {packagePrice ?? 'Đang cập nhật'}
                 </dd>
               </div>
+              {contract.pricingBreakdown &&
+                contract.pricingBreakdown.tierSurchargeTotalVnd > 0 && (
+                  <div>
+                    <dt className="text-slate-500">Phụ thu hạng</dt>
+                    <dd className="mt-0.5 text-sm font-semibold tabular-nums text-amber-700">
+                      +{contract.pricingBreakdown.tierSurchargeTotalVnd.toLocaleString('vi-VN')} đ
+                    </dd>
+                  </div>
+                )}
               <div>
                 <dt className="text-slate-500">Số thành viên</dt>
                 <dd className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">

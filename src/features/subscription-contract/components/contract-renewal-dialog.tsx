@@ -21,6 +21,10 @@ import {
   type VietQRPaymentRequestDto,
 } from '@/lib/api/contracts.api';
 import { extractErrorMessage } from '@/lib/api/error-handler';
+import {
+  doctorGroupLabel,
+  facilityTierLabel,
+} from '@/lib/api/pricing-policy.api';
 
 interface ContractRenewalDialogProps {
   contractId: string;
@@ -352,6 +356,62 @@ export function ContractRenewalDialog({
                   Tổng chi phí gia hạn:{' '}
                   {(preview.pricing?.totalPriceVnd ?? 0).toLocaleString('vi-VN')} đ
                 </p>
+
+                {preview.pricing?.pricingBreakdown &&
+                  preview.pricing.pricingBreakdown.tierSurchargeTotalVnd > 0 && (
+                    <div
+                      data-testid="renewal-pricing-breakdown"
+                      className="space-y-0.5 border-t border-slate-200 pt-2 text-xs text-slate-600"
+                    >
+                      <p>
+                        Phụ thu hạng (
+                        {preview.pricing.pricingBreakdown.facilityTierLabel ??
+                          facilityTierLabel(preview.pricing.pricingBreakdown.facilityTier)}{' '}
+                        ·{' '}
+                        {preview.pricing.pricingBreakdown.doctorGroupLabel ??
+                          doctorGroupLabel(preview.pricing.pricingBreakdown.doctorGroup)}
+                        ):{' '}
+                        <span className="font-semibold tabular-nums text-slate-900">
+                          +
+                          {preview.pricing.pricingBreakdown.tierSurchargeTotalVnd.toLocaleString(
+                            'vi-VN',
+                          )}
+                          đ
+                        </span>
+                      </p>
+                      <p>
+                        {preview.pricing.pricingBreakdown.homeVisits} lượt tại nhà ×{' '}
+                        {preview.pricing.pricingBreakdown.homeVisitPerVisitVnd.toLocaleString(
+                          'vi-VN',
+                        )}
+                        đ
+                        {(preview.pricing.pricingBreakdown.videoConsultations ?? 0) > 0 &&
+                          ` + ${preview.pricing.pricingBreakdown.videoConsultations} lượt video × ${preview.pricing.pricingBreakdown.videoPerVisitVnd.toLocaleString('vi-VN')}đ`}
+                      </p>
+                    </div>
+                  )}
+
+                {preview.pricing?.tierChanged && (
+                  <div
+                    data-testid="renewal-tier-changed"
+                    className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                  >
+                    <p className="font-semibold">
+                      Hạng áp dụng khi gia hạn đã thay đổi so với hợp đồng cũ
+                    </p>
+                    <p>
+                      {facilityTierLabel(preview.pricing.requestedTiers?.facilityTier)} ·{' '}
+                      {doctorGroupLabel(preview.pricing.requestedTiers?.doctorGroup)}
+                      {' → '}
+                      {preview.pricing.pricingBreakdown?.facilityTierLabel ??
+                        facilityTierLabel(preview.pricing.actualTiers?.facilityTier)}{' '}
+                      ·{' '}
+                      {preview.pricing.pricingBreakdown?.doctorGroupLabel ??
+                        doctorGroupLabel(preview.pricing.actualTiers?.doctorGroup)}
+                    </p>
+                    <p>Mức giá bên trên đã tính theo hạng hiện hành khi gia hạn.</p>
+                  </div>
+                )}
               </div>
 
               <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 p-3 text-xs text-slate-700 cursor-pointer">

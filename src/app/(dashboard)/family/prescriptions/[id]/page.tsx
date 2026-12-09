@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { FamilyPrescriptionDetailView } from '@/features/prescriptions/components/family-prescriptions-view';
 
-export const metadata: Metadata = { title: 'Chi tiết đơn thuốc | FamiDoc' };
+export const metadata: Metadata = { title: 'Chi tiết đơn thuốc' };
 
 type PageProps = { params: Promise<{ id: string }> };
 

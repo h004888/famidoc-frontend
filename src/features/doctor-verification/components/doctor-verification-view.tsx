@@ -14,6 +14,11 @@ import { getTodayInVietnamYmd, isValidPastOrTodayVietnamDate } from '@/lib/date-
 import { DOCTOR_GATE_REFRESH_EVENT } from '@/components/layout/doctor-verification-gate';
 import { Button } from '@/components/ui/button';
 import { DOCTOR_ACADEMIC_TITLE_OPTIONS } from '@/lib/constants/doctor-academic-titles';
+import {
+  catalogsApi,
+  FALLBACK_PUBLIC_CATALOGS,
+  type PublicCatalogsResponse,
+} from '@/lib/api/catalogs.api';
 
 type CredentialType = DoctorCredentialDto['credentialType'];
 
@@ -63,8 +68,12 @@ export function DoctorVerificationView() {
   const [openingId, setOpeningId] = useState<string | null>(null);
 
   // Editable professional profile fields
+  const [catalogs, setCatalogs] = useState<PublicCatalogsResponse>(FALLBACK_PUBLIC_CATALOGS);
   const [formAcademicTitle, setFormAcademicTitle] = useState('');
+  const [formDegreeId, setFormDegreeId] = useState('');
+  const [formAcademicTitleId, setFormAcademicTitleId] = useState('');
   const [formSpecialty, setFormSpecialty] = useState('Khoa Y học Gia đình');
+  const [formSpecialtyIds, setFormSpecialtyIds] = useState<string[]>([]);
   const [formExperienceYears, setFormExperienceYears] = useState('0');
   const [formBio, setFormBio] = useState('');
 
@@ -85,7 +94,16 @@ export function DoctorVerificationView() {
       setSelectedHospital(hospitalName);
     }
     setFormAcademicTitle(data.academicTitle || '');
+    setFormDegreeId(data.degreeId || '');
+    setFormAcademicTitleId(data.academicTitleId || '');
     setFormSpecialty(data.specialty || 'Khoa Y học Gia đình');
+    if (Array.isArray(data.specialties) && data.specialties.length > 0) {
+      setFormSpecialtyIds(
+        data.specialties
+          .map((s) => s.id)
+          .filter((id): id is string => typeof id === 'string' && id.length > 0),
+      );
+    }
     setFormExperienceYears(String(data.experienceYears ?? 0));
     setFormBio(data.bio || '');
 
@@ -110,6 +128,12 @@ export function DoctorVerificationView() {
 
   useEffect(() => {
     let isMounted = true;
+    catalogsApi
+      .getCatalogs()
+      .then((cat) => {
+        if (isMounted && cat) setCatalogs(cat);
+      })
+      .catch(() => undefined);
     doctorsApi
       .getDoctorMe()
       .then((res: any) => {
@@ -241,7 +265,10 @@ export function DoctorVerificationView() {
 
       const res: any = await doctorsApi.submitMyCredentials({
         academicTitle: formAcademicTitle.trim() || undefined,
+        degreeId: formDegreeId || undefined,
+        academicTitleId: formAcademicTitleId || undefined,
         specialty: formSpecialty.trim(),
+        specialtyIds: formSpecialtyIds.length > 0 ? formSpecialtyIds : undefined,
         experienceYears: expNum,
         bio: formBio.trim() || undefined,
         credentials: credentialsPayload,
@@ -557,6 +584,54 @@ export function DoctorVerificationView() {
 
               <div className="space-y-1.5">
                 <label
+                  htmlFor="doctor-degree-id"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Học vị chuyên môn
+                </label>
+                <select
+                  id="doctor-degree-id"
+                  disabled={isFormLocked}
+                  value={formDegreeId}
+                  onChange={(e) => setFormDegreeId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 disabled:bg-slate-100 disabled:cursor-not-allowed"
+                >
+                  <option value="">Chọn học vị chuẩn</option>
+                  {catalogs.doctorDegrees.map((deg) => (
+                    <option key={deg.id} value={deg.id}>
+                      {deg.nameVi} ({deg.shortName || deg.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="doctor-academic-title-id"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Học hàm (nếu có)
+                </label>
+                <select
+                  id="doctor-academic-title-id"
+                  disabled={isFormLocked}
+                  value={formAcademicTitleId}
+                  onChange={(e) => setFormAcademicTitleId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 disabled:bg-slate-100 disabled:cursor-not-allowed"
+                >
+                  <option value="">Không có</option>
+                  {catalogs.doctorAcademicTitles.map((at) => (
+                    <option key={at.id} value={at.id}>
+                      {at.nameVi} ({at.shortName || at.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+              <div className="space-y-1.5">
+                <label
                   htmlFor="doctor-specialty"
                   className="block text-xs font-semibold text-slate-700"
                 >
@@ -594,6 +669,44 @@ export function DoctorVerificationView() {
                 />
               </div>
             </div>
+
+            {catalogs.medicalSpecialties.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="block text-xs font-semibold text-slate-700">
+                  Danh mục chuyên khoa chuẩn hóa (chọn một hoặc nhiều)
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {catalogs.medicalSpecialties.map((spec) => {
+                    const checked = formSpecialtyIds.includes(spec.id);
+                    return (
+                      <label
+                        key={spec.id}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          disabled={isFormLocked}
+                          checked={checked}
+                          onChange={() => {
+                            const next = checked
+                              ? formSpecialtyIds.filter((id) => id !== spec.id)
+                              : [...formSpecialtyIds, spec.id];
+                            setFormSpecialtyIds(next);
+                            if (next.length > 0) {
+                              const names = catalogs.medicalSpecialties
+                                .filter((s) => next.includes(s.id))
+                                .map((s) => s.nameVi);
+                              if (names.length > 0) setFormSpecialty(names.join(' & '));
+                            }
+                          }}
+                        />
+                        <span>{spec.nameVi}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <label

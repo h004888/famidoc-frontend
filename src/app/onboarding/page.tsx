@@ -4,7 +4,7 @@ import { PreActivationFamilyHub } from '@/features/preactivation-hub';
 import { ServerAuthSessionBoundary } from '@/features/auth/components/server-auth-session-boundary';
 
 export const metadata: Metadata = {
-  title: 'Không gian chuẩn bị gia đình | FamiDoc Pro',
+  title: 'Không gian chuẩn bị gia đình',
   description:
     'Hoàn tất 3 bước chọn bác sĩ, ký hợp đồng 4 bên và thanh toán VietQR để kích hoạt gói chăm sóc sức khỏe gia đình FamiDoc Pro.',
 };

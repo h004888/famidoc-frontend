@@ -13,7 +13,13 @@ export function describeSignedPdfError(error: unknown): string {
     error instanceof ApiError
       ? error.status
       : (error as { status?: number } | null)?.status;
+  const errorCode = (
+    error as { details?: { error?: { errorCode?: string } } } | null
+  )?.details?.error?.errorCode;
 
+  if (errorCode === 'SIGNED_PDF_NOT_PROVISIONED') {
+    return 'Hợp đồng chưa được khởi tạo trên hệ thống ký số nên chưa có bản PDF đã ký. Vui lòng hoàn tất ký 4 bên trước.';
+  }
   if (status === 409) {
     return 'Hợp đồng chưa hoàn tất đủ 4/4 chữ ký nên chưa thể xuất bản PDF đã ký. Vui lòng thử lại sau khi cả bốn bên ký xong.';
   }

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DoctorDetailView } from '../doctor-detail-view';
 import type { Facility } from '../doctor-directory-view';
 import { publicApi, type PublicDoctorDetailDto } from '@/lib/api';
+import { pricingPolicyApi, quoteCarePackage } from '@/lib/api/pricing-policy.api';
 
 vi.mock('@/lib/api', () => ({
   publicApi: {
@@ -13,6 +14,18 @@ vi.mock('@/lib/api', () => ({
     submitConsultationRequest: vi.fn(),
   },
 }));
+
+vi.mock('@/lib/api/pricing-policy.api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api/pricing-policy.api')>();
+  return {
+    ...actual,
+    pricingPolicyApi: {
+      ...actual.pricingPolicyApi,
+      getPublic: vi.fn(),
+    },
+    quoteCarePackage: vi.fn(),
+  };
+});
 
 vi.mock('@/features/landing', () => ({
   LandingHeader: () => <div data-testid="landing-header" />,
@@ -29,6 +42,8 @@ const mockDoctor: PublicDoctorDetailDto = {
   bio: 'Bác sĩ chuyên sâu về quản lý đa bệnh lý ở người cao tuổi.',
   isVerified: true,
   isAvailable: true,
+  facilityTier: 'CENTRAL',
+  doctorGroup: 'GROUP_3',
   panel: { activeCount: 18, maxCapacity: 30 },
   stats: {
     experienceYears: 18,
@@ -134,9 +149,39 @@ const emptyDoctor: PublicDoctorDetailDto = {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(pricingPolicyApi.getPublic).mockResolvedValue({
+      version: 1,
+      facilityTiers: [
+        { tier: 'STANDARD_CLINIC', label: 'Phòng khám thông thường', homeVisitVnd: 0, videoVnd: 0 },
+        { tier: 'PREMIUM_PRIVATE', label: 'Tư nhân cao cấp', homeVisitVnd: 150000, videoVnd: 50000 },
+        { tier: 'PROVINCIAL', label: 'Tuyến tỉnh/huyện', homeVisitVnd: 100000, videoVnd: 30000 },
+        { tier: 'CENTRAL', label: 'Tuyến trung ương', homeVisitVnd: 200000, videoVnd: 60000 },
+      ],
+      doctorGroups: [
+        { group: 'BASIC', label: 'BS', homeVisitVnd: 0, videoVnd: 0 },
+        { group: 'GROUP_1', label: 'ThS/CKI', homeVisitVnd: 50000, videoVnd: 20000 },
+        { group: 'GROUP_2', label: 'CKII/TS', homeVisitVnd: 100000, videoVnd: 40000 },
+        { group: 'GROUP_3', label: 'PGS/GS', homeVisitVnd: 200000, videoVnd: 80000 },
+      ],
+    });
     vi.mocked(publicApi.getDoctors).mockResolvedValue({
       items: [],
       pagination: { page: 1, pageSize: 50, totalRecords: 0, totalPages: 0 },
+    });
+    vi.mocked(quoteCarePackage).mockResolvedValue({
+      members: { requestedCount: 3, includedCount: 3, additionalCount: 0, maxCount: 6 },
+      pricing: {
+        facilityTier: 'CENTRAL',
+        doctorGroup: 'GROUP_3',
+        pricingPolicyVersion: 1,
+        doctorSurchargePerVisitVnd: 400000,
+        tierSurchargePerVideoVnd: 140000,
+        doctorSurchargeTotalVnd: 1_760_000,
+        basePriceVnd: 2_850_000,
+        additionalMembersTotalVnd: 0,
+        totalPriceVnd: 4_610_000,
+      },
+      benefits: { quotas: { homeVisits: 3, videoConsultations: 4 } },
     });
     vi.mocked(publicApi.getDoctorReviews).mockResolvedValue({
       items: [],
@@ -187,7 +232,17 @@ describe('DoctorDetailView (API-only rendering)', () => {
     expect(screen.getByText('Bệnh viện Thống Nhất')).toBeInTheDocument();
   });
 
-  it('does not render mock content, free-form consultation form or working schedule', () => {
+  it('hiển thị phụ thu mỗi lượt theo hạng CSYT + trình độ bác sĩ khi có bảng giá', async () => {
+    render(<DoctorDetailView initialDoctor={mockDoctor} />);
+
+    const badges = await screen.findByTestId('doctor-tier-badges');
+    expect(badges).toHaveTextContent('CSYT tuyến trung ương');
+    expect(badges).toHaveTextContent('PGS / GS');
+    // CENTRAL (200.000đ) + GROUP_3 (200.000đ) = 400.000đ/lượt tại nhà
+    expect(await screen.findByText('+400.000đ/lượt tại nhà')).toBeInTheDocument();
+  });
+
+  it('does not render mock content, free-form consultation form or working schedule', async () => {
     render(<DoctorDetailView initialDoctor={mockDoctor} />);
 
     expect(screen.queryByText(/bác sĩ Hoài/i)).not.toBeInTheDocument();
@@ -197,7 +252,7 @@ describe('DoctorDetailView (API-only rendering)', () => {
     expect(screen.queryByText(/Đăng Ký Gói Chăm Sóc Ngay/i)).not.toBeInTheDocument();
     expect(document.querySelector('form')).toBeNull();
     expect(
-      screen.getByRole('link', { name: /Đăng ký dịch vụ với bác sĩ/i })
+      await screen.findByRole('link', { name: /Đăng ký dịch vụ với bác sĩ/i })
     ).toHaveAttribute(
       'href',
       '/booking?packageId=pkg-1&doctorId=doc-real-100&facilityId=fac-1&members=3'

@@ -301,6 +301,9 @@ export function PackageDetailView({
                   Giá gốc {formatVnd(pkg.basePrice)} cho {pkg.includedMembers} thành viên trong{' '}
                   {pkg.durationMonths} tháng.
                 </p>
+                <p className="text-[11px] text-slate-500">
+                  Giá niêm yết (chưa gồm phụ thu hạng CSYT/trình độ bác sĩ).
+                </p>
               </div>
 
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">

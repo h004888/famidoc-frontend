@@ -17,3 +17,4 @@ export * from './support-cases.api';
 export * from './users.api';
 export * from './error-handler';
 export * from './pricing-policy.api';
+export * from './catalogs.api';

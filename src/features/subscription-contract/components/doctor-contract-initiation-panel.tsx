@@ -18,7 +18,6 @@ import {
   type CarePackageQuoteDto,
 } from '@/lib/api/pricing-policy.api';
 import { ApiError } from '@/lib/http/errors';
-import { calculatePackagePrice } from '@/features/doctors/components/doctor-package-selector';
 import { useBookingNavigationOptional } from '@/features/booking/components/booking-navigation-context';
 import {
   PreContractHealthIntakeSection,
@@ -528,10 +527,13 @@ export function DoctorContractInitiationPanel({
   const effectiveCount = Math.max(minPkgMembers, Math.min(memberCount, maxPkgMembers));
   // Giá hiển thị lấy từ backend (gồm phụ thu theo hạng CSYT + trình độ bác sĩ), cùng quy tắc lúc tạo hợp đồng.
   const [quote, setQuote] = useState<CarePackageQuoteDto | null>(null);
+  const [quoteStatus, setQuoteStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const selectedPackageId = selectedPackage?.id;
   useEffect(() => {
     if (!selectedPackageId) return;
     let cancelled = false;
+    setQuote(null);
+    setQuoteStatus('loading');
     quoteCarePackage(selectedPackageId, {
       memberCount: effectiveCount,
       ...(matchSessionId
@@ -545,26 +547,31 @@ export function DoctorContractInitiationPanel({
               : {}),
     })
       .then((q) => {
-        if (!cancelled) setQuote(q);
+        if (cancelled) return;
+        setQuote(q);
+        setQuoteStatus(q ? 'ready' : 'error');
       })
       .catch(() => {
-        if (!cancelled) setQuote(null);
+        if (cancelled) return;
+        setQuote(null);
+        setQuoteStatus('error');
       });
     return () => {
       cancelled = true;
     };
   }, [effectiveCount, matchSessionId, queueId, resolvedDoctorId, resolvedFacilityId, selectedPackageId]);
 
-  const localPricing = selectedPackage
-    ? calculatePackagePrice(selectedPackage, effectiveCount)
-    : { extraMembers: 0, additionalCost: 0, totalPrice: 0 };
-  const pricing = quote
-    ? {
-        extraMembers: quote.members.additionalCount,
-        additionalCost: quote.pricing.additionalMembersTotalVnd,
-        totalPrice: quote.pricing.totalPriceVnd,
-      }
-    : localPricing;
+  const quoteReady = quoteStatus === 'ready' && Boolean(quote);
+  const pricing = {
+    extraMembers: quote?.members.additionalCount ?? 0,
+    additionalCost: quote?.pricing.additionalMembersTotalVnd ?? 0,
+    totalPrice: quote?.pricing.totalPriceVnd ?? 0,
+  };
+  const priceLabel = quoteReady
+    ? `${pricing.totalPrice.toLocaleString('vi-VN')}đ`
+    : quoteStatus === 'error'
+      ? 'Không tính được giá'
+      : 'Đang tính giá';
   const tierSurchargeTotal = quote?.pricing.doctorSurchargeTotalVnd ?? 0;
 
   const isContractActive = existingContract?.contractStatus === 'ACTIVE';
@@ -665,6 +672,16 @@ export function DoctorContractInitiationPanel({
       return;
     }
 
+    // Chưa có giá chuẩn từ backend thì không cho gửi hồ sơ (tránh cam kết sai giá).
+    if (!quoteReady) {
+      setSubmitError(
+        quoteStatus === 'error'
+          ? 'Không tính được giá cho gói này. Vui lòng thử lại sau ít phút.'
+          : 'Đang tính giá theo hạng cơ sở y tế và trình độ bác sĩ, vui lòng chờ trong giây lát.'
+      );
+      return;
+    }
+
     // Không đổi gì so với hợp đồng chưa thanh toán thì đi tiếp, không tạo bản nháp mới.
     if (isExistingUnpaid && existingContract && !isDirty) {
       handleContinueExisting();
@@ -745,6 +762,15 @@ export function DoctorContractInitiationPanel({
     const trimmedTerms = additionalTerms.trim();
     if (trimmedTerms.length > 2000) {
       setSubmitError('Điều khoản / Ghi chú thỏa thuận bổ sung không được vượt quá 2000 ký tự.');
+      return;
+    }
+
+    if ((intakeState.householdHealthScreening.careGoals?.length ?? 0) > 1500) {
+      setSubmitError('Mục tiêu chăm sóc chính của gia đình không được vượt quá 1500 ký tự.');
+      return;
+    }
+    if ((intakeState.householdHealthScreening.additionalNotes?.length ?? 0) > 1500) {
+      setSubmitError('Lưu ý lâm sàng bổ sung cho bác sĩ không được vượt quá 1500 ký tự.');
       return;
     }
 
@@ -1516,14 +1542,27 @@ export function DoctorContractInitiationPanel({
                   {effectiveCount} thành viên
                 </p>
               </div>
-              <p className="shrink-0 text-lg font-bold tabular-nums text-primary">
-                {pricing.totalPrice.toLocaleString('vi-VN')}đ
+              <p
+                data-testid="mobile-package-total"
+                className={`shrink-0 text-lg font-bold tabular-nums ${
+                  quoteReady ? 'text-primary' : 'text-xs font-semibold text-slate-500'
+                }`}
+              >
+                {priceLabel}
               </p>
             </div>
+            {quoteReady && tierSurchargeTotal > 0 && (
+              <p
+                data-testid="mobile-tier-surcharge"
+                className="text-xs text-slate-600 tabular-nums"
+              >
+                Phụ thu hạng: +{tierSurchargeTotal.toLocaleString('vi-VN')}đ
+              </p>
+            )}
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled={isSubmitting || !doctor.isAvailable}
+                disabled={isSubmitting || !doctor.isAvailable || !quoteReady}
                 onClick={() => void handleInitiateContract()}
                 className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
@@ -1559,8 +1598,13 @@ export function DoctorContractInitiationPanel({
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Tổng thanh toán
               </p>
-              <p className="text-2xl font-bold tabular-nums text-primary">
-                {pricing.totalPrice.toLocaleString('vi-VN')}đ
+              <p
+                data-testid="desktop-package-total"
+                className={`text-2xl font-bold tabular-nums ${
+                  quoteReady ? 'text-primary' : 'text-sm font-semibold text-slate-500'
+                }`}
+              >
+                {priceLabel}
               </p>
             </div>
 
@@ -1638,7 +1682,7 @@ export function DoctorContractInitiationPanel({
             <div className="space-y-2">
               <button
                 type="button"
-                disabled={isSubmitting || !doctor.isAvailable}
+                disabled={isSubmitting || !doctor.isAvailable || !quoteReady}
                 onClick={() => void handleInitiateContract()}
                 className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >

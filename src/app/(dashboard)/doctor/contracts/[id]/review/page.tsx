@@ -4,7 +4,7 @@ import { DoctorContractReviewView } from '@/features/doctor-dashboard';
 export const instant = false;
 
 export const metadata = {
-  title: 'Thẩm định Hồ sơ Chăm sóc & Ký số Y khoa | FamiDoc',
+  title: 'Thẩm định Hồ sơ Chăm sóc & Ký số Y khoa',
   description: 'Bác sĩ gia đình xem Care Needs Summary và thực hiện ký số điện tử chấp thuận chuyên môn hợp đồng 4 bên',
 };
 

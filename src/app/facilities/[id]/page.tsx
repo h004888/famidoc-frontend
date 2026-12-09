@@ -16,8 +16,8 @@ export async function generateMetadata({
     if (detail && detail.id) {
       const name = detail.facilityName || detail.name || `Cơ sở y tế ${id}`;
       return {
-        title: `${name} | Mạng Lưới FamiDoc Pro`,
-        description: `Thông tin chi tiết, hạng cơ sở y tế, đội ngũ bác sĩ, chuyên khoa và chính sách khám ưu tiên Fast-Track tại ${name}.`,
+        title: `${name} | Mạng Lưới`,
+        description: `Thông tin chi tiết, quy mô giường bệnh, chuyên khoa và chính sách khám ưu tiên Fast-Track tại ${name}.`,
       };
     }
 
@@ -28,12 +28,12 @@ export async function generateMetadata({
       : undefined;
     const name = found?.facilityName || found?.name || `Cơ sở y tế ${id}`;
     return {
-      title: `${name} | Mạng Lưới FamiDoc Pro`,
-      description: `Thông tin chi tiết, hạng cơ sở y tế, đội ngũ bác sĩ, chuyên khoa và chính sách khám ưu tiên Fast-Track tại ${name}.`,
+      title: `${name} | Mạng Lưới`,
+      description: `Thông tin chi tiết, quy mô giường bệnh, chuyên khoa và chính sách khám ưu tiên Fast-Track tại ${name}.`,
     };
   } catch {
     return {
-      title: 'Chi Tiết Cơ Sở Y Tế Đối Tác | FamiDoc Pro',
+      title: 'Chi Tiết Cơ Sở Y Tế Đối Tác',
       description: 'Thông tin chi tiết cơ sở y tế đối tác trong hệ sinh thái FamiDoc.',
     };
   }

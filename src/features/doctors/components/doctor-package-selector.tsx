@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -115,24 +115,44 @@ export function DoctorPackageSelector({
 
   // Báo giá từ backend theo hạng thực tế của bác sĩ (CSYT đã xác nhận + văn bằng đã duyệt).
   const [tierQuote, setTierQuote] = useState<CarePackageQuoteDto | null>(null);
+  const [quoteStatus, setQuoteStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [quoteRetry, setQuoteRetry] = useState(0);
   const quotePackageId = initialPackage?.id;
+  const quoteBasePrice = initialPackage?.basePrice ?? 0;
   const quoteMembers = initialPackage
     ? clampSelectorMemberCount(memberCount, initialPackage.includedMembers, initialPackage.maxMembers)
     : 1;
   useEffect(() => {
     if (!quotePackageId) return;
     let cancelled = false;
+    setTierQuote(null);
+    setQuoteStatus('loading');
     quoteCarePackage(quotePackageId, { memberCount: quoteMembers, doctorId })
       .then((q) => {
-        if (!cancelled) setTierQuote(q);
+        if (cancelled) return;
+        setTierQuote(q);
+        setQuoteStatus('ready');
       })
       .catch(() => {
-        if (!cancelled) setTierQuote(null);
+        if (cancelled) return;
+        setTierQuote(null);
+        setQuoteStatus('error');
       });
     return () => {
       cancelled = true;
     };
-  }, [doctorId, quoteMembers, quotePackageId]);
+  }, [doctorId, quoteMembers, quotePackageId, quoteRetry]);
+
+  // Nếu bảng giá gói vừa đổi (backend trả basePrice khác), gọi lại quote một lần thay vì bỏ giá vĩnh viễn.
+  const retriedQuoteKeyRef = useRef<string>('');
+  useEffect(() => {
+    if (!tierQuote) return;
+    if (tierQuote.pricing.basePriceVnd === quoteBasePrice) return;
+    const key = `${quotePackageId}:${quoteBasePrice}:${tierQuote.pricing.basePriceVnd}`;
+    if (retriedQuoteKeyRef.current === key) return;
+    retriedQuoteKeyRef.current = key;
+    setQuoteRetry((n) => n + 1);
+  }, [quoteBasePrice, quotePackageId, tierQuote]);
 
   if (carePackages.length === 0 || !initialPackage) {
     return (
@@ -165,9 +185,11 @@ export function DoctorPackageSelector({
     tierQuote.pricing.basePriceVnd === selectedPackage.basePrice
       ? tierQuote
       : null;
+  const quoteLoading = quoteStatus === 'loading' || (quoteStatus === 'ready' && !quote);
+  const quoteFailed = quoteStatus === 'error';
   const extraMembers = quote ? quote.members.additionalCount : localPrice.extraMembers;
   const additionalCost = quote ? quote.pricing.additionalMembersTotalVnd : localPrice.additionalCost;
-  const totalPrice = quote ? quote.pricing.totalPriceVnd : localPrice.totalPrice;
+  const totalPrice = quote ? quote.pricing.totalPriceVnd : null;
   const tierTotal = quote?.pricing.doctorSurchargeTotalVnd ?? 0;
 
   const handleSelectPackage = (pkg: PublicDoctorCarePackageDto) => {
@@ -183,7 +205,7 @@ export function DoctorPackageSelector({
 
   const isPausedUnavailable = !isQuotaFull && !isAvailable;
   const quotaLocked = isQuotaFull || !isAvailable;
-  const canBook = !quotaLocked && Boolean(facilityId);
+  const canBook = !quotaLocked && Boolean(facilityId) && Boolean(quote);
   const bookingHref = facilityId
     ? `/booking?packageId=${encodeURIComponent(
         selectedPackage.id
@@ -237,6 +259,9 @@ export function DoctorPackageSelector({
           );
         })}
       </div>
+      <p className="text-[10px] text-slate-500">
+        Giá trên thẻ gói là giá niêm yết, chưa gồm phụ thu hạng CSYT/trình độ bác sĩ.
+      </p>
 
       <div className="rounded-md bg-slate-50 border border-slate-200 p-3 space-y-2">
         <div className="flex items-center justify-between gap-2">
@@ -310,7 +335,7 @@ export function DoctorPackageSelector({
             {formatPackageBasePrice(selectedPackage)}
           </span>
         </div>
-        {extraMembers > 0 && (
+        {quote && extraMembers > 0 && (
           <div className="flex items-center justify-between text-[11px] text-slate-600">
             <span>
               Phụ phí +{extraMembers} người ({selectedPackage.durationMonths} tháng)
@@ -347,9 +372,22 @@ export function DoctorPackageSelector({
             data-testid="estimated-package-total"
             className="text-base font-bold text-[#0046c0] tabular-nums"
           >
-            {totalPrice.toLocaleString('vi-VN')}đ
+            {quote && totalPrice !== null ? (
+              `${totalPrice.toLocaleString('vi-VN')}đ`
+            ) : quoteFailed ? (
+              'Không tính được giá'
+            ) : (
+              'Đang tính giá'
+            )}
           </span>
         </div>
+        {quoteLoading && (
+          <div
+            aria-hidden="true"
+            data-testid="selector-price-skeleton"
+            className="h-4 w-28 rounded bg-slate-100 animate-pulse ml-auto"
+          />
+        )}
       </div>
 
       {canBook ? (
@@ -374,7 +412,11 @@ export function DoctorPackageSelector({
               ? 'Bác sĩ hiện đã kín lịch nhận hộ gia đình mới. Vui lòng chọn bác sĩ trẻ còn slot bên dưới hoặc chuyển sang hệ thống gợi ý tự động.'
               : isPausedUnavailable
                 ? 'Bác sĩ hiện đang tạm ngừng tiếp nhận hợp đồng mới. Vui lòng chọn bác sĩ khác hoặc chuyển sang hệ thống gợi ý tự động.'
-                : 'Bác sĩ chưa gắn cơ sở y tế phụ trách để đăng ký gói.'}
+                : quoteFailed
+                  ? 'Không tính được giá cho gói này. Vui lòng thử lại sau ít phút.'
+                  : quoteLoading
+                    ? 'Đang tính giá theo hạng cơ sở y tế và trình độ bác sĩ…'
+                    : 'Bác sĩ chưa gắn cơ sở y tế phụ trách để đăng ký gói.'}
           </p>
 
           {quotaLocked && (

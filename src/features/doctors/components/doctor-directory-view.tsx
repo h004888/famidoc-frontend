@@ -5,11 +5,20 @@ import Link from 'next/link';
 import { LandingHeader, LandingFooter } from '@/features/landing';
 import { publicApi, type DoctorClinicalTier } from '@/lib/api';
 import {
+  catalogsApi,
+  FALLBACK_PUBLIC_CATALOGS,
+  type CatalogItemDto,
+} from '@/lib/api/catalogs.api';
+import { formatDoctorSpecialties } from '@/lib/utils/doctor-display';
+import {
+  pricingPolicyApi,
   type DoctorPriceGroup,
   type FacilityTier,
+  type PublicPricingPolicy,
 } from '@/lib/api/pricing-policy.api';
 import { Pagination } from '@/components/ui/pagination';
 import { DoctorDetailView } from './doctor-detail-view';
+import { DoctorTierBadges } from './doctor-tier-badges';
 
 // Types
 export interface Doctor {
@@ -18,6 +27,8 @@ export interface Doctor {
   title: string; // PGS.TS, ThS.BS, BS.CKII, BS.CKI
   cchnNumber?: string;
   specialty: string;
+  specialties?: Array<{ id?: string; code?: string; nameVi?: string; isPrimary?: boolean }>;
+  specialtyIds?: string[];
   specialtyKey: 'general' | 'pediatric' | 'geriatric' | 'cardio' | 'internal' | 'obgyn' | 'ortho' | 'ent' | 'traditional';
   experienceYears: number;
   rating: number;
@@ -425,6 +436,10 @@ export function DoctorDirectoryView({
   const [totalServerDoctors, setTotalServerDoctors] = useState<number>(0);
   const [totalServerPages, setTotalServerPages] = useState<number>(1);
   const [selectedPackageName, setSelectedPackageName] = useState<string | null>(null);
+  const [pricingPolicy, setPricingPolicy] = useState<PublicPricingPolicy | null>(null);
+  const [specialtyCatalog, setSpecialtyCatalog] = useState<CatalogItemDto[]>(
+    FALLBACK_PUBLIC_CATALOGS.medicalSpecialties,
+  );
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -457,16 +472,45 @@ export function DoctorDirectoryView({
 
   useEffect(() => {
     let cancelled = false;
+    catalogsApi
+      .getCatalogs()
+      .then((cat) => {
+        if (!cancelled && Array.isArray(cat?.medicalSpecialties) && cat.medicalSpecialties.length > 0) {
+          setSpecialtyCatalog(cat.medicalSpecialties);
+        }
+      })
+      .catch(() => undefined);
+    pricingPolicyApi
+      .getPublic()
+      .then((policy) => {
+        if (!cancelled && policy) {
+          setPricingPolicy(policy);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
     const timer = setTimeout(() => {
       setIsLoading(true);
       setApiError(null);
     }, 0);
 
+    const selectedCatalogSpec =
+      selectedSpecialty !== 'all'
+        ? specialtyCatalog.find((s) => s.id === selectedSpecialty || s.code === selectedSpecialty)
+        : undefined;
+
     publicApi
       .getDoctors({
         search: debouncedSearch || undefined,
         city: selectedCity !== 'all' ? selectedCity : undefined,
-        specialty: selectedSpecialty !== 'all' ? selectedSpecialty : undefined,
+        specialty: selectedCatalogSpec ? selectedCatalogSpec.nameVi : selectedSpecialty !== 'all' ? selectedSpecialty : undefined,
+        specialtyId: selectedCatalogSpec?.id,
         academicTitle: selectedAcademicTitle !== 'all' ? selectedAcademicTitle : undefined,
         onlyAvailable: onlyAvailable ? true : undefined,
         sortBy,
@@ -481,7 +525,11 @@ export function DoctorDirectoryView({
             id: d.id,
             name: d.doctorName || d.fullName || 'Bác sĩ',
             title: d.academicTitle || d.title || 'BS',
-            specialty: d.specialty || 'Y học Gia đình',
+            specialty: formatDoctorSpecialties(d),
+            specialties: d.specialties,
+            specialtyIds: Array.isArray(d.specialties)
+              ? d.specialties.map((s) => s.id).filter((id): id is string => Boolean(id))
+              : undefined,
             specialtyKey: 'general',
             experienceYears: d.experienceYears ?? 0,
             rating: d.ratingAvg ?? d.rating ?? 5.0,
@@ -539,28 +587,38 @@ export function DoctorDirectoryView({
   const filteredDoctors = useMemo(() => {
     if (!isFallbackMode) return doctorsList;
 
+    const selectedCatalogSpec =
+      selectedSpecialty !== 'all'
+        ? specialtyCatalog.find((s) => s.id === selectedSpecialty || s.code === selectedSpecialty)
+        : undefined;
+
     return doctorsList.filter((doc) => {
+      const displaySpecialty = formatDoctorSpecialties(doc);
       const q = searchQuery.trim().toLowerCase();
       const matchSearch =
         q === '' ||
-        doc.name.toLowerCase().includes(q) ||
-        doc.title.toLowerCase().includes(q) ||
-        doc.specialty.toLowerCase().includes(q) ||
-        doc.hospital.toLowerCase().includes(q);
+        (doc.name ?? '').toLowerCase().includes(q) ||
+        (doc.title ?? '').toLowerCase().includes(q) ||
+        displaySpecialty.toLowerCase().includes(q) ||
+        (doc.hospital ?? '').toLowerCase().includes(q);
 
       const matchSpecialty =
         selectedSpecialty === 'all' ||
-        doc.specialty.toLowerCase().includes(selectedSpecialty.toLowerCase());
+        doc.specialtyKey === selectedSpecialty ||
+        (Array.isArray(doc.specialtyIds) && doc.specialtyIds.includes(selectedSpecialty)) ||
+        (selectedCatalogSpec
+          ? displaySpecialty.toLowerCase().includes(selectedCatalogSpec.nameVi.toLowerCase())
+          : displaySpecialty.toLowerCase().includes(selectedSpecialty.toLowerCase()));
 
       const matchAcademicTitle =
         selectedAcademicTitle === 'all' ||
-        doc.title.toLowerCase().includes(selectedAcademicTitle.toLowerCase());
+        (doc.title ?? '').toLowerCase().includes(selectedAcademicTitle.toLowerCase());
 
       const matchCity = selectedCity === 'all' || doc.location === selectedCity;
 
       return matchSearch && matchSpecialty && matchAcademicTitle && matchCity;
     });
-  }, [isFallbackMode, doctorsList, searchQuery, selectedSpecialty, selectedAcademicTitle, selectedCity]);
+  }, [isFallbackMode, doctorsList, searchQuery, selectedSpecialty, selectedAcademicTitle, selectedCity, specialtyCatalog]);
 
   const totalDoctorCount = isFallbackMode ? filteredDoctors.length : totalServerDoctors;
   const totalDoctorPages = isFallbackMode
@@ -721,9 +779,14 @@ export function DoctorDirectoryView({
                   }}
                   className="w-full pb-2 pt-0.5 text-sm sm:text-base font-semibold text-slate-800 border-b border-[#ccd9f2] focus:border-[#0046c0] focus:outline-none transition-colors bg-transparent cursor-pointer"
                 >
-                  {SPECIALTY_OPTIONS.map((opt) => (
+                  {SPECIALTY_OPTIONS.slice(0, 1).map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
+                    </option>
+                  ))}
+                  {specialtyCatalog.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.nameVi}
                     </option>
                   ))}
                 </select>
@@ -969,6 +1032,11 @@ export function DoctorDirectoryView({
                                 )}
                               </div>
                             )}
+                            <DoctorTierBadges
+                              facilityTier={doc.facilityTier}
+                              doctorGroup={doc.doctorGroup}
+                              policy={pricingPolicy}
+                            />
                             <div className="min-h-[1.25rem] flex items-center justify-center gap-1.5 w-full text-xs font-semibold text-[#0046c0] uppercase tracking-wider">
                               {doc.title && (
                                 <>

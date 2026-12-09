@@ -128,7 +128,35 @@ describe('DoctorContractInitiationPanel', () => {
     pushMock.mockReset();
     window.sessionStorage.clear();
     vi.spyOn(patientsApi, 'getFamilyMembers').mockResolvedValue(readyMembersFixture as never);
-    vi.spyOn(pricingPolicyApi, 'quoteCarePackage').mockResolvedValue(null as never);
+    vi.spyOn(pricingPolicyApi, 'quoteCarePackage').mockImplementation(
+      async (_packageId, payload) => {
+        const count = payload.memberCount;
+        const extra = Math.max(0, count - 3);
+        const additionalMembersTotalVnd = extra * 75000 * 3;
+        return {
+          members: {
+            requestedCount: count,
+            includedCount: 3,
+            additionalCount: extra,
+            maxCount: 6,
+          },
+          pricing: {
+            facilityTier: 'CENTRAL',
+            doctorGroup: 'GROUP_3',
+            pricingPolicyVersion: 1,
+            doctorSurchargePerVisitVnd: 200000,
+            tierSurchargePerVideoVnd: 80000,
+            doctorSurchargeTotalVnd: 920000,
+            basePriceVnd: 2850000,
+            additionalMembersTotalVnd,
+            totalPriceVnd: 2850000 + additionalMembersTotalVnd + 920000,
+          },
+          benefits: {
+            quotas: { homeVisits: 3, videoConsultations: 4 },
+          },
+        } as never;
+      }
+    );
     vi.spyOn(matchingApi, 'getMatchingOptions').mockResolvedValue({
       areas: [
         {
@@ -1108,5 +1136,117 @@ describe('DoctorContractInitiationPanel', () => {
         })
       );
     });
+  });
+
+  it('không giữ tổng tiền cũ khi đổi số thành viên trong lúc chờ quote', async () => {
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValue(mockDoctor);
+
+    const { rerender } = render(
+      <DoctorContractInitiationPanel
+        packageId="pkg-3m"
+        doctorId="doc-1"
+        facilityId="fac-1"
+        requestedMembers={3}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('desktop-package-total')).toHaveTextContent('3.770.000đ');
+    });
+
+    vi.mocked(pricingPolicyApi.quoteCarePackage).mockImplementation(() => new Promise(() => {}));
+
+    rerender(
+      <DoctorContractInitiationPanel
+        packageId="pkg-3m"
+        doctorId="doc-1"
+        facilityId="fac-1"
+        requestedMembers={4}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('desktop-package-total')).toHaveTextContent('Đang tính giá');
+    });
+    expect(screen.queryByText('3.770.000đ')).toBeNull();
+  });
+
+  it('hiện "Không tính được giá" và khóa nút Gửi hồ sơ khi quote lỗi', async () => {
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValue(mockDoctor);
+    vi.mocked(pricingPolicyApi.quoteCarePackage).mockRejectedValue(
+      new Error('pricing unavailable')
+    );
+
+    render(
+      <DoctorContractInitiationPanel
+        packageId="pkg-3m"
+        doctorId="doc-1"
+        facilityId="fac-1"
+        requestedMembers={3}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('desktop-package-total')).toHaveTextContent(
+        'Không tính được giá'
+      );
+    });
+
+    const submitButtons = screen.getAllByRole('button', { name: /Gửi hồ sơ/i });
+    expect(submitButtons.length).toBeGreaterThanOrEqual(2);
+    expect(submitButtons.every((btn) => (btn as HTMLButtonElement).disabled)).toBe(true);
+  });
+
+  it('rail mobile hiển thị dòng phụ thu hạng khi có phụ thu', async () => {
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValue(mockDoctor);
+
+    render(
+      <DoctorContractInitiationPanel
+        packageId="pkg-3m"
+        doctorId="doc-1"
+        facilityId="fac-1"
+        requestedMembers={3}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mobile-tier-surcharge')).toHaveTextContent(
+        'Phụ thu hạng: +920.000đ'
+      );
+    });
+  });
+
+  it('chặn gửi hồ sơ khi careGoals hoặc additionalNotes vượt quá 1500 ký tự trên Client', async () => {
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValue(mockDoctor);
+    vi.spyOn(contractsApi, 'initiateFourPartyContract').mockResolvedValue({
+      id: 'ctr-new',
+    } as never);
+
+    render(
+      <DoctorContractInitiationPanel
+        packageId="pkg-3m"
+        doctorId="doc-1"
+        facilityId="fac-1"
+        requestedMembers={3}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('desktop-package-total')).toHaveTextContent('3.770.000đ');
+    });
+
+    const addressInput = document.getElementById('home-visit-detail-input') as HTMLInputElement;
+    fireEvent.change(addressInput, { target: { value: 'Số 12 Nguyễn Trãi, Hà Nội' } });
+
+    const notesInput = document.getElementById('intake-additional-notes') as HTMLTextAreaElement;
+    fireEvent.change(notesInput, { target: { value: 'a'.repeat(1501) } });
+
+    const submitButtons = screen.getAllByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i });
+    fireEvent.click(submitButtons[0]);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('submit-error-alert')).toHaveTextContent('1500');
+    });
+    expect(contractsApi.initiateFourPartyContract).not.toHaveBeenCalled();
   });
 });

@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { VerifyEmailOtpView } from '@/features/auth';
 
 export const metadata: Metadata = {
-  title: 'Xác thực OTP Email | FamiDoc',
+  title: 'Xác thực OTP Email',
   description:
     'Xác thực mã bảo mật gửi qua hòm thư điện tử để kích hoạt tài khoản hoặc ký số hợp đồng y tế gia đình FamiDoc.',
 };

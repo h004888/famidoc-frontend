@@ -19,14 +19,14 @@ export async function generateMetadata({
       : doctor?.doctorName || `Chuyên gia ${id}`;
 
     return {
-      title: `${doctorTitle} | FamiDoc Pro`,
+      title: `${doctorTitle}`,
       description:
         doctor?.bio ||
         `Xem chi tiết tiểu sử chuyên môn, chứng chỉ hành nghề Bộ Y Tế, bằng cấp và đặt lịch khám cùng chuyên gia ${doctorTitle}.`,
     };
   } catch {
     return {
-      title: 'Hồ Sơ Bác Sĩ & Chuyên Gia Y Tế | FamiDoc Pro',
+      title: 'Hồ Sơ Bác Sĩ & Chuyên Gia Y Tế',
       description: `Xem chi tiết tiểu sử chuyên môn, chứng chỉ hành nghề Bộ Y Tế, bằng cấp và đặt lịch khám cùng chuyên gia ${id}.`,
     };
   }

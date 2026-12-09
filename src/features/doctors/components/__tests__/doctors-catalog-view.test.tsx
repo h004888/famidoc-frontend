@@ -101,14 +101,15 @@ describe('UT-CMP-DoctorsCatalog: DoctorsCatalogView with pagination', () => {
     });
   });
 
-  it('displays DoctorCard info: avatar, name, specialty, CCHN, fee, and book button', () => {
+  it('displays DoctorCard info: avatar, name, specialty, CCHN, and book button (no mock fee)', () => {
     render(<DoctorsCatalogView />);
 
     // Check first doctor card has all expected elements
     expect(screen.getByText(/PGS.TS Nguyễn Trọng Nghĩa/i)).toBeInTheDocument();
     expect(screen.getByText(/004128\/BYT/i)).toBeInTheDocument();
-    // VND currency format: 500.000₫
-    expect(screen.getByText(/500.000₫/i)).toBeInTheDocument();
+    // Không còn phí khám hard-code từ mock (giá do backend/quote quyết định)
+    expect(screen.queryByText(/350\.000₫/i)).toBeNull();
+    expect(screen.queryByText(/500\.000₫/i)).toBeNull();
     expect(screen.getByRole('button', { name: /Đặt lịch khám với bác sĩ PGS\.TS Nguyễn Trọng Nghĩa/i })).toBeInTheDocument();
   });
 
