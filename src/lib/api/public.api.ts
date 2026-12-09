@@ -9,6 +9,7 @@ export interface PublicDoctorsQuery {
   facilityId?: string;
   specialty?: string;
   specialtyId?: string;
+  academicTitle?: string;
   city?: string;
   minExperienceYears?: number;
   clinicalTier?: DoctorClinicalTier;
