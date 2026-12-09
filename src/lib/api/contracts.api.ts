@@ -623,7 +623,25 @@ export interface StaffingContractItem {
     taxCode?: string | null;
     address?: string;
     hotline?: string;
+    facilityTier?: string | null;
+    facilityTierVerifiedAt?: string | null;
   };
+  appliedPricing?: B2bAppliedPricingDto | null;
+}
+
+export interface B2bAppliedPricingDto {
+  policyVersion: number | null;
+  facilityTier: string;
+  facilityTierLabel: string;
+  facilityTierVerified: boolean;
+  facilitySurchargeHomeVnd: number;
+  facilitySurchargeVideoVnd: number;
+  doctorGroups: Array<{
+    group: string;
+    label: string;
+    homeVisitVnd: number;
+    videoVnd: number;
+  }>;
 }
 
 export function normalizeStaffingContract(item: any): StaffingContractItem {
@@ -735,8 +753,11 @@ export function normalizeStaffingContract(item: any): StaffingContractItem {
           taxCode: item.facility.taxCode ?? null,
           address: item.facility.address,
           hotline: item.facility.hotline,
+          facilityTier: item.facility.facilityTier ?? null,
+          facilityTierVerifiedAt: item.facility.facilityTierVerifiedAt ?? null,
         }
       : undefined,
+    appliedPricing: item?.appliedPricing ?? null,
   };
 }
 
