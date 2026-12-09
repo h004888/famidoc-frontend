@@ -26,6 +26,7 @@ interface CreatedDoctorRecord {
   phone?: string;
 }
 import { extractErrorMessage } from '@/lib/api';
+import { FacilityDoctorIncidentsPanel } from '@/features/facility-coordination/components/facility-doctor-incidents-panel';
 import { DOCTOR_ACADEMIC_TITLE_OPTIONS } from '@/lib/constants/doctor-academic-titles';
 import {
   isValidVietnameseMobilePhone,
@@ -766,6 +767,9 @@ export function FacilityStaffView() {
             </div>
           </div>
         )}
+
+        {/* Điều phối sự cố bất khả kháng & Thay thế Bác sĩ (Điều 5.2.a) */}
+        <FacilityDoctorIncidentsPanel />
 
         {/* Modal: Đề xuất điều chỉnh Quota */}
         {quotaTargetDoctor && (

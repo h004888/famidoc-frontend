@@ -70,16 +70,37 @@ export const registerFamilySchema = z.object({
 export type RegisterFamilyInput = z.infer<typeof registerFamilySchema>;
 
 export const forgotPasswordSchema = z.object({
-  contact: z
+  email: z
     .string()
-    .min(1, 'Vui lòng nhập Email hoặc Số điện thoại')
-    .refine(
-      (val) =>
-        /^(0[3|5|7|8|9])+([0-9]{8})$/.test(val) ||
-        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
-      {
-        message: 'Vui lòng nhập đúng định dạng Email hoặc Số điện thoại Việt Nam',
-      }
-    ),
+    .trim()
+    .min(1, 'Vui lòng nhập địa chỉ email')
+    .email('Email không đúng định dạng'),
 });
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .min(1, 'Vui lòng nhập địa chỉ email')
+      .email('Email không đúng định dạng'),
+    otp: z
+      .string()
+      .trim()
+      .regex(/^[0-9]{6}$/, 'Mã OTP phải gồm đúng 6 chữ số'),
+    newPassword: z
+      .string()
+      .min(8, 'Mật khẩu mới phải có ít nhất 8 ký tự')
+      .max(64, 'Mật khẩu mới tối đa 64 ký tự')
+      .regex(/[a-z]/, 'Mật khẩu phải chứa ít nhất 1 chữ thường')
+      .regex(/[A-Z]/, 'Mật khẩu phải chứa ít nhất 1 chữ hoa')
+      .regex(/[0-9]/, 'Mật khẩu phải chứa ít nhất 1 chữ số')
+      .regex(/[^A-Za-z0-9]/, 'Mật khẩu phải chứa ít nhất 1 ký tự đặc biệt'),
+    confirmPassword: z.string().min(1, 'Vui lòng xác nhận mật khẩu mới'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'Mật khẩu xác nhận không khớp',
+    path: ['confirmPassword'],
+  });
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

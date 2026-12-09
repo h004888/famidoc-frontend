@@ -9,6 +9,22 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
 }));
 
+vi.mock('@/lib/api/admin.api', () => ({
+  adminApi: {
+    revenueConfig: vi.fn().mockResolvedValue({
+      facilityRevenueRate: 85,
+      platformCommissionRate: 15,
+    }),
+    changeUserStatus: vi.fn().mockResolvedValue({}),
+  },
+}));
+
+vi.mock('@/features/pricing-tiers', () => ({
+  FacilityTierAdminCard: ({ facilityId }: { facilityId: string }) => (
+    <div data-testid="facility-tier-admin-card">Hạng đối tác ({facilityId})</div>
+  ),
+}));
+
 vi.mock('@/lib/api/facilities.api', () => ({
   facilitiesApi: {
     getAdminFacilityDetail: vi.fn(),
@@ -47,7 +63,8 @@ vi.mock('@/lib/api/contracts.api', async (importOriginal) => {
 });
 
 const baseActiveFacility = {
-  id: 'FAC-1',
+  id: '0fec16c3-f4e8-4dee-bac1-5537d408d39e',
+  userId: 'USER-1',
   facilityName: 'Bệnh viện Kiểm Thử',
   representativeName: 'Nguyễn Văn A',
   email: 'fac@test.vn',
@@ -61,6 +78,8 @@ const baseActiveFacility = {
   onboardingStatus: 'ACTIVE' as const,
   status: 'ACTIVE' as const,
   createdAt: '2026-11-10T08:00:00.000Z',
+  updatedAt: '2026-12-08T10:00:00.000Z',
+  legalSubmittedAt: '2026-11-11T09:00:00.000Z',
 };
 
 describe('AdminFacilityDetailView Responsive Contracts Table', () => {
@@ -88,24 +107,30 @@ describe('AdminFacilityDetailView Responsive Contracts Table', () => {
     });
   });
 
-  it('renders without nested <main> and shows mobile contract cards when switching to CONTRACTS tab', async () => {
-    const { container } = render(<AdminFacilityDetailView facilityId="FAC-1" />);
+  it('renders without nested <main>, hides UUID in header, and shows mobile contract cards in CONTRACTS tab', async () => {
+    const { container } = render(
+      <AdminFacilityDetailView facilityId="0fec16c3-f4e8-4dee-bac1-5537d408d39e" />,
+    );
 
     await screen.findAllByText('Bệnh viện Kiểm Thử');
     expect(container.querySelector('main')).toBeNull();
+    expect(container.querySelector('nav[aria-label="Vị trí trang"]')).toBeNull();
+    expect(screen.queryByText(/CHỜ NỘP HỒ SƠ PHÁP LÝ/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('0fec16c3-f4e8-4dee-bac1-5537d408d39e')).not.toBeInTheDocument();
 
-    const contractsTab = screen.getByRole('button', { name: /5\. Hợp đồng B2B & Ký kết/i });
+    const contractsTab = screen.getByRole('button', { name: /3\. Thương mại & Hợp đồng B2B/i });
     fireEvent.click(contractsTab);
 
-    expect(screen.getByTestId('facility-contracts-mobile')).toBeInTheDocument();
+    expect(screen.queryByTestId('facility-tier-admin-card')).not.toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Quản lý HĐ B2B/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('facility-active-signed-contract')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tạo Dự Thảo Hợp Đồng B2B/i })).not.toBeInTheDocument();
   });
 
-  it('displays separate preview buttons for Operating License and Business License on LEGAL tab', async () => {
-    render(<AdminFacilityDetailView facilityId="FAC-1" />);
+  it('displays separate preview buttons for Operating License and Business License on default LEGAL_CONTACT tab', async () => {
+    render(<AdminFacilityDetailView facilityId="0fec16c3-f4e8-4dee-bac1-5537d408d39e" />);
     await screen.findAllByText('Bệnh viện Kiểm Thử');
-
-    const legalTab = screen.getByRole('button', { name: /2\. Hồ sơ pháp lý & GPHĐ/i });
-    fireEvent.click(legalTab);
 
     expect(screen.getByRole('button', { name: /Xem \/ Tải GPHĐ KBCB/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Xem \/ Tải Giấy phép kinh doanh/i })).toBeInTheDocument();
@@ -117,59 +142,7 @@ describe('AdminFacilityDetailView Responsive Contracts Table', () => {
     ).toBeInTheDocument();
   });
 
-  it('uses real backend contract response with adminSigned=false when creating B2B contract', async () => {
-    const createdDto = {
-      id: 'real-b2b-uuid',
-      contractCode: 'STF-2026-REAL01',
-      facilityId: 'FAC-1',
-      platformCommissionRate: 15,
-      facilityRevenueRate: 85,
-      startDate: '2026-11-01',
-      endDate: '2027-11-01',
-      status: 'PENDING_FACILITY_SIGNATURE',
-      facilitySigned: false,
-      adminSigned: false,
-    };
-    vi.mocked(contractsApi.getStaffingContracts)
-      .mockResolvedValueOnce({ data: [], total: 0 })
-      .mockResolvedValueOnce({
-        data: [
-          {
-            id: 'real-b2b-uuid',
-            contractNumber: 'STF-2026-REAL01',
-            facilityId: 'FAC-1',
-            facilityName: 'Bệnh viện Kiểm Thử',
-            platformSharePercent: 15,
-            facilitySharePercent: 85,
-            validFrom: '2026-11-01',
-            validTo: '2027-11-01',
-            status: 'DRAFT',
-            rawStatus: 'PENDING_FACILITY_SIGNATURE',
-            facilitySigned: false,
-            adminSigned: false,
-          },
-        ],
-        total: 1,
-      });
-    vi.mocked(contractsApi.createStaffingContract).mockResolvedValue({
-      success: true,
-      data: createdDto,
-    });
-
-    render(<AdminFacilityDetailView facilityId="FAC-1" />);
-    await screen.findAllByText('Bệnh viện Kiểm Thử');
-
-    fireEvent.click(screen.getAllByRole('button', { name: /Tạo Hợp Đồng B2B/i })[0]);
-    fireEvent.click(screen.getByRole('button', { name: /Tạo & Gửi Dự Thảo tới CSYT/i }));
-
-    await waitFor(() => {
-      expect(screen.getAllByText('STF-2026-REAL01').length).toBeGreaterThan(0);
-    });
-    expect(screen.queryByText(/Admin: Đã ký số duyệt/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Bước 2 - Admin: Chờ CSYT ký trước/i)).toBeInTheDocument();
-  });
-
-  it('hides Re-activate button when REJECTED and disables Create B2B Contract when facility is not ACTIVE', async () => {
+  it('hides Re-activate button when REJECTED and shows legal activation notice in CONTRACTS tab when facility is not ACTIVE', async () => {
     vi.mocked(facilitiesApi.getAdminFacilityDetail).mockResolvedValue({
       ...baseActiveFacility,
       onboardingStatus: 'REJECTED',
@@ -177,11 +150,13 @@ describe('AdminFacilityDetailView Responsive Contracts Table', () => {
       legalRejectionReason: 'Thiếu dấu đỏ GPHĐ',
     });
 
-    render(<AdminFacilityDetailView facilityId="FAC-1" />);
+    render(<AdminFacilityDetailView facilityId="0fec16c3-f4e8-4dee-bac1-5537d408d39e" />);
     await screen.findAllByText('Bệnh viện Kiểm Thử');
 
     expect(screen.queryByRole('button', { name: /Kích hoạt lại/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Tạo Hợp Đồng B2B/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /3\. Thương mại & Hợp đồng B2B/i }));
+    expect(screen.queryByRole('button', { name: /Tạo Dự Thảo Hợp Đồng B2B/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('facility-active-signed-contract')).toBeInTheDocument();
   });
 
   it('disables Approve Legal & Activate when legal documents or metadata are incomplete', async () => {
@@ -194,12 +169,47 @@ describe('AdminFacilityDetailView Responsive Contracts Table', () => {
       hasBusinessLicense: false,
     });
 
-    render(<AdminFacilityDetailView facilityId="FAC-1" />);
+    render(<AdminFacilityDetailView facilityId="0fec16c3-f4e8-4dee-bac1-5537d408d39e" />);
     await screen.findAllByText('Bệnh viện Kiểm Thử');
 
+    expect(screen.getByText(/THIẾU ĐIỀU KIỆN DUYỆT HỒ SƠ/i)).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /Duyệt Pháp Lý & Kích Hoạt/i }),
     ).toBeDisabled();
+  });
+
+  it('displays SUSPENDED Vietnamese label, suspensionReason, and allows restoring facility', async () => {
+    vi.mocked(facilitiesApi.getAdminFacilityDetail).mockResolvedValue({
+      ...baseActiveFacility,
+      onboardingStatus: 'SUSPENDED',
+      status: 'SUSPENDED',
+      suspensionReason: 'Rà soát lại giấy phép chuyên khoa ngoại',
+      suspendedAt: '2026-12-08T15:10:00.000Z',
+    });
+
+    render(<AdminFacilityDetailView facilityId="0fec16c3-f4e8-4dee-bac1-5537d408d39e" />);
+    await screen.findAllByText('Bệnh viện Kiểm Thử');
+
+    expect(screen.getByText('Đang tạm ngưng hoạt động')).toBeInTheDocument();
+    expect(screen.getByText(/Rà soát lại giấy phép chuyên khoa ngoại/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Mở lại hoạt động/i })).toBeInTheDocument();
+  });
+
+  it('displays 4-step continuous timeline and hides technical UUID block in TIMELINE tab', async () => {
+    render(<AdminFacilityDetailView facilityId="0fec16c3-f4e8-4dee-bac1-5537d408d39e" />);
+    await screen.findAllByText('Bệnh viện Kiểm Thử');
+
+    expect(screen.queryByText(/Nộp hồ sơ:/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Cập nhật gần nhất:/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /4\. Tiến trình xử lý/i }));
+
+    expect(screen.getByText(/Bước 1:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Bước 2:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Bước 3:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Bước 4:/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Thông tin kỹ thuật hệ thống/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('0fec16c3-f4e8-4dee-bac1-5537d408d39e')).not.toBeInTheDocument();
   });
 
   it('displays bankBin, bankCode, and VietQR preview on BANK tab', async () => {
@@ -212,15 +222,96 @@ describe('AdminFacilityDetailView Responsive Contracts Table', () => {
       bankAccountHolder: 'BV KIEM THU',
     });
 
-    render(<AdminFacilityDetailView facilityId="FAC-1" />);
+    render(<AdminFacilityDetailView facilityId="0fec16c3-f4e8-4dee-bac1-5537d408d39e" />);
     await screen.findAllByText('Bệnh viện Kiểm Thử');
 
-    fireEvent.click(screen.getByRole('button', { name: /3\. Thông tin ngân hàng/i }));
+    fireEvent.click(screen.getByRole('button', { name: /2\. Tài khoản ngân hàng/i }));
 
     expect(screen.getAllByText(/VCB · 970436/i).length).toBeGreaterThan(0);
     const qrImg = screen.getByAltText(/Mã VietQR VCB/i);
     expect(qrImg.getAttribute('src')).toBe(
-      'https://img.vietqr.io/image/970436-0011002233445-compact2.svg?accountName=BV+KIEM+THU'
+      'https://img.vietqr.io/image/970436-0011002233445-compact2.svg?accountName=BV+KIEM+THU',
     );
+  });
+
+  it('shows a single clean empty state on BANK tab when facility has no bank info', async () => {
+    render(<AdminFacilityDetailView facilityId="0fec16c3-f4e8-4dee-bac1-5537d408d39e" />);
+    await screen.findAllByText('Bệnh viện Kiểm Thử');
+
+    fireEvent.click(screen.getByRole('button', { name: /2\. Tài khoản ngân hàng/i }));
+
+    expect(
+      screen.getByText('Cơ sở y tế chưa khai báo tài khoản ngân hàng thụ hưởng.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Chưa cập nhật')).not.toBeInTheDocument();
+    expect(screen.queryByText(/IBAN/i)).not.toBeInTheDocument();
+  });
+
+  it('shows "Đã duyệt pháp lý — Chờ hợp đồng" when ACTIVE facility has no active B2B contract, and "Đang hoạt động chính thức" when it does', async () => {
+    vi.mocked(facilitiesApi.getAdminFacilityDetail).mockResolvedValueOnce({
+      ...baseActiveFacility,
+      onboardingStatus: 'ACTIVE',
+      hasActiveStaffingContract: false,
+    });
+
+    const firstRender = render(
+      <AdminFacilityDetailView facilityId="0fec16c3-f4e8-4dee-bac1-5537d408d39e" />,
+    );
+    await screen.findAllByText('Bệnh viện Kiểm Thử');
+    expect(screen.getByText('Đã duyệt pháp lý — Chờ hợp đồng')).toBeInTheDocument();
+    expect(screen.queryByText('Đang hoạt động chính thức')).not.toBeInTheDocument();
+    firstRender.unmount();
+
+    vi.mocked(facilitiesApi.getAdminFacilityDetail).mockResolvedValueOnce({
+      ...baseActiveFacility,
+      onboardingStatus: 'ACTIVE',
+      hasActiveStaffingContract: true,
+    });
+
+    render(<AdminFacilityDetailView facilityId="0fec16c3-f4e8-4dee-bac1-5537d408d39e" />);
+    await screen.findAllByText('Bệnh viện Kiểm Thử');
+    expect(screen.getByText('Đang hoạt động chính thức')).toBeInTheDocument();
+  });
+
+  it('shows B2B summary in approval confirmation dialog, pauses on Documenso failure, and transitions to "Đã duyệt pháp lý — Chờ hợp đồng" on retry success', async () => {
+    vi.mocked(facilitiesApi.getAdminFacilityDetail).mockResolvedValueOnce({
+      ...baseActiveFacility,
+      onboardingStatus: 'LEGAL_SUBMITTED',
+      status: 'PENDING',
+      hasActiveStaffingContract: false,
+    });
+    vi.mocked(facilitiesApi.verifyLegal)
+      .mockRejectedValueOnce(
+        new Error('Không thể khởi tạo/gửi hợp đồng B2B qua Documenso. Quá trình duyệt pháp lý đã được tạm dừng để bạn thử lại sau.'),
+      )
+      .mockResolvedValueOnce({
+        id: baseActiveFacility.id,
+        onboardingStatus: 'ACTIVE',
+        autoB2bContractSent: true,
+      });
+
+    render(<AdminFacilityDetailView facilityId="0fec16c3-f4e8-4dee-bac1-5537d408d39e" />);
+    await screen.findAllByText('Bệnh viện Kiểm Thử');
+
+    fireEvent.click(screen.getByRole('button', { name: /Duyệt Pháp Lý & Kích hoạt/i }));
+
+    // Dialog shows B2B auto-provision summary (85% CSYT / 15% FamiDoc, 2 năm)
+    expect(await screen.findByText(/85% CSYT \/ 15% FamiDoc/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 năm/i)).toBeInTheDocument();
+
+    // First attempt fails (Documenso unavailable) -> paused, error shown, stays LEGAL_SUBMITTED
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận duyệt & gửi HĐ B2B/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Tạm dừng duyệt pháp lý do lỗi khởi tạo hợp đồng B2B/i,
+    );
+    expect(screen.queryByText('Đã duyệt pháp lý — Chờ hợp đồng')).not.toBeInTheDocument();
+
+    // Retry succeeds -> transitions to "Đã duyệt pháp lý — Chờ hợp đồng"
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận duyệt & gửi HĐ B2B/i }));
+    await waitFor(() => {
+      expect(facilitiesApi.verifyLegal).toHaveBeenCalledTimes(2);
+    });
+    expect(await screen.findByText('Đã duyệt pháp lý — Chờ hợp đồng')).toBeInTheDocument();
+    expect(screen.queryByText('Đang hoạt động chính thức')).not.toBeInTheDocument();
   });
 });

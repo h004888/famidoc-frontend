@@ -3,6 +3,7 @@ import {
   loginSchema,
   registerFamilySchema,
   forgotPasswordSchema,
+  resetPasswordSchema,
 } from '../auth.schema';
 
 describe('UT-SCH-01..05: Auth Schemas & Contracts Validation', () => {
@@ -186,10 +187,41 @@ describe('UT-SCH-01..05: Auth Schemas & Contracts Validation', () => {
   });
 
   describe('forgotPasswordSchema', () => {
-    it('UT-SCH-05: validates valid email or phone', () => {
-      expect(forgotPasswordSchema.safeParse({ contact: 'user@famidoc.vn' }).success).toBe(true);
-      expect(forgotPasswordSchema.safeParse({ contact: '0987654321' }).success).toBe(true);
-      expect(forgotPasswordSchema.safeParse({ contact: 'invalid-string' }).success).toBe(false);
+    it('UT-SCH-05: validates valid email only', () => {
+      expect(forgotPasswordSchema.safeParse({ email: 'user@famidoc.vn' }).success).toBe(true);
+      expect(forgotPasswordSchema.safeParse({ email: '0987654321' }).success).toBe(false);
+      expect(forgotPasswordSchema.safeParse({ email: 'invalid-string' }).success).toBe(false);
+    });
+  });
+
+  describe('resetPasswordSchema', () => {
+    it('UT-SCH-06: validates 6-digit OTP and matching strong passwords', () => {
+      expect(
+        resetPasswordSchema.safeParse({
+          email: 'user@famidoc.vn',
+          otp: '123456',
+          newPassword: 'Password@123',
+          confirmPassword: 'Password@123',
+        }).success
+      ).toBe(true);
+
+      expect(
+        resetPasswordSchema.safeParse({
+          email: 'user@famidoc.vn',
+          otp: '12345',
+          newPassword: 'Password@123',
+          confirmPassword: 'Password@123',
+        }).success
+      ).toBe(false);
+
+      expect(
+        resetPasswordSchema.safeParse({
+          email: 'user@famidoc.vn',
+          otp: '123456',
+          newPassword: 'Password@123',
+          confirmPassword: 'Different@123',
+        }).success
+      ).toBe(false);
     });
   });
 });

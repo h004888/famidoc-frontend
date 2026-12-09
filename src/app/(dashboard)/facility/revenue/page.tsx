@@ -1,5 +1,7 @@
 import { FacilityRevenueView } from '@/features/facility-revenue';
 
+export const instant = false;
+
 export const metadata = {
   title: 'Đối soát Doanh thu & Nhận tiền Hàng tháng | Bệnh viện Đối tác FamiDoc',
   description:

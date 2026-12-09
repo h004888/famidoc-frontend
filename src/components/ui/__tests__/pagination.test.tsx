@@ -138,4 +138,26 @@ describe('UT-CMP-Pagination: Pagination component', () => {
     );
     expect(container.querySelectorAll('nav').length).toBe(0);
   });
+
+  it('compacts long page lists with ellipsis and provides first/last jump buttons when totalPages > 7', () => {
+    const handlePageChange = vi.fn();
+    render(
+      <Pagination currentPage={7} totalPages={14} onPageChange={handlePageChange} />
+    );
+
+    expect(screen.getByText('1')).toBeInTheDocument();
+    expect(screen.getByText('6')).toBeInTheDocument();
+    expect(screen.getByText('7')).toBeInTheDocument();
+    expect(screen.getByText('8')).toBeInTheDocument();
+    expect(screen.getByText('14')).toBeInTheDocument();
+    expect(screen.queryByText('4')).not.toBeInTheDocument();
+    expect(screen.queryByText('10')).not.toBeInTheDocument();
+    expect(screen.getAllByText('...')).toHaveLength(2);
+
+    fireEvent.click(screen.getByLabelText('Chuyển đến trang đầu'));
+    expect(handlePageChange).toHaveBeenCalledWith(1);
+
+    fireEvent.click(screen.getByLabelText('Chuyển đến trang cuối'));
+    expect(handlePageChange).toHaveBeenCalledWith(14);
+  });
 });

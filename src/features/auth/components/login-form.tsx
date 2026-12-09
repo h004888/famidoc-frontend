@@ -25,6 +25,7 @@ export function LoginForm() {
   const { applySession } = useAuth();
   const searchParams = useSearchParams();
   const isRegisteredSuccess = searchParams.get('registered') === 'true';
+  const isPasswordResetSuccess = searchParams.get('reset') === 'success';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -155,6 +156,19 @@ export function LoginForm() {
                   ✓
                 </span>
                 <span>Đăng ký tài khoản đại diện thành công! Vui lòng đăng nhập để tiếp tục.</span>
+              </div>
+            )}
+
+            {/* Thông báo đặt lại mật khẩu thành công nếu có ?reset=success */}
+            {isPasswordResetSuccess && (
+              <div
+                role="status"
+                className="mb-5 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-semibold flex items-center gap-2.5"
+              >
+                <span className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs shrink-0">
+                  ✓
+                </span>
+                <span>Lấy lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.</span>
               </div>
             )}
 

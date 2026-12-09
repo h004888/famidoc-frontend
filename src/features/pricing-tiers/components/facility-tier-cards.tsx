@@ -65,15 +65,21 @@ function TierSelect({
 export function FacilityTierAdminCard({ facilityId }: { facilityId: string }) {
   const [view, setView] = useState<FacilityTierView | null>(null);
   const [tier, setTier] = useState<FacilityTier>('STANDARD_CLINIC');
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const load = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
     try {
       const data = await pricingPolicyApi.getFacilityTier(facilityId);
       setView(data);
       setTier(data.declaredTier);
     } catch (err) {
-      toast.error(extractErrorMessage(err, 'Không thể tải hạng cơ sở y tế.'));
+      setLoadError(extractErrorMessage(err, 'Không thể tải hạng cơ sở y tế.'));
+    } finally {
+      setIsLoading(false);
     }
   }, [facilityId]);
 
@@ -95,7 +101,33 @@ export function FacilityTierAdminCard({ facilityId }: { facilityId: string }) {
     }
   };
 
-  if (!view) return null;
+  if (isLoading) {
+    return (
+      <div
+        data-testid="facility-tier-admin-card"
+        className="rounded-2xl border border-slate-200 bg-white p-6 text-xs text-slate-500 shadow-sm"
+      >
+        Đang tải hạng cơ sở y tế...
+      </div>
+    );
+  }
+
+  if (loadError || !view) {
+    return (
+      <div
+        data-testid="facility-tier-admin-card"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/60 p-6 text-xs text-rose-700 shadow-sm"
+      >
+        <span>{loadError ?? 'Không tải được hạng cơ sở y tế.'}</span>
+        <Button variant="outline" size="sm" onClick={() => void load()}>
+          Thử lại
+        </Button>
+      </div>
+    );
+  }
+
+  const isAlreadyVerifiedSameTier = Boolean(view.verifiedAt) && tier === view.declaredTier;
+  const hasTierDifference = view.declaredTier !== view.effectiveTier;
 
   return (
     <div
@@ -108,20 +140,29 @@ export function FacilityTierAdminCard({ facilityId }: { facilityId: string }) {
             Hạng cơ sở y tế (tính giá gói)
           </h3>
           <p className="mt-1 text-sm text-slate-700">
-            CSYT khai: <span className="font-medium">{view.declaredTierLabel}</span> · Đang tính giá theo:{' '}
-            <span className="font-medium">{view.effectiveTierLabel}</span>
+            {hasTierDifference ? (
+              <>
+                CSYT tự khai: <span className="font-medium">{view.declaredTierLabel}</span> · Đang tính giá theo:{' '}
+                <span className="font-medium">{view.effectiveTierLabel}</span>
+              </>
+            ) : (
+              <>
+                Đang áp dụng: <span className="font-medium">{view.effectiveTierLabel}</span>
+              </>
+            )}
           </p>
         </div>
         <TierStatusBadge view={view} />
       </div>
       <p className="text-xs text-slate-500">
-        Đối chiếu Giấy phép hoạt động / quyết định phân tuyến trước khi xác nhận. Chưa xác nhận thì gia đình được tính
-        giá như phòng khám thông thường.
+        {!view.verifiedAt && view.declaredTier !== 'STANDARD_CLINIC'
+          ? 'Chưa xác nhận — gói dịch vụ hiện áp dụng mức Phòng khám thông thường.'
+          : 'Đối chiếu Giấy phép hoạt động ở mục Hồ sơ pháp lý trước khi xác nhận hạng.'}
       </p>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <TierSelect id={`admin-tier-${facilityId}`} value={tier} onChange={setTier} disabled={isSaving} />
-        <Button onClick={() => save(true)} disabled={isSaving}>
-          Xác nhận hạng
+        <Button onClick={() => save(true)} disabled={isSaving || isAlreadyVerifiedSameTier}>
+          {isSaving ? 'Đang lưu…' : 'Xác nhận hạng'}
         </Button>
         {view.verifiedAt && (
           <Button variant="outline" onClick={() => save(false)} disabled={isSaving}>

@@ -16,13 +16,16 @@ import {
   Building2,
   CheckCircle2,
   Clock,
+  FileCheck2,
   Mail,
+  MoreVertical,
   PauseCircle,
   Phone,
+  PlayCircle,
   Plus,
   RefreshCw,
   Search,
-  ShieldCheck,
+  Trash2,
   User,
   X,
   XCircle,
@@ -31,12 +34,20 @@ import {
   facilitiesApi,
   type AdminFacilityItem,
   type AdminFacilitySummaryCounts,
+  type FacilityTierCatalogItem,
 } from '@/lib/api/facilities.api';
+import { adminApi } from '@/lib/api/admin.api';
 import { extractErrorMessage } from '@/lib/api';
 import { EmptyState, PageHeader } from '@/components/shared';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
 import {
@@ -59,13 +70,17 @@ import {
   CreateFacilityDialog,
   type CreateFacilityFormState,
 } from './create-facility-dialog';
-import { FacilityTechnicalInfoPopover } from './facility-technical-info-popover';
+import {
+  FacilityActionModals,
+  type FacilityRowActionMode,
+  type FacilityRowActionState,
+} from './facility-action-modals';
+import { getB2bContractSummary } from './facility-quick-view-sheet';
 import {
   FACILITY_DEFAULT_SORT_BY_STATUS,
   FACILITY_PAGE_SIZE,
   FACILITY_SEARCH_DEBOUNCE_MS,
   FACILITY_SEARCH_MAX_LENGTH,
-  FACILITY_SORT_OPTIONS,
   FACILITY_STATUS_FILTERS,
   FACILITY_WAITING_ALERT_HOURS,
   cleanFacilityField,
@@ -83,6 +98,7 @@ import {
 
 const EMPTY_FORM: CreateFacilityFormState = {
   facilityName: '',
+  facilityTierId: '',
   representativeName: '',
   email: '',
   phone: '',
@@ -105,28 +121,12 @@ const VN_DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
 });
 
-const VN_TIME_FORMATTER = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Ho_Chi_Minh',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
-
 /** `dd/MM/yyyy` theo Asia/Ho_Chi_Minh; rơi về "Chưa rõ" nếu giá trị không hợp lệ. */
 function formatDateVN(value?: string | null): string {
   if (!value) return 'Chưa rõ';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Chưa rõ';
   return VN_DATE_FORMATTER.format(date);
-}
-
-/** `HH:mm` theo Asia/Ho_Chi_Minh (mốc "Cập nhật lúc"). */
-function formatTimeVN(value?: string | null): string {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  const formatted = VN_TIME_FORMATTER.format(date);
-  return formatted.startsWith('24:') ? `00:${formatted.slice(3)}` : formatted;
 }
 
 function hoursSince(value?: string | null): number | null {
@@ -151,7 +151,7 @@ const STATUS_BADGE_STYLES: Record<
     Icon: AlertCircle,
   },
   ACTIVE: {
-    label: 'Đang hoạt động',
+    label: 'Đang hoạt động chính thức',
     className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
     Icon: CheckCircle2,
   },
@@ -170,10 +170,19 @@ const STATUS_BADGE_STYLES: Record<
 /** BR-LIST-01: nhãn tiếng Việt thuần kèm biểu tượng vector (không chỉ dựa vào màu). */
 function FacilityStatusBadge({
   status,
+  hasActiveStaffingContract,
 }: {
   status: AdminFacilityItem['onboardingStatus'];
+  hasActiveStaffingContract?: boolean;
 }) {
-  const config = STATUS_BADGE_STYLES[status];
+  const config =
+    status === 'ACTIVE' && !hasActiveStaffingContract
+      ? {
+          label: 'Đã duyệt pháp lý — Chờ hợp đồng',
+          className: 'border-sky-200 bg-sky-50 text-sky-800',
+          Icon: Clock,
+        }
+      : STATUS_BADGE_STYLES[status];
   const Icon = config.Icon;
   return (
     <span
@@ -247,6 +256,26 @@ function FacilityProgressNote({ facility }: { facility: AdminFacilityItem }) {
     );
   }
 
+  if (facility.onboardingStatus === 'ACTIVE') {
+    const b2b = getB2bContractSummary(facility);
+    return (
+      <div className="space-y-1 text-[11px]">
+        <span
+          className={cn(
+            'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap',
+            b2b.className,
+          )}
+        >
+          <FileCheck2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+          {b2b.label}
+        </span>
+        <div className="text-slate-500 tabular-nums">
+          Đăng ký {formatDateVN(facility.createdAt)}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="text-[11px] text-slate-600 tabular-nums">
       Đăng ký {formatDateVN(facility.createdAt)}
@@ -276,7 +305,6 @@ function AdminFacilitiesViewInner() {
     total: 0,
     totalPages: 1,
   });
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -291,7 +319,38 @@ function AdminFacilitiesViewInner() {
   const [createErrors, setCreateErrors] = useState<Record<string, string>>({});
   const [createGlobalError, setCreateGlobalError] = useState<string | null>(null);
   const [isCreatingFacility, setIsCreatingFacility] = useState(false);
+  const [tierCatalog, setTierCatalog] = useState<FacilityTierCatalogItem[]>([]);
+  const [isLoadingTiers, setIsLoadingTiers] = useState(false);
+  const [tiersLoadError, setTiersLoadError] = useState<string | null>(null);
+  const [failedEmailFacility, setFailedEmailFacility] =
+    useState<AdminFacilityItem | null>(null);
+  const [isResendingEmail, setIsResendingEmail] = useState(false);
+  const [resendError, setResendError] = useState<string | null>(null);
+  const [rowActionState, setRowActionState] =
+    useState<FacilityRowActionState | null>(null);
+  const [isRowActionSubmitting, setIsRowActionSubmitting] = useState(false);
   const idempotencyKeyRef = useRef<string | null>(null);
+
+  const defaultTierId = useMemo(
+    () =>
+      tierCatalog.find((t) => t.code === 'CLINIC_STANDARD')?.id ??
+      tierCatalog[0]?.id ??
+      '',
+    [tierCatalog],
+  );
+
+  const isCreateFormDirty = useMemo(
+    () =>
+      createForm.facilityName !== '' ||
+      createForm.representativeName !== '' ||
+      createForm.email !== '' ||
+      createForm.phone !== '' ||
+      createForm.address !== '' ||
+      (defaultTierId !== '' &&
+        createForm.facilityTierId !== '' &&
+        createForm.facilityTierId !== defaultTierId),
+    [createForm, defaultTierId],
+  );
 
   // Giữ ô tìm kiếm đồng bộ khi URL đổi (back/forward, Xóa bộ lọc).
   useEffect(() => {
@@ -334,7 +393,6 @@ function AdminFacilitiesViewInner() {
       setItems(res.data);
       setSummaryCounts(res.summaryCounts);
       setPagination(res.pagination);
-      setLastUpdatedAt(res.fetchedAt);
     } catch (err) {
       if (requestIdRef.current !== requestId) return;
       setLoadError(
@@ -363,17 +421,7 @@ function AdminFacilitiesViewInner() {
   const handleStatusChange = (value: FacilityOnboardingStatus) => {
     pushQuery({
       onboardingStatus: value,
-      // BR-FILTER-02: người dùng chưa tự đổi sort → áp mặc định theo trạng thái.
       sort: FACILITY_DEFAULT_SORT_BY_STATUS[value],
-      search,
-      page: 1,
-    });
-  };
-
-  const handleSortChange = (value: string) => {
-    pushQuery({
-      onboardingStatus,
-      sort: value as FacilitySortOption,
       search,
       page: 1,
     });
@@ -430,16 +478,43 @@ function AdminFacilitiesViewInner() {
   };
 
   // ---------------------------------------------------------------- Create CSYT
+  const loadFacilityTiers = useCallback(async () => {
+    setIsLoadingTiers(true);
+    setTiersLoadError(null);
+    try {
+      const catalog = await facilitiesApi.getFacilityTiers();
+      setTierCatalog(catalog);
+      const fallbackId =
+        catalog.find((t) => t.code === 'CLINIC_STANDARD')?.id ??
+        catalog[0]?.id ??
+        '';
+      setCreateForm((prev) =>
+        prev.facilityTierId ? prev : { ...prev, facilityTierId: fallbackId },
+      );
+    } catch (err) {
+      setTiersLoadError(
+        extractErrorMessage(err) || 'Không tải được danh mục Hạng Cơ sở Y tế.',
+      );
+    } finally {
+      setIsLoadingTiers(false);
+    }
+  }, []);
+
   const openCreateModal = () => {
-    // BR-CREATE-04: mỗi lần mở modal sinh Idempotency-Key mới.
+    // BR-CREATE-03: mỗi lần mở modal sinh Idempotency-Key mới.
     idempotencyKeyRef.current =
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `facility-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    setCreateForm(EMPTY_FORM);
+    setCreateForm({ ...EMPTY_FORM, facilityTierId: defaultTierId });
     setCreateErrors({});
     setCreateGlobalError(null);
+    setFailedEmailFacility(null);
+    setResendError(null);
     setShowCreateModal(true);
+    if (tierCatalog.length === 0) {
+      void loadFacilityTiers();
+    }
   };
 
   const handleChangeField = (field: CreateFacilityField, value: string) => {
@@ -487,30 +562,35 @@ function AdminFacilitiesViewInner() {
             'facilityName',
             createForm.facilityName,
           ),
+          facilityTierId: cleanFacilityField(
+            'facilityTierId',
+            createForm.facilityTierId,
+          ),
           representativeName: cleanFacilityField(
             'representativeName',
             createForm.representativeName,
           ),
           email: cleanFacilityField('email', createForm.email),
           phone: cleanFacilityField('phone', createForm.phone),
-          ...(cleanFacilityField('address', createForm.address)
-            ? { address: cleanFacilityField('address', createForm.address) }
-            : {}),
+          address: cleanFacilityField('address', createForm.address),
         },
         { idempotencyKey: idempotencyKeyRef.current ?? undefined },
       );
 
-      setShowCreateModal(false);
-      setCreateForm(EMPTY_FORM);
       setCreateErrors({});
       setCreateGlobalError(null);
 
       if (created.emailDeliveryStatus === 'FAILED') {
-        // DEC-08: tạo thành công nhưng chưa gửi được email mật khẩu.
+        // DEC-02 / BR-RESEND-01: giữ modal chuyển sang màn cảnh báo & nút gửi lại email.
+        setCreateForm({ ...EMPTY_FORM, facilityTierId: defaultTierId });
+        setFailedEmailFacility(created);
+        setResendError(null);
         toast.warning(
-          `Đã tạo tài khoản Cơ sở Y tế "${created.facilityName}", nhưng chưa gửi được email mật khẩu tới ${created.email}. Vui lòng kiểm tra cấu hình email hoặc gửi lại sau.`,
+          `Đã tạo tài khoản Cơ sở Y tế "${created.facilityName}", nhưng chưa gửi được email mật khẩu tới ${created.email}.`,
         );
       } else {
+        setShowCreateModal(false);
+        setCreateForm({ ...EMPTY_FORM, facilityTierId: defaultTierId });
         toast.success(
           `Đã khởi tạo tài khoản Cơ sở Y tế "${created.facilityName}". Mật khẩu ngẫu nhiên đã được gửi tới email ${created.email}.`,
         );
@@ -527,6 +607,83 @@ function AdminFacilitiesViewInner() {
     }
   };
 
+  const handleResendCredentials = async () => {
+    if (!failedEmailFacility) return;
+    setIsResendingEmail(true);
+    setResendError(null);
+    try {
+      const res = await facilitiesApi.resendFacilityCredentials(
+        failedEmailFacility.id,
+      );
+      if (res.emailDeliveryStatus === 'SENT') {
+        toast.success(
+          `Đã gửi lại thông tin đăng nhập tới email ${failedEmailFacility.email}.`,
+        );
+        setFailedEmailFacility(null);
+        setShowCreateModal(false);
+      } else {
+        setResendError(
+          'Vẫn chưa gửi được email. Vui lòng kiểm tra cấu hình SMTP và thử lại.',
+        );
+      }
+    } catch (err) {
+      setResendError(
+        extractErrorMessage(err) ||
+          'Không thể gửi lại email thông tin đăng nhập. Vui lòng thử lại.',
+      );
+    } finally {
+      setIsResendingEmail(false);
+    }
+  };
+
+  const handleConfirmRowAction = async ({
+    mode,
+    facility,
+    reason,
+  }: {
+    mode: FacilityRowActionMode;
+    facility: AdminFacilityItem;
+    reason: string;
+  }) => {
+    setIsRowActionSubmitting(true);
+    try {
+      if (mode === 'REJECT') {
+        await facilitiesApi.verifyLegal(facility.id, {
+          approved: false,
+          rejectionReason: reason,
+        });
+        toast.success(`Đã từ chối / yêu cầu bổ sung hồ sơ "${facility.facilityName}".`);
+      } else if (mode === 'SUSPEND') {
+        if (!facility.userId) {
+          throw new Error('Không tìm thấy tài khoản người dùng của cơ sở y tế.');
+        }
+        await adminApi.changeUserStatus(facility.userId, 'SUSPENDED', reason);
+        toast.success(`Đã tạm ngưng hoạt động "${facility.facilityName}".`);
+      } else if (mode === 'RESTORE') {
+        if (!facility.userId) {
+          throw new Error('Không tìm thấy tài khoản người dùng của cơ sở y tế.');
+        }
+        await adminApi.changeUserStatus(
+          facility.userId,
+          'ACTIVE',
+          'Quản trị viên mở lại hoạt động cơ sở y tế',
+        );
+        toast.success(`Đã mở lại hoạt động "${facility.facilityName}".`);
+      } else if (mode === 'DELETE') {
+        await facilitiesApi.deleteFacility(facility.id, reason);
+        toast.success(`Đã hủy và xóa tài khoản "${facility.facilityName}".`);
+      }
+      setRowActionState(null);
+      await fetchFacilities();
+    } catch (err) {
+      toast.error(
+        extractErrorMessage(err) || 'Không thể thực hiện thao tác. Vui lòng thử lại.',
+      );
+    } finally {
+      setIsRowActionSubmitting(false);
+    }
+  };
+
   // ---------------------------------------------------------------- Derived UI
   const filterOptions = useMemo(
     () =>
@@ -536,11 +693,6 @@ function AdminFacilitiesViewInner() {
       })),
     [summaryCounts],
   );
-
-  const activeStatusLabel =
-    filterOptions.find((option) => option.value === onboardingStatus)?.label ??
-    'Tất cả';
-  const hasActiveFilter = onboardingStatus !== 'ALL' || search.trim() !== '';
 
   const showInboxZero =
     !isLoading &&
@@ -594,10 +746,6 @@ function AdminFacilitiesViewInner() {
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         {/* ------------------------------------------------------------------ HEADER */}
         <PageHeader
-          breadcrumbs={[
-            { label: 'Quản trị hệ thống', href: '/admin' },
-            { label: 'Quản trị & Thẩm định Cơ sở Y tế' },
-          ]}
           title="Quản trị & Thẩm định Cơ sở Y tế"
           actions={
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
@@ -628,11 +776,6 @@ function AdminFacilitiesViewInner() {
                   {isLoading ? 'Đang tải…' : 'Làm mới'}
                 </span>
               </Button>
-              <span className="order-0 text-[11px] text-slate-500 tabular-nums sm:order-none">
-                {lastUpdatedAt
-                  ? `Cập nhật lúc ${formatTimeVN(lastUpdatedAt)}`
-                  : 'Chưa cập nhật'}
-              </span>
             </div>
           }
         />
@@ -661,107 +804,66 @@ function AdminFacilitiesViewInner() {
           </Alert>
         )}
 
-        {/* -------------------------------------------------- FILTER-SEARCH (BR-FILTER-01..03) */}
-        <Card className="rounded-2xl border-slate-200/90 py-3.5 shadow-xs">
-          <CardContent className="space-y-3 px-4">
-            <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5">
-              {filterOptions.map((option) => {
-                const isActive = onboardingStatus === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => handleStatusChange(option.value)}
-                    className={cn(
-                      'inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40',
-                      isActive
-                        ? 'bg-primary text-white shadow-xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900',
-                    )}
-                  >
-                    <span>{option.label}</span>
-                    <span
-                      className={cn(
-                        'rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
-                        isActive ? 'bg-white/20 text-white' : 'bg-white text-slate-600',
-                      )}
-                    >
-                      {option.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <div className="relative w-full sm:max-w-md">
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
-                <Input
-                  ref={searchInputRef}
-                  type="text"
-                  value={searchInput}
-                  maxLength={FACILITY_SEARCH_MAX_LENGTH}
-                  onChange={(e) => handleSearchInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      commitSearch(searchInput);
-                    }
-                  }}
-                  aria-label="Tìm kiếm cơ sở y tế"
-                  placeholder="Tìm tên CSYT, đại diện, email, SĐT..."
-                  className="h-9 rounded-xl bg-slate-50/70 pl-9 pr-8 text-xs focus-visible:bg-white"
-                />
-                {searchInput && (
-                  <button
-                    type="button"
-                    onClick={handleClearSearch}
-                    aria-label="Xóa từ khóa tìm kiếm"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-
-              <Select value={sort} onValueChange={handleSortChange}>
-                <SelectTrigger
-                  aria-label="Sắp xếp danh sách cơ sở y tế"
-                  className="h-9 w-full cursor-pointer rounded-xl border-slate-200 bg-white text-xs sm:w-56"
-                >
-                  <SelectValue placeholder="Sắp xếp" />
-                </SelectTrigger>
-                <SelectContent>
-                  {FACILITY_SORT_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {hasActiveFilter && (
-              <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
-                <span>
-                  Đang lọc: <strong className="font-semibold">{activeStatusLabel}</strong>{' '}
-                  ({pagination.total} kết quả)
-                  {search.trim() ? ` cho "${search.trim()}"` : ''}
-                </span>
-                <span className="text-slate-300">·</span>
+        {/* -------------------------------------------------- FILTER-SEARCH (Search + 1 Status Dropdown) */}
+        <Card className="rounded-2xl border-slate-200/90 py-3 shadow-xs">
+          <CardContent className="flex flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative w-full sm:max-w-md">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+              <Input
+                ref={searchInputRef}
+                type="text"
+                value={searchInput}
+                maxLength={FACILITY_SEARCH_MAX_LENGTH}
+                onChange={(e) => handleSearchInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    commitSearch(searchInput);
+                  }
+                }}
+                aria-label="Tìm kiếm cơ sở y tế"
+                placeholder="Tìm tên CSYT, đại diện, email, SĐT..."
+                className="h-9 rounded-xl bg-slate-50/70 pl-9 pr-8 text-xs focus-visible:bg-white"
+              />
+              {searchInput && (
                 <button
                   type="button"
-                  onClick={handleClearFilters}
-                  className="cursor-pointer rounded-md px-1 py-0.5 font-semibold text-primary underline underline-offset-2 hover:text-primary/80"
+                  onClick={handleClearSearch}
+                  aria-label="Xóa từ khóa tìm kiếm"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
                 >
-                  Xóa bộ lọc
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
-              </div>
-            )}
+              )}
+            </div>
+
+            <Select
+              value={onboardingStatus}
+              onValueChange={(value) =>
+                handleStatusChange(value as FacilityOnboardingStatus)
+              }
+            >
+              <SelectTrigger
+                aria-label="Lọc theo trạng thái cơ sở y tế"
+                className="h-9 w-full shrink-0 cursor-pointer rounded-xl border-slate-200 bg-white text-xs font-semibold text-slate-700 tabular-nums sm:w-64"
+              >
+                <SelectValue placeholder="Chọn trạng thái" />
+              </SelectTrigger>
+              <SelectContent align="end">
+                {filterOptions.map((option) => (
+                  <SelectItem
+                    key={option.value}
+                    value={option.value}
+                    className="text-xs font-medium tabular-nums"
+                  >
+                    {option.label} ({option.count})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </CardContent>
         </Card>
 
@@ -887,7 +989,7 @@ function AdminFacilitiesViewInner() {
                       </TableCell>
 
                       <TableCell className="px-4 py-3.5 whitespace-nowrap">
-                        <FacilityStatusBadge status={fac.onboardingStatus} />
+                        <FacilityStatusBadge status={fac.onboardingStatus} hasActiveStaffingContract={fac.hasActiveStaffingContract} />
                       </TableCell>
 
                       <TableCell className="px-4 py-3.5 whitespace-normal">
@@ -895,7 +997,7 @@ function AdminFacilitiesViewInner() {
                       </TableCell>
 
                       <TableCell className="px-4 py-3.5 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="inline-flex items-center justify-end gap-1.5">
                           {fac.onboardingStatus === 'LEGAL_SUBMITTED' ? (
                             <Button
                               asChild
@@ -918,10 +1020,67 @@ function AdminFacilitiesViewInner() {
                               </Link>
                             </Button>
                           )}
-                          <FacilityTechnicalInfoPopover
-                            facilityId={fac.id}
-                            createdAt={fac.createdAt}
-                          />
+
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-label={`Thao tác khác cho ${fac.facilityName}`}
+                                className="h-8 w-8 cursor-pointer rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2"
+                              >
+                                <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-56">
+                              {fac.onboardingStatus === 'LEGAL_SUBMITTED' && (
+                                <DropdownMenuItem
+                                  onSelect={() =>
+                                    setRowActionState({ mode: 'REJECT', facility: fac })
+                                  }
+                                  className="text-rose-600 focus:text-rose-700"
+                                >
+                                  <XCircle className="mr-2 h-4 w-4" aria-hidden="true" />
+                                  Từ chối / Yêu cầu bổ sung...
+                                </DropdownMenuItem>
+                              )}
+                              {fac.onboardingStatus === 'ACTIVE' && (
+                                <DropdownMenuItem
+                                  onSelect={() =>
+                                    setRowActionState({ mode: 'SUSPEND', facility: fac })
+                                  }
+                                  className="text-amber-700 focus:text-amber-800"
+                                >
+                                  <PauseCircle className="mr-2 h-4 w-4" aria-hidden="true" />
+                                  Tạm ngưng hoạt động...
+                                </DropdownMenuItem>
+                              )}
+                              {fac.onboardingStatus === 'SUSPENDED' && (
+                                <DropdownMenuItem
+                                  onSelect={() =>
+                                    setRowActionState({ mode: 'RESTORE', facility: fac })
+                                  }
+                                  className="text-emerald-700 focus:text-emerald-800"
+                                >
+                                  <PlayCircle className="mr-2 h-4 w-4" aria-hidden="true" />
+                                  Mở lại hoạt động...
+                                </DropdownMenuItem>
+                              )}
+                              {(fac.onboardingStatus === 'PENDING_LEGAL' ||
+                                fac.onboardingStatus === 'REJECTED') && (
+                                <DropdownMenuItem
+                                  onSelect={() =>
+                                    setRowActionState({ mode: 'DELETE', facility: fac })
+                                  }
+                                  className="text-rose-600 focus:text-rose-700"
+                                >
+                                  <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
+                                  Hủy / Xóa cơ sở y tế...
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -934,19 +1093,13 @@ function AdminFacilitiesViewInner() {
             <div className="divide-y divide-slate-100 md:hidden">
               {items.map((fac) => (
                 <div key={fac.id} className="space-y-3 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-sm leading-snug font-bold text-slate-900">
-                        {fac.facilityName}
-                      </h3>
-                      <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">
-                        {fac.address || 'Chưa cập nhật địa chỉ'}
-                      </p>
-                    </div>
-                    <FacilityTechnicalInfoPopover
-                      facilityId={fac.id}
-                      createdAt={fac.createdAt}
-                    />
+                  <div className="min-w-0">
+                    <h3 className="text-sm leading-snug font-bold text-slate-900">
+                      {fac.facilityName}
+                    </h3>
+                    <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">
+                      {fac.address || 'Chưa cập nhật địa chỉ'}
+                    </p>
                   </div>
 
                   <div className="space-y-1.5 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
@@ -968,27 +1121,86 @@ function AdminFacilitiesViewInner() {
                   </div>
 
                   <div className="space-y-2 pt-0.5">
-                    <FacilityStatusBadge status={fac.onboardingStatus} />
-                    {fac.onboardingStatus === 'LEGAL_SUBMITTED' ? (
-                      <Button
-                        asChild
-                        size="sm"
-                        className="min-h-11 w-full rounded-lg text-xs font-semibold"
-                      >
-                        <Link href={`/admin/facilities/${fac.id}`}>
-                          Thẩm định hồ sơ
-                        </Link>
-                      </Button>
-                    ) : (
-                      <Button
-                        asChild
-                        variant="secondary"
-                        size="sm"
-                        className="min-h-11 w-full rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        <Link href={`/admin/facilities/${fac.id}`}>Xem hồ sơ</Link>
-                      </Button>
-                    )}
+                    <FacilityStatusBadge status={fac.onboardingStatus} hasActiveStaffingContract={fac.hasActiveStaffingContract} />
+                    <div className="flex items-center gap-2">
+                      {fac.onboardingStatus === 'LEGAL_SUBMITTED' ? (
+                        <Button
+                          asChild
+                          size="sm"
+                          className="min-h-11 flex-1 rounded-lg text-xs font-semibold"
+                        >
+                          <Link href={`/admin/facilities/${fac.id}`}>
+                            Thẩm định hồ sơ
+                          </Link>
+                        </Button>
+                      ) : (
+                        <Button
+                          asChild
+                          variant="secondary"
+                          size="sm"
+                          className="min-h-11 flex-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          <Link href={`/admin/facilities/${fac.id}`}>Xem hồ sơ</Link>
+                        </Button>
+                      )}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            aria-label={`Thao tác khác cho ${fac.facilityName}`}
+                            className="min-h-11 shrink-0 cursor-pointer rounded-lg border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700"
+                          >
+                            <MoreVertical className="mr-1 h-4 w-4" aria-hidden="true" />
+                            Thao tác
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-56">
+                          {fac.onboardingStatus === 'LEGAL_SUBMITTED' && (
+                            <DropdownMenuItem
+                              onSelect={() =>
+                                setRowActionState({ mode: 'REJECT', facility: fac })
+                              }
+                              className="text-rose-600 focus:text-rose-700"
+                            >
+                              Từ chối / Yêu cầu bổ sung...
+                            </DropdownMenuItem>
+                          )}
+                          {fac.onboardingStatus === 'ACTIVE' && (
+                            <DropdownMenuItem
+                              onSelect={() =>
+                                setRowActionState({ mode: 'SUSPEND', facility: fac })
+                              }
+                              className="text-amber-700 focus:text-amber-800"
+                            >
+                              Tạm ngưng hoạt động...
+                            </DropdownMenuItem>
+                          )}
+                          {fac.onboardingStatus === 'SUSPENDED' && (
+                            <DropdownMenuItem
+                              onSelect={() =>
+                                setRowActionState({ mode: 'RESTORE', facility: fac })
+                              }
+                              className="text-emerald-700 focus:text-emerald-800"
+                            >
+                              Mở lại hoạt động...
+                            </DropdownMenuItem>
+                          )}
+                          {(fac.onboardingStatus === 'PENDING_LEGAL' ||
+                            fac.onboardingStatus === 'REJECTED') && (
+                            <DropdownMenuItem
+                              onSelect={() =>
+                                setRowActionState({ mode: 'DELETE', facility: fac })
+                              }
+                              className="text-rose-600 focus:text-rose-700"
+                            >
+                              Hủy / Xóa cơ sở y tế...
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1016,11 +1228,14 @@ function AdminFacilitiesViewInner() {
         <CreateFacilityDialog
           open={showCreateModal}
           onOpenChange={(open) => {
-            if (!open && isCreatingFacility) return;
+            if (!open && (isCreatingFacility || isResendingEmail)) return;
             setShowCreateModal(open);
             if (!open) {
+              setCreateForm({ ...EMPTY_FORM, facilityTierId: defaultTierId });
               setCreateErrors({});
               setCreateGlobalError(null);
+              setFailedEmailFacility(null);
+              setResendError(null);
             }
           }}
           form={createForm}
@@ -1031,6 +1246,27 @@ function AdminFacilitiesViewInner() {
           onSubmit={handleCreateFacility}
           onBlurField={handleBlurField}
           onChangeField={handleChangeField}
+          tierCatalog={tierCatalog}
+          isLoadingTiers={isLoadingTiers}
+          tiersLoadError={tiersLoadError}
+          onRetryLoadTiers={() => void loadFacilityTiers()}
+          isDirty={isCreateFormDirty}
+          failedEmailFacility={failedEmailFacility}
+          isResendingEmail={isResendingEmail}
+          resendError={resendError}
+          onResendCredentials={() => void handleResendCredentials()}
+          onCloseAfterFailedEmail={() => {
+            setFailedEmailFacility(null);
+            setResendError(null);
+            setShowCreateModal(false);
+          }}
+        />
+
+        <FacilityActionModals
+          actionState={rowActionState}
+          isSubmitting={isRowActionSubmitting}
+          onClose={() => setRowActionState(null)}
+          onConfirm={handleConfirmRowAction}
         />
       </div>
     </div>

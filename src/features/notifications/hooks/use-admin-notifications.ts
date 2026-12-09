@@ -64,6 +64,16 @@ export function getAdminNotificationAction(item: AdminNotification) {
     };
   }
 
+  if (type.startsWith('DOCTOR_QUOTA')) {
+    return {
+      href: '/admin#admin-quota-proposals',
+      label: 'Duyệt đề xuất hạn mức',
+      icon: 'tune',
+      type: 'Đề xuất hạn mức',
+      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    };
+  }
+
   if (type.startsWith('DOCTOR_')) {
     return {
       href: '/admin/doctors',

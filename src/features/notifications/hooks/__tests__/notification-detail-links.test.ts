@@ -30,7 +30,7 @@ describe('"Xem chi tiết" opens the exact record the notification refers to', (
     expect(getNotificationDetailHref('family', n('CONTRACT', null), '/family/subscription')).toBe(
       '/family/subscription',
     );
-    expect(getNotificationDetailHref('admin', n('DOCTOR_QUOTA_PROPOSAL'), '/admin/doctors')).toBe('/admin/doctors');
+    expect(getNotificationDetailHref('admin', n('DOCTOR_QUOTA_PROPOSAL'), '/admin/doctors')).toBe('/admin#admin-quota-proposals');
   });
 
   it('never links back to the notification center itself', () => {

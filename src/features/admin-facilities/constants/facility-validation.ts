@@ -77,8 +77,8 @@ export const FACILITY_SEARCH_DEBOUNCE_MS = 300;
 export const FACILITY_WAITING_ALERT_HOURS = 72;
 
 /** BR-FILTER-02 / DEC-07: giá trị mặc định khi mở trang không có query param. */
-export const FACILITY_DEFAULT_STATUS: FacilityOnboardingStatus = 'LEGAL_SUBMITTED';
-export const FACILITY_DEFAULT_SORT: FacilitySortOption = 'WAIT_LONGEST';
+export const FACILITY_DEFAULT_STATUS: FacilityOnboardingStatus = 'ALL';
+export const FACILITY_DEFAULT_SORT: FacilitySortOption = 'NEWEST';
 
 export const FACILITY_DEFAULT_SORT_BY_STATUS: Record<
   FacilityOnboardingStatus,
@@ -94,14 +94,21 @@ export const FACILITY_DEFAULT_SORT_BY_STATUS: Record<
 
 /** VAL-FACNAME-FE-03 / VAL-FACNAME-BE-01 */
 export const FACILITY_NAME_REGEX = /^[\p{L}\p{M}\p{N}\s.,'&()/-]+$/u;
+export const FACILITY_NAME_LETTER_RULE_REGEX = /^(?!\p{N})(?=.*\p{L}).+$/u;
 /** VAL-REPNAME-FE-03 */
-export const REPRESENTATIVE_NAME_REGEX = /^[\p{L}\p{M}\s'.-]+$/u;
-/** VAL-EMAIL-FE-03 */
-export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const REPRESENTATIVE_NAME_REGEX = /^(?=.*\p{L})[\p{L}\p{M}\s'.-]+$/u;
+/** VAL-ADDRESS-FE-02 */
+export const HAS_LETTER_REGEX = /\p{L}/u;
+/** VAL-EMAIL-FE-03 / DEC-03: đồng bộ chuẩn chặt với @IsEmail() ở BE */
+export const EMAIL_REGEX =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/;
+/** VAL-FACTIER-FE-01 / DEC-01: UUID v4 của hạng CSYT */
+export const UUID_V4_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export const FACILITY_NAME_MIN_LENGTH = 3;
-export const FACILITY_NAME_MAX_LENGTH = 255;
-export const REPRESENTATIVE_NAME_MIN_LENGTH = 2;
+export const FACILITY_NAME_MIN_LENGTH = 5;
+export const FACILITY_NAME_MAX_LENGTH = 100;
+export const REPRESENTATIVE_NAME_MIN_LENGTH = 5;
 export const REPRESENTATIVE_NAME_MAX_LENGTH = 100;
 export const EMAIL_MAX_LENGTH = 254;
 export const ADDRESS_MAX_LENGTH = 500;
@@ -121,6 +128,7 @@ export function cleanSingleLineText(raw: string): string {
 
 export type CreateFacilityField =
   | 'facilityName'
+  | 'facilityTierId'
   | 'representativeName'
   | 'email'
   | 'phone'
@@ -128,6 +136,7 @@ export type CreateFacilityField =
 
 export interface CreateFacilityForm {
   facilityName: string;
+  facilityTierId: string;
   representativeName: string;
   email: string;
   phone: string;
@@ -140,7 +149,7 @@ export function cleanFacilityField(
   raw: string,
 ): string {
   const cleaned = cleanSingleLineText(raw);
-  if (field === 'email') return cleaned.toLowerCase();
+  if (field === 'email' || field === 'facilityTierId') return cleaned.toLowerCase();
   if (field === 'phone') return normalizeVietnameseMobilePhone(cleaned);
   return cleaned;
 }
@@ -150,6 +159,7 @@ export function cleanCreateFacilityForm(
 ): CreateFacilityForm {
   return {
     facilityName: cleanFacilityField('facilityName', form.facilityName),
+    facilityTierId: cleanFacilityField('facilityTierId', form.facilityTierId),
     representativeName: cleanFacilityField(
       'representativeName',
       form.representativeName,
@@ -174,25 +184,34 @@ export function validateCreateFacilityField(
     case 'facilityName': {
       if (!value) return 'Tên cơ sở y tế không được để trống';
       const length = [...value].length;
-      if (
-        length < FACILITY_NAME_MIN_LENGTH ||
-        length > FACILITY_NAME_MAX_LENGTH
-      ) {
-        return `Tên cơ sở y tế phải từ ${FACILITY_NAME_MIN_LENGTH} đến ${FACILITY_NAME_MAX_LENGTH} ký tự`;
+      if (length < FACILITY_NAME_MIN_LENGTH) {
+        return `Tên cơ sở y tế tối thiểu ${FACILITY_NAME_MIN_LENGTH} ký tự`;
+      }
+      if (length > FACILITY_NAME_MAX_LENGTH) {
+        return `Tên cơ sở y tế tối đa ${FACILITY_NAME_MAX_LENGTH} ký tự`;
       }
       if (!FACILITY_NAME_REGEX.test(value)) {
         return 'Tên cơ sở y tế chứa ký tự không được phép';
+      }
+      if (!FACILITY_NAME_LETTER_RULE_REGEX.test(value)) {
+        return 'Tên cơ sở y tế không được bắt đầu bằng số và phải chứa chữ cái';
+      }
+      return null;
+    }
+    case 'facilityTierId': {
+      if (!value || !UUID_V4_REGEX.test(value)) {
+        return 'Vui lòng chọn hạng cơ sở y tế';
       }
       return null;
     }
     case 'representativeName': {
       if (!value) return 'Tên người đại diện không được để trống';
       const length = [...value].length;
-      if (
-        length < REPRESENTATIVE_NAME_MIN_LENGTH ||
-        length > REPRESENTATIVE_NAME_MAX_LENGTH
-      ) {
-        return `Tên người đại diện phải từ ${REPRESENTATIVE_NAME_MIN_LENGTH} đến ${REPRESENTATIVE_NAME_MAX_LENGTH} ký tự`;
+      if (length < REPRESENTATIVE_NAME_MIN_LENGTH) {
+        return `Tên người đại diện tối thiểu ${REPRESENTATIVE_NAME_MIN_LENGTH} ký tự`;
+      }
+      if (length > REPRESENTATIVE_NAME_MAX_LENGTH) {
+        return `Tên người đại diện tối đa ${REPRESENTATIVE_NAME_MAX_LENGTH} ký tự`;
       }
       if (!REPRESENTATIVE_NAME_REGEX.test(value)) {
         return "Tên người đại diện chỉ gồm chữ cái, khoảng trắng và dấu . ' -";
@@ -214,8 +233,12 @@ export function validateCreateFacilityField(
       return null;
     }
     case 'address': {
+      if (!value) return 'Địa chỉ trụ sở không được để trống';
       if ([...value].length > ADDRESS_MAX_LENGTH) {
         return `Địa chỉ trụ sở tối đa ${ADDRESS_MAX_LENGTH} ký tự`;
+      }
+      if (!HAS_LETTER_REGEX.test(value)) {
+        return 'Địa chỉ trụ sở không được chỉ gồm chữ số (phải có tên đường/khu vực)';
       }
       return null;
     }
@@ -228,13 +251,14 @@ export type CreateFacilityFieldErrors = Partial<
   Record<CreateFacilityField, string>
 >;
 
-/** Validate toàn bộ 5 trường; trả object rỗng nếu hợp lệ. */
+/** Validate toàn bộ 6 trường; trả object rỗng nếu hợp lệ. */
 export function validateCreateFacilityForm(
   form: CreateFacilityForm,
 ): CreateFacilityFieldErrors {
   const errors: CreateFacilityFieldErrors = {};
   const fields: CreateFacilityField[] = [
     'facilityName',
+    'facilityTierId',
     'representativeName',
     'email',
     'phone',
@@ -254,6 +278,7 @@ export interface MappedCreateFacilityError {
 
 const CREATE_FIELDS: CreateFacilityField[] = [
   'facilityName',
+  'facilityTierId',
   'representativeName',
   'email',
   'phone',
@@ -262,7 +287,8 @@ const CREATE_FIELDS: CreateFacilityField[] = [
 
 /** Câu lỗi hiển thị đúng theo ERR-*-FE-04/03 khi BE trả 409 trùng dữ liệu. */
 const CONFLICT_FIELD_MESSAGES: Partial<Record<CreateFacilityField, string>> = {
-  facilityName: 'Tên cơ sở y tế này đã tồn tại trên hệ thống',
+  facilityName: 'Tên cơ sở y tế này đã được đăng ký trên hệ thống',
+  facilityTierId: 'Hạng cơ sở y tế không tồn tại hoặc đã ngừng áp dụng',
   email: 'Email này đã được sử dụng cho tài khoản khác',
   phone: 'Số điện thoại này đã được sử dụng cho tài khoản khác',
 };
@@ -309,6 +335,7 @@ export function mapCreateFacilityApiError(
     const codeToField: Partial<Record<string, CreateFacilityField>> = {
       FACILITY_NAME_ALREADY_EXISTS: 'facilityName',
       FACILITY_NAME_LOWER_UNIQUE_VIOLATION: 'facilityName',
+      INVALID_FACILITY_TIER: 'facilityTierId',
       EMAIL_ALREADY_EXISTS: 'email',
       PHONE_ALREADY_EXISTS: 'phone',
     };

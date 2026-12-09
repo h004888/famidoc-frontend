@@ -149,7 +149,7 @@ export function FacilityTechnicalInfoPopover({
           </p>
           <div className="flex items-center gap-2">
             <code
-              className="min-w-0 flex-1 select-all overflow-x-auto rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-[11px] tabular-nums text-slate-800"
+              className="min-w-0 flex-1 select-all overflow-x-auto rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] tracking-wide tabular-nums text-slate-800"
               title={facilityId}
             >
               {facilityId || 'Chưa rõ'}

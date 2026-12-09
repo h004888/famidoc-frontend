@@ -53,12 +53,26 @@ export interface FacilityOverviewDto {
   pendingRescheduleCount: number;
 }
 
+export interface FacilityTierCatalogItem {
+  id: string;
+  code: string;
+  nameVi: string;
+  hospitalGrade: 'SPECIAL' | 'GRADE_1' | 'GRADE_2' | 'GRADE_3' | 'GRADE_4' | 'UNRANKED';
+  technicalLevel: 'INITIAL' | 'BASIC' | 'SPECIALIZED';
+  facilityCategory: 'HOSPITAL' | 'POLYCLINIC' | 'SPECIALTY_CLINIC' | 'HEALTH_STATION';
+  ownershipType: 'PUBLIC' | 'PRIVATE' | 'ANY';
+  pricingTier: 'STANDARD_CLINIC' | 'PREMIUM_PRIVATE' | 'PROVINCIAL' | 'CENTRAL';
+  sortOrder: number;
+  description?: string | null;
+}
+
 export interface CreateFacilityByAdminPayload {
   facilityName: string;
+  facilityTierId: string;
   representativeName: string;
   email: string;
   phone: string;
-  address?: string;
+  address: string;
 }
 
 export interface AdminFacilityItem {
@@ -78,18 +92,33 @@ export interface AdminFacilityItem {
     | 'SUSPENDED';
   status: 'PENDING' | 'ACTIVE' | 'SUSPENDED';
   createdAt: string;
+  updatedAt?: string;
   legalSubmittedAt?: string | null;
+  facilityTierId?: string | null;
+  technicalLevel?: 'INITIAL' | 'BASIC' | 'SPECIALIZED' | null;
+  facilityTierCatalog?: {
+    id: string;
+    code: string;
+    nameVi: string;
+    hospitalGrade: string;
+    technicalLevel: string;
+    pricingTier: string;
+  } | null;
   emailDeliveryStatus?: 'SENT' | 'FAILED';
   taxCode?: string;
   operatingLicense?: string;
   licenseIssuer?: string;
   licenseDate?: string;
   legalRejectionReason?: string | null;
+  suspensionReason?: string | null;
+  suspendedAt?: string | null;
   hasLegalDocument?: boolean;
   hasOperatingLicense?: boolean;
   hasBusinessLicense?: boolean;
   hasActiveStaffingContract?: boolean;
   hasHistoricalStaffingContract?: boolean;
+  autoB2bContractSent?: boolean;
+  autoB2bContractWarning?: string;
   bankName?: string;
   bankBin?: string;
   bankCode?: string;
@@ -239,8 +268,12 @@ function normalizeFacility(item: any): AdminFacilityItem {
           ? 'ACTIVE'
           : 'PENDING',
     createdAt: item.createdAt || item.created_at || new Date().toISOString(),
+    updatedAt: item.updatedAt || item.updated_at || undefined,
     legalSubmittedAt:
       item.legalSubmittedAt ?? item.legal_submitted_at ?? null,
+    facilityTierId: item.facilityTierId ?? item.facility_tier_id ?? null,
+    technicalLevel: item.technicalLevel ?? item.technical_level ?? null,
+    facilityTierCatalog: item.facilityTierCatalog ?? null,
     emailDeliveryStatus:
       item.emailDeliveryStatus === 'SENT' || item.emailDeliveryStatus === 'FAILED'
         ? item.emailDeliveryStatus
@@ -255,6 +288,8 @@ function normalizeFacility(item: any): AdminFacilityItem {
       undefined,
     licenseDate: item.licenseDate || item.license_date || item.issueDate || item.issue_date || undefined,
     legalRejectionReason,
+    suspensionReason: item.suspensionReason ?? item.suspension_reason ?? null,
+    suspendedAt: item.suspendedAt ?? item.suspended_at ?? null,
     hasLegalDocument,
     hasOperatingLicense,
     hasBusinessLicense,
@@ -265,6 +300,15 @@ function normalizeFacility(item: any): AdminFacilityItem {
     hasHistoricalStaffingContract:
       typeof item.hasHistoricalStaffingContract === 'boolean'
         ? item.hasHistoricalStaffingContract
+        : undefined,
+    autoB2bContractSent:
+      typeof item.autoB2bContractSent === 'boolean'
+        ? item.autoB2bContractSent
+        : undefined,
+    autoB2bContractWarning:
+      typeof item.autoB2bContractWarning === 'string' &&
+      item.autoB2bContractWarning.trim().length > 0
+        ? item.autoB2bContractWarning.trim()
         : undefined,
     bankName: rawBankName && rawBankName !== 'CHƯA_CẬP_NHẬT' ? rawBankName : undefined,
     bankBin:
@@ -294,6 +338,15 @@ function normalizeFacility(item: any): AdminFacilityItem {
 }
 
 export const facilitiesApi = {
+  // Lấy danh mục 8 hạng & cấp chuyên môn kỹ thuật CSYT chuẩn Việt Nam (GET /api/v1/admin/facility-tiers)
+  getFacilityTiers: async (): Promise<FacilityTierCatalogItem[]> => {
+    const res = await httpClient.get<any>('/api/v1/admin/facility-tiers', undefined, {
+      cache: 'no-store',
+    });
+    const unwrapped = unwrapApiEnvelope<FacilityTierCatalogItem[]>(res);
+    return Array.isArray(unwrapped) ? unwrapped : [];
+  },
+
   // Admin tạo mới tài khoản Cơ sở Y tế đối tác và gửi email mật khẩu ngẫu nhiên
   createFacilityByAdmin: async (
     payload: CreateFacilityByAdminPayload,
@@ -307,6 +360,39 @@ export const facilitiesApi = {
         : undefined,
     );
     return normalizeFacility(res?.data ?? res);
+  },
+
+  // Admin gửi lại email thông tin đăng nhập cho CSYT chưa đổi mật khẩu (POST /api/v1/admin/facilities/:id/resend-credentials)
+  resendFacilityCredentials: async (
+    facilityId: string,
+  ): Promise<{ emailDeliveryStatus: 'SENT' | 'FAILED' }> => {
+    const res = await httpClient.post<any>(
+      `/api/v1/admin/facilities/${facilityId}/resend-credentials`,
+      {},
+    );
+    const data = unwrapApiEnvelope<{ emailDeliveryStatus?: 'SENT' | 'FAILED' }>(res);
+    return {
+      emailDeliveryStatus:
+        data?.emailDeliveryStatus === 'SENT' ? 'SENT' : 'FAILED',
+    };
+  },
+
+  // Admin hủy / xóa vĩnh viễn CSYT tạo nhầm (DELETE /api/v1/admin/facilities/:id)
+  deleteFacility: async (
+    facilityId: string,
+    reason: string,
+  ): Promise<{ id: string; deleted: boolean }> => {
+    const res = await httpClient.delete<any>(
+      `/api/v1/admin/facilities/${facilityId}`,
+      {
+        body: JSON.stringify({ reason }),
+      },
+    );
+    const data = unwrapApiEnvelope<{ id?: string; deleted?: boolean }>(res);
+    return {
+      id: data?.id ?? facilityId,
+      deleted: Boolean(data?.deleted ?? true),
+    };
   },
 
   // Admin xem danh sách CSYT kèm lọc và phân trang (tương thích ngược: create-b2b-contract-dialog)

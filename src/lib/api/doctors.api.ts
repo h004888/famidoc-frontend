@@ -30,6 +30,23 @@ export interface DoctorQuotaProposalDto {
   };
 }
 
+export interface AdminDoctorsStatusCounts {
+  ALL: number;
+  FACILITY_VERIFIED: number;
+  PENDING_FACILITY_REVIEW: number;
+  ACTIVE: number;
+  PENDING_SUBMISSION: number;
+  SUSPENDED: number;
+}
+
+export interface AdminDoctorsPagedResult {
+  items: DoctorProfileDto[];
+  total: number;
+  page: number;
+  limit: number;
+  statusCounts?: AdminDoctorsStatusCounts;
+}
+
 export interface DoctorCredentialDto {
   id?: string;
   credentialType: 'PRACTICE_LICENSE_CCHN' | 'FAMILY_MEDICINE_CERT' | 'DEGREE';
@@ -525,6 +542,46 @@ export const doctorsApi = {
 
   getAdminDoctors: async (params?: any): Promise<any[]> => {
     return (await fetchPaginatedList<DoctorProfileDto>('/api/v1/doctors', params)).data;
+  },
+
+  getAdminDoctorsPaged: async (params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    facilityId?: string;
+    onboardingStatus?: string;
+  }): Promise<AdminDoctorsPagedResult> => {
+    const cleanParams: Record<string, string | number> = {};
+    if (params?.page) cleanParams.page = params.page;
+    if (params?.limit) cleanParams.limit = params.limit;
+    if (params?.search?.trim()) cleanParams.search = params.search.trim();
+    if (params?.facilityId) cleanParams.facilityId = params.facilityId;
+    if (params?.onboardingStatus && params.onboardingStatus !== 'ALL') {
+      cleanParams.onboardingStatus = params.onboardingStatus;
+    }
+
+    const res = await httpClient.get<any>('/api/v1/doctors', cleanParams, {
+      cache: 'no-store',
+    });
+    const payload = res?.data && !Array.isArray(res.data) ? res.data : res;
+    const items: DoctorProfileDto[] = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.items)
+        ? payload.items
+        : [];
+    const total: number =
+      typeof payload?.total === 'number'
+        ? payload.total
+        : typeof res?.meta?.pagination?.totalRecords === 'number'
+          ? res.meta.pagination.totalRecords
+          : items.length;
+    return {
+      items,
+      total,
+      page: typeof payload?.page === 'number' ? payload.page : (params?.page ?? 1),
+      limit: typeof payload?.limit === 'number' ? payload.limit : (params?.limit ?? 10),
+      statusCounts: payload?.statusCounts,
+    };
   },
 
   getDoctorById: async (id: string): Promise<DoctorProfileDto | null> => {

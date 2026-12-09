@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
 import { AdminFacilitiesView } from '../admin-facilities-view';
+import { FacilityActionModals } from '../facility-action-modals';
 import {
   facilitiesApi,
   type AdminFacilityItem,
@@ -29,9 +30,38 @@ vi.mock('sonner', () => ({
 vi.mock('@/lib/api/facilities.api', () => ({
   facilitiesApi: {
     getAdminFacilitiesPaged: vi.fn(),
+    getFacilityTiers: vi.fn(),
     createFacilityByAdmin: vi.fn(),
+    resendFacilityCredentials: vi.fn(),
+    verifyLegal: vi.fn(),
+    deleteFacility: vi.fn(),
   },
 }));
+
+const MOCK_TIER_CATALOG = [
+  {
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    code: 'GRADE_2',
+    nameVi: 'Bệnh viện Hạng II',
+    hospitalGrade: 'GRADE_2' as const,
+    technicalLevel: 'BASIC' as const,
+    facilityCategory: 'HOSPITAL' as const,
+    ownershipType: 'ANY' as const,
+    pricingTier: 'PROVINCIAL' as const,
+    sortOrder: 3,
+  },
+  {
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    code: 'CLINIC_STANDARD',
+    nameVi: 'Phòng khám đa khoa / chuyên khoa tiêu chuẩn',
+    hospitalGrade: 'UNRANKED' as const,
+    technicalLevel: 'INITIAL' as const,
+    facilityCategory: 'POLYCLINIC' as const,
+    ownershipType: 'ANY' as const,
+    pricingTier: 'STANDARD_CLINIC' as const,
+    sortOrder: 7,
+  },
+];
 
 function makeFacility(
   overrides: Partial<AdminFacilityItem> = {},
@@ -91,7 +121,7 @@ describe('AdminFacilitiesView', () => {
     vi.unstubAllGlobals();
   });
 
-  it('mặc định lọc LEGAL_SUBMITTED + WAIT_LONGEST, không còn tab Bác sĩ hay KPI lặp', async () => {
+  it('mặc định lọc ALL + NEWEST, không còn nút Xem nhanh, dropdown Sắp xếp hay Breadcrumb lặp', async () => {
     const overdueDate = new Date(Date.now() - 80 * 3600 * 1000).toISOString();
     const fac = makeFacility({ legalSubmittedAt: overdueDate });
     vi.mocked(facilitiesApi.getAdminFacilitiesPaged).mockResolvedValue(
@@ -111,8 +141,8 @@ describe('AdminFacilitiesView', () => {
 
     await waitFor(() => {
       expect(facilitiesApi.getAdminFacilitiesPaged).toHaveBeenCalledWith({
-        onboardingStatus: 'LEGAL_SUBMITTED',
-        sort: 'WAIT_LONGEST',
+        onboardingStatus: 'ALL',
+        sort: 'NEWEST',
         page: 1,
         limit: 10,
       });
@@ -121,8 +151,14 @@ describe('AdminFacilitiesView', () => {
     expect(
       screen.getByRole('heading', { level: 1 }),
     ).toHaveTextContent('Quản trị & Thẩm định Cơ sở Y tế');
-    expect(screen.queryByText(/Duyệt CCHN Bác Sĩ/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Cập nhật lúc \d{2}:\d{2}/)).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Đường dẫn trang' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /Sắp xếp/i })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('combobox', { name: 'Lọc theo trạng thái cơ sở y tế' }),
+    ).toHaveTextContent('Tất cả (10)');
+    expect(screen.queryByRole('button', { name: /Xem nhanh/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Đang lọc:/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cập nhật lúc \d{2}:\d{2}/)).not.toBeInTheDocument();
 
     // Cảnh báo chờ duyệt >= 72h (!)
     expect(screen.getAllByText(/\(!\)/).length).toBeGreaterThan(0);
@@ -172,40 +208,37 @@ describe('AdminFacilitiesView', () => {
     expect(viewLinks.length).toBeGreaterThanOrEqual(3);
   });
 
-  it('mở Popover P2 hiển thị UUID đầy đủ và sao chép', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
+  it('hiển thị nhãn tình trạng hợp đồng B2B cho cơ sở ACTIVE (GAP-06)', async () => {
+    const activeWithContract = makeFacility({
+      id: '22222222-2222-4222-8222-222222222222',
+      facilityName: 'Phòng khám Có HĐ B2B',
+      onboardingStatus: 'ACTIVE',
+      status: 'ACTIVE',
+      hasActiveStaffingContract: true,
+    });
+    const activeNoContract = makeFacility({
+      id: '33333333-3333-4333-8333-333333333333',
+      facilityName: 'Phòng khám Chưa Có HĐ B2B',
+      onboardingStatus: 'ACTIVE',
+      status: 'ACTIVE',
+      hasActiveStaffingContract: false,
+      hasHistoricalStaffingContract: false,
     });
 
-    const fac = makeFacility();
     vi.mocked(facilitiesApi.getAdminFacilitiesPaged).mockResolvedValue(
-      makePagedResponse([fac]),
+      makePagedResponse([activeWithContract, activeNoContract]),
     );
 
     render(<AdminFacilitiesView />);
-    await screen.findAllByText('Bệnh viện ĐK An Sinh');
+    await screen.findAllByText('Phòng khám Có HĐ B2B');
 
-    const techBtns = screen.getAllByRole('button', {
-      name: 'Thông tin kỹ thuật & mã tham chiếu',
-    });
-    fireEvent.click(techBtns[0]);
-
-    expect(await screen.findByText(fac.id)).toBeInTheDocument();
-    const copyBtn = screen.getByRole('button', {
-      name: 'Sao chép mã định danh hệ thống',
-    });
-    fireEvent.click(copyBtn);
-
-    await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith(fac.id);
-    });
-    expect(await screen.findByText('Đã sao chép')).toBeInTheDocument();
+    expect(screen.getAllByText('Đang có HĐ B2B hiệu lực').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Chưa có HĐ B2B').length).toBeGreaterThanOrEqual(1);
   });
 
   it('hiển thị 3 trạng thái rỗng: Inbox Zero, 0 kết quả lọc và chưa có cơ sở nào', async () => {
-    // 1. Inbox Zero (mặc định LEGAL_SUBMITTED, all > 0)
+    // 1. Inbox Zero (khi đang lọc LEGAL_SUBMITTED, all > 0)
+    mockSearchParamsString = 'onboardingStatus=LEGAL_SUBMITTED&sort=WAIT_LONGEST';
     vi.mocked(facilitiesApi.getAdminFacilitiesPaged).mockResolvedValueOnce(
       makePagedResponse([], {
         summaryCounts: {
@@ -272,37 +305,66 @@ describe('AdminFacilitiesView', () => {
     ).toBeInTheDocument();
   });
 
-  it('tạo CSYT: validate client-side, lỗi 409 gắn inline giữ nguyên dữ liệu và cảnh báo khi email FAILED', async () => {
+  it('tạo CSYT: validate client-side, lỗi 409 gắn inline giữ nguyên dữ liệu, dirty confirm và gửi lại email khi FAILED', async () => {
     vi.mocked(facilitiesApi.getAdminFacilitiesPaged).mockResolvedValue(
       makePagedResponse([]),
+    );
+    vi.mocked(facilitiesApi.getFacilityTiers).mockResolvedValue(
+      MOCK_TIER_CATALOG,
     );
 
     render(<AdminFacilitiesView />);
     await screen.findByText('Chưa có Cơ sở Y tế nào trên hệ thống');
 
     fireEvent.click(screen.getByRole('button', { name: /Tạo CSYT/i }));
+    await waitFor(() => {
+      expect(facilitiesApi.getFacilityTiers).toHaveBeenCalled();
+    });
 
     const nameInput = screen.getByLabelText(/Tên Cơ sở Y tế/i);
-    const repInput = screen.getByLabelText(/Người đại diện/i);
+    const addressInput = screen.getByLabelText(/Địa chỉ trụ sở/i);
+    const repInput = screen.getByLabelText(/^Người đại diện/i);
     const emailInput = screen.getByLabelText(/Email liên hệ/i);
-    const phoneInput = screen.getByLabelText(/Số điện thoại/i);
+    const phoneInput = screen.getByLabelText(/Số di động người đại diện/i);
 
-    // Sai định dạng người đại diện chứa số
-    fireEvent.change(nameInput, { target: { value: 'Bệnh viện Test' } });
+    // Kiểm tra ngưỡng tối thiểu 5 ký tự (DEC-03), chặn bắt đầu bằng số/toàn số và sai định dạng người đại diện
+    fireEvent.change(nameInput, { target: { value: '108 Bệnh viện' } });
+    fireEvent.change(addressInput, { target: { value: '123456' } });
     fireEvent.change(repInput, { target: { value: 'Nguyễn Văn 123' } });
     fireEvent.change(emailInput, { target: { value: 'test@hospital.vn' } });
     fireEvent.change(phoneInput, { target: { value: '+84 912-345-678' } });
     fireEvent.blur(phoneInput);
 
+    // Dirty state: bấm Hủy hiện hộp xác nhận (DEC-04)
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    expect(
+      await screen.findByText(/Bạn có dữ liệu chưa lưu/i),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục nhập' }));
+
     fireEvent.click(
       screen.getByRole('button', { name: 'Khởi tạo & Gửi Email' }),
     );
+    expect(
+      await screen.findByText(
+        'Tên cơ sở y tế không được bắt đầu bằng số và phải chứa chữ cái',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'Địa chỉ trụ sở không được chỉ gồm chữ số (phải có tên đường/khu vực)',
+      ),
+    ).toBeInTheDocument();
     expect(
       await screen.findByText(/Tên người đại diện chỉ gồm chữ cái/i),
     ).toBeInTheDocument();
     expect(facilitiesApi.createFacilityByAdmin).not.toHaveBeenCalled();
 
     // Sửa lại hợp lệ nhưng server trả 409 trùng email -> giữ nguyên dữ liệu nhập
+    fireEvent.change(nameInput, { target: { value: 'Bệnh viện Test' } });
+    fireEvent.change(addressInput, {
+      target: { value: 'Số 10 Phố Huế, Hà Nội' },
+    });
     fireEvent.change(repInput, { target: { value: 'TS.BS Nguyễn Văn A' } });
     vi.mocked(facilitiesApi.createFacilityByAdmin).mockRejectedValueOnce({
       response: {
@@ -332,23 +394,106 @@ describe('AdminFacilitiesView', () => {
     expect((nameInput as HTMLInputElement).value).toBe('Bệnh viện Test');
     expect((phoneInput as HTMLInputElement).value).toBe('0912345678');
 
-    // Gửi lại thành công nhưng emailDeliveryStatus === FAILED -> toast.warning
+    // Gửi lại thành công nhưng emailDeliveryStatus === FAILED -> chuyển màn cảnh báo & cho bấm Gửi lại email
     vi.mocked(facilitiesApi.createFacilityByAdmin).mockResolvedValueOnce(
       makeFacility({
+        id: '99999999-9999-4999-8999-999999999999',
         facilityName: 'Bệnh viện Test',
         email: 'test@hospital.vn',
         emailDeliveryStatus: 'FAILED',
+        facilityTierCatalog: MOCK_TIER_CATALOG[1],
       }),
     );
+    vi.mocked(facilitiesApi.resendFacilityCredentials).mockResolvedValueOnce({
+      emailDeliveryStatus: 'SENT',
+    });
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Khởi tạo & Gửi Email' }),
     );
 
+    expect(
+      await screen.findByText(
+        'Đã tạo tài khoản nhưng chưa gửi được email đăng nhập',
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Gửi lại email đăng nhập' }),
+    );
+
     await waitFor(() => {
-      expect(toast.warning).toHaveBeenCalledWith(
-        expect.stringContaining('chưa gửi được email mật khẩu'),
+      expect(facilitiesApi.resendFacilityCredentials).toHaveBeenCalledWith(
+        '99999999-9999-4999-8999-999999999999',
+      );
+      expect(toast.success).toHaveBeenCalledWith(
+        expect.stringContaining('Đã gửi lại thông tin đăng nhập'),
       );
     });
+  });
+
+  it('FacilityActionModals: kiểm tra lý do >= 10 ký tự mới mở khóa nút Hủy vĩnh viễn', async () => {
+    const onConfirm = vi.fn();
+    const targetFacility = makeFacility({
+      id: 'del-1',
+      facilityName: 'PK Chuyên khoa Mắt',
+      onboardingStatus: 'PENDING_LEGAL',
+    });
+
+    render(
+      <FacilityActionModals
+        actionState={{ mode: 'DELETE', facility: targetFacility }}
+        isSubmitting={false}
+        onClose={vi.fn()}
+        onConfirm={onConfirm}
+      />,
+    );
+
+    const confirmBtn = screen.getByRole('button', {
+      name: 'Xác nhận hủy vĩnh viễn',
+    });
+    expect(confirmBtn).toBeDisabled();
+    expect(
+      screen.queryByLabelText(/Nhập lại chính xác tên/i),
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Lý do hủy/i), {
+      target: { value: 'Tạo nhầm thông tin cơ sở đối tác.' },
+    });
+    expect(confirmBtn).toBeEnabled();
+
+    fireEvent.click(confirmBtn);
+    await waitFor(() => {
+      expect(onConfirm).toHaveBeenCalledWith({
+        mode: 'DELETE',
+        facility: targetFacility,
+        reason: 'Tạo nhầm thông tin cơ sở đối tác.',
+      });
+    });
+  });
+
+  it('hiển thị "Đã duyệt pháp lý — Chờ hợp đồng" khi ACTIVE chưa có HĐ B2B và "Đang hoạt động chính thức" khi đã có HĐ B2B', async () => {
+    const awaitingB2b = makeFacility({
+      id: 'aaaa1111-1111-4111-8111-111111111111',
+      facilityName: 'PK Chờ Ký B2B',
+      onboardingStatus: 'ACTIVE',
+      hasActiveStaffingContract: false,
+    });
+    const fullyActive = makeFacility({
+      id: 'bbbb2222-2222-4222-8222-222222222222',
+      facilityName: 'BV Đã Hoạt Động',
+      onboardingStatus: 'ACTIVE',
+      hasActiveStaffingContract: true,
+    });
+    vi.mocked(facilitiesApi.getAdminFacilitiesPaged).mockResolvedValue(
+      makePagedResponse([awaitingB2b, fullyActive]),
+    );
+
+    render(<AdminFacilitiesView />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Đã duyệt pháp lý — Chờ hợp đồng').length).toBeGreaterThan(0);
+    });
+    expect(screen.getAllByText('Đang hoạt động chính thức').length).toBeGreaterThan(0);
   });
 });
