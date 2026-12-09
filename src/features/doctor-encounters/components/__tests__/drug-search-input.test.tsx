@@ -146,11 +146,23 @@ describe('DrugSearchInput', () => {
     const addBtn = await screen.findByText(/Không tìm thấy "para" — Thêm thuốc ngoài danh mục/);
     fireEvent.click(addBtn);
 
+    const nameInput = screen.getByLabelText(/Tên thuốc mới/i);
+    fireEvent.change(nameInput, { target: { value: '' } });
+    fireEvent.blur(nameInput);
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Vui lòng nhập tên thuốc.')).toBeInTheDocument();
+
+    const ingInput = screen.getByLabelText(/Hoạt chất \*/i);
+    fireEvent.focus(ingInput);
+    fireEvent.blur(ingInput);
+    expect(ingInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Vui lòng nhập hoạt chất.')).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: /Lưu thuốc mới/i }));
     expect(drugCatalogApi.submitManual).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText(/Tên thuốc mới/i), { target: { value: 'Para Special' } });
-    fireEvent.change(screen.getByLabelText(/Hoạt chất \*/i), { target: { value: 'Paracetamol' } });
+    fireEvent.change(nameInput, { target: { value: 'Para Special' } });
+    fireEvent.change(ingInput, { target: { value: 'Paracetamol' } });
     fireEvent.change(screen.getByLabelText(/Hàm lượng \*/i), { target: { value: '500mg' } });
     fireEvent.change(screen.getByLabelText(/Dạng bào chế \*/i), { target: { value: 'Viên nén' } });
     fireEvent.change(screen.getByLabelText(/Đơn vị \*/i), { target: { value: 'Viên' } });

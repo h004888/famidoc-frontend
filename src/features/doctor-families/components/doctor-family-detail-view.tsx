@@ -421,7 +421,7 @@ export function DoctorFamilyDetailView({
                 )}
               </div>
 
-              {/* 4 ô thông tin trọng yếu — phân tách Người đại diện & Đầu mối tại điểm khám */}
+              {/* 4 ô thông tin trọng yếu — phân tách Người đại diện & Người liên hệ tại điểm khám */}
               <dl className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-5 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5">
                   <dt className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
@@ -448,7 +448,7 @@ export function DoctorFamilyDetailView({
                 <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5">
                   <dt className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
                     <Phone className="size-3.5 text-rose-500" aria-hidden />
-                    Đầu mối tại điểm khám
+                    Người liên hệ tại điểm khám
                   </dt>
                   <dd className="mt-1.5 space-y-0.5">
                     {onSiteContact?.name || onSiteContact?.phone ? (

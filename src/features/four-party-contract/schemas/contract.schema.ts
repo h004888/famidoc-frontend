@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CONTRACT_STATUSES } from '../types/contract-fsm';
 
-export const MAX_HOUSEHOLDS_PER_DOCTOR = 30;
+export const MAX_HOUSEHOLDS_PER_DOCTOR = 5;
 
 export const digitalSignatureSchema = z.object({
   signedBy: z.string().min(1, 'Họ tên người ký không được để trống'),

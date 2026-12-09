@@ -103,7 +103,11 @@ export function FamilyTodayVisitCard({
               Gia đình đã báo sự cố bác sĩ không đến. Bộ phận Vận hành đang kiểm tra và liên hệ xử
               lý.
             </div>
-          ) : state.familyConfirmed && state.hasFinalizedRecord ? (
+          ) : state.reconciledStatus === 'NO_SHOW' ? (
+            <div className="rounded-xl border border-slate-300 bg-slate-50 p-3.5 text-sm font-medium text-slate-800">
+              Sự cố bác sĩ vắng mặt đã được Bộ phận Vận hành xác nhận và hoàn lượt vào hạn mức gói.
+            </div>
+          ) : state.reconciledStatus === 'COMPLETED' || (state.familyConfirmed && state.hasFinalizedRecord) ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5">
               <div className="flex items-center gap-2 text-sm font-medium text-emerald-900">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
@@ -133,7 +137,7 @@ export function FamilyTodayVisitCard({
                 ) : null}
               </div>
             </div>
-          ) : state.familyConfirmed ? (
+          ) : state.reconciledStatus === 'PENDING_RECORD' || state.familyConfirmed ? (
             <div className="flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3.5 text-sm font-medium text-sky-900">
               <Clock className="h-4 w-4 shrink-0 text-sky-700" />
               <span>Gia đình đã xác nhận. Đang chờ bác sĩ gửi kết quả khám &amp; đơn thuốc.</span>

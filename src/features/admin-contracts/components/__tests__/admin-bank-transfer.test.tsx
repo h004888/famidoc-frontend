@@ -285,5 +285,5 @@ it('shows a failed match as an error despite a successful HTTP acknowledgment', 
   expect(await screen.findByText('Số tiền nhận khác số tiền trên hóa đơn')).toBeInTheDocument();
   fireEvent.click(screen.getByText('Chi tiết kỹ thuật'));
   expect(screen.getByText('HTTP 200 · AMOUNT_MISMATCH')).toBeVisible();
-  expect(paymentsApi.listWebhookEvents).toHaveBeenLastCalledWith({ environment: 'TEST', status: 'ERROR', page: 1 });
+  expect(paymentsApi.listWebhookEvents).toHaveBeenLastCalledWith({ environment: 'TEST', status: 'ERROR', page: 1, limit: 10 });
 });

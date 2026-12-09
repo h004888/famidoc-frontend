@@ -14,6 +14,7 @@ import {
 } from '@/lib/api';
 import { useDoctorVerificationGate } from '@/components/layout/doctor-verification-gate';
 import {
+  canEnterTelehealthRoom,
   deriveDualLaneState,
   formatEncounterTime,
   formatRemainingRecordDeadline,
@@ -711,10 +712,14 @@ export function DoctorDashboardView() {
                         </p>
                       </div>
                       <Link
-                        href={`/doctor/encounters?encounterId=${enc.id}`}
+                        href={
+                          isTelehealthEncounter(enc)
+                            ? `/doctor/telemedicine?encounterId=${enc.id}`
+                            : `/doctor/encounters?encounterId=${enc.id}`
+                        }
                         className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white hover:bg-teal-800"
                       >
-                        Mở Workspace Ca khám
+                        {isTelehealthEncounter(enc) ? 'Vào phòng Video' : 'Mở Workspace Ca khám'}
                       </Link>
                     </div>
                   </Card>
@@ -746,10 +751,16 @@ export function DoctorDashboardView() {
                             </p>
                           </div>
                           <Link
-                            href={`/doctor/encounters?encounterId=${enc.id}`}
+                            href={
+                              isTelehealthEncounter(enc)
+                                ? `/doctor/encounters/${enc.id}/wrap-up`
+                                : `/doctor/encounters?encounterId=${enc.id}`
+                            }
                             className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-amber-400 bg-white px-3.5 text-xs font-semibold text-amber-950 hover:bg-amber-100"
                           >
-                            Tiếp tục hoàn tất hồ sơ
+                            {isTelehealthEncounter(enc)
+                              ? 'Hoàn tất lời dặn Video'
+                              : 'Tiếp tục hoàn tất hồ sơ'}
                           </Link>
                         </div>
                       </Card>
@@ -933,11 +944,6 @@ export function DoctorDashboardView() {
                                   enc.subjectiveNote ||
                                   formatEncounterStatusLabel(enc.encounterStatus)}
                               </span>
-                              {enc.contract?.contractNumber && (
-                                <span className="shrink-0 font-medium tabular-nums text-slate-500">
-                                  #{enc.contract.contractNumber}
-                                </span>
-                              )}
                             </div>
                           </button>
                         </li>
@@ -988,18 +994,10 @@ export function DoctorDashboardView() {
                                 </span>
                               </>
                             )}
-                            {selectedEncounter.contract?.contractNumber && (
-                              <>
-                                {' · '}
-                                <span className="tabular-nums">
-                                  HĐ #{selectedEncounter.contract.contractNumber}
-                                </span>
-                              </>
-                            )}
                             {selectedOnSiteContact && (
                               <>
                                 {' · '}
-                                <span>Đầu mối: {selectedOnSiteContact}</span>
+                                <span>Người liên hệ: {selectedOnSiteContact}</span>
                               </>
                             )}
                           </p>
@@ -1106,26 +1104,33 @@ export function DoctorDashboardView() {
                             <button
                               type="button"
                               onClick={() =>
-                                router.push(`/doctor/encounters?encounterId=${selectedEncounter.id}`)
+                                router.push(`/doctor/encounters/${selectedEncounter.id}/wrap-up`)
                               }
                               className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-[#0037c1] hover:text-[#0037c1]"
                             >
-                              <span>Mở Phiếu khám</span>
+                              <span>
+                                {selectedEncounter.encounterStatus === 'COMPLETED' ||
+                                Boolean(selectedEncounter.doctorCompletedAt)
+                                  ? 'Xem hồ sơ Tư vấn Video'
+                                  : 'Hoàn tất & ghi lời dặn'}
+                              </span>
                             </button>
-                            <Button
-                              asChild
-                              className="min-h-11 rounded-xl bg-[#0037c1] px-5 py-2 text-xs font-bold text-white hover:bg-[#00258b] sm:text-sm"
-                            >
-                              <Link href={`/doctor/telemedicine?encounterId=${selectedEncounter.id}`}>
-                                <span
-                                  className="material-symbols-outlined text-[18px]"
-                                  aria-hidden="true"
-                                >
-                                  videocam
-                                </span>
-                                <span>Vào phòng khám Video</span>
-                              </Link>
-                            </Button>
+                            {canEnterTelehealthRoom(selectedEncounter) && (
+                              <Button
+                                asChild
+                                className="min-h-11 rounded-xl bg-[#0037c1] px-5 py-2 text-xs font-bold text-white hover:bg-[#00258b] sm:text-sm"
+                              >
+                                <Link href={`/doctor/telemedicine?encounterId=${selectedEncounter.id}`}>
+                                  <span
+                                    className="material-symbols-outlined text-[18px]"
+                                    aria-hidden="true"
+                                  >
+                                    videocam
+                                  </span>
+                                  <span>Vào phòng khám Video</span>
+                                </Link>
+                              </Button>
+                            )}
                           </>
                         ) : (
                           <button

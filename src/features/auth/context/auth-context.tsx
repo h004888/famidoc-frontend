@@ -142,7 +142,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const isAlreadyAuth =
           currentPath === '/login' ||
           currentPath.endsWith('/login') ||
-          currentPath.startsWith('/register');
+          currentPath.startsWith('/register') ||
+          currentPath.startsWith('/verify-otp');
         if (!isAlreadyAuth) {
           const redirectParam = encodeURIComponent(
             `${window.location.pathname}${window.location.search}`,

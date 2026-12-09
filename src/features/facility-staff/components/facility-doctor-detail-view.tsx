@@ -267,7 +267,7 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
               <div>
                 <label className="text-xs text-slate-500 block">Định mức dung lượng Panel (BR-04)</label>
                 <p className="text-xs font-semibold text-primary bg-primary/10 px-2.5 py-1 rounded inline-block mt-1">
-                  {doctor.activePanelCount || 0} / {doctor.maxPanelCapacity || 30} Hộ gia đình
+                  {doctor.activePanelCount || 0} / {doctor.maxPanelCapacity || 5} Hộ gia đình
                 </p>
               </div>
             </div>

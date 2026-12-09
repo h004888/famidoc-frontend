@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { FileText, Pill, Stethoscope } from 'lucide-react';
+import { Building2, FileText, Pill, Stethoscope } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   medicalBooksApi,
@@ -35,6 +35,9 @@ function EventIcon({ type }: { type: TimelineEvent['type'] }) {
   if (type === 'PRESCRIPTION') {
     return <Pill className="h-4 w-4 text-sky-700" aria-hidden="true" />;
   }
+  if (type === 'REFERRAL') {
+    return <Building2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />;
+  }
   return <FileText className="h-4 w-4 text-amber-700" aria-hidden="true" />;
 }
 
@@ -48,7 +51,7 @@ function TimelineItem({
   downloading: string;
   onOpenVisit: (
     encounterId: string,
-    defaultSubTab?: 'clinical' | 'prescription',
+    defaultSubTab?: 'clinical' | 'prescription' | 'referral',
   ) => void;
   onDownload: (id: string, name: string) => void;
 }) {
@@ -96,7 +99,9 @@ function TimelineItem({
                 onClick={() =>
                   event.type === 'PRESCRIPTION'
                     ? onOpenVisit(event.link.encounterId!, 'prescription')
-                    : onOpenVisit(event.link.encounterId!)
+                    : event.type === 'REFERRAL'
+                      ? onOpenVisit(event.link.encounterId!, 'referral')
+                      : onOpenVisit(event.link.encounterId!)
                 }
               >
                 Xem chi tiết
@@ -132,7 +137,7 @@ export function HealthTimeline({
   patientId: string;
   onOpenVisit: (
     encounterId: string,
-    defaultSubTab?: 'clinical' | 'prescription',
+    defaultSubTab?: 'clinical' | 'prescription' | 'referral',
   ) => void;
 }) {
   const [items, setItems] = useState<TimelineEvent[]>([]);

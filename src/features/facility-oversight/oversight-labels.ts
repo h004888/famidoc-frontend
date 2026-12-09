@@ -46,13 +46,51 @@ export const recordStateMeta: Record<Exclude<RecordState, null>, { label: string
 export const complaintStatusText: Record<string, string> = {
   SUBMITTED: 'Mới gửi',
   INVESTIGATING: 'Đang xử lý',
-  RESOLVED: 'Đã phán quyết',
+  RESOLVED: 'Đã giải quyết',
   CLOSED: 'Đã đóng',
 };
 
 export const accessBasisLabel: Record<string, string> = {
   OPEN_COMPLAINT: 'Xác minh khiếu nại',
   QUALITY_AUDIT: 'Kiểm tra chất lượng',
+  AUTO_FACILITY_OVERSIGHT: 'Giám sát chuyên môn CSYT',
+};
+
+export const attendanceStatusLabel: Record<string, string> = {
+  PLANNED: 'Dự kiến khám',
+  ATTENDED: 'Có mặt khám',
+  ABSENT: 'Vắng mặt',
+  EXCUSED: 'Xin vắng',
+};
+
+export const progressionLabel: Record<string, string> = {
+  IMPROVED: 'Tiến triển tốt',
+  STABLE: 'Ổn định',
+  WORSENED: 'Diễn tiến nặng hơn',
+  NEW_SYMPTOM: 'Xuất hiện triệu chứng mới',
+  UNCHANGED: 'Chưa thay đổi',
+};
+
+export const adherenceStatusLabel: Record<string, string> = {
+  GOOD: 'Tuân thủ tốt',
+  PARTIAL: 'Tuân thủ một phần',
+  POOR: 'Kém tuân thủ',
+  STOPPED: 'Ngưng thuốc',
+  UNKNOWN: 'Chưa rõ',
+};
+
+export const homeMedicationAssessmentLabel: Record<string, string> = {
+  CONTINUE: 'Tiếp tục dùng',
+  ADJUST: 'Điều chỉnh liều',
+  STOP: 'Ngưng sử dụng',
+  OBSERVE: 'Theo dõi thêm',
+};
+
+export const referralStatusLabel: Record<string, string> = {
+  ISSUED: 'Đã cấp phiếu',
+  SUBMITTED: 'Đã nộp tuyến trên',
+  REVIEWED: 'Đã tiếp nhận / phản hồi',
+  CANCELLED: 'Đã hủy',
 };
 
 export function doctorDisplayName(doctor: { doctorName: string; academicTitle: string | null }) {

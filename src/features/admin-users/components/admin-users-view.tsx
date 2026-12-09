@@ -24,10 +24,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { adminApi, type AdminUser, type AdminUserRole } from '@/lib/api/admin.api';
-import { AuditList } from './admin-audit-log-list';
 import { roleLabels } from './user-labels';
 import { useAdminQuery } from '@/hooks/use-admin-query';
 
@@ -63,98 +61,12 @@ const statusBadgeClasses: Record<AdminUser['status'], string> = {
 const USERS_PER_PAGE = 10;
 
 export function AdminUsersView() {
-  const [tab, setTab] = useState<'users' | 'audit'>('users');
-
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       {/* Header chính */}
-      <PageHeader
-        title="Quản lý tài khoản và phân quyền"
-        description="Tra cứu vai trò, phân quyền truy cập và giám sát nhật ký hoạt động hệ thống theo chuẩn HIPAA & Bộ Y Tế."
-      />
+      <PageHeader title="Quản lý tài khoản và phân quyền" />
 
-      {/* 4 Thẻ chỉ số tổng quan phong cách Clinical Prestige */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs hover:shadow-sm transition-shadow">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Phân quyền RBAC</span>
-            <span className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center material-symbols-outlined text-[18px]">
-              admin_panel_settings
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-slate-900 tabular-nums">4</span>
-            <span className="text-xs text-slate-500">nhóm vai trò cốt lõi</span>
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400">Admin · CSYT · Bác sĩ · Gia đình</p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs hover:shadow-sm transition-shadow">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Chính sách Truy cập</span>
-            <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center material-symbols-outlined text-[18px]">
-              check_circle
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-emerald-600 tabular-nums">Active</span>
-            <span className="text-xs text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-              Bảo vệ 24/7
-            </span>
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400">Tự động khóa khi có rủi ro bảo mật</p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs hover:shadow-sm transition-shadow">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Nhật ký Kiểm toán</span>
-            <span className="w-8 h-8 rounded-xl bg-blue-50 text-[#0046c0] flex items-center justify-center material-symbols-outlined text-[18px]">
-              verified_user
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-slate-900 tabular-nums">HIPAA</span>
-            <span className="text-xs text-slate-500">Bất biến &amp; Toàn vẹn</span>
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400">Lưu vết mọi hành động thời gian thực</p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs hover:shadow-sm transition-shadow">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">An ninh Mạng</span>
-            <span className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center material-symbols-outlined text-[18px]">
-              fingerprint
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-slate-900 tabular-nums">IP Trace</span>
-            <span className="text-xs text-slate-500">Định danh tác tử</span>
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400">Ghi vết địa chỉ IP &amp; thiết bị truy cập</p>
-        </div>
-      </div>
-
-      {/* Tabs Chuyển đổi Tài khoản / Nhật ký */}
-      <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)} className="space-y-4">
-        <TabsList className="bg-slate-100/90 p-1.5 rounded-2xl border border-slate-200/60 inline-flex">
-          <TabsTrigger
-            value="users"
-            className="rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all data-[state=active]:bg-white data-[state=active]:text-[#0046c0] data-[state=active]:shadow-sm"
-          >
-            <span className="material-symbols-outlined text-[18px]">group</span>
-            <span>Tài khoản người dùng</span>
-          </TabsTrigger>
-          <TabsTrigger
-            value="audit"
-            className="rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all data-[state=active]:bg-white data-[state=active]:text-[#0046c0] data-[state=active]:shadow-sm"
-          >
-            <span className="material-symbols-outlined text-[18px]">history</span>
-            <span>Nhật ký hoạt động</span>
-          </TabsTrigger>
-        </TabsList>
-
-        {tab === 'users' ? <UserList /> : <AuditList />}
-      </Tabs>
+      <UserList />
     </div>
   );
 }

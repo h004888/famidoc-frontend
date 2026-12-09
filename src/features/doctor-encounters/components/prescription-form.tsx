@@ -415,13 +415,8 @@ export function PrescriptionForm({
         setError("Ngày sinh người bệnh không hợp lệ. Vui lòng cập nhật hồ sơ.");
         return;
       }
-      if (
-        ageMonths < 72 &&
-        (!context.weightKg.trim() || !context.caregiverName.trim())
-      ) {
-        setError(
-          "Trẻ dưới 72 tháng tuổi cần có cân nặng và họ tên người đưa trẻ đến khám.",
-        );
+      if (ageMonths < 72 && !context.weightKg.trim()) {
+        setError("Trẻ dưới 72 tháng tuổi cần có cân nặng.");
         return;
       }
       if (
@@ -438,13 +433,6 @@ export function PrescriptionForm({
           setError("Cân nặng phải nằm trong khoảng từ 0.1 đến 500 kg.");
           return;
         }
-      }
-      if (
-        context.citizenId.trim() &&
-        !/^\d{12}$/.test(context.citizenId.trim())
-      ) {
-        setError("Mã định danh công dân phải gồm đúng 12 chữ số.");
-        return;
       }
       if (
         context.phone.trim() &&

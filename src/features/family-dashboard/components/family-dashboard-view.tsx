@@ -27,7 +27,10 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FamilyMemberAvatar } from '@/components/shared/family-member-avatar';
 import { MedicalDomainIcon } from '@/components/shared/medical-domain-icon';
-import { isEncounterActiveToday } from '@/lib/encounter-dual-lane';
+import {
+  canEnterTelehealthRoom,
+  isEncounterActiveToday,
+} from '@/lib/encounter-dual-lane';
 import { getGateActiveContracts } from '@/components/layout/family-subscription-gate';
 import { FamilyTodayVisitCard } from './family-today-visit-card';
 
@@ -942,15 +945,28 @@ export function FamilyDashboardView() {
                           </div>
                         </div>
                       </div>
-                      <Link
-                        href="/family/appointments"
-                        className="inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-primary hover:text-primary"
-                      >
-                        <span>Xem lịch</span>
-                        <span className="material-symbols-outlined text-[15px] leading-none">
-                          arrow_forward
-                        </span>
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {canEnterTelehealthRoom(nextEncounter) && (
+                            <Link
+                              href={`/family/telemedicine?encounterId=${nextEncounter.id}`}
+                              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-sky-700"
+                            >
+                              <span className="material-symbols-outlined text-[16px] leading-none">
+                                videocam
+                              </span>
+                              <span>Vào phòng Video</span>
+                            </Link>
+                          )}
+                        <Link
+                          href="/family/appointments"
+                          className="inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-primary hover:text-primary"
+                        >
+                          <span>Xem lịch</span>
+                          <span className="material-symbols-outlined text-[15px] leading-none">
+                            arrow_forward
+                          </span>
+                        </Link>
+                      </div>
                     </li>
                   )}
                 </ul>

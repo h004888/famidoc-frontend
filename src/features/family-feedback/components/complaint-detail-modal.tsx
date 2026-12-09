@@ -4,15 +4,19 @@ import React from 'react';
 import {
   AlertCircle,
   Building2,
+  CheckCircle2,
   Gavel,
   HelpCircle,
   Info,
   MessageSquarePlus,
   RefreshCw,
   RotateCcw,
+  Stethoscope,
   Upload,
+  UsersRound,
   X,
 } from 'lucide-react';
+import { ComplaintEvidenceList } from '@/components/shared';
 import { SupportCaseThread } from '@/components/shared/support-case-thread';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -39,6 +43,7 @@ import {
   COMPLAINT_OUTCOME_DESCRIPTIONS,
   COMPLAINT_STATUS_LABELS,
   getComplaintCategoryLabel,
+  resolveComplaintParties,
 } from '@/lib/complaint-labels';
 import { cn } from '@/lib/utils';
 import {
@@ -57,13 +62,23 @@ interface ComplaintDetailModalProps {
   caseDetailLoading: boolean;
   composerMode: 'APPEAL' | 'QUESTION' | null;
   composerMessage: string;
-  composerFile: File | null;
+  composerFiles: File[];
   composerError: string;
   composerSubmitting: boolean;
+  closingComplaint?: boolean;
+  familyExplainNotes?: string;
+  familyExplainFiles?: File[];
+  familyExplainError?: string;
+  familyExplainSubmitting?: boolean;
   onClose: () => void;
+  onConfirmCloseComplaint?: () => void;
+  onFamilyExplainNotesChange?: (val: string) => void;
+  onFamilyExplainFilesChange?: (files: File[]) => void;
+  onFamilyExplainErrorChange?: (err: string) => void;
+  onSubmitFamilyExplanation?: (e: React.FormEvent) => void;
   onComposerModeChange: (mode: 'APPEAL' | 'QUESTION' | null) => void;
   onComposerMessageChange: (msg: string) => void;
-  onComposerFileChange: (file: File | null) => void;
+  onComposerFilesChange: (files: File[]) => void;
   onComposerErrorChange: (err: string) => void;
   onSubmitSupportCase: (e: React.FormEvent) => void;
   onLoadSupportCaseDetail: (caseId: string) => Promise<SupportCaseDetail | null>;
@@ -80,18 +95,30 @@ export function ComplaintDetailModal({
   caseDetailLoading,
   composerMode,
   composerMessage,
-  composerFile,
+  composerFiles,
   composerError,
   composerSubmitting,
+  closingComplaint = false,
+  familyExplainNotes = '',
+  familyExplainFiles = [],
+  familyExplainError = '',
+  familyExplainSubmitting = false,
   onClose,
+  onConfirmCloseComplaint,
+  onFamilyExplainNotesChange,
+  onFamilyExplainFilesChange,
+  onFamilyExplainErrorChange,
+  onSubmitFamilyExplanation,
   onComposerModeChange,
   onComposerMessageChange,
-  onComposerFileChange,
+  onComposerFilesChange,
   onComposerErrorChange,
   onSubmitSupportCase,
   onLoadSupportCaseDetail,
   onActiveCaseUpdated,
 }: ComplaintDetailModalProps) {
+  const parties = resolveComplaintParties(complaintDetail);
+
   return (
     <Dialog
       open={Boolean(selectedComplaintId)}
@@ -99,7 +126,7 @@ export function ComplaintDetailModal({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-2xl border-slate-200 p-0 sm:max-w-2xl sm:rounded-3xl [&>[data-slot=dialog-close]]:top-4 [&>[data-slot=dialog-close]]:right-4 [&>[data-slot=dialog-close]]:rounded-full [&>[data-slot=dialog-close]]:bg-white/15 [&>[data-slot=dialog-close]]:p-1.5 [&>[data-slot=dialog-close]]:text-white [&>[data-slot=dialog-close]]:opacity-90 [&>[data-slot=dialog-close]]:hover:bg-white/25">
+      <DialogContent className="flex max-h-[90dvh] w-[95vw] flex-col gap-0 overflow-hidden rounded-2xl border-slate-200 p-0 sm:max-w-3xl sm:rounded-3xl [&>[data-slot=dialog-close]]:top-4 [&>[data-slot=dialog-close]]:right-4 [&>[data-slot=dialog-close]]:rounded-full [&>[data-slot=dialog-close]]:bg-white/15 [&>[data-slot=dialog-close]]:p-1.5 [&>[data-slot=dialog-close]]:text-white [&>[data-slot=dialog-close]]:opacity-90 [&>[data-slot=dialog-close]]:hover:bg-white/25">
         <DialogHeader className="shrink-0 bg-gradient-to-r from-[#09253b] to-[#0037c1] p-4 text-left text-white sm:p-6">
           <div className="flex flex-wrap items-center gap-2 pr-8 text-xs text-blue-100">
             <span>Chi tiết hồ sơ khiếu nại</span>
@@ -117,15 +144,10 @@ export function ComplaintDetailModal({
           </DialogTitle>
           {complaintDetail && (
             <DialogDescription className="text-xs text-blue-100/90">
-              Hợp đồng:{' '}
-              {complaintDetail.contract?.contractNumber ||
-                complaintDetail.contractId}
-              {complaintDetail.contract?.facility?.facilityName
-                ? ` • CSYT: ${complaintDetail.contract.facility.facilityName}`
-                : ''}
-              {complaintDetail.contract?.doctor?.doctorName
-                ? ` • Bác sĩ: ${complaintDetail.contract.doctor.doctorName}`
-                : ''}
+              {parties.isDoctorFiled ? 'Gia đình bị phản ánh' : 'Gia đình khiếu nại'}:{' '}
+              <strong className="text-white">{parties.familyName}</strong>
+              {' • '}Bác sĩ: <strong className="text-white">{parties.doctorName}</strong>{' '}
+              (thuộc <strong className="text-white">{parties.facilityName}</strong>)
             </DialogDescription>
           )}
         </DialogHeader>
@@ -165,7 +187,7 @@ export function ComplaintDetailModal({
                     )}
                   >
                     <div className="text-[10px] text-slate-500">Bước 1</div>
-                    <div>Chờ Admin thụ lý</div>
+                    <div>Chờ Admin xác nhận</div>
                   </div>
                   <div
                     className={cn(
@@ -179,7 +201,13 @@ export function ComplaintDetailModal({
                     )}
                   >
                     <div className="text-[10px] text-slate-500">Bước 2</div>
-                    <div>CSYT xác minh</div>
+                    <div>
+                      {complaintDetail.complaintCategory === 'PLATFORM_SYSTEM_ERROR'
+                        ? 'Admin kiểm tra lỗi hệ thống'
+                        : complaintDetail.complainantUser?.role === 'DOCTOR'
+                          ? 'Gia đình giải trình & Admin xem xét'
+                          : 'CSYT & Bác sĩ xác minh'}
+                    </div>
                   </div>
                   <div
                     className={cn(
@@ -193,9 +221,43 @@ export function ComplaintDetailModal({
                     <div className="text-[10px] text-slate-500">Bước 3</div>
                     <div>
                       {complaintDetail.status === 'CLOSED'
-                        ? 'Đã kết luận & Đóng hồ sơ'
-                        : 'Admin ra phán quyết'}
+                        ? 'Đã giải quyết & Đóng hồ sơ'
+                        : 'Admin giải quyết'}
                     </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Thông tin các bên liên quan */}
+              <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:grid-cols-3">
+                <div>
+                  <div className="text-[11px] font-medium text-slate-500">
+                    {parties.isDoctorFiled ? 'Gia đình bị phản ánh' : 'Gia đình khiếu nại'}
+                  </div>
+                  <div className="mt-0.5 font-semibold text-slate-900">
+                    {parties.familyName}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-medium text-slate-500">
+                    Bác sĩ phụ trách (thuộc CSYT)
+                  </div>
+                  <div className="mt-0.5 font-semibold text-slate-900">
+                    {parties.doctorName}
+                  </div>
+                  <div className="text-[11px] text-slate-600">
+                    Thuộc: {parties.facilityName}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-medium text-slate-500">
+                    Hợp đồng dịch vụ
+                  </div>
+                  <div className="mt-0.5 font-semibold text-slate-900">
+                    {complaintDetail.contract?.contractNumber || complaintDetail.contractId}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    Gửi lúc: {formatComplaintDate(complaintDetail.createdAt)}
                   </div>
                 </div>
               </div>
@@ -208,7 +270,11 @@ export function ComplaintDetailModal({
                       className="size-4 text-amber-600 shrink-0"
                       aria-hidden="true"
                     />
-                    <span>Nội dung phản ánh của gia đình</span>
+                    <span>
+                      {complaintDetail.complainantUser?.role === 'DOCTOR'
+                        ? 'Nội dung phản ánh từ Bác sĩ'
+                        : 'Nội dung phản ánh của gia đình'}
+                    </span>
                   </h4>
                   <Badge
                     variant="outline"
@@ -224,6 +290,10 @@ export function ComplaintDetailModal({
                   <p className="whitespace-pre-wrap break-words leading-relaxed text-slate-800">
                     {complaintDetail.description}
                   </p>
+                  <ComplaintEvidenceList
+                    complaintId={complaintDetail.id}
+                    attachments={complaintDetail.evidenceAttachments}
+                  />
                   <p className="text-[11px] text-slate-500 tabular-nums">
                     Thời điểm gửi:{' '}
                     <strong>
@@ -233,57 +303,279 @@ export function ComplaintDetailModal({
                 </div>
               </section>
 
-              {/* Biên bản xác minh từ CSYT */}
-              <section className="space-y-2">
-                <h4 className="flex items-center gap-1.5 border-b border-slate-100 pb-1.5 font-bold text-slate-900">
-                  <Building2
-                    className="size-4 text-indigo-600 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>Xác minh chuyên môn từ Cơ sở y tế</span>
-                </h4>
-                {complaintDetail.facilityResponse ? (
-                  <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3.5 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-900">
-                      <span className="font-semibold">
-                        {complaintDetail.contract?.facility?.facilityName ||
-                          'Cơ sở y tế phụ trách'}
-                      </span>
-                      {complaintDetail.facilityReviewedAt && (
-                        <span className="tabular-nums text-[11px] text-indigo-700">
-                          {formatComplaintDate(
-                            complaintDetail.facilityReviewedAt,
-                          )}
-                        </span>
-                      )}
-                    </div>
-                    <p className="whitespace-pre-wrap break-words rounded-xl border border-indigo-100 bg-white/90 p-3 text-slate-800">
-                      {complaintDetail.facilityResponse}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="flex items-start gap-2 rounded-2xl border border-blue-200 bg-blue-50/70 p-3.5 text-xs text-blue-900">
-                    <Info
-                      className="mt-0.5 size-4 shrink-0 text-blue-600"
+              {/* Nhánh phản ánh từ Bác sĩ -> Gia đình gửi giải trình trực tiếp cho Admin */}
+              {complaintDetail.complainantUser?.role === 'DOCTOR' ? (
+                <section className="space-y-2">
+                  <h4 className="flex items-center gap-1.5 border-b border-slate-100 pb-1.5 font-bold text-slate-900">
+                    <UsersRound
+                      className="size-4 text-primary shrink-0"
                       aria-hidden="true"
                     />
-                    <span>
-                      {complaintDetail.status === 'SUBMITTED'
-                        ? 'Hồ sơ đang chờ Ban quản trị FamiDoc thụ lý và chuyển sang Cơ sở y tế xác minh.'
-                        : 'Ban quản trị đã yêu cầu Cơ sở y tế kiểm tra và gửi biên bản xác minh chuyên môn.'}
-                    </span>
-                  </div>
-                )}
-              </section>
+                    <span>Giải trình &amp; Bằng chứng của Gia đình</span>
+                  </h4>
 
-              {/* Phán quyết của Admin */}
+                  {complaintDetail.familyResponse ? (
+                    <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3.5 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-blue-950">
+                        <span className="font-semibold">Gia đình đã gửi giải trình</span>
+                        {complaintDetail.familyRespondedAt && (
+                          <span className="tabular-nums text-[11px] text-blue-700">
+                            {formatComplaintDate(complaintDetail.familyRespondedAt)}
+                          </span>
+                        )}
+                      </div>
+                      <p className="whitespace-pre-wrap break-words rounded-xl border border-blue-100 bg-white/95 p-3 text-slate-800">
+                        {complaintDetail.familyResponse}
+                      </p>
+                      <ComplaintEvidenceList
+                        complaintId={complaintDetail.id}
+                        attachments={complaintDetail.familyEvidenceAttachments}
+                        label="Ảnh & tài liệu giải trình gia đình đã gửi"
+                      />
+                    </div>
+                  ) : complaintDetail.status === 'INVESTIGATING' &&
+                    onSubmitFamilyExplanation ? (
+                    <form
+                      noValidate
+                      onSubmit={onSubmitFamilyExplanation}
+                      className="space-y-3 rounded-2xl border border-blue-200 bg-blue-50/40 p-3.5 sm:p-4"
+                    >
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor="family-complaint-explanation"
+                          className="text-xs font-bold text-slate-900"
+                        >
+                          Nội dung giải trình gửi Ban quản trị{' '}
+                          <span className="text-rose-500">*</span>
+                        </Label>
+                        <Textarea
+                          id="family-complaint-explanation"
+                          rows={3}
+                          maxLength={4000}
+                          disabled={familyExplainSubmitting}
+                          value={familyExplainNotes}
+                          onChange={(e) =>
+                            onFamilyExplainNotesChange?.(e.target.value)
+                          }
+                          placeholder="Trình bày rõ lý do khách quan hoặc tình huống thực tế từ phía gia đình để Ban quản trị xem xét công bằng (tối thiểu 10 ký tự)..."
+                          className="rounded-xl bg-white text-xs sm:text-sm"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <input
+                            id="family-explanation-attachment"
+                            type="file"
+                            multiple
+                            accept=".pdf,.png,.jpg,.jpeg"
+                            disabled={
+                              familyExplainSubmitting ||
+                              familyExplainFiles.length >= 5
+                            }
+                            className="hidden"
+                            onChange={(e) => {
+                              const picked = Array.from(
+                                e.currentTarget.files ?? [],
+                              );
+                              e.currentTarget.value = '';
+                              onFamilyExplainErrorChange?.('');
+                              if (!picked.length) return;
+                              if (familyExplainFiles.length + picked.length > 5) {
+                                onFamilyExplainErrorChange?.(
+                                  'Chỉ được đính kèm tối đa 5 ảnh/tệp bằng chứng.',
+                                );
+                                return;
+                              }
+                              if (
+                                picked.some(
+                                  (file) => !isValidSupportAttachmentFile(file),
+                                )
+                              ) {
+                                onFamilyExplainErrorChange?.(
+                                  'Chỉ chấp nhận tệp bằng chứng định dạng PDF, PNG hoặc JPEG.',
+                                );
+                                return;
+                              }
+                              if (
+                                picked.some(
+                                  (file) =>
+                                    file.size === 0 ||
+                                    file.size > 5 * 1024 * 1024,
+                                )
+                              ) {
+                                onFamilyExplainErrorChange?.(
+                                  'Tệp đính kèm phải có dung lượng từ 1 byte đến 5 MB.',
+                                );
+                                return;
+                              }
+                              onFamilyExplainFilesChange?.([
+                                ...familyExplainFiles,
+                                ...picked,
+                              ]);
+                            }}
+                          />
+                          <label
+                            htmlFor="family-explanation-attachment"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                          >
+                            <Upload className="size-3.5" aria-hidden="true" />
+                            <span>
+                              Đính kèm ảnh giải trình ({familyExplainFiles.length}/5)
+                            </span>
+                          </label>
+                          {familyExplainFiles.map((file, idx) => (
+                            <span
+                              key={`${file.name}:${file.size}:${idx}`}
+                              className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-xs font-medium text-blue-800 max-w-48"
+                            >
+                              <span className="truncate">{file.name}</span>
+                              <button
+                                type="button"
+                                aria-label={`Xóa tệp giải trình ${file.name}`}
+                                onClick={() =>
+                                  onFamilyExplainFilesChange?.(
+                                    familyExplainFiles.filter(
+                                      (_, pos) => pos !== idx,
+                                    ),
+                                  )
+                                }
+                                className="text-blue-700 hover:text-blue-950 cursor-pointer"
+                              >
+                                <X className="size-3.5" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+
+                        <Button
+                          type="submit"
+                          size="sm"
+                          disabled={
+                            familyExplainSubmitting ||
+                            familyExplainNotes.trim().length < 10
+                          }
+                          className="rounded-xl bg-primary text-white hover:bg-primary/90 text-xs font-semibold cursor-pointer"
+                        >
+                          {familyExplainSubmitting
+                            ? 'Đang gửi…'
+                            : 'Gửi giải trình cho Ban quản trị'}
+                        </Button>
+                      </div>
+
+                      {familyExplainError && (
+                        <p
+                          role="alert"
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+                        >
+                          {familyExplainError}
+                        </p>
+                      )}
+                    </form>
+                  ) : (
+                    <div className="flex items-start gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
+                      <Info
+                        className="mt-0.5 size-4 shrink-0 text-slate-400"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {complaintDetail.status === 'SUBMITTED'
+                          ? 'Hồ sơ đang chờ Admin xác nhận khiếu nại. Khi chuyển sang bước xem xét, gia đình có thể gửi giải trình trực tiếp tại đây.'
+                          : 'Hồ sơ đã hoàn tất giai đoạn giải trình.'}
+                      </span>
+                    </div>
+                  )}
+                </section>
+              ) : (
+                <>
+                  {/* Giải trình từ Bác sĩ (nếu có) */}
+                  {complaintDetail.doctorResponse && (
+                    <section className="space-y-2">
+                      <h4 className="flex items-center gap-1.5 border-b border-slate-100 pb-1.5 font-bold text-slate-900">
+                        <Stethoscope
+                          className="size-4 text-primary shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Giải trình từ Bác sĩ phụ trách</span>
+                      </h4>
+                      <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3.5 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-blue-950">
+                          <span className="font-semibold">
+                            {complaintDetail.contract?.doctor?.doctorName || 'Bác sĩ phụ trách'}
+                          </span>
+                          {complaintDetail.doctorRespondedAt && (
+                            <span className="tabular-nums text-[11px] text-blue-700">
+                              {formatComplaintDate(complaintDetail.doctorRespondedAt)}
+                            </span>
+                          )}
+                        </div>
+                        <p className="whitespace-pre-wrap break-words rounded-xl border border-blue-100 bg-white/95 p-3 text-slate-800">
+                          {complaintDetail.doctorResponse}
+                        </p>
+                        <ComplaintEvidenceList
+                          complaintId={complaintDetail.id}
+                          attachments={complaintDetail.doctorEvidenceAttachments}
+                          label="Ảnh & tài liệu giải trình từ bác sĩ"
+                        />
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Biên bản xác minh từ CSYT */}
+                  <section className="space-y-2">
+                    <h4 className="flex items-center gap-1.5 border-b border-slate-100 pb-1.5 font-bold text-slate-900">
+                      <Building2
+                        className="size-4 text-indigo-600 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>Xác minh chuyên môn từ Cơ sở y tế</span>
+                    </h4>
+                    {complaintDetail.facilityResponse ? (
+                      <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3.5 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-900">
+                          <span className="font-semibold">
+                            {complaintDetail.contract?.facility?.facilityName ||
+                              'Cơ sở y tế phụ trách'}
+                          </span>
+                          {complaintDetail.facilityReviewedAt && (
+                            <span className="tabular-nums text-[11px] text-indigo-700">
+                              {formatComplaintDate(
+                                complaintDetail.facilityReviewedAt,
+                              )}
+                            </span>
+                          )}
+                        </div>
+                        <p className="whitespace-pre-wrap break-words rounded-xl border border-indigo-100 bg-white/90 p-3 text-slate-800">
+                          {complaintDetail.facilityResponse}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="flex items-start gap-2 rounded-2xl border border-blue-200 bg-blue-50/70 p-3.5 text-xs text-blue-900">
+                        <Info
+                          className="mt-0.5 size-4 shrink-0 text-blue-600"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {complaintDetail.complaintCategory === 'PLATFORM_SYSTEM_ERROR'
+                            ? 'Khiếu nại lỗi hệ thống/nền tảng do Admin kiểm tra và gửi kết quả giải quyết trực tiếp cho gia đình.'
+                            : complaintDetail.status === 'SUBMITTED'
+                              ? 'Hồ sơ đang chờ Admin xác nhận khiếu nại và chuyển tiếp cho Cơ sở y tế & Bác sĩ xác minh.'
+                              : 'Admin đã xác nhận và chuyển tiếp cho Cơ sở y tế kiểm tra, gửi biên bản xác minh chuyên môn.'}
+                        </span>
+                      </div>
+                    )}
+                  </section>
+                </>
+              )}
+
+              {/* Kết quả giải quyết của Admin */}
               <section className="space-y-2">
                 <h4 className="flex items-center gap-1.5 border-b border-slate-100 pb-1.5 font-bold text-slate-900">
                   <Gavel
                     className="size-4 text-emerald-600 shrink-0"
                     aria-hidden="true"
                   />
-                  <span>Phán quyết &amp; Kết luận của Ban quản trị</span>
+                  <span>Kết quả giải quyết của Admin</span>
                 </h4>
                 {complaintDetail.resolutionNotes ? (
                   <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 space-y-2">
@@ -313,10 +605,31 @@ export function ComplaintDetailModal({
                     <p className="whitespace-pre-wrap break-words rounded-xl border border-emerald-100 bg-white/95 p-3 text-slate-800">
                       {complaintDetail.resolutionNotes}
                     </p>
+                    {complaintDetail.status === 'RESOLVED' &&
+                      complaintDetail.complainantUser?.role !== 'DOCTOR' &&
+                      onConfirmCloseComplaint && (
+                      <div className="flex flex-col gap-2.5 rounded-xl border border-emerald-200/90 bg-white/90 p-3 sm:flex-row sm:items-center sm:justify-between">
+                        <p className="text-xs text-slate-700 leading-relaxed">
+                          Nếu gia đình đồng ý với kết luận xử lý, hãy bấm xác nhận để hoàn tất &amp; đóng hồ sơ. Nếu không phản hồi sau 7 ngày, hệ thống sẽ đóng hồ sơ theo kết luận trên.
+                        </p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={closingComplaint}
+                          onClick={onConfirmCloseComplaint}
+                          className="shrink-0 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          <CheckCircle2 className="size-3.5 mr-1.5" aria-hidden="true" />
+                          {closingComplaint
+                            ? 'Đang đóng hồ sơ…'
+                            : 'Đồng ý kết quả & Đóng hồ sơ'}
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
-                    Chưa có phán quyết cuối cùng. Ban quản trị sẽ công bố kết
+                    Chưa có kết quả giải quyết cuối cùng. Admin sẽ gửi kết
                     luận ngay sau khi Cơ sở y tế hoàn tất xác minh.
                   </div>
                 )}
@@ -428,7 +741,7 @@ export function ComplaintDetailModal({
                             </div>
                             <p className="text-[11px] text-slate-600 leading-relaxed">
                               {composerMode === 'APPEAL'
-                                ? 'Hệ thống giữ nguyên phán quyết đã trả và đính kèm phản hồi mới vào cùng hồ sơ để Ban quản trị xem lại toàn bộ quá trình.'
+                                ? 'Hệ thống giữ nguyên kết quả giải quyết đã trả và đính kèm phản hồi mới vào cùng hồ sơ để Admin xem lại toàn bộ quá trình.'
                                 : 'Đặt câu hỏi làm rõ về quyết định mà không cần mở lại hồ sơ khiếu nại.'}
                             </p>
                           </div>
@@ -466,36 +779,49 @@ export function ComplaintDetailModal({
                               <input
                                 id="complaint-support-attachment"
                                 type="file"
+                                multiple
                                 accept=".pdf,.png,.jpg,.jpeg"
                                 disabled={composerSubmitting}
                                 className="hidden"
                                 onChange={(e) => {
-                                  const file = e.target.files?.[0] ?? null;
+                                  const selected = Array.from(
+                                    e.currentTarget.files ?? [],
+                                  );
+                                  e.currentTarget.value = '';
                                   onComposerErrorChange('');
+                                  if (!selected.length) return;
+                                  if (composerFiles.length + selected.length > 5) {
+                                    onComposerErrorChange(
+                                      'Chỉ được đính kèm tối đa 5 tệp trong một lượt gửi.',
+                                    );
+                                    return;
+                                  }
                                   if (
-                                    file &&
-                                    !isValidSupportAttachmentFile(file)
+                                    selected.some(
+                                      (file) => !isValidSupportAttachmentFile(file),
+                                    )
                                   ) {
-                                    e.target.value = '';
-                                    onComposerFileChange(null);
                                     onComposerErrorChange(
                                       'Chỉ chấp nhận tệp bằng chứng định dạng PDF, PNG hoặc JPEG.',
                                     );
                                     return;
                                   }
                                   if (
-                                    file &&
-                                    (file.size === 0 ||
-                                      file.size > 5 * 1024 * 1024)
+                                    selected.some(
+                                      (file) =>
+                                        file.size === 0 ||
+                                        file.size > 5 * 1024 * 1024,
+                                    )
                                   ) {
-                                    e.target.value = '';
-                                    onComposerFileChange(null);
                                     onComposerErrorChange(
                                       'Tệp đính kèm phải có dung lượng từ 1 byte đến 5 MB.',
                                     );
                                     return;
                                   }
-                                  onComposerFileChange(file);
+                                  onComposerFilesChange([
+                                    ...composerFiles,
+                                    ...selected,
+                                  ]);
                                 }}
                               />
                               <label
@@ -508,21 +834,28 @@ export function ComplaintDetailModal({
                                 />
                                 <span>Đính kèm bằng chứng bổ sung</span>
                               </label>
-                              {composerFile && (
-                                <span className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-xs font-medium text-blue-800 max-w-48">
-                                  <span className="truncate">
-                                    {composerFile.name}
-                                  </span>
+                              {composerFiles.map((file, index) => (
+                                <span
+                                  key={`${file.name}:${file.size}:${index}`}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-xs font-medium text-blue-800 max-w-48"
+                                >
+                                  <span className="truncate">{file.name}</span>
                                   <button
                                     type="button"
-                                    aria-label="Xóa tệp đính kèm"
-                                    onClick={() => onComposerFileChange(null)}
+                                    aria-label={`Xóa tệp đính kèm ${file.name}`}
+                                    onClick={() =>
+                                      onComposerFilesChange(
+                                        composerFiles.filter(
+                                          (_, pos) => pos !== index,
+                                        ),
+                                      )
+                                    }
                                     className="text-blue-700 hover:text-blue-950 cursor-pointer"
                                   >
                                     <X className="size-3.5" />
                                   </button>
                                 </span>
-                              )}
+                              ))}
                             </div>
 
                             <div className="flex items-center gap-2">
@@ -533,6 +866,8 @@ export function ComplaintDetailModal({
                                 disabled={composerSubmitting}
                                 onClick={() => {
                                   onComposerModeChange(null);
+                                  onComposerMessageChange('');
+                                  onComposerFilesChange([]);
                                   onComposerErrorChange('');
                                 }}
                               >

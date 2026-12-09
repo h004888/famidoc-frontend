@@ -1,3 +1,31 @@
+export const SESSION_OPTIONS = ['Sáng', 'Trưa', 'Chiều', 'Tối'] as const;
+
+export function parseSessionsFromFrequency(frequency: string): string[] {
+  const normalized = frequency.trim().toLowerCase();
+  if (!normalized) return [];
+  return SESSION_OPTIONS.filter((session) =>
+    normalized.includes(session.toLowerCase()),
+  );
+}
+
+export function parseFrequencyAndNote(rawFrequency: string): {
+  frequency: string;
+  usageNote: string;
+} {
+  const sepIndex = rawFrequency.indexOf(' — ');
+  if (sepIndex === -1) {
+    return { frequency: rawFrequency, usageNote: '' };
+  }
+  return {
+    frequency: rawFrequency.slice(0, sepIndex).trim(),
+    usageNote: rawFrequency.slice(sepIndex + 3).trim(),
+  };
+}
+
+export function isNegativeDoseText(dosage: string): boolean {
+  return /^\s*-/.test(dosage);
+}
+
 export function parseDoseAmount(dosage: string): number | null {
   const raw = dosage.trim();
   if (!raw) return null;

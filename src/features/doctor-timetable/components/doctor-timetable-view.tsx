@@ -18,8 +18,10 @@ import {
   type EncounterRescheduleRequestItem,
 } from '@/lib/api';
 import {
+  canEnterTelehealthRoom,
   deriveDualLaneState,
   formatRemainingRecordDeadline,
+  isTelehealthJoinWindowExpired,
 } from '@/lib/encounter-dual-lane';
 import {
   formatMonthYearLabel,
@@ -49,6 +51,25 @@ const CLOSED_ENCOUNTER_STATUSES = new Set([
   'NO_SHOW',
   'WRAP_UP',
 ]);
+
+function isEncounterCompleted(enc: EncounterItem): boolean {
+  const status = String(enc.encounterStatus || '').toUpperCase();
+  return (
+    Boolean(enc.doctorCompletedAt) ||
+    status === 'COMPLETED' ||
+    deriveDualLaneState(enc).reconciledStatus === 'COMPLETED'
+  );
+}
+
+function isEncounterFinished(enc: EncounterItem): boolean {
+  const status = String(enc.encounterStatus || '').toUpperCase();
+  return (
+    isEncounterCompleted(enc) ||
+    status === 'NO_SHOW' ||
+    status === 'CANCELLED' ||
+    status === 'DISPUTED'
+  );
+}
 
 function getEncounterTime(enc: EncounterItem): string {
   if (!enc.scheduledTime) return '';
@@ -254,7 +275,21 @@ export function DoctorTimetableView() {
   }, [encounters]);
 
   const todayEncounters = useMemo(() => {
-    return filteredEncounters.filter((enc) => getEncounterDate(enc) === todayIso);
+    const getCreatedTs = (enc: EncounterItem) => {
+      if (!enc.createdAt) return 0;
+      const ms = Date.parse(enc.createdAt);
+      return Number.isFinite(ms) ? ms : 0;
+    };
+    return filteredEncounters
+      .filter((enc) => getEncounterDate(enc) === todayIso)
+      .sort((a, b) => {
+        const aFinished = isEncounterFinished(a) ? 1 : 0;
+        const bFinished = isEncounterFinished(b) ? 1 : 0;
+        if (aFinished !== bFinished) return aFinished - bFinished;
+        const tsDiff = getCreatedTs(b) - getCreatedTs(a);
+        if (tsDiff !== 0) return tsDiff;
+        return getEncounterTime(b).localeCompare(getEncounterTime(a));
+      });
   }, [filteredEncounters, todayIso]);
 
   const nextUpcomingEncounter = useMemo(() => {
@@ -389,9 +424,6 @@ export function DoctorTimetableView() {
                 Gia đình phải đi khám hôm nay ({formatVnDate(todayIso)})
               </h2>
             </div>
-            <span className="text-xs font-semibold text-[#2E37A4] tabular-nums">
-              {todayEncounters.length} gia đình
-            </span>
           </div>
 
           {todayEncounters.length === 0 ? (
@@ -419,14 +451,29 @@ export function DoctorTimetableView() {
                   enc.contract?.familyUnit?.homeAddress ||
                   enc.contract?.familyUnit?.address;
                 const onSitePhone = enc.contract?.onSiteContactPhone;
+                const finished = isEncounterFinished(enc);
+                const statusUpper = String(enc.encounterStatus || '').toUpperCase();
+                const statusInfo = getStatusInfo(statusUpper);
                 return (
                   <div
                     key={`today-${enc.id}`}
-                    className="rounded-xl border border-teal-200 bg-teal-50/40 p-3 flex items-center justify-between gap-3 text-xs"
+                    className={`rounded-xl border p-3 flex items-center justify-between gap-3 text-xs ${
+                      finished
+                        ? 'border-slate-200 bg-slate-50/80'
+                        : 'border-teal-200 bg-teal-50/40'
+                    }`}
                   >
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <Badge className="bg-teal-700 text-white text-[10px]">ACTIVE</Badge>
+                        {finished ? (
+                          <Badge className="bg-emerald-600 text-white text-[10px]">
+                            {statusUpper === 'NO_SHOW' || statusUpper === 'DISPUTED' || statusUpper === 'CANCELLED'
+                              ? statusInfo.label
+                              : 'Hoàn tất'}
+                          </Badge>
+                        ) : (
+                          <Badge className="bg-teal-700 text-white text-[10px]">ACTIVE</Badge>
+                        )}
                         <div className="font-bold text-slate-900 truncate">
                           {getPatientLabel(enc)} · {isHome ? 'Khám tại nhà' : 'Video'}
                         </div>
@@ -438,30 +485,54 @@ export function DoctorTimetableView() {
                       {isHome && addr && <div className="text-slate-500 truncate">{addr}</div>}
                       {isHome && onSitePhone && (
                         <div className="text-slate-600 truncate">
-                          Đầu mối: {enc.contract?.onSiteContactName ? `${enc.contract.onSiteContactName} · ` : ''}
+                          Người liên hệ: {enc.contract?.onSiteContactName ? `${enc.contract.onSiteContactName} · ` : ''}
                           {onSitePhone}
                         </div>
                       )}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      {isHome ? (
-                        <Button asChild size="sm" className="h-8 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs">
-                          <Link href={`/doctor/encounters?encounterId=${enc.id}`}>Mở ca</Link>
+                      {!finished &&
+                        (isHome ? (
+                          <Button asChild size="sm" className="h-8 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs">
+                            <Link href={`/doctor/encounters?encounterId=${enc.id}`}>Mở ca</Link>
+                          </Button>
+                        ) : canEnterTelehealthRoom(enc) ? (
+                          <Button asChild size="sm" className="h-8 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs">
+                            <Link href={`/doctor/telemedicine?encounterId=${enc.id}`}>Vào phòng Video</Link>
+                          </Button>
+                        ) : isTelehealthJoinWindowExpired(enc) ? (
+                          <span className="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-slate-100 px-2.5 text-[11px] font-medium text-slate-600">
+                            Đã đóng phòng
+                          </span>
+                        ) : null)}
+                      {isEncounterCompleted(enc) ? (
+                        <Button
+                          asChild
+                          size="sm"
+                          variant="outline"
+                          className="h-8 rounded-lg text-xs"
+                        >
+                          <Link
+                            href={
+                              isHome
+                                ? `/doctor/encounters?encounterId=${enc.id}`
+                                : `/doctor/encounters/${enc.id}/wrap-up`
+                            }
+                          >
+                            Chi tiết
+                          </Link>
                         </Button>
                       ) : (
-                        <Button asChild size="sm" className="h-8 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs">
-                          <Link href={`/doctor/telemedicine?encounterId=${enc.id}`}>Vào phòng Video</Link>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setSelectedWeeklyEnc(enc)}
+                          className="h-8 rounded-lg text-xs"
+                        >
+                          Chi tiết
                         </Button>
                       )}
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setSelectedWeeklyEnc(enc)}
-                        className="h-8 rounded-lg text-xs"
-                      >
-                        Chi tiết
-                      </Button>
                     </div>
                   </div>
                 );
@@ -506,7 +577,15 @@ export function DoctorTimetableView() {
                           </p>
                         </div>
                         <Button asChild size="sm" variant="outline" className="h-7 text-xs shrink-0">
-                          <Link href={`/doctor/encounters?encounterId=${enc.id}`}>Chốt hồ sơ</Link>
+                          <Link
+                            href={
+                              enc.encounterType === 'HOME_VISIT'
+                                ? `/doctor/encounters?encounterId=${enc.id}`
+                                : `/doctor/encounters/${enc.id}/wrap-up`
+                            }
+                          >
+                            {enc.encounterType === 'HOME_VISIT' ? 'Chốt hồ sơ' : 'Hoàn tất tư vấn'}
+                          </Link>
                         </Button>
                       </div>
                     );
@@ -1137,20 +1216,40 @@ export function DoctorTimetableView() {
                   )}
 
                 <div className="flex flex-wrap justify-end gap-2">
-                  {selectedWeeklyEnc.encounterType === 'HOME_VISIT' && (
-                    <Button asChild size="sm" className="bg-teal-700 hover:bg-teal-800 text-white">
-                      <Link href={`/doctor/encounters?encounterId=${selectedWeeklyEnc.id}`}>
-                        Mở Workspace Ca khám
+                  {isEncounterCompleted(selectedWeeklyEnc) && (
+                    <Button asChild size="sm" variant="outline">
+                      <Link
+                        href={
+                          selectedWeeklyEnc.encounterType === 'TELEHEALTH' ||
+                          selectedWeeklyEnc.encounterType === 'TELEMEDICINE'
+                            ? `/doctor/encounters/${encodeURIComponent(selectedWeeklyEnc.id)}/wrap-up`
+                            : `/doctor/encounters?encounterId=${encodeURIComponent(selectedWeeklyEnc.id)}`
+                        }
+                      >
+                        {selectedWeeklyEnc.encounterType === 'TELEHEALTH' ||
+                        selectedWeeklyEnc.encounterType === 'TELEMEDICINE'
+                          ? 'Xem hồ sơ Tư vấn Video'
+                          : 'Xem hồ sơ khám'}
                       </Link>
                     </Button>
                   )}
-                  {selectedWeeklyEnc.encounterType !== 'HOME_VISIT' && (
-                    <Button asChild size="sm" className="bg-sky-600 hover:bg-sky-700 text-white">
-                      <Link href={`/doctor/telemedicine?encounterId=${selectedWeeklyEnc.id}`}>
-                        Vào phòng khám Video
-                      </Link>
-                    </Button>
-                  )}
+                  {!isEncounterFinished(selectedWeeklyEnc) &&
+                    selectedWeeklyEnc.encounterType === 'HOME_VISIT' && (
+                      <Button asChild size="sm" className="bg-teal-700 hover:bg-teal-800 text-white">
+                        <Link href={`/doctor/encounters?encounterId=${selectedWeeklyEnc.id}`}>
+                          Mở Workspace Ca khám
+                        </Link>
+                      </Button>
+                    )}
+                  {!isEncounterFinished(selectedWeeklyEnc) &&
+                    selectedWeeklyEnc.encounterType !== 'HOME_VISIT' &&
+                    canEnterTelehealthRoom(selectedWeeklyEnc) && (
+                      <Button asChild size="sm" className="bg-sky-600 hover:bg-sky-700 text-white">
+                        <Link href={`/doctor/telemedicine?encounterId=${selectedWeeklyEnc.id}`}>
+                          Vào phòng khám Video
+                        </Link>
+                      </Button>
+                    )}
                   {(selectedWeeklyEnc.encounterStatus === 'CONFIRMED' ||
                     (selectedWeeklyEnc.encounterStatus === 'REQUESTED' &&
                       selectedWeeklyEnc.needsReschedule)) &&

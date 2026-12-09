@@ -6,6 +6,10 @@ import type {
 } from '@/lib/api/medical-books.api';
 import type { SelectedDiagnosis } from './diagnosis-section';
 import type { DraftDrugLine } from './prescription-line-editor';
+import {
+  parseFrequencyAndNote,
+  parseSessionsFromFrequency,
+} from '../lib/prescription-quantity';
 
 export type OngoingDecision = 'KEEP' | 'DOSE_CHANGED' | 'STOP';
 
@@ -21,6 +25,7 @@ export const emptyDrugLine = (): DraftDrugLine => ({
   administrationRoute: '',
   dosage: '',
   frequency: '',
+  usageNote: '',
   durationDays: '7',
   quantity: '',
   unit: '',
@@ -29,21 +34,26 @@ export const emptyDrugLine = (): DraftDrugLine => ({
 
 export const drugLineFromOngoing = (
   detail: OngoingDetail,
-  changeType: 'KEEP' | 'DOSE_CHANGED',
-): DraftDrugLine => ({
-  medicationName: detail.medicationName,
-  medicationType: detail.medicationType ?? 'SINGLE_INGREDIENT',
-  activeIngredient: detail.activeIngredient ?? '',
-  strength: detail.strength ?? '',
-  administrationRoute: detail.administrationRoute ?? '',
-  dosage: detail.dosage,
-  frequency: detail.frequency,
-  durationDays: String(detail.durationDays),
-  quantity: String(detail.quantity),
-  unit: detail.unit,
-  changeType,
-  sourceDetailId: detail.id,
-});
+  changeType: 'NEW' | 'KEEP' | 'DOSE_CHANGED',
+): DraftDrugLine => {
+  const { frequency, usageNote } = parseFrequencyAndNote(detail.frequency);
+  return {
+    medicationName: detail.medicationName,
+    medicationType: detail.medicationType ?? 'SINGLE_INGREDIENT',
+    activeIngredient: detail.activeIngredient ?? '',
+    strength: detail.strength ?? '',
+    administrationRoute: detail.administrationRoute ?? '',
+    dosage: detail.dosage,
+    frequency,
+    usageNote,
+    sessions: parseSessionsFromFrequency(frequency),
+    durationDays: String(detail.durationDays),
+    quantity: String(detail.quantity),
+    unit: detail.unit,
+    changeType,
+    ...(changeType === 'NEW' ? {} : { sourceDetailId: detail.id }),
+  };
+};
 
 export function toSelectedDiagnosis(
   d?: VisitDiagnosis | null,

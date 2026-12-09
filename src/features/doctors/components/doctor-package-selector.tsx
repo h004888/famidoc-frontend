@@ -139,9 +139,6 @@ export function DoctorPackageSelector({
       <Card className="bg-white rounded-lg border-slate-200 p-5 shadow-xs gap-0">
         <h2 className="text-sm font-bold text-slate-900">
           Gói Chăm Sóc{' '}
-          <span className="text-[11px] font-medium text-slate-500">
-            (danh mục nền tảng)
-          </span>
         </h2>
         <p className="text-xs text-slate-500 mt-3">
           Chưa có gói chăm sóc đang hoạt động.
@@ -203,9 +200,6 @@ export function DoctorPackageSelector({
       <div>
         <h2 className="text-sm font-bold text-slate-900">
           Chọn Gói Chăm Sóc{' '}
-          <span className="text-[11px] font-medium text-slate-500">
-            (danh mục nền tảng)
-          </span>
         </h2>
         <p className="text-[11px] text-slate-500 mt-0.5">
           Đăng ký theo dõi trực tiếp cùng {doctorName}
@@ -237,7 +231,7 @@ export function DoctorPackageSelector({
                 {formatPackageBasePrice(pkg)}
               </p>
               <p className="text-[10px] text-slate-500 mt-0.5">
-                Mặc định {pkg.includedMembers} · Tối đa {pkg.maxMembers} người
+                Mặc định {pkg.includedMembers} người · Tối đa {pkg.maxMembers} người
               </p>
             </button>
           );

@@ -31,7 +31,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { DashboardPageShell, DoctorCredentialsList } from '@/components/shared';
+import {
+  DashboardPageShell,
+  DoctorCredentialsList,
+  DoctorReviewsSection,
+} from '@/components/shared';
 
 interface AdminDoctorDetailViewProps {
   doctorId: string;
@@ -511,6 +515,25 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
                   </dd>
                 </div>
               )}
+              <div>
+                <dt className="text-slate-500">Điểm đánh giá từ hộ gia đình</dt>
+                <dd className="mt-0.5 flex items-center gap-1.5 font-medium text-slate-800 tabular-nums">
+                  <span
+                    className="material-symbols-outlined text-[16px] text-amber-400"
+                    style={{ fontVariationSettings: "'FILL' 1" }}
+                  >
+                    star
+                  </span>
+                  <span>
+                    {typeof doctor.ratingAvg === 'number' && (doctor.totalReviews ?? 0) > 0
+                      ? `${doctor.ratingAvg.toFixed(1)} / 5.0`
+                      : 'Chưa có đánh giá'}
+                  </span>
+                  {(doctor.totalReviews ?? 0) > 0 && (
+                    <span className="text-slate-500">({doctor.totalReviews} lượt)</span>
+                  )}
+                </dd>
+              </div>
             </dl>
 
             {bioText && (
@@ -703,6 +726,17 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
               </div>
             </div>
           </section>
+
+          {/* Đánh giá từ hộ gia đình */}
+          <DoctorReviewsSection
+            doctorId={doctor.id}
+            ratingAvg={doctor.ratingAvg}
+            totalReviews={doctor.totalReviews}
+            autoFetch={doctor.onboardingStatus === 'ACTIVE' || (doctor.totalReviews ?? 0) > 0}
+            title="Đánh giá từ hộ gia đình"
+            subtitle="Tổng hợp điểm hài lòng và phản hồi ẩn danh của các hộ gia đình dành cho bác sĩ."
+            emptyMessage="Bác sĩ chưa có đánh giá nào từ hộ gia đình."
+          />
         </div>
       </div>
 

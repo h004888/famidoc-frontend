@@ -20,8 +20,7 @@ export function LandingAbout() {
           {/* Right: Hospital Introduction Content */}
           <div className="lg:col-span-6 space-y-5">
             <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight leading-tight">
-              Mô Hình Bác Sĩ Gia Đình Toàn Diện, <br />
-              Đồng Hành Sức Khỏe Cho Mọi Thế Hệ
+              Mô Hình Bác Sĩ Gia Đình Toàn Diện, Đồng Hành Sức Khỏe Cho Mọi Thế Hệ
             </h2>
 
             <p className="text-base text-slate-600 leading-relaxed font-normal">
@@ -36,7 +35,7 @@ export function LandingAbout() {
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="material-symbols-outlined text-emerald-600 text-lg shrink-0 mt-0.5">check</span>
-                <span>Tư vấn Video Telehealth WebRTC 24/7 trực tiếp cùng đội ngũ bác sĩ nội trú, chuyên gia đầu ngành.</span>
+                <span>Tư vấn Video Telehealth WebRTC trực tiếp cùng đội ngũ bác sĩ nội trú, chuyên gia đầu ngành.</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="material-symbols-outlined text-emerald-600 text-lg shrink-0 mt-0.5">check</span>

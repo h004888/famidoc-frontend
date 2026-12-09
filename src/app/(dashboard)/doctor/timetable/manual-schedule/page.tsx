@@ -170,7 +170,7 @@ export default function DoctorManualSchedulePage() {
                       )}
                       {item.contract?.onSiteContactPhone && (
                         <div className="text-[11px] text-slate-600 mt-0.5">
-                          Đầu mối: {item.contract.onSiteContactName ? `${item.contract.onSiteContactName} · ` : ''}
+                          Người liên hệ: {item.contract.onSiteContactName ? `${item.contract.onSiteContactName} · ` : ''}
                           {item.contract.onSiteContactPhone}
                         </div>
                       )}

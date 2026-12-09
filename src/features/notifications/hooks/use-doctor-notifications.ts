@@ -60,12 +60,32 @@ export function getDoctorNotificationAction(item: DoctorNotification) {
       type: 'Cần xếp lịch tay',
     };
   }
-  if (item.type === 'ENCOUNTER_AUTO_CONFIRMED') {
+  if (type === 'ENCOUNTER_AUTO_CONFIRMED') {
     return {
       href: '/doctor/timetable',
       label: 'Xem lịch trực',
       icon: 'calendar_month',
       type: 'Lịch tự động',
+    };
+  }
+  if (type.startsWith('ENCOUNTER_CADENCE_')) {
+    return {
+      href: item.referenceId
+        ? `/doctor/contracts/${encodeURIComponent(item.referenceId)}`
+        : '/doctor/contracts',
+      label: 'Xem lộ trình định kỳ',
+      icon: 'calendar_month',
+      type: 'Lộ trình định kỳ',
+    };
+  }
+  if (type === 'TELEHEALTH_SESSION_AUTO_CLOSED') {
+    return {
+      href: item.referenceId
+        ? `/doctor/encounters/${encodeURIComponent(item.referenceId)}/wrap-up`
+        : '/doctor/encounters',
+      label: 'Hoàn tất ca khám',
+      icon: 'video_call',
+      type: 'Telehealth tự đóng',
     };
   }
   // Gia đình xin tư vấn/khám đột xuất → cần bác sĩ duyệt ở mục "Cần Bác sĩ phản hồi ngay".
@@ -130,13 +150,13 @@ export function getDoctorNotificationAction(item: DoctorNotification) {
       type: 'Hợp đồng',
     };
   }
-  // Phản ánh dịch vụ: referenceId là mã hợp đồng liên quan.
+  // Phản ánh dịch vụ: điều hướng thẳng tới màn hình Khiếu nại & Giải trình của bác sĩ.
   if (item.type === 'COMPLAINT' || item.type.startsWith('COMPLAINT_')) {
     return {
-      href: '/doctor/contracts',
-      label: 'Danh sách hợp đồng',
-      icon: 'support_agent',
-      type: 'Phản ánh dịch vụ',
+      href: '/doctor/complaints',
+      label: 'Xem khiếu nại & giải trình',
+      icon: 'gavel',
+      type: 'Khiếu nại dịch vụ',
     };
   }
   if (item.type === 'DOCTOR_REVIEW') {

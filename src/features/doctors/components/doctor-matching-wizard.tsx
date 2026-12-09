@@ -20,6 +20,7 @@ import {
   type PublicPricingPolicy,
 } from '@/lib/api';
 import { PricingTierPicker } from './pricing-tier-picker';
+import { FamilyMatchingQueuePanel } from '@/features/subscription-contract/components/family-matching-queue-panel';
 
 const FALLBACK_AGE_GROUPS = [
   'Trẻ nhỏ (<12 tuổi)',
@@ -305,6 +306,7 @@ export function DoctorMatchingWizard() {
         </section>
 
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-20 space-y-6">
+          <FamilyMatchingQueuePanel />
           {matchedResult ? (
             <div data-testid="matching-results-screen" className="space-y-6">
               {matchedResult.relaxedAcademicTitle && (

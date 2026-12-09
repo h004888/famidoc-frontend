@@ -133,10 +133,24 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
       },
     ]);
 
+    vi.mocked(encountersApi.updateParticipantAttendance).mockResolvedValue({
+      encounterId: 'enc-ws-1',
+      patientId: 'pat-1',
+      attendanceStatus: 'PRESENT',
+      absenceReason: null,
+    });
+
     render(<DoctorVisitWorkspace encounterId="enc-ws-1" />);
 
-    // 1. Mặc định hiển thị HouseholdVisitOverview
+    // 1. Mặc định hiển thị HouseholdVisitOverview; chưa điểm danh thì nút Khám bị khóa
     expect(await screen.findByText(/Danh sách thành viên hộ gia đình \(1\)/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Khám$/i })[0]).toBeDisabled();
+
+    // Điểm danh Có mặt rồi mới mở nút Khám
+    fireEvent.click(screen.getAllByRole('button', { name: /^Có mặt$/i })[0]);
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: /^Khám$/i })[0]).not.toBeDisabled();
+    });
 
     // 2. Bấm Khám -> vào phiếu khám MS 15/BV1 (không còn tab Sổ cũ / tablist)
     fireEvent.click(screen.getAllByRole('button', { name: /^Khám$/i })[0]);
@@ -144,9 +158,10 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
     expect(screen.queryByRole('tab', { name: /Sổ cũ/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('tablist', { name: /Hồ sơ thành viên/i })).not.toBeInTheDocument();
 
-    // Chưa chọn bệnh chính -> báo lỗi khi bấm Xác nhận trang khám
+    // Chưa nhập thông tin bắt buộc -> báo lỗi khi bấm Xác nhận trang khám (bệnh chính ICD-10 không bắt buộc)
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận trang khám/i }));
-    expect(screen.getByText(/Vui lòng chọn bệnh chính từ danh mục ICD-10/i)).toBeInTheDocument();
+    expect(screen.getByText(/Vui lòng nhập lý do khám/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Vui lòng chọn bệnh chính từ danh mục ICD-10/i)).not.toBeInTheDocument();
 
     // 3. Nhập đủ thông tin và chọn ICD-10 I10 -> Lưu nháp
     fireEvent.change(screen.getByLabelText(/Lý do khám/i), {
@@ -230,6 +245,11 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
           resolveVisit = resolve;
         }),
     );
+
+    vi.mocked(encountersApi.getEncounterDetail).mockResolvedValueOnce({
+      ...baseEncounter,
+      participants: [{ id: 'part-1', patientId: 'pat-1', attendanceStatus: 'PRESENT' }],
+    } as any);
 
     render(<DoctorVisitWorkspace encounterId="enc-ws-1" />);
     expect(await screen.findByText(/Danh sách thành viên hộ gia đình/i)).toBeInTheDocument();
@@ -332,6 +352,7 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
       encounterStatus: 'CONFIRMED',
       scheduledDate: '2026-11-26',
       scheduledTime: '14:00:00',
+      participants: [{ id: 'part-1', patientId: 'pat-1', attendanceStatus: 'PRESENT' }],
     } as any);
 
     const { unmount } = render(<DoctorVisitWorkspace encounterId="enc-ws-1" />);
@@ -391,7 +412,7 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
     expect(screen.getAllByText(/Gia đình Nguyễn Văn An/i)).toHaveLength(1);
   });
 
-  it('Task 10(f): không còn chữ Kê đơn chung cho cả nhà và tab thành viên hiển thị ký hiệu ●/○/✓/─', async () => {
+  it('Task 10(f): không còn chữ Kê đơn chung cho cả nhà và tab thành viên hiển thị icon trạng thái (pending/finalized/absent/examining)', async () => {
     vi.mocked(encountersApi.getEncounterDetail).mockResolvedValueOnce({
       ...baseEncounter,
       participants: [
@@ -414,14 +435,27 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
     expect(await screen.findByText(/Danh sách thành viên hộ gia đình \(3\)/i)).toBeInTheDocument();
     expect(screen.queryByText(/Kê đơn chung cho cả nhà/i)).not.toBeInTheDocument();
 
+    vi.mocked(encountersApi.updateParticipantAttendance).mockResolvedValueOnce({
+      encounterId: 'enc-ws-1',
+      patientId: 'pat-1',
+      attendanceStatus: 'PRESENT',
+      absenceReason: null,
+    });
+
     const sidebar = screen.getByRole('navigation', { name: /Danh sách thành viên/i });
-    expect(sidebar.textContent).toContain('○');
-    expect(sidebar.textContent).toContain('✓');
-    expect(sidebar.textContent).toContain('─');
+    expect(sidebar.querySelector('[data-status="pending"] svg')).toBeInTheDocument();
+    expect(sidebar.querySelector('[data-status="finalized"] svg')).toBeInTheDocument();
+    expect(sidebar.querySelector('[data-status="absent"] svg')).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^Có mặt$/i })[0]);
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: /^Khám$/i })[0]).not.toBeDisabled();
+    });
 
     fireEvent.click(screen.getAllByRole('button', { name: /^Khám$/i })[0]);
     await waitFor(() => {
-      expect(screen.getByRole('navigation', { name: /Danh sách thành viên/i }).textContent).toContain('●');
+      const updatedSidebar = screen.getByRole('navigation', { name: /Danh sách thành viên/i });
+      expect(updatedSidebar.querySelector('[data-status="examining"] svg')).toBeInTheDocument();
     });
   });
 

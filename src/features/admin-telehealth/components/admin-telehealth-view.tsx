@@ -1,20 +1,17 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import {
   Activity,
   AlertCircle,
-  Calendar,
   CalendarClock,
   CheckCircle2,
   Clock,
-  ExternalLink,
-  FileText,
-  HeartPulse,
+  Eye,
+  Home,
   RefreshCw,
   Search,
-  Stethoscope,
   Users,
   Video,
   VideoOff,
@@ -25,14 +22,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
 import {
@@ -45,25 +34,32 @@ import {
 } from '@/components/ui/table';
 import {
   telehealthApi,
+  type AdminEncounterDetailDto,
   type TelehealthEncounterItem,
   type EncounterStatus,
 } from '@/lib/api/telehealth.api';
 import { cn } from '@/lib/utils';
-import { extractEncounterTimeHm, formatEncounterDateVi } from '@/lib/utils/encounter-format';
+import { extractEncounterTimeHm } from '@/lib/utils/encounter-format';
+import { AdminEncounterDetailDialog } from './admin-encounter-detail-dialog';
+import {
+  AdminFamilyScheduleDialog,
+  type FamilyContractQuotaSummary,
+  type FamilyScheduleGroup,
+} from './admin-family-schedule-dialog';
 
 type TelehealthFilterStatus = 'ALL' | EncounterStatus;
 
-const encounterTypeLabels: Record<TelehealthEncounterItem['encounterType'], string> = {
-  TELEHEALTH: 'Online',
-  TELEMEDICINE: 'Online',
-  HOME_VISIT: 'Tại nhà',
-  FACILITY_VISIT: 'Tại CSYT',
-};
+function isOnlineEncounter(item: TelehealthEncounterItem): boolean {
+  return item.encounterType === 'TELEHEALTH' || item.encounterType === 'TELEMEDICINE';
+}
 
-function formatDateTimeVN(dateStr?: string, timeStr?: string): string {
-  const date = formatEncounterDateVi(dateStr);
-  const time = extractEncounterTimeHm(timeStr);
-  return time ? date + ' lúc ' + time : date;
+function sortEncountersByScheduleDesc(a: TelehealthEncounterItem, b: TelehealthEncounterItem): number {
+  const dateA = (a.scheduledDate || '').slice(0, 10);
+  const dateB = (b.scheduledDate || '').slice(0, 10);
+  if (dateA !== dateB) return dateB.localeCompare(dateA);
+  const timeA = extractEncounterTimeHm(a.scheduledTime) || '';
+  const timeB = extractEncounterTimeHm(b.scheduledTime) || '';
+  return timeB.localeCompare(timeA);
 }
 
 function getPatientNames(encounter: TelehealthEncounterItem): string {
@@ -71,6 +67,126 @@ function getPatientNames(encounter: TelehealthEncounterItem): string {
     ?.map(({ patient }) => patient?.fullName)
     .filter(Boolean)
     .join(', ') || encounter.patient?.fullName || '';
+}
+
+function groupEncountersByFamily(encounters: TelehealthEncounterItem[]): FamilyScheduleGroup[] {
+  const map = new Map<
+    string,
+    {
+      familyKey: string;
+      familyName: string;
+      careGroupName?: string | null;
+      familyPhone?: string | null;
+      homeAddress?: string | null;
+      primaryDoctorName: string;
+      primaryFacilityName: string;
+      contractsMap: Map<string, FamilyContractQuotaSummary>;
+      allEncounters: TelehealthEncounterItem[];
+      onlineEncounters: TelehealthEncounterItem[];
+      directEncounters: TelehealthEncounterItem[];
+      inProgressCount: number;
+      rescheduleCount: number;
+    }
+  >();
+
+  for (const item of encounters) {
+    const familyUnitId = item.contract?.familyUnit?.id;
+    const repName = item.contract?.familyUnit?.representativeUser?.fullName?.trim();
+    const careGroup = item.contract?.careGroupName?.trim();
+    const familyKey =
+      familyUnitId ||
+      (repName ? `rep:${repName.toLowerCase()}` : '') ||
+      item.contract?.id ||
+      item.contractId ||
+      item.id;
+
+    const doctorName =
+      item.doctor?.doctorName ||
+      item.doctor?.user?.fullName ||
+      item.contract?.doctor?.doctorName ||
+      item.contract?.doctor?.user?.fullName ||
+      'Chưa phân công bác sĩ';
+    const facilityName =
+      item.contract?.facility?.facilityName ||
+      item.doctor?.facility?.facilityName ||
+      'Chưa xác định CSYT';
+
+    let group = map.get(familyKey);
+    if (!group) {
+      group = {
+        familyKey,
+        familyName: repName || careGroup || 'Hộ gia đình',
+        careGroupName: careGroup || null,
+        familyPhone: item.contract?.familyUnit?.representativeUser?.phone || null,
+        homeAddress:
+          item.contract?.homeVisitAddress ||
+          item.contract?.familyUnit?.homeAddress ||
+          null,
+        primaryDoctorName: doctorName,
+        primaryFacilityName: facilityName,
+        contractsMap: new Map(),
+        allEncounters: [],
+        onlineEncounters: [],
+        directEncounters: [],
+        inProgressCount: 0,
+        rescheduleCount: 0,
+      };
+      map.set(familyKey, group);
+    }
+
+    const contractId = item.contract?.id || item.contractId || `ct:${item.id}`;
+    if (!group.contractsMap.has(contractId)) {
+      const pkg = item.contract?.servicePackage;
+      group.contractsMap.set(contractId, {
+        contractId,
+        contractNumber: item.contract?.contractNumber || '',
+        contractStatus: item.contract?.contractStatus,
+        packageName: pkg?.packageName || pkg?.name || 'Gói chăm sóc gia đình',
+        durationMonths: pkg?.durationMonths,
+        startDate: item.contract?.startDate ?? null,
+        endDate: item.contract?.endDate ?? null,
+        memberCount: item.contract?.memberCount,
+        doctorName,
+        facilityName,
+        remainingHomeVisits: item.contract?.remainingHomeVisits,
+        totalHomeVisits: pkg?.periodicVisitsQuota,
+        remainingTelehealth: item.contract?.remainingTelehealth,
+        totalTelehealth: pkg?.telehealthQuota,
+        videoQuotaPolicy: pkg?.videoQuotaPolicy,
+      });
+    }
+
+    group.allEncounters.push(item);
+    if (isOnlineEncounter(item)) {
+      group.onlineEncounters.push(item);
+    } else {
+      group.directEncounters.push(item);
+    }
+    if (item.encounterStatus === 'IN_PROGRESS') group.inProgressCount += 1;
+    if (item.encounterStatus === 'RESCHEDULE_REQUESTED') group.rescheduleCount += 1;
+  }
+
+  return Array.from(map.values())
+    .map((group) => ({
+      familyKey: group.familyKey,
+      familyName: group.familyName,
+      careGroupName: group.careGroupName,
+      familyPhone: group.familyPhone,
+      homeAddress: group.homeAddress,
+      primaryDoctorName: group.primaryDoctorName,
+      primaryFacilityName: group.primaryFacilityName,
+      contracts: Array.from(group.contractsMap.values()),
+      allEncounters: [...group.allEncounters].sort(sortEncountersByScheduleDesc),
+      onlineEncounters: [...group.onlineEncounters].sort(sortEncountersByScheduleDesc),
+      directEncounters: [...group.directEncounters].sort(sortEncountersByScheduleDesc),
+      inProgressCount: group.inProgressCount,
+      rescheduleCount: group.rescheduleCount,
+    }))
+    .sort((a, b) => {
+      if (b.inProgressCount !== a.inProgressCount) return b.inProgressCount - a.inProgressCount;
+      if (b.rescheduleCount !== a.rescheduleCount) return b.rescheduleCount - a.rescheduleCount;
+      return a.familyName.localeCompare(b.familyName, 'vi');
+    });
 }
 
 function StatusBadge({ status }: { status: EncounterStatus }) {
@@ -146,6 +262,24 @@ function StatusBadge({ status }: { status: EncounterStatus }) {
           <span>{status === 'REQUESTED' ? 'Chờ xác nhận' : 'Đang đề xuất'}</span>
         </Badge>
       );
+    case 'WRAP_UP':
+      return (
+        <Badge variant="outline" className="rounded-full border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-800">
+          Hoàn thiện hồ sơ
+        </Badge>
+      );
+    case 'NO_SHOW':
+      return (
+        <Badge variant="outline" className="rounded-full border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-800">
+          Vắng mặt
+        </Badge>
+      );
+    default:
+      return (
+        <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+          {status}
+        </Badge>
+      );
   }
 }
 
@@ -158,15 +292,18 @@ export function AdminTelehealthView() {
   const [statusFilter, setStatusFilter] = useState<TelehealthFilterStatus>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 8;
+  const itemsPerPage = 10;
 
-  // Selected encounter for detail modal
+  // Selected family for schedule detail modal
+  const [selectedFamilyKey, setSelectedFamilyKey] = useState<string | null>(null);
+
+  // Selected encounter for deep clinical detail modal
   const [selectedEncounter, setSelectedEncounter] = useState<TelehealthEncounterItem | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
-  const meetingLink = selectedEncounter?.encounterType === 'TELEHEALTH' ||
-    selectedEncounter?.encounterType === 'TELEMEDICINE'
-    ? selectedEncounter.telehealthRoomUrl
-    : null;
+  const [detailData, setDetailData] = useState<AdminEncounterDetailDto | null>(null);
+  const [isDetailLoading, setIsDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const detailRequestSeqRef = useRef(0);
 
   const fetchEncounters = useCallback(async () => {
     setIsLoading(true);
@@ -191,8 +328,15 @@ export function AdminTelehealthView() {
     fetchEncounters();
   }, [fetchEncounters]);
 
+  // Gom toàn bộ ca khám theo từng hộ gia đình (mỗi gia đình chỉ hiển thị 1 dòng)
+  const familyGroups = useMemo(
+    () => groupEncountersByFamily(encounters),
+    [encounters],
+  );
+
   // Statistics calculation
   const stats = useMemo(() => {
+    const totalFamilies = familyGroups.length;
     const total = encounters.length;
     const inProgress = encounters.filter((e) => e.encounterStatus === 'IN_PROGRESS').length;
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -202,52 +346,89 @@ export function AdminTelehealthView() {
     }).length;
     const rescheduleRequests = encounters.filter((e) => e.encounterStatus === 'RESCHEDULE_REQUESTED').length;
 
-    return { total, inProgress, todayCount, rescheduleRequests };
-  }, [encounters]);
+    return { totalFamilies, total, inProgress, todayCount, rescheduleRequests };
+  }, [encounters, familyGroups.length]);
 
-  // Filtered encounters
-  const filteredEncounters = useMemo(() => {
-    return encounters.filter((item) => {
-      // Status filter
-      if (statusFilter !== 'ALL' && item.encounterStatus !== statusFilter) {
+  // Filtered family groups
+  const filteredFamilies = useMemo(() => {
+    return familyGroups.filter((group) => {
+      if (
+        statusFilter !== 'ALL' &&
+        !group.allEncounters.some((e) => e.encounterStatus === statusFilter)
+      ) {
         return false;
       }
-      // Search query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
-        const docName = (item.doctor?.doctorName || item.doctor?.user?.fullName || '').toLowerCase();
-        const docSpec = item.doctor?.specialty?.toLowerCase() || '';
-        const facName = (item.contract?.facility?.facilityName || item.doctor?.facility?.facilityName || '').toLowerCase();
-        const famRep = item.contract?.familyUnit?.representativeUser?.fullName?.toLowerCase() || '';
-        const patName = getPatientNames(item).toLowerCase();
-        const code = item.id.toLowerCase();
-        const contractNo = item.contract?.contractNumber?.toLowerCase() || '';
-
-        return (
-          docName.includes(q) ||
-          docSpec.includes(q) ||
-          facName.includes(q) ||
-          famRep.includes(q) ||
-          patName.includes(q) ||
-          code.includes(q) ||
-          contractNo.includes(q)
-        );
+        const matchesFamily =
+          group.familyName.toLowerCase().includes(q) ||
+          (group.careGroupName || '').toLowerCase().includes(q) ||
+          (group.familyPhone || '').toLowerCase().includes(q) ||
+          group.primaryDoctorName.toLowerCase().includes(q) ||
+          group.primaryFacilityName.toLowerCase().includes(q) ||
+          group.contracts.some(
+            (c) =>
+              c.packageName.toLowerCase().includes(q) ||
+              c.contractNumber.toLowerCase().includes(q) ||
+              c.doctorName.toLowerCase().includes(q) ||
+              c.facilityName.toLowerCase().includes(q),
+          ) ||
+          group.allEncounters.some(
+            (e) =>
+              e.id.toLowerCase().includes(q) ||
+              getPatientNames(e).toLowerCase().includes(q),
+          );
+        return matchesFamily;
       }
       return true;
     });
-  }, [encounters, statusFilter, searchQuery]);
+  }, [familyGroups, statusFilter, searchQuery]);
 
-  // Pagination
-  const totalPages = Math.max(1, Math.ceil(filteredEncounters.length / itemsPerPage));
+  // Pagination theo hộ gia đình
+  const totalPages = Math.max(1, Math.ceil(filteredFamilies.length / itemsPerPage));
   const safePage = Math.min(currentPage, totalPages);
-  const paginatedEncounters = useMemo(() => {
+  const paginatedFamilies = useMemo(() => {
     const start = (safePage - 1) * itemsPerPage;
-    return filteredEncounters.slice(start, start + itemsPerPage);
-  }, [filteredEncounters, safePage, itemsPerPage]);
+    return filteredFamilies.slice(start, start + itemsPerPage);
+  }, [filteredFamilies, safePage, itemsPerPage]);
+
+  const selectedFamily = useMemo(
+    () =>
+      selectedFamilyKey
+        ? familyGroups.find((g) => g.familyKey === selectedFamilyKey) ?? null
+        : null,
+    [familyGroups, selectedFamilyKey],
+  );
+
+  const loadEncounterDetail = useCallback(async (encounterId: string) => {
+    const reqSeq = detailRequestSeqRef.current + 1;
+    detailRequestSeqRef.current = reqSeq;
+    setIsDetailLoading(true);
+    setDetailError(null);
+    try {
+      const detail = await telehealthApi.getAdminEncounterDetail(encounterId);
+      if (detailRequestSeqRef.current === reqSeq) {
+        setDetailData(detail);
+      }
+    } catch (err) {
+      if (detailRequestSeqRef.current === reqSeq) {
+        setDetailError(
+          err instanceof Error ? err.message : 'Không thể tải thông tin chi tiết ca khám.'
+        );
+      }
+    } finally {
+      if (detailRequestSeqRef.current === reqSeq) {
+        setIsDetailLoading(false);
+      }
+    }
+  }, []);
 
   const handleOpenDetail = (item: TelehealthEncounterItem) => {
     setSelectedEncounter(item);
+    setDetailData(null);
+    setDetailError(null);
     setIsDetailOpen(true);
+    void loadEncounterDetail(item.id);
   };
 
   const handleCopyMeetingLink = (url?: string | null) => {
@@ -266,31 +447,31 @@ export function AdminTelehealthView() {
   };
 
   const statusFilterTabs: Array<{ key: TelehealthFilterStatus; label: string; count: number }> = [
-    { key: 'ALL', label: 'Tất cả ca khám', count: encounters.length },
+    { key: 'ALL', label: 'Tất cả hộ gia đình', count: familyGroups.length },
     {
       key: 'IN_PROGRESS',
       label: 'Đang diễn ra',
-      count: encounters.filter((e) => e.encounterStatus === 'IN_PROGRESS').length,
+      count: familyGroups.filter((g) => g.inProgressCount > 0).length,
     },
     {
       key: 'CONFIRMED',
       label: 'Đã xác nhận',
-      count: encounters.filter((e) => e.encounterStatus === 'CONFIRMED').length,
+      count: familyGroups.filter((g) => g.allEncounters.some((e) => e.encounterStatus === 'CONFIRMED')).length,
     },
     {
       key: 'RESCHEDULE_REQUESTED',
       label: 'Yêu cầu dời lịch',
-      count: encounters.filter((e) => e.encounterStatus === 'RESCHEDULE_REQUESTED').length,
+      count: familyGroups.filter((g) => g.rescheduleCount > 0).length,
     },
     {
       key: 'COMPLETED',
       label: 'Đã hoàn thành',
-      count: encounters.filter((e) => e.encounterStatus === 'COMPLETED').length,
+      count: familyGroups.filter((g) => g.allEncounters.some((e) => e.encounterStatus === 'COMPLETED')).length,
     },
     {
       key: 'CANCELLED',
       label: 'Đã hủy',
-      count: encounters.filter((e) => e.encounterStatus === 'CANCELLED').length,
+      count: familyGroups.filter((g) => g.allEncounters.some((e) => e.encounterStatus === 'CANCELLED')).length,
     },
   ];
 
@@ -326,7 +507,7 @@ export function AdminTelehealthView() {
 
         {/* KPI Stat Cards */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
-          {/* Card 1: Tổng số ca */}
+          {/* Card 1: Tổng hộ gia đình có lịch */}
           <button
             type="button"
             onClick={() => {
@@ -342,18 +523,21 @@ export function AdminTelehealthView() {
           >
             <div className="flex items-center justify-between gap-2">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-primary transition-transform group-hover:scale-105">
-                <Calendar className="h-5 w-5" aria-hidden="true" />
+                <Users className="h-5 w-5" aria-hidden="true" />
               </span>
+              <Badge variant="outline" className="rounded-full border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 tabular-nums">
+                {stats.total} ca khám
+              </Badge>
             </div>
             <div className="mt-3 flex items-baseline justify-between">
               <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-                {stats.total}
+                {stats.totalFamilies}
               </span>
               <span className="text-xs font-medium text-primary opacity-0 transition-opacity group-hover:opacity-100">
                 Xem tất cả →
               </span>
             </div>
-            <p className="mt-1 text-xs text-slate-500">Tổng số ca khám</p>
+            <p className="mt-1 text-xs text-slate-500">Hộ gia đình có lịch khám</p>
           </button>
 
           {/* Card 2: Đang diễn ra LIVE */}
@@ -455,9 +639,9 @@ export function AdminTelehealthView() {
 
         {/* Search & Filter Bar */}
         <Card className="rounded-2xl border-slate-200/90 py-3.5 shadow-xs">
-          <CardContent className="flex flex-col gap-3 px-4 lg:flex-row lg:items-center lg:justify-between">
+          <CardContent className="flex flex-col gap-3 px-4">
             {/* Status Pills */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               {statusFilterTabs.map((tab) => {
                 const active = statusFilter === tab.key;
                 return (
@@ -491,35 +675,37 @@ export function AdminTelehealthView() {
             </div>
 
             {/* Search Input */}
-            <div className="relative w-full lg:w-80 shrink-0">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                aria-hidden="true"
-              />
-              <Input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
-                }}
-                aria-label="Tìm kiếm lịch khám"
-                placeholder="Tìm tên bác sĩ, CSYT, gia đình, mã ca..."
-                className="h-9 rounded-xl bg-slate-50/70 pl-9 pr-8 text-xs focus-visible:bg-white"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
+            <div className="border-t border-slate-100 pt-3">
+              <div className="relative w-full sm:max-w-md">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
                     setCurrentPage(1);
                   }}
-                  aria-label="Xóa tìm kiếm"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              )}
+                  aria-label="Tìm kiếm lịch khám"
+                  placeholder="Tìm tên bác sĩ, CSYT, gia đình, mã ca..."
+                  className="h-9 rounded-xl bg-slate-50/70 pl-9 pr-8 text-xs focus-visible:bg-white"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setCurrentPage(1);
+                    }}
+                    aria-label="Xóa tìm kiếm"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -549,13 +735,13 @@ export function AdminTelehealthView() {
               <span className="text-xs sm:text-sm font-medium">Đang tải dữ liệu ca khám...</span>
             </CardContent>
           </Card>
-        ) : paginatedEncounters.length === 0 ? (
+        ) : paginatedFamilies.length === 0 ? (
           !error && <EmptyState
             icon="calendar_month"
             title="Không tìm thấy lịch khám phù hợp"
             description={
               searchQuery || statusFilter !== 'ALL'
-                ? 'Không có ca khám nào khớp với bộ lọc hoặc từ khóa tìm kiếm.'
+                ? 'Không có hộ gia đình nào khớp với bộ lọc hoặc từ khóa tìm kiếm.'
                 : 'Chưa có lịch khám nào trong hệ thống.'
             }
             action={
@@ -578,49 +764,160 @@ export function AdminTelehealthView() {
           />
         ) : (
           <Card className="overflow-hidden rounded-2xl border-slate-200/90 py-0 gap-0 shadow-xs">
-            <Table aria-label="Danh sách ca khám" className="min-w-[640px] table-fixed text-sm">
+            <Table aria-label="Danh sách lịch khám theo hộ gia đình" className="min-w-[820px] table-fixed text-sm">
               <TableHeader>
                 <TableRow className="bg-slate-50 text-slate-700 hover:bg-slate-50">
-                  <TableHead scope="col" className="w-[17%] px-4 py-3">Ngày và giờ</TableHead>
-                  <TableHead scope="col" className="w-[26%] px-4 py-3">Bác sĩ phụ trách &amp; CSYT</TableHead>
-                  <TableHead scope="col" className="w-[23%] px-4 py-3">Đại diện gia đình</TableHead>
-                  <TableHead scope="col" className="w-[21%] px-4 py-3">Trạng thái ca khám</TableHead>
-                  <TableHead scope="col" className="w-[13%] px-4 py-3">Hình thức</TableHead>
+                  <TableHead scope="col" className="w-[21%] px-4 py-3">Hộ gia đình</TableHead>
+                  <TableHead scope="col" className="w-[24%] px-4 py-3">Bác sĩ phụ trách &amp; CSYT</TableHead>
+                  <TableHead scope="col" className="w-[24%] px-4 py-3">Gói đã mua &amp; Lượt còn lại</TableHead>
+                  <TableHead scope="col" className="w-[18%] px-4 py-3">Lịch khám (Online / Trực tiếp)</TableHead>
+                  <TableHead scope="col" className="w-[13%] px-4 py-3 text-right">Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {paginatedEncounters.map((item) => {
-                  const familyRepresentative = item.contract?.familyUnit?.representativeUser?.fullName;
-                  const typeLabel = encounterTypeLabels[item.encounterType];
+                {paginatedFamilies.map((group) => {
+                  const primaryContract = group.contracts[0];
+                  const isUnlimitedOnline =
+                    primaryContract?.videoQuotaPolicy === 'UNLIMITED' ||
+                    primaryContract?.videoQuotaPolicy === 'CONTRACT';
+
                   return (
-                    <TableRow key={item.id} className="hover:bg-blue-50/30">
-                      <TableCell className="px-4 py-3">
-                        <button
-                          type="button"
-                          aria-label={'Xem chi tiết ca khám ' + formatDateTimeVN(item.scheduledDate, item.scheduledTime) +
-                            (familyRepresentative ? ' của gia đình ' + familyRepresentative : '')}
-                          onClick={() => handleOpenDetail(item)}
-                          className="cursor-pointer rounded-sm text-left tabular-nums text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                        >
-                          <span className="block font-semibold">{formatEncounterDateVi(item.scheduledDate)}</span>
-                          <span className="block text-xs text-slate-600">{extractEncounterTimeHm(item.scheduledTime) || '—'}</span>
-                        </button>
-                      </TableCell>
-                      <TableCell className="wrap-break-word px-4 py-3">
+                    <TableRow
+                      key={group.familyKey}
+                      className="cursor-pointer hover:bg-blue-50/30"
+                      onClick={() => setSelectedFamilyKey(group.familyKey)}
+                    >
+                      <TableCell className="wrap-break-word px-4 py-3.5 align-top">
                         <div className="font-semibold text-slate-900">
-                          {item.doctor?.doctorName || item.doctor?.user?.fullName || 'Chưa phân công'}
+                          {group.familyName}
+                        </div>
+                        {group.careGroupName && group.careGroupName !== group.familyName && (
+                          <div className="mt-0.5 text-xs text-primary font-medium">
+                            {group.careGroupName}
+                          </div>
+                        )}
+                        {group.familyPhone && (
+                          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                            SĐT: {group.familyPhone}
+                          </div>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="wrap-break-word px-4 py-3.5 align-top">
+                        <div className="font-semibold text-slate-900">
+                          {group.primaryDoctorName}
                         </div>
                         <div className="mt-0.5 text-xs text-slate-600">
-                          {item.contract?.facility?.facilityName || item.doctor?.facility?.facilityName || '—'}
+                          Thuộc: {group.primaryFacilityName}
                         </div>
                       </TableCell>
-                      <TableCell className="wrap-break-word px-4 py-3 font-medium text-slate-900">
-                        {familyRepresentative || '—'}
+
+                      <TableCell className="wrap-break-word px-4 py-3.5 align-top">
+                        {primaryContract ? (
+                          <div className="space-y-1.5">
+                            <div className="font-semibold text-slate-900 text-xs">
+                              {primaryContract.packageName}
+                              {group.contracts.length > 1 && (
+                                <span className="ml-1 text-[11px] font-medium text-primary">
+                                  (+{group.contracts.length - 1} gói)
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {typeof primaryContract.remainingHomeVisits === 'number' && (
+                                <Badge
+                                  variant="outline"
+                                  className="border-emerald-200 bg-emerald-50 text-emerald-800 text-[10px] font-semibold tabular-nums"
+                                >
+                                  Trực tiếp: còn {primaryContract.remainingHomeVisits}
+                                  {typeof primaryContract.totalHomeVisits === 'number' &&
+                                  primaryContract.totalHomeVisits > 0
+                                    ? `/${primaryContract.totalHomeVisits}`
+                                    : ''}{' '}
+                                  lượt
+                                </Badge>
+                              )}
+                              {isUnlimitedOnline ? (
+                                <Badge
+                                  variant="outline"
+                                  className="border-indigo-200 bg-indigo-50 text-indigo-800 text-[10px] font-semibold"
+                                >
+                                  Online: Không giới hạn
+                                </Badge>
+                              ) : typeof primaryContract.remainingTelehealth === 'number' ? (
+                                <Badge
+                                  variant="outline"
+                                  className="border-indigo-200 bg-indigo-50 text-indigo-800 text-[10px] font-semibold tabular-nums"
+                                >
+                                  Online: còn {primaryContract.remainingTelehealth}
+                                  {typeof primaryContract.totalTelehealth === 'number' &&
+                                  primaryContract.totalTelehealth > 0
+                                    ? `/${primaryContract.totalTelehealth}`
+                                    : ''}{' '}
+                                  lượt
+                                </Badge>
+                              ) : null}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
                       </TableCell>
-                      <TableCell className="px-4 py-3">
-                        <StatusBadge status={item.encounterStatus} />
+
+                      <TableCell className="px-4 py-3.5 align-top">
+                        <div className="flex flex-wrap gap-1.5">
+                          <Badge
+                            variant="outline"
+                            className="gap-1 border-indigo-200 bg-indigo-50/70 text-indigo-800 text-[11px] font-semibold tabular-nums"
+                          >
+                            <Video className="h-3 w-3" aria-hidden="true" />
+                            Online: {group.onlineEncounters.length}
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            className="gap-1 border-emerald-200 bg-emerald-50/70 text-emerald-800 text-[11px] font-semibold tabular-nums"
+                          >
+                            <Home className="h-3 w-3" aria-hidden="true" />
+                            Trực tiếp: {group.directEncounters.length}
+                          </Badge>
+                        </div>
+                        {(group.inProgressCount > 0 || group.rescheduleCount > 0) && (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {group.inProgressCount > 0 && (
+                              <Badge
+                                variant="outline"
+                                className="border-emerald-300 bg-emerald-100/80 text-emerald-900 text-[10px] font-bold"
+                              >
+                                {group.inProgressCount} đang khám
+                              </Badge>
+                            )}
+                            {group.rescheduleCount > 0 && (
+                              <Badge
+                                variant="outline"
+                                className="border-amber-300 bg-amber-50 text-amber-800 text-[10px] font-bold"
+                              >
+                                {group.rescheduleCount} dời lịch
+                              </Badge>
+                            )}
+                          </div>
+                        )}
                       </TableCell>
-                      <TableCell className="px-4 py-3 text-slate-700">{typeLabel || '—'}</TableCell>
+
+                      <TableCell className="px-4 py-3.5 text-right align-top">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setSelectedFamilyKey(group.familyKey);
+                          }}
+                          className="cursor-pointer gap-1.5 rounded-xl bg-white text-xs font-semibold text-primary hover:border-primary/40 hover:bg-blue-50/60"
+                        >
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Xem chi tiết</span>
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   );
                 })}
@@ -632,8 +929,8 @@ export function AdminTelehealthView() {
               <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-100 px-4 py-3.5 sm:flex-row">
                 <div className="text-xs text-slate-500 tabular-nums">
                   Hiển thị {(safePage - 1) * itemsPerPage + 1} –{' '}
-                  {Math.min(safePage * itemsPerPage, filteredEncounters.length)} trên tổng số{' '}
-                  {filteredEncounters.length} cuộc hẹn khám
+                  {Math.min(safePage * itemsPerPage, filteredFamilies.length)} trên tổng số{' '}
+                  {filteredFamilies.length} hộ gia đình
                 </div>
                 <Pagination
                   currentPage={safePage}
@@ -645,276 +942,33 @@ export function AdminTelehealthView() {
           </Card>
         )}
 
-        {/* Chi tiết ca khám */}
-        <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
-          <DialogContent className="max-h-[90vh] gap-0 overflow-hidden rounded-3xl border-slate-200 p-0 sm:max-w-2xl [&>[data-slot=dialog-close]]:top-4 [&>[data-slot=dialog-close]]:right-4 [&>[data-slot=dialog-close]]:rounded-full [&>[data-slot=dialog-close]]:bg-white/15 [&>[data-slot=dialog-close]]:p-1.5 [&>[data-slot=dialog-close]]:text-white [&>[data-slot=dialog-close]]:opacity-90 [&>[data-slot=dialog-close]]:hover:bg-white/25">
-            {selectedEncounter && (
-              <>
-                <DialogHeader className="bg-gradient-to-r from-[#09253b] to-primary p-5 text-left text-white sm:p-6">
-                  <div className="flex flex-wrap items-center gap-2 pr-8 text-xs font-medium text-blue-100">
-                    <span>Hồ sơ ca khám</span>
-                    <span aria-hidden="true">•</span>
-                    <span className="rounded bg-white/15 px-1.5 py-0.5 tabular-nums text-[11px] text-white">
-                      {selectedEncounter.id}
-                    </span>
-                  </div>
-                  <DialogTitle className="mt-1 text-lg font-bold leading-snug text-white sm:text-xl">
-                    {getPatientNames(selectedEncounter) ||
-                      selectedEncounter.contract?.familyUnit?.representativeUser?.fullName ||
-                      'Chi tiết ca khám'}
-                  </DialogTitle>
-                  <DialogDescription className="text-xs text-blue-100/90">
-                    {formatDateTimeVN(selectedEncounter.scheduledDate, selectedEncounter.scheduledTime)} ·{' '}
-                    {encounterTypeLabels[selectedEncounter.encounterType]}
-                    {' · '}
-                    {selectedEncounter.category === 'PERIODIC' || selectedEncounter.category === 'PERIODIC_ROUTINE'
-                      ? 'Khám định kỳ theo gói'
-                      : 'Khám đột xuất'}
-                    {selectedEncounter.durationMinutes ? ` (${selectedEncounter.durationMinutes} phút)` : ''}
-                  </DialogDescription>
-                </DialogHeader>
+        {/* Popup Chi tiết lịch khám của hộ gia đình (Online / Trực tiếp + Lượt còn lại theo gói) */}
+        <AdminFamilyScheduleDialog
+          open={Boolean(selectedFamily)}
+          onOpenChange={(open) => {
+            if (!open) setSelectedFamilyKey(null);
+          }}
+          family={selectedFamily}
+          renderStatusBadge={(status) => <StatusBadge status={status} />}
+          onOpenEncounterDetail={(enc) => handleOpenDetail(enc)}
+        />
 
-                <div className="max-h-[60vh] space-y-5 overflow-y-auto p-4 text-xs sm:p-6 sm:text-sm">
-                  {/* Trạng thái & Link phòng khám */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50/50 p-4">
-                    <div className="space-y-1">
-                      <div className="text-xs font-medium text-slate-500">Trạng thái buổi khám:</div>
-                      <StatusBadge status={selectedEncounter.encounterStatus} />
-                    </div>
-
-                    {meetingLink && (
-                      <div className="flex items-center gap-2">
-                        <a
-                          href={meetingLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-white shadow-xs hover:bg-primary/90"
-                        >
-                          <Video className="h-4 w-4" aria-hidden="true" />
-                          <span>Tham gia phòng WebRTC</span>
-                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                        </a>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleCopyMeetingLink(meetingLink)}
-                          className="rounded-xl text-xs font-semibold"
-                        >
-                          Sao chép link
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Cảnh báo dời lịch nếu có */}
-                  {selectedEncounter.encounterStatus === 'RESCHEDULE_REQUESTED' && (
-                    <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 space-y-2">
-                      <div className="flex items-center gap-2 font-bold text-xs sm:text-sm">
-                        <Clock className="h-4 w-4 text-amber-600" aria-hidden="true" />
-                        <span>Đề xuất đổi lịch từ phía gia đình</span>
-                      </div>
-                      <p className="text-xs text-amber-800">
-                        <strong>Lý do:</strong> {selectedEncounter.rescheduleReason || 'Gia đình bận công việc đột xuất.'}
-                      </p>
-                      {selectedEncounter.rescheduledFromDate && (
-                        <p className="text-xs text-amber-800 tabular-nums">
-                          <strong>Lịch cũ:</strong> {formatDateTimeVN(selectedEncounter.rescheduledFromDate, selectedEncounter.rescheduledFromTime || undefined)}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Thông tin Bác sĩ & Cơ sở Y tế */}
-                  <section className="space-y-3">
-                    <h3 className="flex items-center gap-2 font-bold text-slate-900 border-b border-slate-100 pb-2">
-                      <Stethoscope className="h-4 w-4 text-primary" aria-hidden="true" />
-                      <span>Bác sĩ phụ trách &amp; Đơn vị bảo trợ chuyên môn</span>
-                    </h3>
-                    <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-3.5 sm:grid-cols-2">
-                      <div>
-                        <span className="block text-xs text-slate-500">Họ và tên bác sĩ:</span>
-                        <span className="font-bold text-slate-900">
-                          {selectedEncounter.doctor?.doctorName || selectedEncounter.doctor?.user?.fullName || 'Chưa phân công'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-xs text-slate-500">Số CCHN:</span>
-                        <span className="font-semibold text-primary tabular-nums">
-                          {selectedEncounter.doctor?.licenseNumber || '—'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-xs text-slate-500">Chuyên khoa:</span>
-                        <span className="font-medium text-slate-800">
-                          {selectedEncounter.doctor?.specialty || 'Y học gia đình'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-xs text-slate-500">Cơ sở y tế trực thuộc:</span>
-                        <span className="font-medium text-slate-800">
-                          {selectedEncounter.contract?.facility?.facilityName || 'CSYT FamiDoc'}
-                        </span>
-                      </div>
-                    </div>
-                  </section>
-
-                  {/* Thông tin Gia đình & Bệnh nhân */}
-                  <section className="space-y-3">
-                    <h3 className="flex items-center gap-2 font-bold text-slate-900 border-b border-slate-100 pb-2">
-                      <Users className="h-4 w-4 text-primary" aria-hidden="true" />
-                      <span>Hộ gia đình &amp; Bệnh nhân thăm khám</span>
-                    </h3>
-                    <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-3.5 sm:grid-cols-2">
-                      <div>
-                        <span className="block text-xs text-slate-500">Bệnh nhân:</span>
-                        <span className="font-bold text-primary">
-                          {getPatientNames(selectedEncounter) || '—'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-xs text-slate-500">Quan hệ với chủ hộ:</span>
-                        <span className="font-medium text-slate-800">
-                          {selectedEncounter.patient?.relationship || 'Thành viên hộ'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-xs text-slate-500">Đại diện hộ gia đình:</span>
-                        <span className="font-semibold text-slate-900">
-                          {selectedEncounter.contract?.familyUnit?.representativeUser?.fullName || '—'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-xs text-slate-500">Số điện thoại liên hệ:</span>
-                        <span className="font-semibold text-slate-900 tabular-nums">
-                          {selectedEncounter.contract?.onSiteContactPhone ||
-                            selectedEncounter.contract?.familyUnit?.representativeUser?.phone ||
-                            '—'}
-                        </span>
-                        {selectedEncounter.contract?.onSiteContactName && (
-                          <span className="block text-[11px] text-slate-500">
-                            Đầu mối: {selectedEncounter.contract.onSiteContactName}
-                            {selectedEncounter.contract.onSiteContactRelation
-                              ? ` (${selectedEncounter.contract.onSiteContactRelation})`
-                              : ''}
-                          </span>
-                        )}
-                      </div>
-                      <div className="sm:col-span-2">
-                        <span className="block text-xs text-slate-500">Địa chỉ khám tại nhà:</span>
-                        <span className="text-slate-800">
-                          {selectedEncounter.contract?.homeVisitAddress ||
-                            selectedEncounter.contract?.familyUnit?.homeAddress ||
-                            'Chưa cập nhật'}
-                        </span>
-                      </div>
-                      <div className="sm:col-span-2">
-                        <span className="block text-xs text-slate-500">Gói dịch vụ &amp; Mã hợp đồng:</span>
-                        <span className="font-semibold text-slate-900">
-                          {selectedEncounter.contract?.careGroupName
-                            ? `${selectedEncounter.contract.careGroupName} · `
-                            : ''}
-                          {selectedEncounter.contract?.servicePackage?.packageName ||
-                            selectedEncounter.contract?.servicePackage?.name || '—'}
-                        </span>{' '}
-                        <span className="text-slate-500 tabular-nums">
-                          ({selectedEncounter.contract?.contractNumber || selectedEncounter.contractId})
-                        </span>
-                      </div>
-                    </div>
-                  </section>
-
-                  {/* Lý do khám & Triệu chứng */}
-                  <section className="space-y-3">
-                    <h3 className="flex items-center gap-2 font-bold text-slate-900 border-b border-slate-100 pb-2">
-                      <FileText className="h-4 w-4 text-primary" aria-hidden="true" />
-                      <span>Triệu chứng ban đầu &amp; Ghi chú lâm sàng</span>
-                    </h3>
-                    <div className="space-y-2 rounded-2xl border border-slate-100 bg-slate-50 p-3.5">
-                      <div>
-                        <span className="block text-xs font-semibold text-slate-600 mb-1">
-                          Triệu chứng ban đầu (Lý do khám):
-                        </span>
-                        <p className="text-slate-800 leading-relaxed">
-                          {selectedEncounter.chiefComplaint || 'Theo dõi và tái khám định kỳ theo lộ trình gói chăm sóc.'}
-                        </p>
-                      </div>
-
-                      {selectedEncounter.clinicalNotes && (
-                        <div className="pt-2 border-t border-slate-200/70">
-                          <span className="block text-xs font-semibold text-slate-600 mb-1">
-                            Kết luận &amp; Dặn dò của bác sĩ:
-                          </span>
-                          <p className="text-slate-800 leading-relaxed">{selectedEncounter.clinicalNotes}</p>
-                        </div>
-                      )}
-
-                      {selectedEncounter.vitalSigns && (
-                        <div className="pt-2 border-t border-slate-200/70">
-                          <span className="block text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1.5">
-                            <HeartPulse className="h-3.5 w-3.5 text-rose-500" aria-hidden="true" />
-                            <span>Chỉ số sinh tồn ghi nhận:</span>
-                          </span>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                            <div className="rounded-lg bg-white p-2 border border-slate-200/80">
-                              <span className="text-slate-500 block text-[10px]">Huyết áp:</span>
-                              <span className="font-bold tabular-nums text-slate-900">
-                                {selectedEncounter.vitalSigns.bloodPressure || '—'}
-                              </span>
-                            </div>
-                            <div className="rounded-lg bg-white p-2 border border-slate-200/80">
-                              <span className="text-slate-500 block text-[10px]">Nhịp tim:</span>
-                              <span className="font-bold tabular-nums text-slate-900">
-                                {selectedEncounter.vitalSigns.heartRate ? `${selectedEncounter.vitalSigns.heartRate} bpm` : '—'}
-                              </span>
-                            </div>
-                            <div className="rounded-lg bg-white p-2 border border-slate-200/80">
-                              <span className="text-slate-500 block text-[10px]">Nhiệt độ:</span>
-                              <span className="font-bold tabular-nums text-slate-900">
-                                {selectedEncounter.vitalSigns.temperature ? `${selectedEncounter.vitalSigns.temperature} °C` : '—'}
-                              </span>
-                            </div>
-                            <div className="rounded-lg bg-white p-2 border border-slate-200/80">
-                              <span className="text-slate-500 block text-[10px]">SpO2:</span>
-                              <span className="font-bold tabular-nums text-slate-900">
-                                {selectedEncounter.vitalSigns.spO2 ? `${selectedEncounter.vitalSigns.spO2}%` : '—'}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </section>
-                </div>
-
-                <DialogFooter className="flex-row items-center justify-between border-t border-slate-200/80 bg-slate-50 px-4 py-3.5 sm:px-6">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsDetailOpen(false)}
-                    className="rounded-xl bg-white text-xs font-semibold"
-                  >
-                    Đóng cửa sổ
-                  </Button>
-
-                  {meetingLink && (
-                    <a
-                      href={meetingLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-primary/90"
-                    >
-                      <Video className="h-4 w-4" aria-hidden="true" />
-                      <span>Mở phòng WebRTC</span>
-                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                    </a>
-                  )}
-                </DialogFooter>
-              </>
-            )}
-          </DialogContent>
-        </Dialog>
+        {/* Chi tiết ca khám toàn diện cho Admin */}
+        <AdminEncounterDetailDialog
+          open={isDetailOpen}
+          onOpenChange={setIsDetailOpen}
+          encounter={selectedEncounter}
+          detail={detailData}
+          isLoading={isDetailLoading}
+          error={detailError}
+          onRetry={() => {
+            if (selectedEncounter) {
+              void loadEncounterDetail(selectedEncounter.id);
+            }
+          }}
+          onCopyMeetingLink={handleCopyMeetingLink}
+          renderStatusBadge={(status) => <StatusBadge status={status} />}
+        />
       </div>
     </div>
   );

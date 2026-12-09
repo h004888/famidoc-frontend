@@ -479,7 +479,7 @@ export function FacilityDoctorIncidentsPanel({
                           ? ' · '
                           : ''}
                         {incident.contract.onSiteContactPhone
-                          ? `Đầu mối: ${
+                          ? `Người liên hệ: ${
                               incident.contract.onSiteContactName
                                 ? `${incident.contract.onSiteContactName} - `
                                 : ''

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { DoctorReviewsSection } from '@/components/shared';
 import { LandingHeader, LandingFooter } from '@/features/landing';
 import { publicApi, type PublicDoctorDetailDto } from '@/lib/api';
 import { DoctorPackageSelector } from './doctor-package-selector';
@@ -315,6 +316,14 @@ function DoctorDetailViewInner({
                   </p>
                 )}
               </Card>
+
+              <DoctorReviewsSection
+                doctorId={doctor.id}
+                initialSummary={doctor.reviews}
+                ratingAvg={doctor.stats.ratingAvg}
+                totalReviews={doctor.stats.totalReviews}
+                autoFetch={false}
+              />
             </div>
 
             <div className="lg:col-span-4 lg:sticky lg:top-20">

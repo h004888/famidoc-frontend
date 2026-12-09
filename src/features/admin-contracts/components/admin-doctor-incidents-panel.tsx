@@ -9,6 +9,7 @@ import {
   ShieldAlert,
   UserCheck,
 } from 'lucide-react';
+import { AdminPageNavigation } from '@/components/shared/admin-page-navigation';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -54,12 +55,15 @@ export interface AdminDoctorIncidentsPanelProps {
   onUpdated?: () => void;
 }
 
+const INCIDENTS_PAGE_SIZE = 10;
+
 export function AdminDoctorIncidentsPanel({
   onUpdated,
 }: AdminDoctorIncidentsPanelProps = {}) {
   const [incidents, setIncidents] = useState<DoctorContinuityIncidentDto[]>([]);
   const [doctors, setDoctors] = useState<DoctorProfileDto[]>([]);
   const [filter, setFilter] = useState<AdminIncidentFilter>('ALL');
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -260,7 +264,10 @@ export function AdminDoctorIncidentsPanel({
           <button
             key={key}
             type="button"
-            onClick={() => setFilter(key)}
+            onClick={() => {
+              setFilter(key);
+              setPage(1);
+            }}
             data-testid={`admin-incident-filter-${key}`}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition border ${
               filter === key
@@ -310,7 +317,14 @@ export function AdminDoctorIncidentsPanel({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {incidents.map((inc) => (
+              {incidents
+                .slice(
+                  (Math.min(page, Math.max(1, Math.ceil(incidents.length / INCIDENTS_PAGE_SIZE))) - 1) *
+                    INCIDENTS_PAGE_SIZE,
+                  Math.min(page, Math.max(1, Math.ceil(incidents.length / INCIDENTS_PAGE_SIZE))) *
+                    INCIDENTS_PAGE_SIZE,
+                )
+                .map((inc) => (
                 <tr key={inc.id} className="hover:bg-slate-50/70">
                   <td className="py-3 pr-3">
                     <div className="font-bold text-slate-900">
@@ -325,7 +339,7 @@ export function AdminDoctorIncidentsPanel({
                         {[
                           inc.contract.homeVisitAddress,
                           inc.contract.onSiteContactPhone
-                            ? `Đầu mối: ${inc.contract.onSiteContactPhone}`
+                            ? `Người liên hệ: ${inc.contract.onSiteContactPhone}`
                             : null,
                         ]
                           .filter(Boolean)
@@ -392,6 +406,14 @@ export function AdminDoctorIncidentsPanel({
               ))}
             </tbody>
           </table>
+          <div className="border-t border-slate-100 mt-2">
+            <AdminPageNavigation
+              page={Math.min(page, Math.max(1, Math.ceil(incidents.length / INCIDENTS_PAGE_SIZE)))}
+              total={incidents.length}
+              limit={INCIDENTS_PAGE_SIZE}
+              onPage={setPage}
+            />
+          </div>
         </div>
       )}
 

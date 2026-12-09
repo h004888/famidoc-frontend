@@ -204,4 +204,39 @@ describe('HealthTimeline', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Chưa tải được tệp. Vui lòng thử lại.');
   });
+
+  it('renders REFERRAL events and opens visit detail when clicked', async () => {
+    const onOpenVisit = vi.fn();
+    const referralEvent: TimelineEvent = {
+      id: 'ref-1',
+      type: 'REFERRAL',
+      occurredAt: '2026-12-08T09:25:00.000Z',
+      title: 'Phiếu chuyển tuyến',
+      summary: 'Mã phiếu REF-2026-001 · Bệnh viện Bạch Mai',
+      actorName: 'BS. Minh',
+      source: 'CLINICAL',
+      link: { encounterId: 'enc-1' },
+      canOpenDetail: true,
+      attachments: [],
+    };
+    vi.mocked(medicalBooksApi.timeline).mockResolvedValueOnce({
+      items: [referralEvent],
+      nextCursor: null,
+    });
+
+    render(
+      <HealthTimeline
+        familyId="fam-1"
+        patientId="pat-1"
+        onOpenVisit={onOpenVisit}
+      />,
+    );
+
+    expect(await screen.findByText('Phiếu chuyển tuyến')).toBeInTheDocument();
+    expect(
+      screen.getByText('Mã phiếu REF-2026-001 · Bệnh viện Bạch Mai'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
+    expect(onOpenVisit).toHaveBeenCalledWith('enc-1', 'referral');
+  });
 });

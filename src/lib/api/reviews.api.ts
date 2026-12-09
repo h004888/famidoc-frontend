@@ -27,6 +27,12 @@ export interface ComplaintItem {
   complaintCategory: string;
   description: string;
   evidenceAttachments?: string[] | null;
+  doctorResponse?: string | null;
+  doctorEvidenceAttachments?: string[] | null;
+  doctorRespondedAt?: string | null;
+  familyResponse?: string | null;
+  familyEvidenceAttachments?: string[] | null;
+  familyRespondedAt?: string | null;
   status: ComplaintStatus;
   facilityResponse?: string | null;
   facilityReviewedAt?: string | null;
@@ -38,8 +44,12 @@ export interface ComplaintItem {
   complainantUser?: { id?: string; fullName: string; role?: string };
   contract?: {
     contractNumber?: string;
+    careGroupName?: string | null;
     facility?: { facilityName?: string };
     doctor?: { doctorName?: string } | null;
+    familyUnit?: {
+      representativeUser?: { id?: string; fullName?: string | null } | null;
+    } | null;
   };
 }
 
@@ -58,6 +68,17 @@ export const reviewsApi = {
       '/api/v1/reviews/doctors',
       payload,
     );
+  },
+
+  updateDoctorReview: (
+    encounterId: string,
+    payload: Omit<DoctorReviewPayload, 'encounterId'>,
+  ): Promise<{ id: string; ratingStars?: number; reviewComment?: string | null }> => {
+    return httpClient.patch<{
+      id: string;
+      ratingStars?: number;
+      reviewComment?: string | null;
+    }>(`/api/v1/reviews/doctors/${encodeURIComponent(encounterId)}`, payload);
   },
 
   listComplaints: async (params?: {
@@ -106,6 +127,57 @@ export const reviewsApi = {
       `/api/v1/complaints/${id}`,
       undefined,
       { cache: 'no-store' },
+    );
+    return unwrapApiEnvelope<ComplaintItem>(raw);
+  },
+
+  downloadComplaintEvidenceBlob: (
+    complaintId: string,
+    key: string,
+  ): Promise<Blob> => {
+    return httpClient.getBlob(
+      `/api/v1/complaints/${encodeURIComponent(complaintId)}/evidence?key=${encodeURIComponent(key)}`,
+    );
+  },
+
+  submitDoctorExplanation: async (
+    id: string,
+    payload: { notes: string; evidenceKeys?: string[] },
+  ): Promise<ComplaintItem> => {
+    const raw = await httpClient.patch<unknown>(
+      `/api/v1/complaints/${encodeURIComponent(id)}/resolve`,
+      {
+        action: 'DOCTOR_RESPONSE',
+        notes: payload.notes,
+        ...(payload.evidenceKeys?.length
+          ? { evidenceKeys: payload.evidenceKeys }
+          : {}),
+      },
+    );
+    return unwrapApiEnvelope<ComplaintItem>(raw);
+  },
+
+  submitFamilyExplanation: async (
+    id: string,
+    payload: { notes: string; evidenceKeys?: string[] },
+  ): Promise<ComplaintItem> => {
+    const raw = await httpClient.patch<unknown>(
+      `/api/v1/complaints/${encodeURIComponent(id)}/resolve`,
+      {
+        action: 'FAMILY_RESPONSE',
+        notes: payload.notes,
+        ...(payload.evidenceKeys?.length
+          ? { evidenceKeys: payload.evidenceKeys }
+          : {}),
+      },
+    );
+    return unwrapApiEnvelope<ComplaintItem>(raw);
+  },
+
+  confirmCloseComplaint: async (id: string): Promise<ComplaintItem> => {
+    const raw = await httpClient.patch<unknown>(
+      `/api/v1/complaints/${encodeURIComponent(id)}/resolve`,
+      { action: 'CLOSE' },
     );
     return unwrapApiEnvelope<ComplaintItem>(raw);
   },

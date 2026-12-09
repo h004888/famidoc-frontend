@@ -1040,7 +1040,7 @@ describe('DoctorContractInitiationPanel', () => {
     expect(screen.queryByTestId('slot-conflict-alert')).toBeNull();
   });
 
-  it('tự động chuyển sang Đăng ký hộ khi SELF đang thuộc gói khác và gửi kèm careGroupName + đầu mối tại điểm khám', async () => {
+  it('tự động chuyển sang Đăng ký hộ khi SELF đang thuộc gói khác và gửi kèm careGroupName + Người liên hệ tại điểm khám', async () => {
     vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
     vi.spyOn(patientsApi, 'getFamilyMembers').mockResolvedValueOnce([
       {

@@ -29,13 +29,17 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export const registerFamilySchema = z.object({
   fullName: z
     .string()
+    .trim()
     .min(2, 'Họ và tên phải có ít nhất 2 ký tự')
     .max(70, 'Họ và tên tối đa 70 ký tự')
-    .transform((val) => val.trim()),
+    .regex(/^[\p{L}\s]+$/u, 'Họ và tên chỉ được chứa chữ cái và khoảng trắng'),
   phone: z
     .string()
-    .refine((val) => /^(\+84|0)([35789])[0-9]{8,9}$/.test(val.replace(/\s+/g, '')), 'Số điện thoại không đúng định dạng Việt Nam')
-    .transform((val) => val.replace(/\s+/g, '')),
+    .transform((val) => val.replace(/\s+/g, ''))
+    .refine(
+      (val) => /^(\+84|0)[35789][0-9]{8}$/.test(val),
+      'Số điện thoại không đúng định dạng Việt Nam'
+    ),
   email: z
     .string()
     .trim()
@@ -58,8 +62,9 @@ export const registerFamilySchema = z.object({
     .regex(/[a-z]/, 'Mật khẩu phải chứa ít nhất 1 chữ thường')
     .regex(/[A-Z]/, 'Mật khẩu phải chứa ít nhất 1 chữ hoa')
     .regex(/[0-9]/, 'Mật khẩu phải chứa ít nhất 1 chữ số')
-    .regex(/[^A-Za-z0-9]/, 'Mật khẩu phải chứa ít nhất 1 ký tự đặc biệt'),
-  confirmPassword: z.string(),
+    .regex(/[^A-Za-z0-9]/, 'Mật khẩu phải chứa ít nhất 1 ký tự đặc biệt')
+    .refine((val) => !/\s/.test(val), 'Mật khẩu không được chứa khoảng trắng'),
+  confirmPassword: z.string().min(1, 'Vui lòng xác nhận mật khẩu'),
   acceptTerms: z.boolean().refine((val) => val === true, {
     message: 'Bạn phải đồng ý với Điều khoản dịch vụ và Chính sách bảo mật',
   }),

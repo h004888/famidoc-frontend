@@ -88,7 +88,7 @@ const mockDoctors: AvailableDoctor[] = [
     name: 'BS. CKII Lê Hoàng Nam',
     title: 'Bác sĩ Gia đình Chuyên khoa II',
     specialty: 'Nội tổng quát & Lão khoa',
-    currentAssignedHouseholds: 21,
+    currentAssignedHouseholds: 2,
     phone: '0903889901',
     rating: 4.9,
   },
@@ -97,7 +97,7 @@ const mockDoctors: AvailableDoctor[] = [
     name: 'BS. CKI Lê Thị Kim Oanh',
     title: 'Bác sĩ Chuyên khoa I',
     specialty: 'Nội tim mạch & Huyết áp',
-    currentAssignedHouseholds: 28,
+    currentAssignedHouseholds: 4,
     phone: '0903889902',
     rating: 4.8,
   },
@@ -106,7 +106,7 @@ const mockDoctors: AvailableDoctor[] = [
     name: 'BS. Đỗ Minh Tuấn',
     title: 'Bác sĩ Gia đình',
     specialty: 'Y học Gia đình & Nhi khoa',
-    currentAssignedHouseholds: 30,
+    currentAssignedHouseholds: 5,
     phone: '0903889903',
     rating: 4.7,
   },
@@ -115,7 +115,7 @@ const mockDoctors: AvailableDoctor[] = [
     name: 'BS. Nguyễn Hải Đăng',
     title: 'Bác sĩ Đa khoa',
     specialty: 'Nội khoa tổng quát',
-    currentAssignedHouseholds: 31,
+    currentAssignedHouseholds: 6,
     phone: '0903889904',
     rating: 4.6,
   },
@@ -172,12 +172,12 @@ describe('FacilityDoctorAssignView (Phân công Bác sĩ & Ký Documenso CSYT)',
     });
   });
 
-  it('renders family summary, care package details, and disables capped doctors (>= 30)', async () => {
+  it('renders family summary, care package details, and disables capped doctors (>= 5)', async () => {
     render(<FacilityDoctorAssignView contract={mockContract} doctors={mockDoctors} />);
 
     expect(screen.getByText(/HD-4P-2026-0001/i)).toBeInTheDocument();
     expect(screen.getAllByText('Nguyễn Văn An').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/21\/30 hộ/i)).toBeInTheDocument();
+    expect(screen.getByText(/2\/5 hộ/i)).toBeInTheDocument();
 
     expect(screen.getByTestId('select-doctor-doc-03')).toBeDisabled();
     expect(screen.getByTestId('select-doctor-doc-04')).toBeDisabled();

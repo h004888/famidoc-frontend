@@ -57,7 +57,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                           <span className="text-slate-600" aria-hidden="true">
                             -
                           </span>
-                          <span>Family Doctor Management and Healthcare Platform</span>
+                          <span>Nền tảng quản lý bác sĩ gia đình và chăm sóc sức khỏe </span>
                         </div>
                         <div className="flex flex-wrap items-center justify-center gap-1 font-medium text-slate-600 sm:gap-2">
                           <Link

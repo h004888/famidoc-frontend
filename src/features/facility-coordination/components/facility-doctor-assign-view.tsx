@@ -204,7 +204,7 @@ export function FacilityDoctorAssignView({
     if (!validationResult.success) {
       setErrorMessage(
         validationResult.error.issues[0]?.message ||
-          'Định biên bác sĩ đã vượt quá ngưỡng cho phép (tối đa 30 hộ).'
+          `Định biên bác sĩ đã vượt quá ngưỡng cho phép (tối đa ${MAX_HOUSEHOLDS_PER_DOCTOR} hộ).`
       );
       return;
     }
@@ -419,7 +419,7 @@ export function FacilityDoctorAssignView({
               {(currentContract.onSiteContactName || currentContract.onSiteContactPhone) && (
                 <div>
                   <span className="text-xs text-slate-500 block">
-                    Đầu mối đón tiếp tại điểm khám
+                    Người liên hệ đón tiếp tại điểm khám
                   </span>
                   <span className="text-slate-700">
                     {[
@@ -653,7 +653,7 @@ export function FacilityDoctorAssignView({
                               className={`text-xs font-semibold px-2 py-0.5 rounded tabular-nums ${
                                 isCapped
                                   ? 'bg-rose-100 text-rose-800 border border-rose-200'
-                                  : doctor.currentAssignedHouseholds >= 25
+                                  : doctor.currentAssignedHouseholds >= MAX_HOUSEHOLDS_PER_DOCTOR - 1
                                   ? 'bg-amber-100 text-amber-800 border border-amber-200'
                                   : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                               }`}
@@ -664,7 +664,7 @@ export function FacilityDoctorAssignView({
 
                           {isCapped && (
                             <div className="text-xs text-rose-700 font-medium pt-1">
-                              Đã đạt định biên tối đa (30/30 hộ) — Không thể nhận thêm hợp đồng.
+                              Đã đạt định biên tối đa ({MAX_HOUSEHOLDS_PER_DOCTOR}/{MAX_HOUSEHOLDS_PER_DOCTOR} hộ) — Không thể nhận thêm hợp đồng.
                             </div>
                           )}
                         </div>

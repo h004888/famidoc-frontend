@@ -3,17 +3,22 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AdminDoctorDetailView } from '../admin-doctor-detail-view';
 import { doctorsApi } from '@/lib/api/doctors.api';
+import { publicApi } from '@/lib/api';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 
-vi.mock('@/components/shared', () => ({
-  DashboardPageShell: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
-  DoctorCredentialsList: () => <div data-testid="credentials-list" />,
-}));
+vi.mock('@/components/shared', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/components/shared')>();
+  return {
+    ...actual,
+    DashboardPageShell: ({ children }: { children: React.ReactNode }) => (
+      <div>{children}</div>
+    ),
+    DoctorCredentialsList: () => <div data-testid="credentials-list" />,
+  };
+});
 
 vi.mock('@/lib/api/doctors.api', () => ({
   doctorsApi: {
@@ -23,9 +28,21 @@ vi.mock('@/lib/api/doctors.api', () => ({
   },
 }));
 
+vi.mock('@/lib/api', () => ({
+  extractErrorMessage: (err: unknown, fallback: string) =>
+    err instanceof Error ? err.message : fallback,
+  publicApi: {
+    getDoctorReviews: vi.fn(),
+  },
+}));
+
 describe('AdminDoctorDetailView (Page IA + Validation)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(publicApi.getDoctorReviews).mockResolvedValue({
+      items: [],
+      pagination: { page: 1, pageSize: 5, totalRecords: 0, totalPages: 1 },
+    });
   });
 
   it('shows Tier 1 pending when onboardingStatus is PENDING_FACILITY_REVIEW and hides CUT-01..03 items', async () => {
@@ -231,5 +248,45 @@ describe('AdminDoctorDetailView (Page IA + Validation)', () => {
       screen.getByText('Hạn mức hộ gia đình phải là số nguyên từ 1 đến 10.'),
     ).toBeInTheDocument();
     expect(doctorsApi.updateDoctorPanelCapacity).not.toHaveBeenCalled();
+  });
+
+  it('displays rating summary and family reviews for an ACTIVE doctor', async () => {
+    vi.mocked(doctorsApi.getDoctorById).mockResolvedValue({
+      id: 'doc-active',
+      doctorName: 'BS. Phạm Quốc Huy',
+      specialty: 'Y học Gia đình',
+      experienceYears: 10,
+      onboardingStatus: 'ACTIVE',
+      facilityId: 'fac-1',
+      facilityName: 'Bệnh viện An Sinh',
+      ratingAvg: 4.5,
+      totalReviews: 2,
+      credentials: [],
+    });
+
+    vi.mocked(publicApi.getDoctorReviews).mockResolvedValue({
+      items: [
+        {
+          id: 'rev-a1',
+          patientDisplayName: 'Lê T. H.',
+          ratingStars: 5,
+          comment: 'Bác sĩ khám rất chu đáo và theo sát đơn thuốc.',
+          packageName: 'Gói Gia Đình',
+          district: 'Quận 1',
+          reviewedAt: '2026-11-15T10:00:00.000Z',
+        },
+      ],
+      pagination: { page: 1, pageSize: 5, totalRecords: 2, totalPages: 1 },
+    });
+
+    render(<AdminDoctorDetailView doctorId="doc-active" />);
+
+    expect(await screen.findByText('BS. Phạm Quốc Huy')).toBeInTheDocument();
+    expect(screen.getByText('4.5 / 5.0')).toBeInTheDocument();
+    expect(screen.getByText('Đánh giá từ hộ gia đình')).toBeInTheDocument();
+    expect(await screen.findByText('Lê T. H.')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Bác sĩ khám rất chu đáo và theo sát đơn thuốc\./i),
+    ).toBeInTheDocument();
   });
 });

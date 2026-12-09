@@ -398,7 +398,6 @@ export function InitialHealthAssessmentPanel({
                     <p className="font-semibold text-slate-500">Hợp đồng / Nhóm chăm sóc</p>
                     <p className="mt-0.5 font-semibold text-slate-900">
                       {summary.careGroupName || summary.packageName}
-                      {summary.contractNumber ? ` (#${summary.contractNumber})` : ''}
                     </p>
                   </div>
                   <div>
@@ -408,7 +407,7 @@ export function InitialHealthAssessmentPanel({
                     </p>
                   </div>
                   <div>
-                    <p className="font-semibold text-slate-500">Đầu mối đón tiếp tại điểm khám</p>
+                    <p className="font-semibold text-slate-500">Người liên hệ đón tiếp tại điểm khám</p>
                     <p className="mt-0.5 font-medium text-slate-800">
                       {summary.onSiteContactName || summary.onSiteContactPhone
                         ? [

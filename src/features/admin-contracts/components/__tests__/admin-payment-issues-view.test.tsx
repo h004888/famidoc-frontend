@@ -161,4 +161,14 @@ describe('AdminPaymentIssuesView', () => {
       expect(paymentsApi.recheckPaymentActivation).toHaveBeenCalledWith('inv-1');
     });
   });
+
+  it('tự động mở dialog chi tiết khi nhận initialSupportCaseId từ query param', async () => {
+    render(<AdminPaymentIssuesView initialSupportCaseId="case-pay-1" />);
+
+    await waitFor(() => {
+      expect(supportCasesApi.detail).toHaveBeenCalledWith('case-pay-1');
+    });
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByText('FT261122991')).toBeInTheDocument();
+  });
 });

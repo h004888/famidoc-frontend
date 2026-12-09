@@ -45,6 +45,14 @@ export function getNotificationAction(item: FamilyNotification) {
       type: 'Thẩm định hồ sơ',
     };
   }
+  if (type.startsWith('MATCHING_QUEUE_')) {
+    return {
+      href: '/doctors/matching',
+      label: 'Xem hàng chờ ghép nối',
+      icon: 'person_search',
+      type: 'Ghép nối bác sĩ',
+    };
+  }
   if (
     type.startsWith('DOCTOR_INCIDENT_') ||
     type.startsWith('DOCTOR_REPLACEMENT_')
@@ -130,8 +138,11 @@ export function getNotificationAction(item: FamilyNotification) {
     item.type === 'SUPPORT_CASE_COMPLAINT'
   ) {
     return {
-      href: '/family/feedback' + (item.type === 'SUPPORT_CASE_COMPLAINT' ? supportQuery : ''),
-      label: 'Xem khiếu nại',
+      href:
+        item.type === 'SUPPORT_CASE_COMPLAINT'
+          ? '/family/feedback' + supportQuery
+          : '/family/feedback?tab=disputes',
+      label: 'Xem khiếu nại & giải trình',
       icon: 'gavel',
       type: 'Khiếu nại',
     };

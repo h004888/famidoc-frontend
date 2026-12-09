@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
+  Building2,
   Eye,
   FileText,
   Filter,
@@ -35,6 +36,11 @@ const EVENT_META: Record<
 > = {
   VISIT: { icon: Stethoscope, ring: 'bg-sky-100 text-sky-700', label: 'Lần khám' },
   PRESCRIPTION: { icon: Pill, ring: 'bg-amber-100 text-amber-700', label: 'Đơn thuốc' },
+  REFERRAL: {
+    icon: Building2,
+    ring: 'bg-emerald-100 text-emerald-700',
+    label: 'Chuyển tuyến',
+  },
   DOCUMENT: { icon: FileText, ring: 'bg-slate-200 text-slate-700', label: 'Tài liệu' },
 };
 
@@ -329,7 +335,13 @@ export function MemberVisitHistoryTab({
   }, [familyId, patientId, reloadTick]);
 
   const countsByType = useMemo(() => {
-    const counts = { ALL: items.length, VISIT: 0, PRESCRIPTION: 0, DOCUMENT: 0 };
+    const counts = {
+      ALL: items.length,
+      VISIT: 0,
+      PRESCRIPTION: 0,
+      REFERRAL: 0,
+      DOCUMENT: 0,
+    };
     for (const item of items) {
       counts[item.type] += 1;
     }
@@ -565,6 +577,7 @@ export function MemberVisitHistoryTab({
                 { key: 'ALL', label: `Tất cả (${countsByType.ALL})` },
                 { key: 'VISIT', label: `Lần khám (${countsByType.VISIT})` },
                 { key: 'PRESCRIPTION', label: `Đơn thuốc (${countsByType.PRESCRIPTION})` },
+                { key: 'REFERRAL', label: `Chuyển tuyến (${countsByType.REFERRAL})` },
                 { key: 'DOCUMENT', label: `Tài liệu (${countsByType.DOCUMENT})` },
               ] as const
             ).map((opt) => (
