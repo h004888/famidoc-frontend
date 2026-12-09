@@ -15,7 +15,25 @@ vi.mock('sonner', () => ({
 import { medicalBooksApi, type BookVisitDetail } from '@/lib/api/medical-books.api';
 import { patientsApi } from '@/lib/api/patients.api';
 import { icd10Api } from '@/lib/api/icd10.api';
+import { publicApi } from '@/lib/api/public.api';
 import type { EncounterItem, EncounterPatient } from '@/lib/api/encounters.api';
+
+vi.mock('@/lib/api/public.api', () => ({
+  publicApi: {
+    getFacilities: vi.fn().mockResolvedValue([
+      {
+        id: 'fac-bm',
+        facilityName: 'Bệnh viện Bạch Mai',
+        address: '78 Giải Phóng, Hà Nội',
+      },
+      {
+        id: 'fac-cr',
+        facilityName: 'Bệnh viện Chợ Rẫy',
+        address: '201B Nguyễn Chí Thanh, TP.HCM',
+      },
+    ]),
+  },
+}));
 
 vi.mock('@/lib/api/icd10.api', () => ({
   icd10Api: {
@@ -1526,6 +1544,32 @@ describe('MemberExamWizard — sinh hiệu bắt buộc theo độ tuổi (Task 
     expect(
       screen.getByText(/Vui lòng nhập lý do & nội dung cần kiểm tra\./i),
     ).toBeInTheDocument();
+
+    fireEvent.change(facilityInput, { target: { value: 'BV A' } });
+    expect(facilityInput).toHaveAttribute('aria-invalid', 'true');
+    expect(
+      screen.getByText(/Cơ sở y tế \/ chuyên khoa gợi ý phải có ít nhất 5 ký tự\./i),
+    ).toBeInTheDocument();
+
+    fireEvent.change(reasonTextarea, { target: { value: 'Đau' } });
+    expect(reasonTextarea).toHaveAttribute('aria-invalid', 'true');
+    expect(
+      screen.getByText(/Lý do & nội dung cần kiểm tra phải có ít nhất 5 ký tự\./i),
+    ).toBeInTheDocument();
+
+    fireEvent.change(facilityInput, { target: { value: 'BV Bạch Mai' } });
+    fireEvent.change(reasonTextarea, { target: { value: 'Siêu âm tim' } });
+    expect(facilityInput).toHaveAttribute('aria-invalid', 'false');
+    expect(reasonTextarea).toHaveAttribute('aria-invalid', 'false');
+
+    // Gợi ý bệnh viện từ danh sách CSYT -> click chọn điền nhanh vào ô
+    expect(vi.mocked(publicApi.getFacilities)).toHaveBeenCalled();
+    fireEvent.change(facilityInput, { target: { value: 'cho ray' } });
+    const suggestionBtn = await screen.findByRole('option', {
+      name: /Bệnh viện Chợ Rẫy/i,
+    });
+    fireEvent.mouseDown(suggestionBtn);
+    expect((facilityInput as HTMLInputElement).value).toBe('Bệnh viện Chợ Rẫy');
   });
 
   it('bỏ dấu sao ở Kết luận / Số điện thoại / Nơi cư trú và cho phép kê đơn khi bỏ trống Kết luận', async () => {

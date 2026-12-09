@@ -109,6 +109,31 @@ export function validateExamField(
   return null;
 }
 
+export const REFERRAL_MIN_LENGTH = 5;
+
+export function validateReferralFields(input: {
+  referralTargetFacility: string;
+  referralReason: string;
+}): Record<string, string> {
+  const errors: Record<string, string> = {};
+  const facility = input.referralTargetFacility.trim();
+  const reason = input.referralReason.trim();
+
+  if (!facility) {
+    errors.referralTargetFacility = 'Vui lòng nhập cơ sở y tế hoặc chuyên khoa gợi ý.';
+  } else if (facility.length < REFERRAL_MIN_LENGTH) {
+    errors.referralTargetFacility = `Cơ sở y tế / chuyên khoa gợi ý phải có ít nhất ${REFERRAL_MIN_LENGTH} ký tự.`;
+  }
+
+  if (!reason) {
+    errors.referralReason = 'Vui lòng nhập lý do & nội dung cần kiểm tra.';
+  } else if (reason.length < REFERRAL_MIN_LENGTH) {
+    errors.referralReason = `Lý do & nội dung cần kiểm tra phải có ít nhất ${REFERRAL_MIN_LENGTH} ký tự.`;
+  }
+
+  return errors;
+}
+
 export function validateExamForm(
   form: ExamFormValidationInput,
   ctx: ExamValidationContext = { requireVitals: false },

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import Link from 'next/link';
 import {
   Activity,
   CheckCircle2,
@@ -10,6 +11,7 @@ import {
   Info,
   Pill,
   Stethoscope,
+  Video,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -244,6 +246,83 @@ function ReadVisit({
   const informantText = [exam?.informantName, exam?.informantRelation]
     .filter(Boolean)
     .join(' · ');
+  const isTelehealth =
+    visit.encounterType === 'TELEHEALTH' ||
+    visit.encounterType === 'TELEMEDICINE';
+  const hasClinicalOrOrderData = Boolean(
+    exam ||
+      prescription ||
+      visit.referralOrder ||
+      vitalItems.length ||
+      homeMeds.length ||
+      homeEnv,
+  );
+  const consultNote = visit.consultNote ?? null;
+  const consultSections = consultNote
+    ? [
+        { label: 'Tình trạng / bệnh ghi nhận', value: consultNote.conditionSummary },
+        { label: 'Lưu ý thuốc đang dùng', value: consultNote.medicationAdvice },
+        { label: 'Chế độ ăn uống', value: consultNote.dietAdvice },
+        { label: 'Vận động / sinh hoạt', value: consultNote.exerciseAdvice },
+        { label: 'Dấu hiệu cần tái khám / đi viện ngay', value: consultNote.warningSigns },
+        { label: 'Hẹn theo dõi / tái khám', value: consultNote.followUpAdvice },
+      ].filter((section) => Boolean(section.value?.trim()))
+    : [];
+
+  if (isTelehealth && !hasClinicalOrOrderData) {
+    return (
+      <>
+        <section className={`${paper} overflow-hidden divide-y divide-slate-100`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-indigo-50/40 px-4 py-3 sm:px-5">
+            <h4 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <Video size={16} className="text-indigo-600" aria-hidden="true" />
+              Ghi chú &amp; lời dặn Tư vấn Video
+            </h4>
+            <Link
+              href="/family/doctor-notes"
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              Mở trang Lời dặn bác sĩ →
+            </Link>
+          </div>
+          {consultSections.length > 0 ? (
+            <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
+              {consultSections.map((section) => (
+                <div
+                  key={section.label}
+                  className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5"
+                >
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    {section.label}
+                  </p>
+                  <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-800">
+                    {section.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-2 p-6 text-center">
+              <Info className="mx-auto size-8 text-slate-300" aria-hidden="true" />
+              <p className="text-sm font-medium text-slate-700">
+                Buổi Tư vấn Video đã hoàn tất. Bác sĩ chưa ghi nhận lời dặn riêng cho thành viên này.
+              </p>
+            </div>
+          )}
+        </section>
+
+        <footer className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-slate-900">
+          Bác sĩ tư vấn: <strong>{visit.doctorName}</strong>
+          {visit.finalizedAt && (
+            <span className="mt-0.5 block text-xs text-slate-600">
+              Hoàn tất lúc:{' '}
+              {confirmationFormat.format(new Date(visit.finalizedAt))}
+            </span>
+          )}
+        </footer>
+      </>
+    );
+  }
 
   return (
     <>

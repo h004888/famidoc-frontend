@@ -31,6 +31,10 @@ import {
   getSundayWeekDays,
   shiftIsoDate,
 } from '@/lib/calendar-dates';
+import {
+  formatRescheduleScheduleText,
+  isVideoType,
+} from '@/features/appointments/components/family-appointments.utils';
 
 function getTodayVnIsoDate(): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -741,54 +745,76 @@ export function DoctorTimetableView() {
                 );
               })}
 
-              {pendingReschedules.map((req) => (
-                <div
-                  key={`resched-${req.id}`}
-                  className="bg-white rounded-xl border border-amber-200/90 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs"
-                >
-                  <div className="space-y-1 text-xs">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge
-                        variant="outline"
-                        className="bg-amber-50 text-amber-800 border-amber-200 font-semibold"
-                      >
-                        Gia đình đề xuất đổi lịch
-                      </Badge>
-                      <span className="font-bold text-slate-900 tabular-nums">
-                        Đổi sang {req.proposedTime?.slice(11, 16) || req.proposedTime?.slice(0, 5)}{' '}
-                        · {formatVnDate(req.proposedDate?.slice(0, 10) || '')}
-                      </span>
+              {pendingReschedules.map((req) => {
+                const familyLabel = req.encounter
+                  ? getPatientLabel(req.encounter as EncounterItem)
+                  : '';
+                const encounterTypeLabel = isVideoType(req.encounter?.encounterType)
+                  ? 'Tư vấn Video'
+                  : 'Khám tại nhà';
+                const targetText = formatRescheduleScheduleText({
+                  encounterType: req.encounter?.encounterType,
+                  date: req.proposedDate,
+                  time: req.proposedTime,
+                });
+                const originalText = req.encounter?.scheduledDate
+                  ? formatRescheduleScheduleText({
+                      encounterType: req.encounter?.encounterType,
+                      date: req.encounter?.scheduledDate,
+                      time: req.encounter?.scheduledTime,
+                    })
+                  : '';
+                return (
+                  <div
+                    key={`resched-${req.id}`}
+                    className="bg-white rounded-xl border border-amber-200/90 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs"
+                  >
+                    <div className="space-y-1 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          variant="outline"
+                          className="bg-amber-50 text-amber-800 border-amber-200 font-semibold"
+                        >
+                          Gia đình đề xuất đổi lịch · {encounterTypeLabel}
+                        </Badge>
+                        {familyLabel && (
+                          <span className="font-semibold text-slate-800">{familyLabel}</span>
+                        )}
+                      </div>
+                      <p className="font-bold text-slate-900 tabular-nums">
+                        {originalText ? `Từ ${originalText} → Đổi sang ${targetText}` : `Đổi sang ${targetText}`}
+                      </p>
+                      <p className="text-slate-700">{req.reason}</p>
+                      <p className="text-[11px] text-slate-500">
+                        Tiến độ: Gia đình đã đề xuất ✓ · Chờ Bác sĩ xác nhận
+                      </p>
                     </div>
-                    <p className="text-slate-700">{req.reason}</p>
-                    <p className="text-[11px] text-slate-500">
-                      Tiến độ: Gia đình đã đề xuất ✓ · Chờ Bác sĩ xác nhận
-                    </p>
-                  </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={actionId === req.id}
-                      onClick={() => void handleDecideReschedule(req.encounterId, req.id, 'APPROVE')}
-                      className="h-8 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold gap-1"
-                    >
-                      <span className="material-symbols-outlined text-[15px]">check</span>
-                      <span>Đồng ý</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={actionId === req.id}
-                      onClick={() => void handleDecideReschedule(req.encounterId, req.id, 'REJECT')}
-                      className="h-8 rounded-lg border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold"
-                    >
-                      Từ chối
-                    </Button>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={actionId === req.id}
+                        onClick={() => void handleDecideReschedule(req.encounterId, req.id, 'APPROVE')}
+                        className="h-8 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold gap-1"
+                      >
+                        <span className="material-symbols-outlined text-[15px]">check</span>
+                        <span>Đồng ý</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={actionId === req.id}
+                        onClick={() => void handleDecideReschedule(req.encounterId, req.id, 'REJECT')}
+                        className="h-8 rounded-lg border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold"
+                      >
+                        Từ chối
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}
@@ -796,46 +822,64 @@ export function DoctorTimetableView() {
         {/* 3A. ĐỀ XUẤT ĐỔI LỊCH BÁC SĨ ĐÃ GỬI (CHỜ GIA ĐÌNH DUYỆT) */}
         {outgoingReschedules.length > 0 && (
           <section className="space-y-2">
-            {outgoingReschedules.map((req) => (
-              <div
-                key={`doc-out-${req.id}`}
-                className="rounded-2xl border border-sky-200 bg-sky-50/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-sky-950"
-              >
-                <div className="space-y-1">
-                  <div className="font-bold text-sm text-sky-900">
-                    Đang chờ Gia đình duyệt đề xuất đổi lịch (tạm giữ khung tối đa 24 giờ)
-                  </div>
-                  <p>
-                    Đổi sang:{' '}
-                    <strong className="tabular-nums">
-                      {formatVnDate(req.proposedDate?.slice(0, 10) || '')}
-                    </strong>{' '}
-                    ·{' '}
-                    <strong>
-                      {Number.parseInt(
-                        (req.proposedTime?.includes('T')
-                          ? req.proposedTime.slice(11, 13)
-                          : req.proposedTime?.slice(0, 2)) || '8',
-                        10
-                      ) < 12
-                        ? 'Khung Sáng (08:00 - 11:30)'
-                        : 'Khung Chiều (13:30 - 17:30)'}
-                    </strong>
-                    {req.reason ? ` · Lý do: ${req.reason}` : ''}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={actionId === req.id}
-                  onClick={() => void handleWithdrawReschedule(req.encounterId, req.id)}
-                  className="h-8 rounded-xl border-sky-300 bg-white text-sky-900 hover:bg-sky-100 text-xs font-semibold shrink-0"
+            {outgoingReschedules.map((req) => {
+              const familyLabel = req.encounter
+                ? getPatientLabel(req.encounter as EncounterItem)
+                : '';
+              const encounterTypeLabel = isVideoType(req.encounter?.encounterType)
+                ? 'Tư vấn Video'
+                : 'Khám tại nhà';
+              const targetText = formatRescheduleScheduleText({
+                encounterType: req.encounter?.encounterType,
+                date: req.proposedDate,
+                time: req.proposedTime,
+              });
+              const originalText = req.encounter?.scheduledDate
+                ? formatRescheduleScheduleText({
+                    encounterType: req.encounter?.encounterType,
+                    date: req.encounter?.scheduledDate,
+                    time: req.encounter?.scheduledTime,
+                  })
+                : '';
+              return (
+                <div
+                  key={`doc-out-${req.id}`}
+                  className="rounded-2xl border border-sky-200 bg-sky-50/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-sky-950"
                 >
-                  {actionId === req.id ? 'Đang thu hồi...' : 'Thu hồi đề xuất'}
-                </Button>
-              </div>
-            ))}
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 font-bold text-sm text-sky-900">
+                      <span>
+                        Đang chờ Gia đình duyệt đề xuất đổi lịch ({encounterTypeLabel} · tạm giữ khung tối đa 24 giờ)
+                      </span>
+                      {familyLabel && (
+                        <span className="text-xs font-semibold rounded-md bg-white px-2 py-0.5 border border-sky-200">
+                          {familyLabel}
+                        </span>
+                      )}
+                    </div>
+                    <p className="tabular-nums">
+                      {originalText && (
+                        <>
+                          Lịch cũ: {originalText} →{' '}
+                        </>
+                      )}
+                      Đổi sang: <strong>{targetText}</strong>
+                      {req.reason ? ` · Lý do: ${req.reason}` : ''}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={actionId === req.id}
+                    onClick={() => void handleWithdrawReschedule(req.encounterId, req.id)}
+                    className="h-8 rounded-xl border-sky-300 bg-white text-sky-900 hover:bg-sky-100 text-xs font-semibold shrink-0"
+                  >
+                    {actionId === req.id ? 'Đang thu hồi...' : 'Thu hồi đề xuất'}
+                  </Button>
+                </div>
+              );
+            })}
           </section>
         )}
 
@@ -1254,17 +1298,45 @@ export function DoctorTimetableView() {
                     (selectedWeeklyEnc.encounterStatus === 'REQUESTED' &&
                       selectedWeeklyEnc.needsReschedule)) &&
                     !hasPendingReschedule(selectedWeeklyEnc) &&
-                    (Boolean(selectedWeeklyEnc.needsReschedule) ||
-                      canRequestRescheduleByDeadline(getEncounterDate(selectedWeeklyEnc))) && (
-                      <Button asChild size="sm" variant="outline">
-                        <Link
-                          href={`/doctor/timetable/${selectedWeeklyEnc.id}/reschedule`}
-                          onClick={() => setSelectedWeeklyEnc(null)}
-                        >
-                          Xin đổi lịch
-                        </Link>
-                      </Button>
-                    )}
+                    (() => {
+                      const approvedDoctorCount =
+                        selectedWeeklyEnc.rescheduleUsage?.doctorUsed ??
+                        (selectedWeeklyEnc.rescheduleRequests ?? []).filter(
+                          (r) =>
+                            r.requestedByRole === 'DOCTOR' &&
+                            String(r.status || '').toUpperCase() === 'APPROVED',
+                        ).length;
+                      const doctorLimit =
+                        selectedWeeklyEnc.rescheduleUsage?.doctorLimit ?? 2;
+                      if (
+                        !selectedWeeklyEnc.needsReschedule &&
+                        approvedDoctorCount >= doctorLimit
+                      ) {
+                        return (
+                          <span className="text-[11px] font-medium text-slate-500">
+                            Đã hết lượt đổi lịch ({approvedDoctorCount}/{doctorLimit})
+                          </span>
+                        );
+                      }
+                      if (
+                        Boolean(selectedWeeklyEnc.needsReschedule) ||
+                        canRequestRescheduleByDeadline(
+                          getEncounterDate(selectedWeeklyEnc),
+                        )
+                      ) {
+                        return (
+                          <Button asChild size="sm" variant="outline">
+                            <Link
+                              href={`/doctor/timetable/${selectedWeeklyEnc.id}/reschedule`}
+                              onClick={() => setSelectedWeeklyEnc(null)}
+                            >
+                              Xin đổi lịch
+                            </Link>
+                          </Button>
+                        );
+                      }
+                      return null;
+                    })()}
                 </div>
               </div>
             </>

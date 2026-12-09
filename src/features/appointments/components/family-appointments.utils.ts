@@ -1,8 +1,34 @@
 import type {
   EncounterItem,
   EncounterRescheduleRequestItem,
+  EncounterRescheduleUsage,
 } from '@/lib/api/encounters.api';
 import { formatVnDate } from '@/lib/calendar-dates';
+
+export const FAMILY_RESCHEDULE_LIMIT = 3;
+export const DOCTOR_RESCHEDULE_LIMIT = 2;
+
+export function getRescheduleUsage(
+  encounter?:
+    | Pick<EncounterItem, 'rescheduleUsage' | 'rescheduleRequests'>
+    | null,
+): EncounterRescheduleUsage {
+  if (encounter?.rescheduleUsage) {
+    return encounter.rescheduleUsage;
+  }
+  const rows = Array.isArray(encounter?.rescheduleRequests)
+    ? encounter.rescheduleRequests
+    : [];
+  const approved = rows.filter(
+    (r) => String(r?.status || '').toUpperCase() === 'APPROVED',
+  );
+  return {
+    familyUsed: approved.filter((r) => r.requestedByRole === 'FAMILY_REP').length,
+    familyLimit: FAMILY_RESCHEDULE_LIMIT,
+    doctorUsed: approved.filter((r) => r.requestedByRole === 'DOCTOR').length,
+    doctorLimit: DOCTOR_RESCHEDULE_LIMIT,
+  };
+}
 
 export interface Appointment {
   id: string;
@@ -33,6 +59,7 @@ export interface Appointment {
   needsReschedule?: boolean;
   rescheduleNotice?: string | null;
   pendingReschedule?: EncounterRescheduleRequestItem | null;
+  rescheduleUsage?: EncounterRescheduleUsage;
 }
 
 export function getCalendarPillStyle(apt: Appointment): string {
@@ -80,6 +107,42 @@ export function formatTimelineDayHeading(
   const formatted = formatVnDate(isoDate);
   if (isoDate === todayIso) return `Hôm nay · ${wd}, ${formatted}`;
   return `${wd}, ${formatted}`;
+}
+
+export function canRequestRescheduleByDeadline(isoDate: string): boolean {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return false;
+  const [yyyy, mm, dd] = isoDate.split('-').map(Number);
+  // BR-1: Yêu cầu đổi lịch phải được gửi trước 20:00 tối hôm trước ngày khám (UTC+7 = 13:00 UTC)
+  const deadlineUtcMs = Date.UTC(yyyy, mm - 1, dd - 1, 13, 0, 0, 0);
+  return Date.now() <= deadlineUtcMs;
+}
+
+export function extractRescheduleTimeHHmm(rawTime?: string | null): string {
+  if (!rawTime) return '08:00';
+  if (rawTime.includes('T')) return rawTime.slice(11, 16);
+  return rawTime.slice(0, 5);
+}
+
+export function isVideoType(encounterType?: string | null): boolean {
+  const normalized = String(encounterType || '').toUpperCase();
+  return normalized === 'TELEHEALTH' || normalized === 'TELEMEDICINE';
+}
+
+export function formatRescheduleScheduleText(params: {
+  encounterType?: string | null;
+  date?: string | null;
+  time?: string | null;
+}): string {
+  const dateIso = params.date ? params.date.slice(0, 10) : '';
+  const vnDate = dateIso ? formatVnDate(dateIso) : '—';
+  const hhmm = extractRescheduleTimeHHmm(params.time);
+  if (isVideoType(params.encounterType)) {
+    return `lúc ${hhmm} ngày ${vnDate}`;
+  }
+  const hour = Number.parseInt(hhmm.split(':')[0] || '8', 10);
+  const windowLabel =
+    hour < 12 ? 'Khung Sáng (08:00 - 11:30)' : 'Khung Chiều (13:30 - 17:30)';
+  return `${windowLabel} · ${vnDate}`;
 }
 
 export function mapEncounterToAppointment(item: EncounterItem): Appointment {
@@ -152,5 +215,6 @@ export function mapEncounterToAppointment(item: EncounterItem): Appointment {
     needsReschedule: Boolean(item.needsReschedule) && !isClosedStatus,
     rescheduleNotice: item.rescheduleNotice ?? null,
     pendingReschedule,
+    rescheduleUsage: getRescheduleUsage(item),
   };
 }

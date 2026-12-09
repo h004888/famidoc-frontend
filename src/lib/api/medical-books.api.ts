@@ -129,6 +129,19 @@ export interface SaveHomeEnvironmentBody {
   copyFromPreviousVisit?: boolean;
 }
 
+export interface BookConsultNote {
+  id: string;
+  patientId: string;
+  conditionSummary: string;
+  medicationAdvice?: string | null;
+  dietAdvice?: string | null;
+  exerciseAdvice?: string | null;
+  warningSigns?: string | null;
+  followUpAdvice?: string | null;
+  sharedAt?: string | null;
+  updatedAt?: string;
+}
+
 export interface BookVisitDetail extends Omit<BookVisit, 'diagnosis'> {
   contractId?: string;
   careGroupName?: string | null;
@@ -141,6 +154,7 @@ export interface BookVisitDetail extends Omit<BookVisit, 'diagnosis'> {
   patient: BookMember & { familyId: string; gender?: string };
   facility?: { facilityName: string; address: string | null; phone?: string };
   exam: PrescriptionExam | null;
+  consultNote?: BookConsultNote | null;
   diagnoses?: VisitDiagnosis[];
   homeMedications?: HomeMedication[];
   homeEnvironment?: HomeEnvironment | null;

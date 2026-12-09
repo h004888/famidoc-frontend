@@ -162,4 +162,29 @@ describe('DoctorReschedulePage', () => {
     );
     expect(screen.getByRole('button', { name: 'Gửi đề xuất tới Gia đình' })).toBeDisabled();
   });
+
+  it('hiển thị lượt đổi lịch 2/2 và khóa nút gửi khi bác sĩ đã dùng hết lượt đổi lịch', async () => {
+    mockGetEncounterDetail.mockResolvedValueOnce({
+      id: 'enc-1',
+      doctorId: 'doc-1',
+      contractId: 'ct-1',
+      scheduledDate: '2099-06-15',
+      scheduledTime: '08:00',
+      encounterStatus: 'CONFIRMED',
+      rescheduleUsage: {
+        familyUsed: 1,
+        familyLimit: 3,
+        doctorUsed: 2,
+        doctorLimit: 2,
+      },
+    });
+
+    render(<DoctorReschedulePage />);
+
+    expect(await screen.findByText(/Lượt đổi lịch: 2\/2/i)).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /hết lượt đổi lịch từ phía bác sĩ \(tối đa 2 lần\)/i,
+    );
+    expect(screen.getByRole('button', { name: 'Gửi đề xuất tới Gia đình' })).toBeDisabled();
+  });
 });

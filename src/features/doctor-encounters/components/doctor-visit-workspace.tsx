@@ -188,7 +188,9 @@ export function DoctorVisitWorkspace({
     String(encounter.encounterType).toUpperCase() === 'HOME_VISIT';
 
   if (!isHomeVisit) {
-    const isCompletedOnline = encounter.encounterStatus === 'COMPLETED';
+    const statusUpper = String(encounter.encounterStatus || '').toUpperCase();
+    const isCompletedOnline = statusUpper === 'COMPLETED';
+    const canWrapUp = ['IN_PROGRESS', 'WRAP_UP', 'COMPLETED'].includes(statusUpper);
     return (
       <div className="mx-auto max-w-2xl p-6 space-y-4">
         <Link
@@ -214,11 +216,13 @@ export function DoctorVisitWorkspace({
                 </Link>
               </Button>
             )}
-            <Button asChild size="sm" variant={isCompletedOnline ? 'default' : 'outline'}>
-              <Link href={`/doctor/encounters/${encodeURIComponent(encounterId)}/wrap-up`}>
-                {isCompletedOnline ? 'Xem hồ sơ Tư vấn Video' : 'Hoàn tất & ghi lời dặn'}
-              </Link>
-            </Button>
+            {canWrapUp && (
+              <Button asChild size="sm" variant={isCompletedOnline ? 'default' : 'outline'}>
+                <Link href={`/doctor/encounters/${encodeURIComponent(encounterId)}/wrap-up`}>
+                  {isCompletedOnline ? 'Xem hồ sơ Tư vấn Video' : 'Hoàn tất & ghi lời dặn'}
+                </Link>
+              </Button>
+            )}
           </div>
         </Card>
       </div>
@@ -232,13 +236,27 @@ export function DoctorVisitWorkspace({
     !isLocked &&
     String(encounter.encounterType || '').toUpperCase() === 'HOME_VISIT' &&
     !encounter.familyConfirmedArrivalAt;
+  const sessionStartMs = encounter.sessionDeadlines?.sessionStartAt
+    ? new Date(encounter.sessionDeadlines.sessionStartAt).getTime()
+    : NaN;
+  const isBeforeSessionStart =
+    !Number.isNaN(sessionStartMs) && Date.now() < sessionStartMs;
+  const sessionStartClock = isBeforeSessionStart
+    ? new Intl.DateTimeFormat('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date(sessionStartMs))
+    : null;
   const beforeStartMessage =
     !isLocked &&
     encounter.encounterStatus === 'CONFIRMED' &&
     !isVisitDayReached(encounter.scheduledDate)
       ? `Chưa đến ngày khám ${formatScheduledDateVn(encounter.scheduledDate)}`
       : isWaitingFamilyArrival
-        ? 'Sổ khám đang khóa: Vui lòng yêu cầu gia đình xác nhận bác sĩ đã đến thăm khám để mở khóa Sổ khám.'
+        ? isBeforeSessionStart
+          ? `Sổ khám đang khóa: Chưa đến khung giờ ca khám (bắt đầu lúc ${sessionStartClock}). Gia đình sẽ xác nhận bác sĩ có mặt khi đến giờ khám.`
+          : 'Sổ khám đang khóa: Vui lòng yêu cầu gia đình xác nhận bác sĩ đã đến thăm khám để mở khóa Sổ khám.'
         : null;
 
   const handleStartExam = (patientId: string) => {
@@ -360,7 +378,7 @@ export function DoctorVisitWorkspace({
       <VisitStepper
         current={resolveVisitStep({
           encounterStatus: String(encounter.encounterStatus ?? ''),
-          hasHomeEnvironment: true,
+          hasHomeEnvironment: !isWaitingFamilyArrival,
           finalizedCount: finalizedMemberCount,
           presentCount: presentMemberCount,
           hasPrescriptionPending: false,

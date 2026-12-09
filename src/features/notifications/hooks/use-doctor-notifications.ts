@@ -85,6 +85,14 @@ export function getDoctorNotificationAction(item: DoctorNotification) {
       type: 'Đổi lịch',
     };
   }
+  if (item.type.startsWith('ENCOUNTER_RESCHEDULE_')) {
+    return {
+      href: '/doctor/timetable',
+      label: 'Xem lịch làm việc',
+      icon: 'event_repeat',
+      type: 'Đổi lịch',
+    };
+  }
   if (item.type.startsWith('ENCOUNTER_')) {
     if (item.referenceId) {
       return {

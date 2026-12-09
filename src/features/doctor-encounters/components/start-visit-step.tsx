@@ -155,7 +155,6 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
   const [error, setError] = useState('');
 
   const [visitAddress, setVisitAddress] = useState('');
-  const [arrivalTime, setArrivalTime] = useState('');
   const [primaryInformant, setPrimaryInformant] = useState('');
   const [otherInformantName, setOtherInformantName] = useState('');
   const [otherInformantRelation, setOtherInformantRelation] = useState('');
@@ -288,8 +287,6 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
             detail.contract?.familyUnit?.address ||
             '',
         );
-        const formattedTime = formatEncounterTime(detail.scheduledTime);
-        setArrivalTime(formattedTime === '—' ? '' : formattedTime);
         hydrateInformant(
           detail.contract?.onSiteContactName ||
             detail.contract?.familyRepresentativeName ||
@@ -473,6 +470,9 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
           <h1 className="text-xl font-bold text-slate-900">Bắt đầu buổi khám</h1>
           <p className="mt-1 text-sm text-slate-700">
             Xác nhận địa điểm, thành viên có mặt và môi trường sống tại nhà trước khi khám.
+            {encounter?.scheduledTime && formatEncounterTime(encounter.scheduledTime) !== '—'
+              ? ` · Giờ hẹn: ${formatEncounterTime(encounter.scheduledTime)}`
+              : ''}
           </p>
         </div>
         <Link
@@ -513,7 +513,7 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
       <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-4">
         <h2 className="text-sm font-semibold text-slate-900">Thông tin tiếp cận</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block space-y-1 text-sm">
+          <label className="block space-y-1 text-sm sm:col-span-2">
             <span className="font-medium text-slate-900">
               Địa điểm khám <span className="text-red-600">*</span>
             </span>
@@ -533,16 +533,6 @@ export function StartVisitStep({ encounterId }: { encounterId: string }) {
             {visitAddressErr && (
               <p className="text-xs font-medium text-red-600">{visitAddressErr}</p>
             )}
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-900">Giờ đến</span>
-            <input
-              type="time"
-              value={arrivalTime}
-              disabled={saving || isFormLocked}
-              onChange={(e) => setArrivalTime(e.target.value)}
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500"
-            />
           </label>
         </div>
 
