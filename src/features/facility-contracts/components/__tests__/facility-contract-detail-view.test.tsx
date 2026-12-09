@@ -54,7 +54,7 @@ describe('FacilityContractDetailView (/facility/contracts/[id])', () => {
       .mockRejectedValueOnce(new Error('Không thể kết nối máy chủ B2B'))
       .mockResolvedValueOnce(draftRaw);
 
-    render(<FacilityContractDetailView contractId="ctr-b2b-002" />);
+    const { container } = render(<FacilityContractDetailView contractId="ctr-b2b-002" />);
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Không thể kết nối máy chủ B2B');
@@ -65,12 +65,51 @@ describe('FacilityContractDetailView (/facility/contracts/[id])', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));
 
-    expect(await screen.findByText('Số hiệu: HĐHT-2026-ND1-002')).toBeInTheDocument();
-    expect(screen.getByText('Luật Giao dịch điện tử 20/2023/QH15')).toBeInTheDocument();
-    expect(screen.getByText('Điều 1. Giải thích thuật ngữ')).toBeInTheDocument();
-    expect(screen.getByText('Điều 10. Bất khả kháng, Giải quyết tranh chấp & Hiệu lực chung')).toBeInTheDocument();
-    expect(screen.getByText('Không có thỏa thuận bổ sung nào khác.')).toBeInTheDocument();
+    expect(await screen.findByText('HĐHT-2026-ND1-002')).toBeInTheDocument();
+    expect(screen.getByText('85% CSYT / 15% FamiDoc')).toBeInTheDocument();
+    expect(screen.getByText('Ngày 01–05 hằng tháng')).toBeInTheDocument();
+    expect(screen.queryByText('Điều 1. Giải thích thuật ngữ')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Điều 10. Bất khả kháng, Giải quyết tranh chấp & Hiệu lực chung')
+    ).not.toBeInTheDocument();
+    expect(container.querySelectorAll('.material-symbols-outlined')).toHaveLength(0);
     expect(contractsApi.getStaffingContractById).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens full contract modal on demand with legal basis, Bên A/Bên B, 10 articles, and closes cleanly', async () => {
+    vi.mocked(contractsApi.getStaffingContractById).mockResolvedValueOnce({
+      ...draftRaw,
+      contractTerms: 'Thỏa thuận đặc thù: hỗ trợ triển khai tại khoa Nhi.',
+    });
+
+    const { container } = render(<FacilityContractDetailView contractId="ctr-b2b-002" />);
+
+    const openModalBtn = await screen.findByRole('button', {
+      name: /Xem toàn văn hợp đồng/i,
+    });
+    expect(screen.queryByText('Điều 1. Giải thích thuật ngữ')).not.toBeInTheDocument();
+    expect(container.querySelectorAll('.material-symbols-outlined')).toHaveLength(0);
+
+    fireEvent.click(openModalBtn);
+
+    expect(await screen.findByText('Toàn văn Hợp đồng Hợp tác B2B')).toBeInTheDocument();
+    expect(screen.getByText('Số hiệu: HĐHT-2026-ND1-002')).toBeInTheDocument();
+    expect(screen.getByText('Luật Giao dịch điện tử 20/2023/QH15')).toBeInTheDocument();
+    expect(screen.getByText(/Bộ luật Dân sự số 91\/2015\/QH13/)).toBeInTheDocument();
+    expect(screen.getByText(/BÊN A \(NỀN TẢNG CÔNG NGHỆ\)/)).toBeInTheDocument();
+    expect(screen.getByText(/BÊN B \(CƠ SỞ Y TẾ ĐỐI TÁC\): Bệnh viện Nhi Đồng 1/)).toBeInTheDocument();
+    expect(screen.getByText('Điều 1. Giải thích thuật ngữ')).toBeInTheDocument();
+    expect(
+      screen.getByText('Điều 10. Bất khả kháng, Giải quyết tranh chấp & Hiệu lực chung')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Thỏa thuận đặc thù: hỗ trợ triển khai tại khoa Nhi.')
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
+    await waitFor(() => {
+      expect(screen.queryByText('Toàn văn Hợp đồng Hợp tác B2B')).not.toBeInTheDocument();
+    });
   });
 
   it('renders TERMINATED state ahead of facilitySigned and shows rejectionReason', async () => {
