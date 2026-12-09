@@ -786,7 +786,7 @@ export function AdminSettlementsView() {
                                   <p className="font-semibold text-slate-900">
                                     {dest.bankName || 'Ngân hàng CSYT'}
                                   </p>
-                                  <p className="font-mono font-bold text-primary tabular-nums">
+                                  <p className="font-bold text-primary tabular-nums">
                                     STK: {dest.accountNumber}
                                   </p>
                                   {dest.accountHolder && (
@@ -952,7 +952,7 @@ export function AdminSettlementsView() {
                   </p>
                   <p className="text-xs text-slate-600">
                     Nội dung chuyển khoản đề xuất:{' '}
-                    <strong className="font-mono text-slate-900">{detailsDefaultMemo}</strong>
+                    <strong className="tabular-nums text-slate-900">{detailsDefaultMemo}</strong>
                   </p>
 
                   {details.environment === 'TEST' && (

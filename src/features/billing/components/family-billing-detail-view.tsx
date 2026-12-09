@@ -673,7 +673,7 @@ export function FamilyBillingDetailView({
                           )}
                         </Badge>
                         {(details?.addendumNumber || addendum.addendumNumber) && (
-                          <span className="font-mono text-[11px] font-semibold text-slate-700">
+                          <span className="tabular-nums text-[11px] font-semibold text-slate-700">
                             #{details?.addendumNumber || addendum.addendumNumber}
                           </span>
                         )}
