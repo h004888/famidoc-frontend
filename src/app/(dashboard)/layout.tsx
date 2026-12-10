@@ -11,6 +11,7 @@ import {
   FamilySubscriptionGateProvider,
   MustChangePasswordBanner,
   SiteHeader,
+  TopbarNotificationProvider,
 } from '@/components/layout';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { ServerAuthSessionBoundary } from '@/features/auth/components/server-auth-session-boundary';
@@ -25,7 +26,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <DoctorVerificationGateProvider>
             <FamilySubscriptionGateProvider>
               <DashboardShellGate>
-                <SidebarProvider defaultOpen={true}>
+                <TopbarNotificationProvider>
+                  <SidebarProvider defaultOpen={true}>
                   <div className="flex min-h-screen w-full flex-col overflow-x-clip bg-[#f5f6f8] font-sans text-slate-900 antialiased lg:flex-row">
                     {/* Sidenav - Thanh điều hướng dọc chuẩn Preclinic */}
                     <Suspense fallback={<div className="hidden lg:block w-64 bg-white border-r border-slate-200/90 shrink-0" />}>
@@ -82,7 +84,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       </footer>
                     </SidebarInset>
                   </div>
-                </SidebarProvider>
+                  </SidebarProvider>
+                </TopbarNotificationProvider>
               </DashboardShellGate>
             </FamilySubscriptionGateProvider>
           </DoctorVerificationGateProvider>

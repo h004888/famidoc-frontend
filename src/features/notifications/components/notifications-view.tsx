@@ -3,13 +3,15 @@
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { Bell } from 'lucide-react';
-import { EmptyState } from '@/components/shared';
-import { Badge } from '@/components/ui/badge';
+import { DashboardPageShell, EmptyState } from '@/components/shared';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { NotificationItemActions } from './notification-item-actions';
 import { NotificationPagination } from './notification-pagination';
-import type { NotificationRole } from '../hooks/notification-detail-links';
+import {
+  getNotificationSeverityBadgeClass,
+  type NotificationRole,
+} from '../hooks/notification-detail-links';
 import { FamilyNotificationsView } from './family-notifications-view';
 import { FacilityNotificationsView } from './facility-notifications-view';
 import { useFamilyNotificationOwner } from '../hooks/use-family-notifications';
@@ -18,12 +20,14 @@ import {
   getAdminNotificationAction,
   getAdminNotificationTime,
   markAdminNotificationsRead,
+  markAllAdminNotificationsRead,
   useAdminNotificationOwner,
   useAdminNotifications,
 } from '../hooks/use-admin-notifications';
 import {
   getDoctorNotificationAction,
   getDoctorNotificationTime,
+  markAllDoctorNotificationsRead,
   markDoctorNotificationsRead,
   useDoctorNotificationOwner,
   useDoctorNotifications,
@@ -40,13 +44,13 @@ export function NotificationsView() {
   if (doctorOwner) return <DoctorNotificationsView key={doctorOwner} userId={doctorOwner} />;
   if (adminOwner) return <AdminNotificationsView key={adminOwner} userId={adminOwner} />;
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8">
+    <DashboardPageShell containerClassName="max-w-5xl">
       <EmptyState
         icon="notifications_none"
         title="Đăng nhập để xem thông báo"
         description="Thông báo được gửi theo tài khoản của bạn."
       />
-    </div>
+    </DashboardPageShell>
   );
 }
 
@@ -63,6 +67,9 @@ function DoctorNotificationsView({ userId }: { userId: string }) {
       title="Trung tâm thông báo Bác sĩ"
       description="Theo dõi lịch hẹn, xác nhận từ gia đình và nhắc hạn hồ sơ bệnh án."
       emptyDescription="Các cập nhật về ca khám và hồ sơ bệnh án sẽ hiển thị tại đây."
+      headerClassName="border-indigo-200/70 bg-gradient-to-br from-white to-indigo-50/60"
+      unreadRowClassName="bg-indigo-50/40"
+      defaultBadgeClassName="bg-indigo-50 text-indigo-800 border-indigo-200"
       feed={feed}
       filter={filter}
       page={page}
@@ -79,6 +86,7 @@ function DoctorNotificationsView({ userId }: { userId: string }) {
       getAction={getDoctorNotificationAction}
       getTime={getDoctorNotificationTime}
       markRead={markDoctorNotificationsRead}
+      markAllRead={markAllDoctorNotificationsRead}
     />
   );
 }
@@ -92,8 +100,11 @@ function AdminNotificationsView({ userId }: { userId: string }) {
     <RoleNotificationsCenter
       role="admin"
       title="Thông báo Quản trị viên"
-      description="Khiếu nại tranh chấp, đối soát thanh toán, hồ sơ bác sĩ và cơ sở y tế cần xử lý."
+      description="Sự cố bác sĩ, hợp đồng 4 bên & B2B, hồ sơ CSYT/bác sĩ, đối soát quyết toán, khiếu nại và cảnh báo ca khám."
       emptyDescription="Các yêu cầu cần quản trị viên xử lý sẽ hiển thị tại đây."
+      headerClassName="border-blue-200/70 bg-gradient-to-br from-white to-blue-50/60"
+      unreadRowClassName="bg-blue-50/40"
+      defaultBadgeClassName="bg-blue-50 text-primary border-blue-200"
       feed={feed}
       filter={filter}
       page={page}
@@ -110,6 +121,7 @@ function AdminNotificationsView({ userId }: { userId: string }) {
       getAction={getAdminNotificationAction}
       getTime={getAdminNotificationTime}
       markRead={markAdminNotificationsRead}
+      markAllRead={markAllAdminNotificationsRead}
     />
   );
 }
@@ -118,6 +130,7 @@ interface NotificationAction {
   href: string;
   label: string;
   type: string;
+  badgeClass?: string;
 }
 
 interface RoleNotificationsCenterProps {
@@ -125,9 +138,13 @@ interface RoleNotificationsCenterProps {
   title: string;
   description: string;
   emptyDescription: string;
+  headerClassName: string;
+  unreadRowClassName: string;
+  defaultBadgeClassName: string;
   feed: {
     data?: { items: NotificationItem[]; total: number; unreadCount: number };
     error?: string;
+    reload: () => void;
   };
   filter: 'all' | 'unread';
   page: number;
@@ -138,6 +155,7 @@ interface RoleNotificationsCenterProps {
   getAction: (item: NotificationItem) => NotificationAction;
   getTime: (item: NotificationItem) => string;
   markRead: (ids: string[]) => Promise<void>;
+  markAllRead: () => Promise<unknown>;
 }
 
 function RoleNotificationsCenter({
@@ -145,6 +163,9 @@ function RoleNotificationsCenter({
   title,
   description,
   emptyDescription,
+  headerClassName,
+  unreadRowClassName,
+  defaultBadgeClassName,
   feed,
   filter,
   page,
@@ -155,7 +176,9 @@ function RoleNotificationsCenter({
   getAction,
   getTime,
   markRead,
+  markAllRead,
 }: RoleNotificationsCenterProps) {
+  const [isMarkingAll, setIsMarkingAll] = useState(false);
   const items = feed.data?.items ?? [];
   const total = feed.data?.total ?? 0;
   const unreadCount = feed.data?.unreadCount ?? 0;
@@ -175,114 +198,154 @@ function RoleNotificationsCenter({
       .catch((error: Error) => toast.error(error.message));
   };
 
+  const handleMarkAllRead = async () => {
+    if (unreadCount === 0 || isMarkingAll) return;
+    setIsMarkingAll(true);
+    try {
+      await markAllRead();
+      if (filter === 'unread' && page > 1) {
+        onPageChange(1);
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'Chưa đánh dấu được tất cả thông báo đã đọc. Vui lòng thử lại.',
+      );
+    } finally {
+      setIsMarkingAll(false);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-[#f5f6f8] text-slate-900 font-sans antialiased">
-      <main className="w-full max-w-4xl mx-auto py-5 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6">
-        <header className="flex flex-col gap-4 rounded-2xl border border-indigo-200/70 bg-gradient-to-br from-white to-indigo-50/60 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
-          <div className="flex min-w-0 items-center gap-4">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
-              <Bell size={23} aria-hidden="true" />
-            </span>
-            <div className="min-w-0 space-y-1">
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
-              <p className="text-sm text-slate-600">{description}</p>
-              {unreadCount > 0 && (
-                <p className="text-sm font-medium text-primary tabular-nums">
-                  {unreadCount} thông báo chưa đọc
-                </p>
-              )}
-            </div>
+    <DashboardPageShell containerClassName="max-w-5xl">
+      <header
+        className={`flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7 ${headerClassName}`}
+      >
+        <div className="flex min-w-0 items-center gap-4">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
+            <Bell size={23} aria-hidden="true" />
+          </span>
+          <div className="min-w-0 space-y-1">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
+            <p className="text-sm text-slate-600">{description}</p>
+            {unreadCount > 0 && (
+              <p className="text-sm font-medium text-primary tabular-nums">
+                {unreadCount} thông báo chưa đọc
+              </p>
+            )}
           </div>
-          {items.some((item) => !item.isRead) && (
+        </div>
+      </header>
+
+      <Card className="gap-0 overflow-hidden p-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc thông báo">
             <Button
               type="button"
-              variant="outline"
               size="sm"
-              onClick={() => handleMarkRead(items.filter((i) => !i.isRead).map((i) => i.id))}
-              className="shrink-0 rounded-xl bg-white"
+              aria-pressed={filter === 'all'}
+              variant={filter === 'all' ? 'default' : 'outline'}
+              onClick={() => onFilterChange('all')}
             >
-              Đọc tất cả trên trang
+              Tất cả
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              aria-pressed={filter === 'unread'}
+              variant={filter === 'unread' ? 'default' : 'outline'}
+              onClick={() => onFilterChange('unread')}
+            >
+              Chưa đọc (<span className="tabular-nums">{unreadCount}</span>)
+            </Button>
+          </div>
+          {unreadCount > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isMarkingAll}
+              onClick={() => void handleMarkAllRead()}
+            >
+              {isMarkingAll ? 'Đang xử lý…' : 'Đánh dấu tất cả đã đọc'}
             </Button>
           )}
-        </header>
-
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant={filter === 'all' ? 'default' : 'outline'}
-            onClick={() => onFilterChange('all')}
-            className="rounded-xl"
-          >
-            Tất cả
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={filter === 'unread' ? 'default' : 'outline'}
-            onClick={() => onFilterChange('unread')}
-            className="rounded-xl"
-          >
-            Chưa đọc (<span className="tabular-nums">{unreadCount}</span>)
-          </Button>
         </div>
 
-        <Card className="overflow-hidden border border-slate-200/80 bg-white shadow-xs">
-          {feed.error && !feed.data ? (
-            <p role="alert" className="p-8 text-center text-sm text-rose-700">
+        {feed.error && (
+          <div className="flex items-center justify-between gap-3 p-4">
+            <p role="alert" className="text-sm text-rose-700">
               {feed.error}
             </p>
-          ) : !feed.data ? (
-            <p className="p-8 text-center text-sm text-slate-500">Đang tải thông báo…</p>
-          ) : items.length === 0 ? (
-            <div className="p-8">
-              <EmptyState
-                icon="notifications_none"
-                title="Chưa có thông báo mới"
-                description={emptyDescription}
-              />
-            </div>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {items.map((item) => {
-                const action = getAction(item);
-                return (
-                  <div
-                    key={item.id}
-                    className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                      !item.isRead ? 'bg-indigo-50/40' : ''
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Badge variant="outline" className="text-[11px]">
-                          {action.type}
-                        </Badge>
-                        <span className="text-xs text-slate-400 tabular-nums">{getTime(item)}</span>
-                      </div>
-                      <h3 className="text-sm font-bold text-slate-900">{item.title}</h3>
-                      <p className="text-xs text-slate-600">{item.content}</p>
+            <Button type="button" variant="outline" size="sm" onClick={feed.reload}>
+              Tải lại
+            </Button>
+          </div>
+        )}
+
+        {!feed.data && !feed.error ? (
+          <p role="status" className="p-5 text-sm text-slate-600">
+            Đang tải thông báo…
+          </p>
+        ) : feed.data && items.length === 0 ? (
+          <div className="p-8">
+            <EmptyState
+              icon="notifications_none"
+              title="Chưa có thông báo mới"
+              description={emptyDescription}
+            />
+          </div>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {items.map((item) => {
+              const action = getAction(item);
+              const badgeClass =
+                action.badgeClass ??
+                getNotificationSeverityBadgeClass(item.type, defaultBadgeClassName);
+              return (
+                <li
+                  key={item.id}
+                  className={`flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 ${
+                    !item.isRead ? unreadRowClassName : ''
+                  }`}
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                      <span className={`rounded-full border px-2 py-0.5 font-medium ${badgeClass}`}>
+                        {action.type}
+                      </span>
+                      <time dateTime={item.createdAt} className="tabular-nums">
+                        {getTime(item)}
+                      </time>
+                      {!item.isRead && (
+                        <span className="font-medium text-primary">Chưa đọc</span>
+                      )}
                     </div>
-                    <NotificationItemActions
-                      role={role}
-                      item={item}
-                      action={action}
-                      onMarkRead={handleMarkRead}
-                    />
+                    <h2 className="text-sm font-semibold text-slate-950">{item.title}</h2>
+                    <p className="whitespace-pre-line break-words text-sm text-slate-600">
+                      {item.content}
+                    </p>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </Card>
-        <NotificationPagination
-          page={page}
-          limit={limit}
-          total={total}
-          onPageChange={onPageChange}
-          onLimitChange={onLimitChange}
-        />
-      </main>
-    </div>
+                  <NotificationItemActions
+                    role={role}
+                    item={item}
+                    action={action}
+                    onMarkRead={handleMarkRead}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+      <NotificationPagination
+        page={page}
+        limit={limit}
+        total={total}
+        onPageChange={onPageChange}
+        onLimitChange={onLimitChange}
+      />
+    </DashboardPageShell>
   );
 }

@@ -143,9 +143,15 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', {
 });
 
 /**
- * Mở thẳng hồ sơ khiếu nại khi vào từ thông báo: /admin/disputes?complaintId=...
+ * Mở thẳng hồ sơ khiếu nại khi vào từ thông báo: /admin/disputes?complaintId=... hoặc /facility/complaints?complaintId=...
  */
-function ComplaintDeepLink({ onChange }: { onChange: () => void }) {
+function ComplaintDeepLink({
+  facility = false,
+  onChange,
+}: {
+  facility?: boolean;
+  onChange: () => void;
+}) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -183,7 +189,13 @@ function ComplaintDeepLink({ onChange }: { onChange: () => void }) {
   if (!data) return null;
 
   return (
-    <ComplaintDialog key={data.id} item={data} facility={false} close={close} onChange={onChange} />
+    <ComplaintDialog
+      key={data.id}
+      item={data}
+      facility={facility}
+      close={close}
+      onChange={onChange}
+    />
   );
 }
 
@@ -354,6 +366,8 @@ function FacilityComplaintsWorkspace() {
         </div>
       </div>
 
+      <ComplaintDeepLink facility onChange={() => setB2bListVersion((v) => v + 1)} />
+
       <Tabs
         value={facilityTab}
         onValueChange={(v) => setFacilityTab(v as 'B2B' | 'SERVICE')}
@@ -388,7 +402,7 @@ function FacilityComplaintsWorkspace() {
           />
         </TabsContent>
         <TabsContent value="SERVICE">
-          <ComplaintList facility facilityMode="SERVICE" />
+          <ComplaintList key={`service-${b2bListVersion}`} facility facilityMode="SERVICE" />
         </TabsContent>
       </Tabs>
 

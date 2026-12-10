@@ -94,6 +94,18 @@ describe('getDoctorNotificationAction', () => {
     ).toBe('/family/subscription');
 
     expect(
+      getFamilyNotificationAction({
+        id: 'fm3',
+        type: 'encounter_cadence_finalized',
+        title: 'Chốt lộ trình định kỳ',
+        content: 'Nội dung',
+        referenceId: 'C4',
+        isRead: false,
+        createdAt: '2026-11-29T01:00:00.000Z',
+      })?.href,
+    ).toBe('/family/appointments?contractId=C4');
+
+    expect(
       getAdminNotificationAction({
         id: 'a1',
         type: 'DOCTOR_INCIDENT_ESCALATED',

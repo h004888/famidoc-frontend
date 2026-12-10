@@ -1,7 +1,10 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { DashboardTopbarNotifications } from '../dashboard-topbar-notifications';
+import {
+  DashboardTopbarNotifications,
+  TopbarNotificationProvider,
+} from '../dashboard-topbar-notifications';
 import { httpClient } from '@/lib/api/http-client';
 
 const mockUseAuth = vi.fn();
@@ -102,23 +105,22 @@ describe('DashboardTopbarNotifications - Nút thông báo tiếp nhận 2 loại
     expect(screen.queryByRole('link', { name: /Xử lý đối soát/i })).not.toBeInTheDocument();
   });
 
-  it('marks all ADMIN notifications read via API and links to the full notification center', async () => {
+  it('marks all ADMIN notifications read via read-all API and links to the full notification center', async () => {
     mockUseAuth.mockReturnValue({
       role: 'ADMIN',
       isAuthenticated: true,
       user: { id: 'adm-1', name: 'Super Admin' },
     });
     vi.mocked(httpClient.get).mockResolvedValue(adminFeed);
-    vi.mocked(httpClient.patch).mockResolvedValue({ isRead: true });
+    vi.mocked(httpClient.patch).mockResolvedValue({ updatedCount: 2, unreadCount: 0 });
 
     render(<DashboardTopbarNotifications />);
     fireEvent.click(screen.getByRole('button', { name: /Thông báo hệ thống/i }));
     await screen.findByText('Khiếu nại mới từ gia đình');
 
-    fireEvent.click(screen.getByRole('button', { name: /Đọc các tin này/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Đánh dấu tất cả đã đọc/i }));
     await waitFor(() => {
-      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/notif-adm-1/read');
-      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/notif-adm-2/read');
+      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/read-all');
     });
 
     expect(screen.getByRole('link', { name: /Xem tất cả tại Trung tâm thông báo/i })).toHaveAttribute(
@@ -357,6 +359,97 @@ describe('DashboardTopbarNotifications - Nút thông báo tiếp nhận 2 loại
     expect(httpClient.get).toHaveBeenLastCalledWith(
       '/api/v1/notifications',
       expect.objectContaining({ page: 1, limit: 8 }),
+      expect.any(Object),
+    );
+  });
+
+  it('avoids double-polling when desktop and mobile bells share TopbarNotificationProvider', async () => {
+    mockUseAuth.mockReturnValue({
+      role: 'FAMILY',
+      isAuthenticated: true,
+      user: { id: 'fam-shared-1', name: 'Gia đình A' },
+    });
+    vi.mocked(httpClient.get).mockResolvedValue({
+      items: [
+        {
+          id: 'n-shared-1',
+          title: 'Hợp đồng bị từ chối',
+          content: 'Bác sĩ không thể tiếp nhận.',
+          type: 'CONTRACT_APPROVAL_REJECTED',
+          referenceId: 'ctr-1',
+          isRead: false,
+          createdAt: '2026-12-08T10:00:00.000Z',
+        },
+      ],
+      total: 1,
+      unreadCount: 1,
+    });
+
+    render(
+      <TopbarNotificationProvider>
+        <DashboardTopbarNotifications />
+        <DashboardTopbarNotifications compact />
+      </TopbarNotificationProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId('notification-unread-badge')).toHaveLength(2);
+    });
+    expect(httpClient.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports Tất cả / Chưa đọc quick filter and resets page to 1 when reopening the bell', async () => {
+    mockUseAuth.mockReturnValue({
+      role: 'FAMILY',
+      isAuthenticated: true,
+      user: { id: 'fam-filter-1', name: 'Gia đình B' },
+    });
+    vi.mocked(httpClient.get).mockImplementation(async (_url, params) => {
+      const p = (params ?? {}) as { page?: number; unreadOnly?: string };
+      return {
+        items: [
+          {
+            id: `n-${p.page ?? 1}-${p.unreadOnly ?? 'all'}`,
+            title: p.unreadOnly === 'true' ? 'Tin chưa đọc' : `Tin trang ${p.page ?? 1}`,
+            content: 'Nội dung',
+            type: 'CONTRACT_APPROVAL_REJECTED',
+            referenceId: 'ctr-1',
+            isRead: false,
+            createdAt: '2026-12-08T10:00:00.000Z',
+          },
+        ],
+        total: 16,
+        unreadCount: 3,
+      };
+    });
+
+    render(<DashboardTopbarNotifications />);
+    const bell = screen.getByRole('button', { name: /Thông báo hệ thống/i });
+    fireEvent.click(bell);
+
+    expect(await screen.findByText('Tin trang 1')).toBeInTheDocument();
+    // Phân màu khẩn cấp (rose) cho CONTRACT_APPROVAL_REJECTED của gia đình
+    expect(screen.getByText('Thẩm định hồ sơ').className).toContain('bg-rose-50');
+
+    // Chuyển trang 2 rồi đóng và mở lại -> tự reset về trang 1
+    fireEvent.click(screen.getByRole('button', { name: 'Trang thông báo tiếp theo' }));
+    expect(await screen.findByText('Tin trang 2')).toBeInTheDocument();
+    fireEvent.click(bell); // close
+    fireEvent.click(bell); // reopen
+    await waitFor(() => {
+      expect(httpClient.get).toHaveBeenLastCalledWith(
+        '/api/v1/notifications',
+        expect.objectContaining({ page: 1, limit: 8 }),
+        expect.any(Object),
+      );
+    });
+
+    // Bật bộ lọc Chưa đọc
+    fireEvent.click(screen.getByRole('button', { name: /^Chưa đọc/ }));
+    expect(await screen.findByText('Tin chưa đọc')).toBeInTheDocument();
+    expect(httpClient.get).toHaveBeenLastCalledWith(
+      '/api/v1/notifications',
+      expect.objectContaining({ page: 1, limit: 8, unreadOnly: 'true' }),
       expect.any(Object),
     );
   });
