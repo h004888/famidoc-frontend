@@ -143,7 +143,10 @@ export function ComplaintDialog({
               ? 'Admin đã xác nhận phản ánh từ bác sĩ và chuyển sang bước xem xét.'
               : 'Admin đã xác nhận khiếu nại và chuyển tiếp cho CSYT & Bác sĩ xác minh.'
           : action === 'RESOLVE'
-            ? 'Đã gửi kết quả giải quyết khiếu nại thành công.'
+            ? (outcome === 'SERVICE_CORRECTION' || outcome === 'WARNING') &&
+              (data.complaintCategory ?? item.complaintCategory) === 'DOCTOR_ABSENT'
+              ? 'Đã giải quyết khiếu nại: hệ thống đã hoàn lượt / tự động xếp lịch khám bù (nếu áp dụng) và gửi thông báo cho Gia đình & Bác sĩ.'
+              : 'Đã gửi kết quả giải quyết khiếu nại thành công.'
             : action === 'CLOSE'
               ? 'Đã đóng hồ sơ khiếu nại và lưu trữ kiểm toán.'
               : 'Đã gửi biên bản xác minh chuyên môn thành công.'
