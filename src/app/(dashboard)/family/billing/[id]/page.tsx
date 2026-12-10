@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { FamilyBillingDetailView } from '@/features/billing';
 
 export const metadata: Metadata = {
-  title: 'Chi tiết Hóa đơn & Biên lai | FamiDoc Pro',
+  title: 'Chi tiết Hóa đơn & Biên lai',
   description: 'Chi tiết biên lai thanh toán và chứng từ giao dịch VietQR của hộ gia đình.',
 };
 

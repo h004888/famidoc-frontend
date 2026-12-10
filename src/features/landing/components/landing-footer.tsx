@@ -24,9 +24,9 @@ export function LandingFooter() {
 
             <div className="flex items-center gap-3 pt-1">
               <Link
-                href="#"
+                href="/facilities"
                 className="w-8 h-8 rounded-full bg-[#f2f3ff] text-[#0037c1] hover:bg-[#0037c1] hover:text-white flex items-center justify-center transition-colors"
-                aria-label="Website quốc tế"
+                aria-label="Mạng lưới cơ sở y tế"
               >
                 <span className="material-symbols-outlined text-sm">public</span>
               </Link>
@@ -38,11 +38,11 @@ export function LandingFooter() {
                 <span className="material-symbols-outlined text-sm">mail</span>
               </Link>
               <Link
-                href="#"
+                href="/contact"
                 className="w-8 h-8 rounded-full bg-[#f2f3ff] text-[#0037c1] hover:bg-[#0037c1] hover:text-white flex items-center justify-center transition-colors"
-                aria-label="Chia sẻ"
+                aria-label="Liên hệ tư vấn"
               >
-                <span className="material-symbols-outlined text-sm">share</span>
+                <span className="material-symbols-outlined text-sm">support_agent</span>
               </Link>
             </div>
           </div>
@@ -118,7 +118,7 @@ export function LandingFooter() {
               <li className="flex items-center gap-1.5">
                 <span className="material-symbols-outlined text-sm text-[#fa8c16]">call</span>
                 <span>
-                  <strong>1900 6868</strong> (Hotline 24/7)
+                  <strong>1900 8821</strong> (Hotline 24/7)
                 </span>
               </li>
               <li className="flex items-center gap-1.5">

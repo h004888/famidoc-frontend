@@ -20,7 +20,14 @@ import {
   type PublicPricingPolicy,
 } from '@/lib/api';
 import { PricingTierPicker } from './pricing-tier-picker';
+import {
+  quoteCarePackage,
+  type CarePackageQuoteDto,
+  doctorGroupLabel,
+  facilityTierLabel,
+} from '@/lib/api/pricing-policy.api';
 import { FamilyMatchingQueuePanel } from '@/features/subscription-contract/components/family-matching-queue-panel';
+import { formatDoctorSpecialties } from '@/lib/utils/doctor-display';
 
 const FALLBACK_AGE_GROUPS = [
   'Trẻ nhỏ (<12 tuổi)',
@@ -195,6 +202,38 @@ export function DoctorMatchingWizard() {
     : 1;
   const maxMembers = selectedPackage ? Math.max(1, selectedPackage.maxMembers) : 1;
   const clampedMembers = Math.min(Math.max(minMembers, memberCount), maxMembers);
+
+  // Giá của bác sĩ Top-1 luôn hỏi backend theo đúng phiên ghép nối (matchingSessionId).
+  const [topQuote, setTopQuote] = useState<CarePackageQuoteDto | null>(null);
+  const [topQuoteStatus, setTopQuoteStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  useEffect(() => {
+    if (!matchedResult) {
+      setTopQuote(null);
+      return;
+    }
+    let cancelled = false;
+    setTopQuote(null);
+    setTopQuoteStatus('loading');
+    quoteCarePackage(matchedResult.package.id, {
+      matchingSessionId: matchedResult.matchingSessionId,
+      memberCount: matchedResult.memberCount,
+    })
+      .then((q) => {
+        if (cancelled) return;
+        setTopQuote(q);
+        setTopQuoteStatus(q ? 'ready' : 'error');
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTopQuote(null);
+        setTopQuoteStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [matchedResult]);
+
+  const topTierSurcharge = topQuote?.pricing.doctorSurchargeTotalVnd ?? 0;
 
   const handleSelectPackage = (pkg: PublicPackageItemDto) => {
     setSelectedPackageId(pkg.id);
@@ -371,7 +410,7 @@ export function DoctorMatchingWizard() {
                       {matchedResult.doctor.doctorName}
                     </h2>
                     <p className="text-sm font-semibold text-[#0037c1]">
-                      {matchedResult.doctor.specialty} · {matchedResult.doctor.experienceYears} năm
+                      {formatDoctorSpecialties(matchedResult.doctor)} · {matchedResult.doctor.experienceYears} năm
                       kinh nghiệm
                     </p>
                     <div className="text-xs sm:text-sm text-slate-600 space-y-1">
@@ -413,7 +452,7 @@ export function DoctorMatchingWizard() {
                               {
                                 criterion: 'Nhu cầu sức khỏe',
                                 familyNeed: careCategories.join(', ') || 'Chăm sóc gia đình',
-                                doctorMatch: `Chuyên khoa ${matchedResult.doctor.specialty}`,
+                                doctorMatch: `Chuyên khoa ${formatDoctorSpecialties(matchedResult.doctor)}`,
                                 isMatched: true,
                               },
                               {
@@ -462,6 +501,37 @@ export function DoctorMatchingWizard() {
                       </tbody>
                     </table>
                   </div>
+                </div>
+
+                <div
+                  data-testid="matching-top1-price"
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 space-y-1 text-xs text-slate-700"
+                >
+                  {topQuoteStatus === 'loading' ? (
+                    <span className="text-slate-500">Đang tính giá theo hạng của bác sĩ…</span>
+                  ) : topQuoteStatus === 'error' || !topQuote ? (
+                    <span className="font-semibold text-rose-700">
+                      Không tính được giá cho bác sĩ này. Vui lòng chọn bác sĩ khác hoặc thử lại.
+                    </span>
+                  ) : (
+                    <>
+                      <p>
+                        Tổng dự kiến gói {topQuote.members.requestedCount} thành viên:{' '}
+                        <span className="font-bold tabular-nums text-primary">
+                          {topQuote.pricing.totalPriceVnd.toLocaleString('vi-VN')}đ
+                        </span>
+                      </p>
+                      {topTierSurcharge > 0 && (
+                        <p className="text-slate-600">
+                          Phụ thu hạng ({facilityTierLabel(topQuote.pricing.facilityTier)} ·{' '}
+                          {doctorGroupLabel(topQuote.pricing.doctorGroup)}):{' '}
+                          <span className="font-semibold tabular-nums text-slate-800">
+                            +{topTierSurcharge.toLocaleString('vi-VN')}đ
+                          </span>
+                        </p>
+                      )}
+                    </>
+                  )}
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
@@ -532,7 +602,7 @@ export function DoctorMatchingWizard() {
 
                         <div className="space-y-1 text-xs min-h-[3.75rem]">
                           <p className="font-semibold text-[#0037c1] line-clamp-2 leading-snug">
-                            {alt.doctor.specialty} · {alt.doctor.experienceYears} năm KN
+                            {formatDoctorSpecialties(alt.doctor)} · {alt.doctor.experienceYears} năm KN
                           </p>
                           <p className="text-slate-500 truncate">
                             {alt.facility.facilityName}
@@ -545,12 +615,12 @@ export function DoctorMatchingWizard() {
                           </span>
                           {alt.shortReason ||
                             (alt.rationale.startsWith('Độ phù hợp')
-                              ? `Bác sĩ ${alt.doctor.specialty} (${alt.doctor.experienceYears} năm kinh nghiệm) tại ${alt.facility.facilityName}, hiện vẫn còn lịch trống nhận gia đình.`
+                              ? `Bác sĩ ${formatDoctorSpecialties(alt.doctor)} (${alt.doctor.experienceYears} năm kinh nghiệm) tại ${alt.facility.facilityName}, hiện vẫn còn lịch trống nhận gia đình.`
                               : alt.rationale)}
                         </div>
 
                         <Link
-                          href={`/booking?packageId=${encodeURIComponent(matchedResult.package.id)}&doctorId=${encodeURIComponent(alt.doctor.id)}&facilityId=${encodeURIComponent(alt.facility.id)}&members=${matchedResult.memberCount}`}
+                          href={`/booking?packageId=${encodeURIComponent(matchedResult.package.id)}&doctorId=${encodeURIComponent(alt.doctor.id)}&facilityId=${encodeURIComponent(alt.facility.id)}&members=${matchedResult.memberCount}&matchSessionId=${encodeURIComponent(matchedResult.matchingSessionId)}`}
                           className="mt-auto w-full py-2.5 px-3 rounded-xl border border-[#0037c1] bg-blue-50 hover:bg-blue-100 text-[#0037c1] text-xs font-semibold text-center transition-colors"
                         >
                           Chọn bác sĩ này
@@ -735,6 +805,7 @@ export function DoctorMatchingWizard() {
                   onDoctorGroupChange={setDoctorGroup}
                   homeVisits={selectedPackage?.periodicVisitsQuota ?? 0}
                   videoVisits={selectedPackage?.telehealthQuota ?? 0}
+                  videoQuotaPolicy={selectedPackage?.videoQuotaPolicy}
                 />
               </div>
 

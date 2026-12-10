@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { VnDateCalendarPicker } from '@/components/ui/vn-date-calendar-picker';
 import {
   patientsApi,
   type CreatePatientDto,
@@ -159,6 +160,30 @@ function createDraftAllergyId(): string {
   return `draft-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function formatVnDateMask(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
+function parseVnDateToIso(raw: string): string | null {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(raw.trim());
+  if (!match) return null;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() + 1 !== month ||
+    parsed.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return `${match[3]}-${match[2]}-${match[1]}`;
+}
+
 function validateBirthDateVn(
   dob: string,
   options?: { minAgeYears?: number }
@@ -167,34 +192,27 @@ function validateBirthDateVn(
   if (!trimmed) {
     return 'Vui lòng chọn ngày sinh để bác sĩ đánh giá nhóm tuổi.';
   }
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(trimmed);
   if (!match) {
-    return 'Ngày sinh không đúng định dạng hợp lệ (YYYY-MM-DD).';
+    return 'Ngày sinh không đúng định dạng hợp lệ (dd/mm/yyyy).';
   }
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const parsed = new Date(Date.UTC(year, month - 1, day));
-  if (
-    parsed.getUTCFullYear() !== year ||
-    parsed.getUTCMonth() + 1 !== month ||
-    parsed.getUTCDate() !== day
-  ) {
+  const iso = parseVnDateToIso(trimmed);
+  if (!iso) {
     return 'Ngày sinh không hợp lệ.';
   }
   const todayIso = getVnTodayIso();
-  if (trimmed > todayIso) {
+  if (iso > todayIso) {
     return 'Ngày sinh không được lớn hơn ngày hiện tại.';
   }
   const [ty, tm, td] = todayIso.split('-').map(Number);
   if (options?.minAgeYears && options.minAgeYears > 0) {
     const maxDobForMinAge = `${String(ty - options.minAgeYears).padStart(4, '0')}-${String(tm).padStart(2, '0')}-${String(td).padStart(2, '0')}`;
-    if (trimmed > maxDobForMinAge) {
+    if (iso > maxDobForMinAge) {
       return `Chủ hộ phải từ ${options.minAgeYears} tuổi trở lên.`;
     }
   }
   const minIso = `${String(ty - 120).padStart(4, '0')}-${String(tm).padStart(2, '0')}-${String(td).padStart(2, '0')}`;
-  if (trimmed < minIso) {
+  if (iso < minIso) {
     return 'Tuổi thành viên không được vượt quá 120 tuổi.';
   }
   return null;
@@ -235,7 +253,7 @@ function validateMemberField(
     case 'fullName': {
       const fullName = draft.fullName.trim();
       if (!fullName) return 'Vui lòng nhập họ và tên thành viên.';
-      if (fullName.length < 2) return 'Họ và tên phải có ít nhất 2 ký tự.';
+      if (fullName.length < 5) return 'Họ và tên phải có ít nhất 5 ký tự.';
       if (fullName.length > 100) return 'Họ và tên không được vượt quá 100 ký tự.';
       if (!/^[\p{L}\s]+$/u.test(fullName)) {
         return 'Họ và tên chỉ được chứa chữ cái và khoảng trắng.';
@@ -397,7 +415,9 @@ function missingFieldsOfMember(
 
 function toInputDate(raw?: string | null): string {
   if (!raw) return '';
-  return raw.slice(0, 10);
+  const iso = raw.slice(0, 10);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : iso;
 }
 
 interface PersistedAllergySnapshot {
@@ -815,7 +835,7 @@ export function PreContractHealthIntakeSection({
           : editorDraft.bloodType.trim() || undefined;
       const baseDto: CreatePatientDto = {
         fullName: editorDraft.fullName.trim(),
-        dateOfBirth: editorDraft.dateOfBirth,
+        dateOfBirth: parseVnDateToIso(editorDraft.dateOfBirth) ?? editorDraft.dateOfBirth,
         gender: editorDraft.gender as PatientGender,
         relationshipToHead: editorDraft.relationshipToHead,
         relationshipToRepresentative: editorDraft.relationshipToHead,
@@ -1575,17 +1595,37 @@ export function PreContractHealthIntakeSection({
               <label className="block text-xs font-semibold text-slate-700">
                 Ngày sinh <span className="text-rose-600">*</span>
               </label>
-              <input
-                type="date"
-                max={getVnTodayIso()}
-                value={editorDraft.dateOfBirth}
-                onChange={(e) => {
-                  clearFieldError('dateOfBirth');
-                  setEditorDraft({ ...editorDraft, dateOfBirth: e.target.value });
-                }}
-                onBlur={() => handleBlurField('dateOfBirth')}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-              />
+              <div className="relative">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={10}
+                  placeholder="dd/mm/yyyy"
+                  value={editorDraft.dateOfBirth}
+                  onChange={(e) => {
+                    clearFieldError('dateOfBirth');
+                    setEditorDraft({
+                      ...editorDraft,
+                      dateOfBirth: formatVnDateMask(e.target.value),
+                    });
+                  }}
+                  onBlur={() => handleBlurField('dateOfBirth')}
+                  className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-10 text-xs text-slate-900 tabular-nums"
+                />
+                <VnDateCalendarPicker
+                  valueIso={parseVnDateToIso(editorDraft.dateOfBirth)}
+                  maxIso={getVnTodayIso()}
+                  minYear={Number(getVnTodayIso().slice(0, 4)) - 120}
+                  ariaLabel="Chọn ngày sinh trên lịch"
+                  onSelectDate={(dmy) => {
+                    clearFieldError('dateOfBirth');
+                    setEditorDraft({
+                      ...editorDraft,
+                      dateOfBirth: dmy,
+                    });
+                  }}
+                />
+              </div>
               {fieldErrors.dateOfBirth && (
                 <p className="text-[11px] font-medium text-rose-600">{fieldErrors.dateOfBirth}</p>
               )}

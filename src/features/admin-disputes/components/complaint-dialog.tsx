@@ -1,18 +1,23 @@
 'use client';
 
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   AlertCircle,
   Archive,
   Building2,
   CheckCircle2,
   FileCheck2,
+  FileText,
   Gavel,
   Info,
+  MessageSquare,
+  Paperclip,
   PlayCircle,
   RefreshCw,
+  Send,
   Stethoscope,
   UsersRound,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -39,9 +44,11 @@ import {
 import {
   COMPLAINT_OUTCOME_DESCRIPTIONS,
   getComplaintCategoryLabel,
+  isFacilityB2bComplaint,
   isPlatformSystemComplaint,
   resolveComplaintParties,
 } from '@/lib/complaint-labels';
+import { extractErrorMessage } from '@/lib/api/error-handler';
 import { useAdminQuery } from '@/hooks/use-admin-query';
 import { cn } from '@/lib/utils';
 
@@ -91,24 +98,84 @@ export function ComplaintDialog({
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [messageBody, setMessageBody] = useState('');
+  const [messageFiles, setMessageFiles] = useState<File[]>([]);
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const [messageError, setMessageError] = useState('');
 
   const isDoctorFiled =
     (data?.complainantUser?.role ?? item.complainantUser?.role) === 'DOCTOR';
+  const isFacilityB2b = isFacilityB2bComplaint(data ?? item);
   const isPlatformComplaint = isPlatformSystemComplaint(
     data?.complaintCategory ?? item.complaintCategory,
   );
   const canRespond =
     facility &&
     !isDoctorFiled &&
+    !isFacilityB2b &&
     !isPlatformComplaint &&
     data?.status === 'INVESTIGATING' &&
     !data.facilityReviewedAt;
   const canResolve =
     !facility &&
     data?.status === 'INVESTIGATING' &&
-    (isDoctorFiled || isPlatformComplaint || Boolean(data.facilityReviewedAt));
+    (isDoctorFiled || isFacilityB2b || isPlatformComplaint || Boolean(data.facilityReviewedAt));
   const canInvestigate = !facility && data?.status === 'SUBMITTED';
-  const canClose = !facility && data?.status === 'RESOLVED';
+  const canClose =
+    data?.status === 'RESOLVED' && (!facility || isFacilityB2b);
+  const canPostB2bMessage =
+    isFacilityB2b && Boolean(data) && data?.status !== 'CLOSED';
+
+  const handleMessageFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const incoming = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    if (incoming.length === 0) return;
+    for (const file of incoming) {
+      if (!/\.(pdf|png|jpe?g)$/i.test(file.name)) {
+        setMessageError('Chỉ chấp nhận tệp PDF, PNG hoặc JPEG.');
+        return;
+      }
+      if (file.size === 0 || file.size > 5 * 1024 * 1024) {
+        setMessageError('Mỗi tệp đính kèm tối đa 5 MB.');
+        return;
+      }
+    }
+    setMessageFiles((prev) => [...prev, ...incoming].slice(0, 5));
+    setMessageError('');
+  };
+
+  const handleSendMessage = async () => {
+    if (!data || sendingMessage) return;
+    const clean = messageBody.trim();
+    if (clean.length < 2) {
+      setMessageError('Vui lòng nhập nội dung trao đổi (tối thiểu 2 ký tự).');
+      return;
+    }
+    setSendingMessage(true);
+    setMessageError('');
+    try {
+      const uploadedKeys: string[] = [];
+      for (const file of messageFiles) {
+        const res = await adminApi.uploadComplaintEvidence(file);
+        uploadedKeys.push(res.evidenceKey);
+      }
+      await adminApi.postComplaintMessage(data.id, {
+        body: clean,
+        ...(uploadedKeys.length > 0 ? { evidenceKeys: uploadedKeys } : {}),
+      });
+      toast.success('Đã gửi phản hồi trao đổi thành công.');
+      setMessageBody('');
+      setMessageFiles([]);
+      onChange();
+      refresh();
+    } catch (err) {
+      setMessageError(
+        extractErrorMessage(err, 'Không gửi được phản hồi trao đổi.'),
+      );
+    } finally {
+      setSendingMessage(false);
+    }
+  };
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -137,18 +204,22 @@ export function ComplaintDialog({
       );
       toast.success(
         action === 'INVESTIGATE'
-          ? isPlatformComplaint
-            ? 'Admin đã xác nhận khiếu nại lỗi hệ thống. Bạn có thể gửi kết quả giải quyết trực tiếp cho gia đình.'
-            : isDoctorFiled
-              ? 'Admin đã xác nhận phản ánh từ bác sĩ và chuyển sang bước xem xét.'
-              : 'Admin đã xác nhận khiếu nại và chuyển tiếp cho CSYT & Bác sĩ xác minh.'
+          ? isFacilityB2b
+            ? 'Admin đã xác nhận khiếu nại HĐ 2 bên và mở trao đổi 2 chiều với CSYT.'
+            : isPlatformComplaint
+              ? 'Admin đã xác nhận khiếu nại lỗi hệ thống. Bạn có thể gửi kết quả giải quyết trực tiếp cho gia đình.'
+              : isDoctorFiled
+                ? 'Admin đã xác nhận phản ánh từ bác sĩ và chuyển sang bước xem xét.'
+                : 'Admin đã xác nhận khiếu nại và chuyển tiếp cho CSYT & Bác sĩ xác minh.'
           : action === 'RESOLVE'
             ? (outcome === 'SERVICE_CORRECTION' || outcome === 'WARNING') &&
               (data.complaintCategory ?? item.complaintCategory) === 'DOCTOR_ABSENT'
               ? 'Đã giải quyết khiếu nại: hệ thống đã hoàn lượt / tự động xếp lịch khám bù (nếu áp dụng) và gửi thông báo cho Gia đình & Bác sĩ.'
               : 'Đã gửi kết quả giải quyết khiếu nại thành công.'
             : action === 'CLOSE'
-              ? 'Đã đóng hồ sơ khiếu nại và lưu trữ kiểm toán.'
+              ? facility && isFacilityB2b
+                ? 'CSYT đã xác nhận đồng ý phương án thống nhất và đóng hồ sơ.'
+                : 'Đã đóng hồ sơ khiếu nại và lưu trữ kiểm toán.'
               : 'Đã gửi biên bản xác minh chuyên môn thành công.'
       );
       setNotes('');
@@ -170,12 +241,16 @@ export function ComplaintDialog({
   const complainantRoleText = senderRoleLabel(
     data?.complainantUser?.role || item.complainantUser?.role,
   );
-  const contractLabel =
-    data?.contract?.careGroupName ||
-    item.contract?.careGroupName ||
-    data?.contract?.contractNumber ||
-    item.contract?.contractNumber ||
-    'Hợp đồng chăm sóc gia đình';
+  const b2bContract = data?.b2bContract ?? item.b2bContract ?? null;
+  const contractLabel = isFacilityB2b
+    ? b2bContract?.contractCode
+      ? `HĐ 2 bên #${b2bContract.contractCode}`
+      : 'Hợp đồng hợp tác 2 bên B2B'
+    : data?.contract?.careGroupName ||
+      item.contract?.careGroupName ||
+      data?.contract?.contractNumber ||
+      item.contract?.contractNumber ||
+      'Hợp đồng chăm sóc gia đình';
   const categoryLabel = getComplaintCategoryLabel(
     data?.complaintCategory || item.complaintCategory,
   );
@@ -203,10 +278,24 @@ export function ComplaintDialog({
             {categoryLabel}
           </DialogTitle>
           <DialogDescription className="mt-1 text-xs sm:text-sm text-blue-100/95">
-            {isDoctorFiled ? 'Gia đình bị phản ánh' : 'Gia đình khiếu nại'}:{' '}
-            <strong className="text-white">{familyName}</strong>
-            {' • '}Bác sĩ: <strong className="text-white">{doctorName}</strong>{' '}
-            <span>(thuộc <strong className="text-white">{facilityName}</strong>)</span>
+            {isFacilityB2b ? (
+              <>
+                Cơ sở y tế: <strong className="text-white">{facilityName}</strong>
+                {' • '}Đối tác: <strong className="text-white">Nền tảng FamiDoc</strong>
+                {b2bContract?.contractCode && (
+                  <>
+                    {' • '}HĐ 2 bên: <strong className="text-white">#{b2bContract.contractCode}</strong>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                {isDoctorFiled ? 'Gia đình bị phản ánh' : 'Gia đình khiếu nại'}:{' '}
+                <strong className="text-white">{familyName}</strong>
+                {' • '}Bác sĩ: <strong className="text-white">{doctorName}</strong>{' '}
+                <span>(thuộc <strong className="text-white">{facilityName}</strong>)</span>
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -258,11 +347,13 @@ export function ComplaintDialog({
                   >
                     <div className="text-[10px] font-semibold text-slate-500">Bước 2</div>
                     <div>
-                      {isPlatformComplaint
-                        ? 'Admin kiểm tra lỗi hệ thống'
-                        : isDoctorFiled
-                          ? 'Gia đình giải trình & Admin xem xét'
-                          : 'CSYT & Bác sĩ xác minh'}
+                      {isFacilityB2b
+                        ? 'Trao đổi & Thống nhất giá / HĐ 2 bên'
+                        : isPlatformComplaint
+                          ? 'Admin kiểm tra lỗi hệ thống'
+                          : isDoctorFiled
+                            ? 'Gia đình giải trình & Admin xem xét'
+                            : 'CSYT & Bác sĩ xác minh'}
                     </div>
                   </div>
 
@@ -283,37 +374,73 @@ export function ComplaintDialog({
 
               {/* Tóm tắt thông tin bằng chữ dễ đọc */}
               <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 sm:grid-cols-2 lg:grid-cols-3">
-                <div>
-                  <div className="text-[11px] font-medium text-slate-500">
-                    {isDoctorFiled ? 'Gia đình bị phản ánh' : 'Gia đình khiếu nại'}
-                  </div>
-                  <div className="mt-0.5 font-semibold text-slate-900">{familyName}</div>
-                  {!isDoctorFiled && complainantRoleText && (
-                    <div className="text-[11px] text-slate-500">{complainantRoleText}</div>
-                  )}
-                </div>
-                <div>
-                  <div className="text-[11px] font-medium text-slate-500">
-                    Bác sĩ phụ trách (thuộc CSYT)
-                  </div>
-                  <div className="mt-0.5 font-semibold text-slate-900">{doctorName}</div>
-                  <div className="text-[11px] text-slate-600">Thuộc: {facilityName}</div>
-                </div>
-                <div>
-                  <div className="text-[11px] font-medium text-slate-500">Người gửi hồ sơ</div>
-                  <div className="mt-0.5 font-semibold text-slate-900">{complainantName}</div>
-                  {complainantRoleText && (
-                    <div className="text-[11px] text-slate-500">{complainantRoleText}</div>
-                  )}
-                </div>
+                {isFacilityB2b ? (
+                  <>
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">Cơ sở y tế khiếu nại</div>
+                      <div className="mt-0.5 font-semibold text-slate-900">{facilityName}</div>
+                      {b2bContract?.facility?.facilityTier && (
+                        <div className="text-[11px] text-slate-500">
+                          Hạng hiện tại: {b2bContract.facility.facilityTier}
+                          {b2bContract.facility.hospitalGrade ? ` · ${b2bContract.facility.hospitalGrade}` : ''}
+                        </div>
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">Hợp đồng 2 bên (B2B)</div>
+                      <div className="mt-0.5 font-semibold text-slate-900">{contractLabel}</div>
+                      {b2bContract?.platformCommissionRate != null && (
+                        <div className="text-[11px] text-slate-600 tabular-nums">
+                          Phí nền tảng {Number(b2bContract.platformCommissionRate)}% / CSYT{' '}
+                          {Number(b2bContract.facilityRevenueRate ?? 85)}%
+                        </div>
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">Người gửi hồ sơ</div>
+                      <div className="mt-0.5 font-semibold text-slate-900">{complainantName}</div>
+                      {complainantRoleText && (
+                        <div className="text-[11px] text-slate-500">{complainantRoleText}</div>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">
+                        {isDoctorFiled ? 'Gia đình bị phản ánh' : 'Gia đình khiếu nại'}
+                      </div>
+                      <div className="mt-0.5 font-semibold text-slate-900">{familyName}</div>
+                      {!isDoctorFiled && complainantRoleText && (
+                        <div className="text-[11px] text-slate-500">{complainantRoleText}</div>
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">
+                        Bác sĩ phụ trách (thuộc CSYT)
+                      </div>
+                      <div className="mt-0.5 font-semibold text-slate-900">{doctorName}</div>
+                      <div className="text-[11px] text-slate-600">Thuộc: {facilityName}</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">Người gửi hồ sơ</div>
+                      <div className="mt-0.5 font-semibold text-slate-900">{complainantName}</div>
+                      {complainantRoleText && (
+                        <div className="text-[11px] text-slate-500">{complainantRoleText}</div>
+                      )}
+                    </div>
+                  </>
+                )}
                 <div>
                   <div className="text-[11px] font-medium text-slate-500">Loại sự cố</div>
                   <div className="mt-0.5 font-semibold text-slate-900">{categoryLabel}</div>
                 </div>
-                <div>
-                  <div className="text-[11px] font-medium text-slate-500">Hợp đồng dịch vụ</div>
-                  <div className="mt-0.5 font-semibold text-slate-900">{contractLabel}</div>
-                </div>
+                {!isFacilityB2b && (
+                  <div>
+                    <div className="text-[11px] font-medium text-slate-500">Hợp đồng dịch vụ</div>
+                    <div className="mt-0.5 font-semibold text-slate-900">{contractLabel}</div>
+                  </div>
+                )}
                 <div>
                   <div className="text-[11px] font-medium text-slate-500">Thời điểm gửi</div>
                   <div className="mt-0.5 font-semibold text-slate-900">
@@ -321,6 +448,33 @@ export function ComplaintDialog({
                   </div>
                 </div>
               </div>
+
+              {/* Liên kết nhanh mở Hợp đồng 2 bên B2B để xem điều khoản & chỉnh sửa */}
+              {isFacilityB2b && b2bContract?.id && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-3.5 text-xs sm:text-sm">
+                  <div className="text-slate-700 space-y-0.5">
+                    <p className="font-semibold text-indigo-950">
+                      Hợp đồng 2 bên #{b2bContract.contractCode}
+                    </p>
+                    {b2bContract.revisionReason && (
+                      <p className="text-xs text-slate-600">
+                        Ghi chú yêu cầu sửa đổi: {b2bContract.revisionReason}
+                      </p>
+                    )}
+                  </div>
+                  <Button asChild size="sm" variant="outline" className="bg-white rounded-xl">
+                    <Link
+                      href={
+                        facility
+                          ? `/facility/contracts/${encodeURIComponent(b2bContract.id)}`
+                          : `/admin/contracts/staffing/${encodeURIComponent(b2bContract.id)}`
+                      }
+                    >
+                      Mở Hợp đồng 2 bên
+                    </Link>
+                  </Button>
+                </div>
+              )}
 
               {/* CSYT xác minh y khoa: mở thẳng ca khám liên quan (hồ sơ chuyên môn mở không cần lý do khi khiếu nại đang mở). */}
               {facility && data.encounterId && (
@@ -377,7 +531,153 @@ export function ComplaintDialog({
               </section>
 
               {/* KHỐI 1B & 2: PHÂN NHÁNH THEO CHIỀU PHẢN ÁNH */}
-              {isDoctorFiled ? (
+              {isFacilityB2b ? (
+                <section className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                    <h4 className="flex items-center gap-1.5 font-bold text-slate-900 text-sm">
+                      <MessageSquare className="h-4 w-4 text-primary" aria-hidden="true" />
+                      <span>Trao đổi &amp; Thương lượng 2 chiều (CSYT ↔ Nền tảng)</span>
+                    </h4>
+                    <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+                      {(data.messages ?? []).length} lượt trao đổi
+                    </span>
+                  </div>
+
+                  {(data.messages ?? []).length === 0 ? (
+                    <div className="flex items-start gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
+                      <Info className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>
+                        Chưa có tin nhắn trao đổi nào. Hai bên có thể nhắn tin trao đổi trực tiếp bên dưới
+                        để thống nhất phân hạng CSYT, mức giá / phụ thu và điều khoản hợp đồng 2 bên.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                      {(data.messages ?? []).map((msg) => {
+                        const isAdminMsg = msg.senderRole === 'ADMIN';
+                        return (
+                          <div
+                            key={msg.id}
+                            className={cn(
+                              'rounded-2xl border p-3.5 space-y-2',
+                              isAdminMsg
+                                ? 'border-blue-200 bg-blue-50/50'
+                                : 'border-indigo-200 bg-indigo-50/40',
+                            )}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <div className="flex items-center gap-2">
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    'text-[11px] font-bold',
+                                    isAdminMsg
+                                      ? 'border-blue-300 bg-blue-100 text-blue-900'
+                                      : 'border-indigo-300 bg-indigo-100 text-indigo-900',
+                                  )}
+                                >
+                                  {isAdminMsg ? 'Nền tảng FamiDoc (Admin)' : 'Cơ sở y tế'}
+                                </Badge>
+                                <span className="font-semibold text-slate-900">
+                                  {msg.senderUser?.fullName || (isAdminMsg ? 'Quản trị viên' : facilityName)}
+                                </span>
+                              </div>
+                              <span className="text-[11px] text-slate-500 tabular-nums">
+                                {dateFormat.format(new Date(msg.createdAt))}
+                              </span>
+                            </div>
+                            <p className="whitespace-pre-wrap rounded-xl border border-white/80 bg-white p-3 text-xs sm:text-sm leading-relaxed text-slate-900 break-words">
+                              {msg.body}
+                            </p>
+                            {Array.isArray(msg.attachmentKeys) && msg.attachmentKeys.length > 0 && (
+                              <ComplaintEvidenceList
+                                complaintId={data.id}
+                                attachments={msg.attachmentKeys}
+                                label="Tài liệu đính kèm trong phản hồi"
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {canPostB2bMessage && (
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                      <Label htmlFor="b2b-negotiation-message" className="text-xs font-bold text-slate-800">
+                        {facility
+                          ? 'Gửi phản hồi / đề xuất tới Admin FamiDoc:'
+                          : 'Gửi phản hồi thương lượng tới Cơ sở y tế:'}
+                      </Label>
+                      <Textarea
+                        id="b2b-negotiation-message"
+                        rows={3}
+                        value={messageBody}
+                        onChange={(e) => setMessageBody(e.target.value)}
+                        placeholder={
+                          facility
+                            ? 'Nhập đề xuất về hạng CSYT, mức giá/phụ thu hoặc điều khoản sửa đổi hợp đồng 2 bên...'
+                            : 'Nhập phản hồi thẩm định hạng CSYT, phương án mức giá chung hoặc đề xuất sửa đổi hợp đồng...'
+                        }
+                        className="rounded-xl border-slate-200 text-xs sm:text-sm"
+                        maxLength={4000}
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                          <Paperclip className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                          <span>Đính kèm tệp ({messageFiles.length}/5)</span>
+                          <input
+                            type="file"
+                            accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                            multiple
+                            disabled={sendingMessage || messageFiles.length >= 5}
+                            onChange={handleMessageFileChange}
+                            className="sr-only"
+                          />
+                        </label>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={sendingMessage || messageBody.trim().length < 2}
+                          onClick={() => void handleSendMessage()}
+                          className="rounded-xl text-xs font-bold cursor-pointer"
+                        >
+                          <Send className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                          {sendingMessage ? 'Đang gửi...' : 'Gửi phản hồi trao đổi'}
+                        </Button>
+                      </div>
+                      {messageFiles.length > 0 && (
+                        <ul className="space-y-1">
+                          {messageFiles.map((file, idx) => (
+                            <li
+                              key={`${file.name}-${idx}`}
+                              className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700"
+                            >
+                              <span className="flex items-center gap-1.5 truncate">
+                                <FileText className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
+                                <span className="truncate">{file.name}</span>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setMessageFiles((prev) => prev.filter((_, i) => i !== idx))}
+                                className="ml-2 text-slate-400 hover:text-slate-700"
+                                aria-label={`Gỡ ${file.name}`}
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {messageError && (
+                        <p role="alert" className="text-xs font-medium text-rose-600">
+                          {messageError}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </section>
+              ) : isDoctorFiled ? (
                 <>
                   {/* Chiều Bác sĩ -> Gia đình: Gia đình giải trình trực tiếp + CSYT chỉ theo dõi nắm bắt */}
                   <section className="space-y-2.5">
@@ -654,17 +954,23 @@ export function ComplaintDialog({
                     <>
                       <PlayCircle className="h-4 w-4 mr-1.5" aria-hidden="true" />
                       <span>
-                        {isPlatformComplaint
-                          ? 'Admin xác nhận khiếu nại'
-                          : isDoctorFiled
-                            ? 'Admin xác nhận phản ánh'
-                            : 'Admin xác nhận & chuyển CSYT / BS'}
+                        {isFacilityB2b
+                          ? 'Admin xác nhận & mở trao đổi'
+                          : isPlatformComplaint
+                            ? 'Admin xác nhận khiếu nại'
+                            : isDoctorFiled
+                              ? 'Admin xác nhận phản ánh'
+                              : 'Admin xác nhận & chuyển CSYT / BS'}
                       </span>
                     </>
                   ) : canClose ? (
                     <>
                       <Archive className="h-4 w-4 mr-1.5" aria-hidden="true" />
-                      <span>Hoàn tất &amp; Lưu trữ hồ sơ</span>
+                      <span>
+                        {facility && isFacilityB2b
+                          ? 'Đồng ý & Đóng hồ sơ'
+                          : 'Hoàn tất & Lưu trữ hồ sơ'}
+                      </span>
                     </>
                   ) : (
                     <>

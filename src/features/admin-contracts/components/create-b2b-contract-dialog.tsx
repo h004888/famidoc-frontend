@@ -15,6 +15,13 @@ import {
 import { contractsApi, extractErrorMessage } from '@/lib/api';
 import { facilitiesApi, type AdminFacilityItem } from '@/lib/api/facilities.api';
 import { adminApi } from '@/lib/api/admin.api';
+import {
+  FACILITY_TIER_OPTIONS,
+  pricingPolicyApi,
+  type FacilityTier,
+  type PublicPricingPolicy,
+} from '@/lib/api/pricing-policy.api';
+import { B2bPricingTierCard } from '@/components/shared/b2b-pricing-tier-card';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -49,12 +56,23 @@ export function CreateB2BContractDialog({
   const [facilityFilterTab, setFacilityFilterTab] = useState<'ALL' | 'ACTIVE' | 'PENDING'>('ALL');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
 
-  const [newFacilityShare, setNewFacilityShare] = useState(85);
+  const [platformCommissionRate, setPlatformCommissionRate] = useState(15);
+  const [pricingPolicy, setPricingPolicy] = useState<PublicPricingPolicy | null>(null);
   useEffect(() => {
     let active = true;
     adminApi
       .revenueConfig()
-      .then((config) => active && setNewFacilityShare(config.facilityRevenueRate))
+      .then((config) => {
+        if (!active) return;
+        const rate = Math.min(50, Math.max(1, Number(config.platformCommissionRate ?? 15)));
+        setPlatformCommissionRate(rate);
+      })
+      .catch(() => undefined);
+    pricingPolicyApi
+      .getPublic()
+      .then((policy) => {
+        if (active) setPricingPolicy(policy);
+      })
       .catch(() => undefined);
     return () => {
       active = false;
@@ -152,9 +170,39 @@ export function CreateB2BContractDialog({
       : null;
 
   const shareError =
-    newFacilityShare < 50 || newFacilityShare > 95 || Number.isNaN(newFacilityShare)
-      ? 'Tỷ lệ chia sẻ cho CSYT phải nằm trong khoảng 50% đến 95%.'
+    !Number.isFinite(platformCommissionRate) ||
+    platformCommissionRate < 1 ||
+    platformCommissionRate > 50
+      ? 'Tỷ lệ phí nền tảng phải là số từ 1 đến 50.'
       : null;
+
+  const trimmedTerms = supplementaryTerms.trim();
+  const termsError =
+    trimmedTerms.length > 0 && (trimmedTerms.length < 5 || trimmedTerms.length > 200)
+      ? 'Điều khoản bổ sung phải có từ 5 đến 200 ký tự.'
+      : null;
+
+  const previewAppliedPricing = useMemo(() => {
+    if (!pricingPolicy || !selectedFacility) return null;
+    const rawTier = (selectedFacility as { facilityTier?: FacilityTier | null }).facilityTier;
+    const verifiedAt = (selectedFacility as { facilityTierVerifiedAt?: string | null })
+      .facilityTierVerifiedAt;
+    const effectiveTier: FacilityTier =
+      rawTier && (rawTier === 'STANDARD_CLINIC' || Boolean(verifiedAt))
+        ? rawTier
+        : 'STANDARD_CLINIC';
+    const tierMeta = pricingPolicy.facilityTiers.find((t) => t.tier === effectiveTier);
+    const tierOption = FACILITY_TIER_OPTIONS.find((t) => t.value === effectiveTier);
+    return {
+      policyVersion: pricingPolicy.version,
+      facilityTier: effectiveTier,
+      facilityTierLabel: tierMeta?.label || tierOption?.label || 'Phòng khám thông thường',
+      facilityTierVerified: effectiveTier === 'STANDARD_CLINIC' || Boolean(verifiedAt),
+      facilitySurchargeHomeVnd: tierMeta?.homeVisitVnd ?? 0,
+      facilitySurchargeVideoVnd: tierMeta?.videoVnd ?? 0,
+      doctorGroups: pricingPolicy.doctorGroups,
+    };
+  }, [pricingPolicy, selectedFacility]);
 
   const handleComboboxKeyDown = (e: React.KeyboardEvent) => {
     const target = e.target as HTMLElement | null;
@@ -204,7 +252,7 @@ export function CreateB2BContractDialog({
 
   const handleCreateB2BDraft = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (dateRangeError || shareError) return;
+    if (dateRangeError || shareError || termsError) return;
     if (!selectedFacilityId || !selectedFacility) {
       toast.error('Vui lòng chọn một Cơ sở y tế đối tác từ danh sách.');
       return;
@@ -214,11 +262,11 @@ export function CreateB2BContractDialog({
     try {
       await contractsApi.createStaffingContract({
         facilityId: selectedFacilityId,
-        platformCommissionRate: 100 - newFacilityShare,
-        facilityRevenueRate: newFacilityShare,
+        platformCommissionRate,
+        facilityRevenueRate: 100 - platformCommissionRate,
         startDate: validFromDate,
         endDate: validToDate,
-        ...(supplementaryTerms.trim() ? { contractTerms: supplementaryTerms.trim() } : {}),
+        ...(trimmedTerms ? { contractTerms: trimmedTerms } : {}),
       });
       toast.success(
         `Đã khởi tạo dự thảo hợp đồng B2B với "${selectedFacility.facilityName}" thành công!`
@@ -523,35 +571,41 @@ export function CreateB2BContractDialog({
             )}
           </div>
 
-          {/* Revenue Share Slider + Input */}
+          {/* Phân hạng CSYT & Biểu phụ thu áp dụng */}
+          {previewAppliedPricing && (
+            <B2bPricingTierCard appliedPricing={previewAppliedPricing} compact />
+          )}
+
+          {/* Platform Commission Slider + Input (1 - 50) */}
           <div>
             <div className="mb-1.5 flex items-center justify-between">
               <Label htmlFor="b2b-facility-share" className="text-xs font-semibold text-slate-700">
-                Tỷ lệ chia sẻ doanh thu CSYT (%) <span className="text-rose-500">*</span>
+                Tỷ lệ phí nền tảng (%) — nhập từ 1 đến 50 <span className="text-rose-500">*</span>
               </Label>
               <span className="text-xs font-bold text-primary tabular-nums">
-                {newFacilityShare}% CSYT / {100 - newFacilityShare}% FamiDoc
+                {100 - (Number.isFinite(platformCommissionRate) ? platformCommissionRate : 15)}% CSYT /{' '}
+                {Number.isFinite(platformCommissionRate) ? platformCommissionRate : 15}% FamiDoc
               </span>
             </div>
             <div className="flex items-center gap-3">
               <input
                 type="range"
-                aria-label="Thanh trượt tỷ lệ chia sẻ doanh thu CSYT"
-                min={50}
-                max={95}
-                value={Number.isNaN(newFacilityShare) ? 85 : newFacilityShare}
-                onChange={(e) => setNewFacilityShare(Number(e.target.value))}
+                aria-label="Thanh trượt tỷ lệ phí nền tảng"
+                min={1}
+                max={50}
+                value={Number.isFinite(platformCommissionRate) ? Math.min(50, Math.max(1, platformCommissionRate)) : 15}
+                onChange={(e) => setPlatformCommissionRate(Number(e.target.value))}
                 className="h-2 flex-1 cursor-pointer accent-primary"
               />
               <Input
                 id="b2b-facility-share"
                 type="number"
-                min={50}
-                max={95}
+                min={1}
+                max={50}
                 aria-invalid={Boolean(shareError)}
                 aria-describedby={shareError ? 'b2b-share-error' : undefined}
-                value={newFacilityShare}
-                onChange={(e) => setNewFacilityShare(Number(e.target.value))}
+                value={platformCommissionRate}
+                onChange={(e) => setPlatformCommissionRate(Number(e.target.value))}
                 className="w-20 text-center text-xs font-bold tabular-nums"
               />
             </div>
@@ -597,22 +651,36 @@ export function CreateB2BContractDialog({
             </p>
           )}
 
-          {/* Optional Supplementary Terms (Option A) */}
+          {/* Optional Supplementary Terms (5 - 200 ký tự nếu nhập) */}
           <div className="space-y-1.5">
-            <Label htmlFor="b2b-supplementary-terms" className="text-xs font-semibold text-slate-700">
-              Điều khoản bổ sung / Thỏa thuận đặc thù (tùy chọn)
-            </Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="b2b-supplementary-terms" className="text-xs font-semibold text-slate-700">
+                Điều khoản bổ sung / Thỏa thuận đặc thù (tùy chọn, 5–200 ký tự)
+              </Label>
+              <span className="text-[11px] text-slate-400 tabular-nums">
+                {supplementaryTerms.trim().length}/200
+              </span>
+            </div>
             <Textarea
               id="b2b-supplementary-terms"
               rows={2}
+              maxLength={200}
+              aria-invalid={Boolean(termsError)}
+              aria-describedby={termsError ? 'b2b-terms-error' : undefined}
               value={supplementaryTerms}
               onChange={(e) => setSupplementaryTerms(e.target.value)}
-              placeholder="Ví dụ: Thỏa thuận lịch đối soát riêng, phạm vi phục vụ khu vực ưu tiên... (Để trống nếu áp dụng 10 điều khoản chuẩn)"
+              placeholder="Ví dụ: Thỏa thuận lịch đối soát riêng, phạm vi phục vụ khu vực ưu tiên... (Để trống nếu áp dụng điều khoản chuẩn)"
               className="text-xs"
             />
-            <p className="text-[11px] text-slate-500">
-              Hệ thống tự động sinh đầy đủ 10 Điều khoản chuẩn B2B và Căn cứ pháp lý trên bản PDF Documenso.
-            </p>
+            {termsError ? (
+              <p id="b2b-terms-error" role="alert" className="text-[11px] font-medium text-rose-600">
+                {termsError}
+              </p>
+            ) : (
+              <p className="text-[11px] text-slate-500">
+                Hệ thống tự động sinh đầy đủ điều khoản chuẩn B2B cùng phân hạng CSYT &amp; biểu phụ thu trên bản PDF Documenso.
+              </p>
+            )}
           </div>
 
           <DialogFooter className="gap-2 pt-2">
@@ -628,7 +696,11 @@ export function CreateB2BContractDialog({
             <Button
               type="submit"
               size="sm"
-              disabled={isCreatingDraft || !selectedFacilityId || Boolean(dateRangeError || shareError)}
+              disabled={
+                isCreatingDraft ||
+                !selectedFacilityId ||
+                Boolean(dateRangeError || shareError || termsError)
+              }
               className="rounded-xl text-xs font-semibold cursor-pointer"
             >
               {isCreatingDraft ? 'Đang tạo...' : 'Lưu & Gửi Dự Thảo'}

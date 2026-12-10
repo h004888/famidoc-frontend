@@ -5,7 +5,7 @@ import { DoctorTimetableView } from '@/features/doctor-timetable';
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: 'Lịch Làm Việc Lâm Sàng & Quản Lý Panel Cap | FamiDoc Pro',
+  title: 'Lịch Làm Việc Lâm Sàng & Quản Lý Panel Cap',
   description:
     'Quản lý thời gian biểu khám tại nhà, lịch tư vấn từ xa và hạn mức bệnh nhân quản nhiệm của bác sĩ gia đình.',
 };

@@ -10,7 +10,7 @@ import {
 import { LandingFooter } from '@/features/landing/components/landing-footer';
 
 export const metadata: Metadata = {
-  title: 'Chính Sách Bảo Mật Dữ Liệu Y Tế & Quyền Riêng Tư | FamiDoc Pro',
+  title: 'Chính Sách Bảo Mật Dữ Liệu Y Tế & Quyền Riêng Tư',
   description:
     'Cam kết bảo mật dữ liệu sức khỏe điện tử (EHR), mã hóa đầu cuối AES-256 và tuân thủ Nghị định 13/2023/NĐ-CP của FamiDoc Pro.',
 };

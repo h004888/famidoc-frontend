@@ -131,9 +131,10 @@ export function SubscriptionContractDetailView({
   const canHaveSignedPdf = Boolean(
     detail &&
       (detail.signedPdfUrl ||
-        detail.contractStatus === 'ACTIVE' ||
-        detail.contractStatus === 'EXPIRED' ||
-        detail.contractStatus === 'TERMINATED'),
+        (detail.documensoItemId &&
+          (detail.contractStatus === 'ACTIVE' ||
+            detail.contractStatus === 'EXPIRED' ||
+            detail.contractStatus === 'TERMINATED'))),
   );
 
   useEffect(() => {
@@ -296,6 +297,23 @@ export function SubscriptionContractDetailView({
                 ? ` · ${detail.facility.facilityName}`
                 : ''}
             </p>
+            {detail.pricingBreakdown &&
+              detail.pricingBreakdown.tierSurchargeTotalVnd > 0 && (
+                <p className="mt-1 text-xs text-slate-600">
+                  Phụ thu hạng (
+                  {detail.pricingBreakdown.facilityTierLabel ?? '—'} ·{' '}
+                  {detail.pricingBreakdown.doctorGroupLabel ?? '—'}):{' '}
+                  <strong className="tabular-nums">
+                    +{detail.pricingBreakdown.tierSurchargeTotalVnd.toLocaleString('vi-VN')} đ
+                  </strong>{' '}
+                  ({detail.pricingBreakdown.homeVisits} lượt tại nhà ×{' '}
+                  {detail.pricingBreakdown.homeVisitPerVisitVnd.toLocaleString('vi-VN')}đ
+                  {detail.pricingBreakdown.videoConsultations
+                    ? ` + ${detail.pricingBreakdown.videoConsultations} lượt video × ${detail.pricingBreakdown.videoPerVisitVnd.toLocaleString('vi-VN')}đ`
+                    : ''}
+                  )
+                </p>
+              )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -484,6 +502,12 @@ export function SubscriptionContractDetailView({
                   </Button>
                 )}
               </div>
+            )}
+            {!canHaveSignedPdf && (
+              <p className="text-xs text-slate-500">
+                Chưa có bản PDF đã ký: hợp đồng chưa được khởi tạo trên hệ thống ký số
+                hoặc chưa hoàn tất đủ 4/4 chữ ký.
+              </p>
             )}
           </div>
 

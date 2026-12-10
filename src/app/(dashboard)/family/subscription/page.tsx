@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { SubscriptionContractView } from '@/features/subscription-contract';
 
 export const metadata: Metadata = {
-  title: 'Gói Dịch Vụ & Hợp Đồng Điện Tử 4 Bên | FamiDoc Pro',
+  title: 'Gói Dịch Vụ & Hợp Đồng Điện Tử 4 Bên',
   description:
     'Quản lý gói dịch vụ chăm sóc sức khỏe gia đình, hạn mức lượt khám và hợp đồng y tế 4 bên có chữ ký số điện tử hợp pháp.',
 };

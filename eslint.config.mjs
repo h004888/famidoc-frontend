@@ -44,6 +44,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     ".agents/**",
     ".taste-skill/**",
+    "playwright-report/**",
+    "test-results/**",
+    "coverage/**",
   ]),
 ]);
 

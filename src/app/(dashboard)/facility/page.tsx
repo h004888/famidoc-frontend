@@ -3,7 +3,7 @@ import { FacilityDashboardView } from '@/features/facility-dashboard';
 export const instant = false;
 
 export const metadata = {
-  title: 'Tổng quan Cơ sở Y tế Đối tác | FamiDoc',
+  title: 'Tổng quan Cơ sở Y tế Đối tác',
   description: 'Bảng điều khiển quản lý nhân sự y tế, lịch khám và doanh thu cơ sở đối tác FamiDoc',
 };
 

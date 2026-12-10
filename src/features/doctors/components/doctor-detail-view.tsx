@@ -7,6 +7,10 @@ import { Card } from '@/components/ui/card';
 import { DoctorReviewsSection } from '@/components/shared';
 import { LandingHeader, LandingFooter } from '@/features/landing';
 import { publicApi, type PublicDoctorDetailDto } from '@/lib/api';
+import {
+  pricingPolicyApi,
+  type PublicPricingPolicy,
+} from '@/lib/api/pricing-policy.api';
 import { DoctorPackageSelector } from './doctor-package-selector';
 import { DoctorTierBadges } from './doctor-tier-badges';
 import type { Facility, FacilityFeaturedDoctor } from './doctor-directory-view';
@@ -22,9 +26,23 @@ function DoctorDetailViewInner({
   initialPackageCode?: string | null;
   initialMembers?: number | null;
 }) {
+  // Bảng giá phụ thu hạng dùng để hiển thị phụ thu mỗi lượt trên hồ sơ bác sĩ.
+  const [policy, setPolicy] = useState<PublicPricingPolicy | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    pricingPolicyApi
+      .getPublic()
+      .then((p) => {
+        if (!cancelled) setPolicy(p);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   if (!initialDoctor) return null;
-  const doctor = initialDoctor;
-  const fullTitle = doctor.academicTitle
+  const doctor = initialDoctor;  const fullTitle = doctor.academicTitle
     ? `${doctor.academicTitle} ${doctor.doctorName}`
     : doctor.doctorName;
   const hasCareModel =
@@ -105,6 +123,7 @@ function DoctorDetailViewInner({
                         <DoctorTierBadges
                           facilityTier={doctor.facilityTier}
                           doctorGroup={doctor.doctorGroup}
+                          policy={policy}
                           className="mt-2 !justify-start"
                         />
                       </div>
@@ -358,13 +377,16 @@ interface FacilityDoctorCard {
   avatarUrl: string;
 }
 
+const FACILITY_FALLBACK_IMAGE = '/images/medsev/home-one/4.jpg';
+const DOCTOR_FALLBACK_IMAGE = '/images/medsev/home-one/doctor/1.jpg';
+
 function toFacilityDoctorCard(d: FacilityFeaturedDoctor): FacilityDoctorCard {
   return {
     id: d.id,
     name: d.doctorName || d.fullName || d.name || 'Bác sĩ',
     title: d.academicTitle || d.title || 'BS',
     specialty: d.specialty || 'Chuyên khoa',
-    avatarUrl: d.avatarUrl || '/images/doctor-placeholder.jpg',
+    avatarUrl: d.avatarUrl || DOCTOR_FALLBACK_IMAGE,
   };
 }
 
@@ -422,7 +444,7 @@ function FacilityDetailViewInner({
                 name: doc.doctorName || doc.fullName || 'Bác sĩ',
                 title: doc.academicTitle || 'BS',
                 specialty: doc.specialty || 'Đa khoa',
-                avatarUrl: doc.avatarUrl || '/images/doctor-placeholder.jpg',
+                avatarUrl: doc.avatarUrl || DOCTOR_FALLBACK_IMAGE,
               }))
             );
           })
@@ -512,8 +534,14 @@ function FacilityDetailViewInner({
                 <div className="flex flex-col sm:flex-row items-start gap-4">
                   <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-md overflow-hidden bg-slate-100 border border-slate-200 shrink-0 relative flex items-center justify-center">
                     <img
-                      src={facility.imageUrl || '/images/facility-placeholder.jpg'}
+                      src={facility.imageUrl || FACILITY_FALLBACK_IMAGE}
                       alt={facility.name}
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (!img.src.endsWith(FACILITY_FALLBACK_IMAGE)) {
+                          img.src = FACILITY_FALLBACK_IMAGE;
+                        }
+                      }}
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -562,18 +590,27 @@ function FacilityDetailViewInner({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 pt-4 mt-4 border-t border-slate-100 text-center text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-4 mt-4 border-t border-slate-100 text-center text-xs">
                   <div className="p-2 rounded bg-slate-50">
-                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Quy mô</span>
-                    <strong className="text-slate-900">{facility.bedCount || 'Đang cập nhật'}</strong>
+                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Hạng cơ sở y tế</span>
+                    <strong className="text-slate-900">
+                      {facility.facilityTierName || facility.tier || facility.type || 'Cơ sở đối tác'}
+                    </strong>
                   </div>
                   <div className="p-2 rounded bg-slate-50">
                     <span className="text-slate-400 block text-[10px] uppercase font-bold">Bác sĩ liên kết</span>
-                    <strong className="text-slate-900 tabular-nums">{facilityDoctors.length} bác sĩ</strong>
+                    <strong className="text-slate-900 tabular-nums">
+                      {typeof facility.totalActiveDoctors === 'number'
+                        ? facility.totalActiveDoctors
+                        : facilityDoctors.length}{' '}
+                      bác sĩ
+                    </strong>
                   </div>
                   <div className="p-2 rounded bg-slate-50">
-                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Trực cấp cứu</span>
-                    <strong className="text-slate-900">24/7</strong>
+                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Trạng thái đối tác</span>
+                    <strong className="text-emerald-700">
+                      {facility.status === 'ACTIVE' ? 'Đang hoạt động' : (facility.status || 'Đang hoạt động')}
+                    </strong>
                   </div>
                 </div>
               </div>
@@ -617,6 +654,12 @@ function FacilityDetailViewInner({
                             <img
                               src={doc.avatarUrl}
                               alt={doc.name}
+                              onError={(e) => {
+                                const img = e.currentTarget;
+                                if (!img.src.endsWith(DOCTOR_FALLBACK_IMAGE)) {
+                                  img.src = DOCTOR_FALLBACK_IMAGE;
+                                }
+                              }}
                               className="w-full h-full object-cover"
                             />
                           </div>
@@ -639,33 +682,27 @@ function FacilityDetailViewInner({
                 )}
               </div>
 
-              {/* Specialties & Privileges */}
+              {/* Specialties */}
               <div className="bg-white rounded-lg border border-slate-200 p-5 space-y-4 shadow-xs">
                 <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <span className="material-symbols-outlined text-primary text-lg">medical_services</span>
-                  <span>Chuyên Khoa Mũi Nhọn & Đặc Quyền Fast-Track</span>
+                  <span>Chuyên Khoa Hiện Có</span>
                 </h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {facility.specialties?.map((spec, idx) => (
-                    <div key={idx} className="p-2.5 bg-slate-50 rounded-md border border-slate-100 flex items-center gap-2 text-xs text-slate-800 font-medium">
-                      <span className="material-symbols-outlined text-sm text-primary">check_circle</span>
-                      <span>{spec}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 space-y-2">
-                  <span className="text-xs font-bold text-slate-900 block">Đặc quyền hội viên FamiDoc:</span>
-                  <ul className="space-y-1.5 text-xs text-slate-600">
-                    {facility.privileges?.map((priv, idx) => (
-                      <li key={idx} className="flex items-center gap-2">
-                        <span className="material-symbols-outlined text-emerald-600 text-sm">verified</span>
-                        <span>{priv}</span>
-                      </li>
+                {facility.specialties && facility.specialties.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {facility.specialties.map((spec, idx) => (
+                      <div key={idx} className="p-2.5 bg-slate-50 rounded-md border border-slate-100 flex items-center gap-2 text-xs text-slate-800 font-medium">
+                        <span className="material-symbols-outlined text-sm text-primary">check_circle</span>
+                        <span>{spec}</span>
+                      </div>
                     ))}
-                  </ul>
-                </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 bg-slate-50 rounded-md border border-dashed border-slate-200 p-3">
+                    Danh sách chuyên khoa đang được cập nhật theo đội ngũ bác sĩ trực thuộc.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -699,10 +736,6 @@ function FacilityDetailViewInner({
                 )}
 
                 <div className="space-y-2 pt-2 border-t border-slate-100 text-xs text-slate-600">
-                  <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-slate-400 text-sm">schedule</span>
-                    <span>Giờ làm việc: {facility.workingHours || '07:00 - 17:00'}</span>
-                  </div>
                   <div className="flex items-start gap-2">
                     <span className="material-symbols-outlined text-slate-400 text-sm shrink-0 mt-0.5">location_on</span>
                     <span>{facility.address}</span>

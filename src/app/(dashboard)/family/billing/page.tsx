@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { FamilyBillingView } from '@/features/billing';
 
 export const metadata: Metadata = {
-  title: 'Thanh toán VietQR | FamiDoc Pro',
+  title: 'Thanh toán VietQR',
   description:
     'Thanh toán hợp đồng hoặc phụ lục dịch vụ chăm sóc sức khỏe gia đình qua VietQR.',
 };

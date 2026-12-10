@@ -1,0 +1,74 @@
+import React from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { DoctorDirectoryView } from '../components/doctor-directory-view';
+import { catalogsApi } from '@/lib/api/catalogs.api';
+import { publicApi } from '@/lib/api';
+import { formatDoctorSpecialties } from '@/lib/utils/doctor-display';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/doctors',
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+describe('Task 6: DoctorDirectoryView & formatDoctorSpecialties Catalog Sync', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('formatDoctorSpecialties safely formats specialties[] array, legacy string, and null/undefined', () => {
+    expect(
+      formatDoctorSpecialties({
+        specialty: null,
+        specialties: [
+          { id: 's1', code: 'RHEUMATOLOGY', nameVi: 'Cơ Xương Khớp', isPrimary: true },
+          { id: 's2', code: 'REHABILITATION', nameVi: 'Phục hồi chức năng', isPrimary: false },
+        ],
+      }),
+    ).toBe('Cơ Xương Khớp & Phục hồi chức năng');
+
+    expect(formatDoctorSpecialties({ specialty: 'Tim mạch' })).toBe('Tim mạch');
+    expect(formatDoctorSpecialties({ specialty: null, specialties: [] })).toBe('Y học Gia đình');
+  });
+
+  it('DoctorDirectoryView does not crash .toLowerCase() when specialty is null and specialties[] is provided, and renders dynamic catalog specialties', async () => {
+    const getCatalogsSpy = vi.spyOn(catalogsApi, 'getCatalogs').mockResolvedValue({
+      facilityTiers: [],
+      doctorClinicalTiers: [],
+      doctorDegrees: [],
+      doctorAcademicTitles: [],
+      medicalSpecialties: [
+        { id: 'spec-1', code: 'FAMILY_MEDICINE', nameVi: 'Y học gia đình', sortOrder: 1 },
+        { id: 'spec-2', code: 'ONCOLOGY', nameVi: 'Ung bướu', sortOrder: 2 },
+      ],
+    });
+
+    vi.spyOn(publicApi, 'getDoctors').mockResolvedValue({
+      items: [
+        {
+          id: 'doc-1',
+          doctorName: 'BS. Lê Minh',
+          specialty: null as unknown as string,
+          specialties: [{ id: 'spec-2', code: 'ONCOLOGY', nameVi: 'Ung bướu', isPrimary: true }],
+          experienceYears: 10,
+          facility: { id: 'f1', facilityName: 'BV Ung Bướu', address: 'TP. Hồ Chí Minh' },
+        },
+      ],
+    });
+
+    render(<DoctorDirectoryView />);
+
+    await waitFor(() => {
+      expect(getCatalogsSpy).toHaveBeenCalled();
+    });
+
+    expect(await screen.findByText('BS. Lê Minh')).toBeInTheDocument();
+    expect(screen.getAllByText('Ung bướu').length).toBeGreaterThanOrEqual(1);
+
+    // Trigger search filter (.toLowerCase() path) — must not crash
+    const searchInput = screen.getByPlaceholderText(/Nhập tên bác sĩ/i);
+    fireEvent.change(searchInput, { target: { value: 'ung bướu' } });
+    expect(screen.getByText('BS. Lê Minh')).toBeInTheDocument();
+  });
+});

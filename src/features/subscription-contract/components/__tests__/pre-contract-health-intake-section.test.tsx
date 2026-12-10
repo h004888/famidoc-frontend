@@ -179,4 +179,48 @@ describe('PreContractHealthIntakeSection (inline validation, bloodType clear, ed
     expect(lockedCard).toHaveTextContent('Gia đình nhỏ Q.7');
     expect(lockedCard.querySelector('input[type="checkbox"]')).toBeDisabled();
   });
+
+  it('báo lỗi khi họ tên ngắn hơn 5 ký tự hoặc chứa số trong form thành viên', async () => {
+    const onChange = vi.fn();
+    render(
+      <PreContractHealthIntakeSection
+        requiredMemberCount={1}
+        onChange={onChange}
+      />
+    );
+
+    await screen.findByText('Nguyễn Văn An');
+    fireEvent.click(screen.getByTestId('add-intake-member-btn'));
+    const editor = await screen.findByTestId('intake-member-editor');
+    const nameInput = editor.querySelector('input[placeholder="VD: Nguyễn Thị B"]') as HTMLInputElement;
+    expect(nameInput).toBeTruthy();
+
+    fireEvent.change(nameInput, { target: { value: 'An B' } });
+    fireEvent.blur(nameInput);
+    expect(screen.getByText('Họ và tên phải có ít nhất 5 ký tự.')).toBeInTheDocument();
+
+    fireEvent.change(nameInput, { target: { value: 'Nguyen Van 2' } });
+    fireEvent.blur(nameInput);
+    expect(screen.getByText('Họ và tên chỉ được chứa chữ cái và khoảng trắng.')).toBeInTheDocument();
+  });
+
+  it('mở calendar cho trường Ngày sinh * và điền đúng định dạng dd/mm/yyyy khi chọn ngày', async () => {
+    const onChange = vi.fn();
+    render(
+      <PreContractHealthIntakeSection
+        requiredMemberCount={1}
+        onChange={onChange}
+      />
+    );
+
+    await screen.findByText('Nguyễn Văn An');
+    fireEvent.click(screen.getByTestId('add-intake-member-btn'));
+    const editor = await screen.findByTestId('intake-member-editor');
+    const dobInput = editor.querySelector('input[placeholder="dd/mm/yyyy"]') as HTMLInputElement;
+    expect(dobInput).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn ngày sinh trên lịch' }));
+    fireEvent.click(screen.getByRole('button', { name: /^1$/ }));
+    expect(dobInput.value).toMatch(/^01\/\d{2}\/\d{4}$/);
+  });
 });

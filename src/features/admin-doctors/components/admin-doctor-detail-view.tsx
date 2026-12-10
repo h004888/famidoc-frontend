@@ -22,7 +22,10 @@ import {
   XCircle,
 } from 'lucide-react';
 import { doctorsApi, type DoctorProfileDto } from '@/lib/api/doctors.api';
+import { CLINICAL_TIER_LABELS } from '@/lib/api/catalogs.api';
 import { extractErrorMessage } from '@/lib/api';
+
+export { CLINICAL_TIER_LABELS };
 import {
   Dialog,
   DialogContent,
@@ -40,14 +43,6 @@ import {
 interface AdminDoctorDetailViewProps {
   doctorId: string;
 }
-
-const CLINICAL_TIER_LABELS: Record<string, string> = {
-  JUNIOR: 'Cơ bản',
-  STANDARD: 'Tiêu chuẩn',
-  ADVANCED: 'Nâng cao',
-  SENIOR: 'Chuyên gia',
-  EXPERT: 'Chuyên gia',
-};
 
 const REQUIRED_APPROVAL_CREDENTIALS: Array<{
   type: 'PRACTICE_LICENSE_CCHN' | 'DEGREE' | 'FAMILY_MEDICINE_CERT';
@@ -382,7 +377,8 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
     doctor.onboardingStatus === 'FACILITY_VERIFIED' ||
     doctor.onboardingStatus === 'ACTIVE';
   const clinicalTierLabel =
-    (doctor.clinicalTier && CLINICAL_TIER_LABELS[doctor.clinicalTier]) ||
+    (doctor.clinicalTier &&
+      CLINICAL_TIER_LABELS[doctor.clinicalTier as keyof typeof CLINICAL_TIER_LABELS]) ||
     'Tiêu chuẩn';
   const maxPanelCapacity =
     typeof doctor.maxPanelCapacity === 'number' ? doctor.maxPanelCapacity : 5;

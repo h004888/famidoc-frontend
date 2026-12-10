@@ -29,6 +29,11 @@ import { extractErrorMessage } from '@/lib/api';
 import { FacilityDoctorIncidentsPanel } from '@/features/facility-coordination/components/facility-doctor-incidents-panel';
 import { DOCTOR_ACADEMIC_TITLE_OPTIONS } from '@/lib/constants/doctor-academic-titles';
 import {
+  catalogsApi,
+  FALLBACK_PUBLIC_CATALOGS,
+  type PublicCatalogsResponse,
+} from '@/lib/api/catalogs.api';
+import {
   isValidVietnameseMobilePhone,
   normalizeVietnameseMobilePhone,
 } from '@/lib/phone-vn';
@@ -76,6 +81,7 @@ export function FacilityStaffView() {
     facilityProfile !== null && facilityProfile.hasActiveStaffingContract === false;
 
   const [staffList, setStaffList] = useState<DoctorStaff[]>([]);
+  const [catalogs, setCatalogs] = useState<PublicCatalogsResponse>(FALLBACK_PUBLIC_CATALOGS);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [filterDepartment, setFilterDepartment] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -181,6 +187,12 @@ export function FacilityStaffView() {
     }
     void fetchDoctors();
     void fetchQuotaProposals();
+    catalogsApi
+      .getCatalogs()
+      .then((cat) => {
+        if (cat) setCatalogs(cat);
+      })
+      .catch(() => undefined);
   }, []);
 
   const handleOpenQuotaModal = (doc: DoctorStaff) => {
@@ -222,8 +234,14 @@ export function FacilityStaffView() {
 
   const departmentOptions = React.useMemo(() => {
     const seen = new Map<string, string>();
+    for (const spec of catalogs.medicalSpecialties) {
+      if (spec.nameVi?.trim()) {
+        seen.set(spec.nameVi.trim().toLowerCase(), spec.nameVi.trim());
+      }
+    }
     for (const spec of DEFAULT_SPECIALTY_OPTIONS) {
-      seen.set(spec.trim().toLowerCase(), spec);
+      const key = spec.trim().toLowerCase();
+      if (!seen.has(key)) seen.set(key, spec);
     }
     for (const doc of staffList) {
       const dept = doc.department?.trim();
@@ -234,7 +252,7 @@ export function FacilityStaffView() {
       }
     }
     return Array.from(seen.values());
-  }, [staffList]);
+  }, [catalogs.medicalSpecialties, staffList]);
 
   const filteredStaff = staffList.filter((doc) => {
     const matchesDept =
@@ -328,13 +346,35 @@ export function FacilityStaffView() {
       return;
     }
 
+    const matchedSpec = catalogs.medicalSpecialties.find(
+      (s) => s.nameVi.trim().toLowerCase() === resolvedDept.toLowerCase(),
+    );
+    const trimmedTitle = newDoctorTitle.trim();
+    const matchedDegree = trimmedTitle
+      ? catalogs.doctorDegrees.find(
+          (d) =>
+            (d.shortName && d.shortName.toLowerCase() === trimmedTitle.toLowerCase()) ||
+            d.code.toLowerCase() === trimmedTitle.toLowerCase(),
+        )
+      : undefined;
+    const matchedAcademicTitle = trimmedTitle
+      ? catalogs.doctorAcademicTitles.find(
+          (a) =>
+            (a.shortName && trimmedTitle.toLowerCase().startsWith(a.shortName.toLowerCase())) ||
+            a.code.toLowerCase() === trimmedTitle.toLowerCase(),
+        )
+      : undefined;
+
     const payload: CreateFacilityDoctorPayload = {
       doctorName: cleanName,
       email: cleanEmail,
       phone: normalizedPhone,
       specialty: resolvedDept,
+      ...(matchedSpec ? { specialtyIds: [matchedSpec.id] } : {}),
+      ...(matchedDegree ? { degreeId: matchedDegree.id } : {}),
+      ...(matchedAcademicTitle ? { academicTitleId: matchedAcademicTitle.id } : {}),
       ...(parsedExp !== undefined ? { experienceYears: parsedExp } : {}),
-      ...(newDoctorTitle.trim() ? { academicTitle: newDoctorTitle.trim() } : {}),
+      ...(trimmedTitle ? { academicTitle: trimmedTitle } : {}),
     };
 
     try {

@@ -106,4 +106,31 @@ describe('LandingPackages', () => {
       '/packages'
     );
   });
+
+  it('không còn số phụ thu hard-code và nêu rõ công thức 3 thành phần', () => {
+    const { unmount } = render(<LandingPackages packages={mockPublicPackages} />);
+
+    expect(screen.queryByText(/250k/i)).toBeNull();
+    expect(screen.queryByText(/\+50k/i)).toBeNull();
+    expect(screen.queryByText(/\+200k/i)).toBeNull();
+    expect(
+      screen.getByText(/Giá gói \+ phí thành viên thêm \+ phụ thu hạng CSYT\/trình độ bác sĩ/i)
+    ).toBeInTheDocument();
+
+    unmount();
+
+    // Giá trị hiển thị phải lấy từ dữ liệu gói, không phải hằng số 75.000đ trong copy.
+    render(
+      <LandingPackages
+        packages={[
+          {
+            ...mockPublicPackages[0]!,
+            additionalMemberMonthlyPrice: 99000,
+          },
+        ]}
+      />
+    );
+    expect(screen.queryByText(/75\.000đ\/người\/tháng/)).toBeNull();
+    expect(screen.getByText(/99\.000đ\/người\/tháng/)).toBeInTheDocument();
+  });
 });

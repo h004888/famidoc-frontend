@@ -12,7 +12,10 @@ const beVietnamPro = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
-  title: 'FamiDoc Pro - Bác sĩ Gia đình Toàn diện',
+  title: {
+    default: 'FamiDoc - Nền tảng quản lý bác sĩ gia đình và chăm sóc sức khỏe',
+    template: '%s | FamiDoc',
+  },
   description: 'Nền tảng Y tế & Bác sĩ Gia đình Cho Mọi Nhà',
 };
 

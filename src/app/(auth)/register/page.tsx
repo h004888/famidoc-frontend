@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { RegisterForm } from '@/features/auth';
 
 export const metadata: Metadata = {
-  title: 'Đăng ký Đại diện Gia đình | FamiDoc Pro',
+  title: 'Đăng ký Đại diện Gia đình',
   description:
     'Đăng ký tài khoản đại diện gia đình FamiDoc Pro - Quản lý y tế gia đình thông minh và kết nối bác sĩ riêng.',
 };

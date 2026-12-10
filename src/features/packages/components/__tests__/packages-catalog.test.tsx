@@ -83,6 +83,26 @@ describe('PackagesCatalogView & PackageDetailView (Task 5.1 Live API)', () => {
     expect(screen.getAllByText('/tháng').length).toBeGreaterThanOrEqual(2);
   });
 
+  it('mô tả catalog ghi rõ giá niêm yết và giá cuối theo hạng CSYT/trình độ', async () => {
+    vi.spyOn(publicApi, 'getPackages').mockResolvedValue({ items: LIVE_PACKAGES });
+
+    render(<PackagesCatalogView />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 3, name: 'Gói Đồng Hành' })).toBeInTheDocument();
+    });
+
+    expect(
+      screen.getByText(/là giá niêm yết, được đồng bộ từ hệ thống gói dịch vụ đang phát hành/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Giá cuối cùng được cập nhật theo hạng cơ sở y tế và trình độ bác sĩ/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/được đồng bộ trực tiếp từ hệ thống gói dịch vụ đang phát hành/i),
+    ).toBeNull();
+  });
+
   it('renders PackageDetailView from live API without hardcoded doctor names and updates Dual-Track links on member change', async () => {
     vi.spyOn(publicApi, 'getPackageDetail').mockResolvedValue(LIVE_PACKAGE_DETAIL);
 

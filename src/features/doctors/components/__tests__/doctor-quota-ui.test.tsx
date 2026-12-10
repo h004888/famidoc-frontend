@@ -4,6 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { DoctorDirectoryView } from '../doctor-directory-view';
 import { DoctorDetailView } from '../doctor-detail-view';
 import { publicApi, type PublicDoctorDetailDto } from '@/lib/api';
+import { quoteCarePackage } from '@/lib/api/pricing-policy.api';
 
 vi.mock('@/lib/api', () => ({
   publicApi: {
@@ -13,6 +14,14 @@ vi.mock('@/lib/api', () => ({
     getDoctorReviews: vi.fn(),
   },
 }));
+
+vi.mock('@/lib/api/pricing-policy.api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api/pricing-policy.api')>();
+  return {
+    ...actual,
+    quoteCarePackage: vi.fn(),
+  };
+});
 
 vi.mock('@/features/landing', () => ({
   LandingHeader: () => <div data-testid="landing-header" />,
@@ -112,6 +121,20 @@ describe('Track A Quota Slots & Junior Alternatives UI (Task 5.2)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(publicApi.getFacilities).mockResolvedValue([]);
+    vi.mocked(quoteCarePackage).mockImplementation(async (_packageId, payload) => ({
+      members: {
+        requestedCount: payload.memberCount,
+        includedCount: 4,
+        additionalCount: Math.max(0, payload.memberCount - 4),
+        maxCount: 6,
+      },
+      pricing: {
+        basePriceVnd: 2850000,
+        additionalMembersTotalVnd: 0,
+        totalPriceVnd: 2850000,
+      },
+      benefits: { quotas: { homeVisits: 3, videoConsultations: 20 } },
+    }));
   });
 
   it('DoctorDirectoryView displays open-slot and full-quota badges accurately', async () => {
@@ -153,7 +176,7 @@ describe('Track A Quota Slots & Junior Alternatives UI (Task 5.2)', () => {
     });
   });
 
-  it('DoctorDetailView allows booking when doctor has open slots and preserves package & members', () => {
+  it('DoctorDetailView allows booking when doctor has open slots and preserves package & members', async () => {
     render(
       <DoctorDetailView
         initialDoctor={openDoctorDetail}
@@ -165,7 +188,9 @@ describe('Track A Quota Slots & Junior Alternatives UI (Task 5.2)', () => {
     expect(screen.getByTestId('doctor-detail-slot-badge')).toHaveTextContent(
       'Còn nhận gia đình'
     );
-    const ctaLink = screen.getByRole('link', { name: /Đăng ký dịch vụ với bác sĩ/i });
+    const ctaLink = await screen.findByRole('link', {
+      name: /Đăng ký dịch vụ với bác sĩ/i,
+    });
     expect(ctaLink).toHaveAttribute(
       'href',
       '/booking?packageId=pkg-1&doctorId=doc-open-1&facilityId=fac-1&members=5'

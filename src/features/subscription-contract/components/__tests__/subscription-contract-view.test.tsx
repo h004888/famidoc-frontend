@@ -5,6 +5,7 @@ import { SubscriptionContractView } from '../subscription-contract-view';
 
 const mockPush = vi.fn();
 const mockGetMedicalContracts = vi.fn();
+const mockGetFamilyGateStatus = vi.fn();
 const mockListIncidents = vi.fn();
 const mockGetIncidentDetail = vi.fn();
 
@@ -21,6 +22,8 @@ vi.mock('@/lib/api', async (importOriginal) => {
       ...actual.contractsApi,
       getMedicalContracts: (...args: unknown[]) =>
         mockGetMedicalContracts(...args),
+      getFamilyGateStatus: (...args: unknown[]) =>
+        mockGetFamilyGateStatus(...args),
     },
     doctorContinuityApi: {
       ...actual.doctorContinuityApi,
@@ -33,6 +36,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
 describe('SubscriptionContractView (/family/subscription) — FamilyDoctorReplacementCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetFamilyGateStatus.mockResolvedValue(null);
   });
 
   it('hiển thị banner sự cố và card đồng thuận bác sĩ thay thế ngay đầu trang cho hợp đồng ACTIVE', async () => {

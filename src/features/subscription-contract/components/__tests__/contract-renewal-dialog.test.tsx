@@ -209,6 +209,70 @@ describe('ContractRenewalDialog & SubscriptionContractDetailView (R1–R10)', ()
     });
   });
 
+  it('hiển thị breakdown phụ thu hạng và cảnh báo khi tierChanged=true', async () => {
+    vi.mocked((contractsApi as any).getRenewalPreview).mockResolvedValue({
+      sourceContractId: 'ctr-1',
+      sourceContractNumber: 'HD-001',
+      sourceStatus: 'ACTIVE',
+      eligible: true,
+      suggestBuyNew: false,
+      caseType: 'CASE_A',
+      graceDays: 7,
+      graceEndsAt: '2026-12-17',
+      expectedStartDate: '2026-12-11',
+      expectedEndDate: '2027-03-11',
+      paymentDeadlineAt: '2026-11-27T05:00:00.000Z',
+      blockingReasons: [],
+      existingRenewal: null,
+      package: {
+        id: 'pkg-1',
+        code: 'GOI_3_THANG',
+        name: 'Gói Chăm Sóc 3 Tháng',
+        durationMonths: 3,
+        quotas: { homeVisits: 3, videoConsultations: 20 },
+      },
+      doctor: { id: 'doc-1', fullName: 'BS. Lê Văn C' },
+      facility: { id: 'fac-1', name: 'Phòng khám Gia Đình' },
+      members: [{ id: 'pat-1', fullName: 'Nguyễn Văn A', relationshipToRep: 'SELF' }],
+      pricing: {
+        basePriceVnd: 3_500_000,
+        additionalMembersTotalVnd: 0,
+        totalPriceVnd: 4_420_000,
+        currency: 'VND',
+        tierChanged: true,
+        requestedTiers: { facilityTier: 'CENTRAL', doctorGroup: 'GROUP_3' },
+        actualTiers: { facilityTier: 'PROVINCIAL', doctorGroup: 'GROUP_2' },
+        pricingBreakdown: {
+          facilityTier: 'PROVINCIAL',
+          doctorGroup: 'GROUP_2',
+          facilityTierLabel: 'CSYT tuyến tỉnh/huyện',
+          doctorGroupLabel: 'CKII / Tiến sĩ',
+          homeVisitPerVisitVnd: 200000,
+          videoPerVisitVnd: 100000,
+          homeVisits: 3,
+          videoConsultations: 20,
+          tierSurchargeTotalVnd: 2_600_000,
+        },
+      },
+      termsHash: 'a'.repeat(64),
+    });
+
+    render(<ContractRenewalDialog contractId="ctr-1" onClose={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Gói Chăm Sóc 3 Tháng')).toBeTruthy();
+    });
+
+    const breakdown = await screen.findByTestId('renewal-pricing-breakdown');
+    expect(breakdown).toHaveTextContent('2.600.000đ');
+    expect(breakdown).toHaveTextContent('3 lượt tại nhà × 200.000đ');
+
+    const warning = await screen.findByTestId('renewal-tier-changed');
+    expect(warning).toHaveTextContent('Hạng áp dụng khi gia hạn đã thay đổi');
+    expect(warning).toHaveTextContent('CSYT tuyến trung ương');
+    expect(warning).toHaveTextContent('CSYT tuyến tỉnh/huyện');
+  });
+
   it('SubscriptionContractDetailView: TERMINATED ẩn nút Gia hạn, kỳ gia hạn không gọi downloadSignedPdf', async () => {
     vi.mocked(contractsApi.downloadSignedPdf).mockResolvedValue(new Blob(['pdf'], { type: 'application/pdf' }));
     vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValueOnce({

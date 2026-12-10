@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AdminQuotaProposalsPanel } from '@/features/admin-doctors/components/admin-quota-proposals-panel';
-import { AdminMatchingQueuePanel } from '@/features/admin-doctors/components/admin-matching-queue-panel';
 import { adminApi, complaintStatusLabel, type AdminComplaint } from '@/lib/api/admin.api';
 import { useAdminQuery } from '@/hooks/use-admin-query';
 import { AdminFinanceReportCard } from './admin-finance-report-card';
@@ -33,13 +32,12 @@ function formatDateTimeVi(iso?: string | null): string {
 }
 
 export function AdminDashboardView() {
-  const [environment, setEnvironment] = useState<'LIVE' | 'TEST'>('LIVE');
   const currentYear = Number(vietnamYear.format(new Date()));
   const [year, setYear] = useState(currentYear);
   const [selected, setSelected] = useState<AdminComplaint | null>(null);
-  const load = useCallback(() => adminApi.overview('monthly', environment), [environment]);
+  const load = useCallback(() => adminApi.overview('monthly', 'LIVE'), []);
   const { data, error, loading, refresh } = useAdminQuery(load);
-  const loadFinanceReport = useCallback(() => adminApi.financeReport(year, environment), [year, environment]);
+  const loadFinanceReport = useCallback(() => adminApi.financeReport(year, 'LIVE'), [year]);
   const finance = useAdminQuery(loadFinanceReport);
 
   return (
@@ -47,11 +45,6 @@ export function AdminDashboardView() {
       <PageHeader
         title="Tổng quan nền tảng"
         actions={<>
-          <select aria-label="Môi trường tổng quan" className="h-9 rounded-md border bg-white px-2 text-sm" value={environment}
-            onChange={(event) => { setEnvironment(event.target.value as typeof environment); setSelected(null); }}>
-            <option value="LIVE">LIVE · Dữ liệu thật</option>
-            <option value="TEST">TEST · Dữ liệu thử</option>
-          </select>
           <Button variant="outline" onClick={() => { refresh(); finance.refresh(); }} disabled={loading || finance.loading}>Làm mới</Button>
           <Button asChild><Link href="/admin/packages">Quản lý gói dịch vụ</Link></Button>
         </>}
@@ -129,7 +122,6 @@ export function AdminDashboardView() {
         </Card>
       )}
       <AdminQuotaProposalsPanel />
-      <AdminMatchingQueuePanel />
       <Dialog open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
         <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>

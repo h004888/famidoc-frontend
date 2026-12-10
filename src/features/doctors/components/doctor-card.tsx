@@ -2,7 +2,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DoctorItem } from '@/features/doctors/schemas/doctor-catalog.schema';
-import { cn, formatCurrencyVND } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 interface DoctorCardProps {
   doctor: DoctorItem;
@@ -47,10 +47,9 @@ export function DoctorCard({ doctor }: DoctorCardProps) {
         CCHN: {doctor.cchn}
       </Badge>
 
-      {/* Experience & fee */}
+      {/* Experience */}
       <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
         <span>{doctor.experience} năm kinh nghiệm</span>
-        <span className="font-bold text-primary">{formatCurrencyVND(doctor.fee)}</span>
       </div>
 
       {/* Book button */}

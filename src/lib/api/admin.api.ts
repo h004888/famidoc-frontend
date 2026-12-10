@@ -31,8 +31,23 @@ export interface AdminAuditLog {
 }
 
 export type ComplaintStatus = 'SUBMITTED' | 'INVESTIGATING' | 'RESOLVED' | 'CLOSED';
-export type ComplaintSenderRole = 'FAMILY_REP' | 'DOCTOR';
+export type ComplaintSenderRole = 'FAMILY_REP' | 'DOCTOR' | 'HEALTHCARE_FACILITY';
 export type ComplaintOutcome = 'NO_VIOLATION' | 'WARNING' | 'SERVICE_CORRECTION' | 'REFERRED_TO_FACILITY';
+
+export interface ComplaintMessageItem {
+  id: string;
+  complaintId: string;
+  senderUserId: string;
+  senderRole: string;
+  body: string;
+  attachmentKeys?: string[] | null;
+  createdAt: string;
+  senderUser?: {
+    id: string;
+    fullName: string;
+    role: string;
+  };
+}
 
 export interface AdminComplaint {
   id: string;
@@ -41,7 +56,8 @@ export interface AdminComplaint {
   description: string;
   status: ComplaintStatus;
   createdAt: string;
-  contractId: string;
+  contractId?: string | null;
+  b2bContractId?: string | null;
   /** Ca khám liên quan (nếu khiếu nại gắn với một ca cụ thể). */
   encounterId?: string | null;
   evidenceAttachments?: string[] | null;
@@ -53,6 +69,7 @@ export interface AdminComplaint {
   familyRespondedAt?: string | null;
   facilityReviewedAt?: string | null;
   complainantUser?: { fullName: string; role?: string };
+  _count?: { messages: number };
   contract?: {
     id?: string;
     contractNumber: string;
@@ -63,7 +80,23 @@ export interface AdminComplaint {
     familyUnit?: {
       representativeUser?: { id?: string; fullName?: string | null } | null;
     } | null;
-  };
+  } | null;
+  b2bContract?: {
+    id: string;
+    contractCode: string;
+    status: string;
+    platformCommissionRate?: number | string | null;
+    facilityRevenueRate?: number | string | null;
+    startDate?: string | null;
+    endDate?: string | null;
+    revisionReason?: string | null;
+    facility?: {
+      id?: string;
+      facilityName: string;
+      facilityTier?: string | null;
+      hospitalGrade?: string | null;
+    };
+  } | null;
 }
 
 export interface AdminComplaintDetail extends AdminComplaint {
@@ -77,6 +110,7 @@ export interface AdminComplaintDetail extends AdminComplaint {
   resolutionOutcome?: ComplaintOutcome | null;
   resolutionNotes?: string | null;
   evidenceAttachments?: string[] | null;
+  messages?: ComplaintMessageItem[];
 }
 
 export type AdminPeriod = 'weekly' | 'monthly' | 'yearly';
@@ -167,11 +201,33 @@ export const adminApi = {
   facilityComplaints: (params: {
     page: number;
     status?: ComplaintStatus;
+    complainantRole?: ComplaintSenderRole;
     sort?: ComplaintSortOption;
     q?: string;
   }) =>
     get<AdminPage<AdminComplaint>>('/api/v1/facilities/me/complaints', params),
   complaint: (id: string) => get<AdminComplaintDetail>(`/api/v1/complaints/${id}`),
+  uploadComplaintEvidence: async (file: File): Promise<{ evidenceKey: string }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return unwrapApiEnvelope(
+      await httpClient.post('/api/v1/complaints/evidence', formData),
+    );
+  },
+  submitB2bComplaint: async (payload: {
+    b2bContractId: string;
+    category: string;
+    description: string;
+    evidenceKeys?: string[];
+  }): Promise<AdminComplaintDetail> =>
+    unwrapApiEnvelope(await httpClient.post('/api/v1/complaints', payload)),
+  postComplaintMessage: async (
+    id: string,
+    payload: { body: string; evidenceKeys?: string[] },
+  ): Promise<ComplaintMessageItem> =>
+    unwrapApiEnvelope(
+      await httpClient.post(`/api/v1/complaints/${id}/messages`, payload),
+    ),
   downloadComplaintEvidenceBlob: (complaintId: string, key: string): Promise<Blob> =>
     httpClient.getBlob(
       `/api/v1/complaints/${encodeURIComponent(complaintId)}/evidence?key=${encodeURIComponent(key)}`,

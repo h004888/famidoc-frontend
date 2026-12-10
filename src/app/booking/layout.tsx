@@ -4,7 +4,7 @@ import { BookingOnboardingShell } from '@/features/booking';
 import { ServerAuthSessionBoundary } from '@/features/auth/components/server-auth-session-boundary';
 
 export const metadata: Metadata = {
-  title: 'Đăng ký gói chăm sóc gia đình | FamiDoc',
+  title: 'Đăng ký gói chăm sóc gia đình',
   description:
     'Hoàn tất đăng ký gói chăm sóc sức khỏe gia đình: xác nhận gói với bác sĩ, ký hợp đồng 4 bên trên Documenso và thanh toán VietQR để kích hoạt.',
 };

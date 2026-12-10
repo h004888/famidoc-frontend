@@ -5,7 +5,7 @@ import { DoctorEncountersView } from '@/features/doctor-encounters';
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: 'Sổ khám và kê đơn | FamiDoc',
+  title: 'Sổ khám và kê đơn',
   description: 'Xem lịch sử và ghi nhận lần khám cho từng thành viên.',
 };
 

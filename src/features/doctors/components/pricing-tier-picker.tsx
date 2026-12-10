@@ -76,6 +76,8 @@ export interface PricingTierPickerProps {
   /** Số lượt trong gói để ước tính phụ thu toàn kỳ. */
   homeVisits?: number;
   videoVisits?: number;
+  /** `CONTRACT` nghĩa là số lượt video chốt theo hợp đồng nên không nhân theo hạn mức gói. */
+  videoQuotaPolicy?: string | null;
 }
 
 /** Chọn hạng CSYT + trình độ bác sĩ; mặc định mức cơ bản (phòng khám thường + bác sĩ đa khoa). */
@@ -87,9 +89,11 @@ export function PricingTierPicker({
   onDoctorGroupChange,
   homeVisits = 0,
   videoVisits = 0,
+  videoQuotaPolicy,
 }: PricingTierPickerProps) {
   const perVisit = combineSurcharge(policy, facilityTier, doctorGroup);
-  const total = perVisit.homeVisitVnd * homeVisits + perVisit.videoVnd * videoVisits;
+  const videoCount = videoQuotaPolicy === 'CONTRACT' ? 0 : videoVisits;
+  const total = perVisit.homeVisitVnd * homeVisits + perVisit.videoVnd * videoCount;
 
   return (
     <div className="space-y-4" data-testid="pricing-tier-picker">
@@ -113,11 +117,13 @@ export function PricingTierPicker({
         data-testid="pricing-tier-estimate"
         className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700"
       >
-        {total > 0 ? (
+        {!policy ? (
+          'Chưa tải được bảng giá phụ thu hạng. Vui lòng thử lại sau ít phút — giá chính xác sẽ hiển thị ở bước hợp đồng.'
+        ) : total > 0 ? (
           <>
             Phụ thu ước tính cho gói đã chọn: <span className="font-bold tabular-nums">{vnd(total)}</span> (
             {homeVisits} lượt tại nhà × {vnd(perVisit.homeVisitVnd)}
-            {videoVisits > 0 && ` + ${videoVisits} lượt video × ${vnd(perVisit.videoVnd)}`}). Giá chính xác hiển thị ở
+            {videoCount > 0 && ` + ${videoCount} lượt video × ${vnd(perVisit.videoVnd)}`}). Giá chính xác hiển thị ở
             bước hợp đồng.
           </>
         ) : (

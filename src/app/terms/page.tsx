@@ -10,7 +10,7 @@ import {
 import { LandingFooter } from '@/features/landing/components/landing-footer';
 
 export const metadata: Metadata = {
-  title: 'Điều Khoản Dịch Vụ & Hợp Đồng Y Tế | FamiDoc Pro',
+  title: 'Điều Khoản Dịch Vụ & Hợp Đồng Y Tế',
   description:
     'Quy chế hoạt động, điều khoản dịch vụ y tế bác sĩ gia đình và hợp đồng điện tử 4 bên FamiDoc Pro theo tiêu chuẩn pháp lý Bộ Y Tế.',
 };

@@ -4,7 +4,7 @@ import { DoctorContractReviewView } from '@/features/doctor-dashboard';
 export const instant = false;
 
 export const metadata = {
-  title: 'Chi tiết Hợp đồng & Ký xác nhận | FamiDoc',
+  title: 'Chi tiết Hợp đồng & Ký xác nhận',
   description:
     'Bác sĩ gia đình xem chi tiết hợp đồng 4 bên, thông tin hộ gia đình và thực hiện ký số điện tử chấp thuận chuyên môn.',
 };
