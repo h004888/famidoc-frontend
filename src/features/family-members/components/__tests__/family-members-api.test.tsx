@@ -511,7 +511,7 @@ describe('FamilyMembersView full real API integration', () => {
       pendingContract: {
         id: 'ctr-pending',
         contractNumber: 'MC03C909118D8543AD96BA60794AAE4B01',
-        status: 'PENDING_PAYMENT',
+        contractStatus: 'PENDING_PAYMENT',
         memberCount: 2,
       },
       familyUnit: null,
@@ -531,6 +531,7 @@ describe('FamilyMembersView full real API integration', () => {
           id: 'ctr-1',
           contractNumber: 'MC-REAL-001',
           careGroupName: 'Gia đình Q.1',
+          doctorName: null,
           status: 'ACTIVE',
         },
         createdAt: '2026-11-14T00:00:00.000Z',
