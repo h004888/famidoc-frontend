@@ -257,14 +257,7 @@ describe('Sổ khám gia đình — Chỉ định khám thêm & Tuân thủ đi�
     expect(sentFormData.get('file')).toBeNull();
   });
 
-  it('5.2: gia đình mở tab Đơn thuốc và lưu xác nhận tuân thủ điều trị', async () => {
-    vi.mocked(medicalBooksApi.updatePatientAdherence).mockResolvedValue({
-      id: 'emr-1',
-      patientAdherenceStatus: 'SIDE_EFFECTS',
-      patientAdherenceNote: 'Uống thuốc xong hơi chóng mặt nhẹ buổi sáng',
-      patientAdherenceUpdatedAt: '2026-12-03T08:30:00.000Z',
-    });
-
+  it('5.2: sổ khám gia đình không hiển thị khối Xác nhận tuân thủ đơn thuốc & lời dặn bác sĩ', async () => {
     render(<MedicalBookView />);
     const referralTabBtn = await screen.findByRole('button', {
       name: 'Phiếu chỉ định',
@@ -272,38 +265,14 @@ describe('Sổ khám gia đình — Chỉ định khám thêm & Tuân thủ đi�
     fireEvent.click(referralTabBtn);
     await screen.findByText('Chỉ định khám thêm từ Bác sĩ');
 
-    // Chuyển sang sub-tab Đơn thuốc
+    expect(
+      screen.queryByText('Xác nhận tuân thủ đơn thuốc & lời dặn bác sĩ'),
+    ).not.toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: 'Đơn thuốc' }));
 
     expect(
-      await screen.findByText('Xác nhận tuân thủ đơn thuốc & lời dặn bác sĩ'),
-    ).toBeInTheDocument();
-
-    fireEvent.click(
-      screen.getByLabelText(/Có tác dụng phụ \/ Bất thường/i),
-    );
-    fireEvent.change(screen.getByLabelText(/Ghi chú thêm cho bác sĩ/i), {
-      target: { value: 'Uống thuốc xong hơi chóng mặt nhẹ buổi sáng' },
-    });
-    fireEvent.click(
-      screen.getByRole('button', { name: /Lưu xác nhận tuân thủ/i }),
-    );
-
-    await waitFor(() => {
-      expect(medicalBooksApi.updatePatientAdherence).toHaveBeenCalledWith(
-        'visit-1',
-        'patient-1',
-        {
-          patientAdherenceStatus: 'SIDE_EFFECTS',
-          patientAdherenceNote: 'Uống thuốc xong hơi chóng mặt nhẹ buổi sáng',
-        },
-      );
-    });
-
-    expect(
-      await screen.findByText(
-        'Đã lưu xác nhận tuân thủ để bác sĩ theo dõi ở lần tái khám.',
-      ),
-    ).toBeInTheDocument();
+      screen.queryByText('Xác nhận tuân thủ đơn thuốc & lời dặn bác sĩ'),
+    ).not.toBeInTheDocument();
   });
 });

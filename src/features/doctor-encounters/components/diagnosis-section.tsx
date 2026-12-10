@@ -1,32 +1,11 @@
 'use client';
 
 import React from 'react';
-import { CheckCircle2, Plus, Trash2, X } from 'lucide-react';
+import { Plus, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import type { Icd10Item } from '@/lib/api/icd10.api';
 import { Icd10Picker } from './icd10-picker';
-
-const NORMAL_CHECKUP_PRESETS: Icd10Item[] = [
-  {
-    code: 'Z00.0',
-    nameVi: 'Khám sức khỏe tổng quát',
-    nameEn: 'General medical examination',
-    chapter: 'XXI',
-    daggerAsterisk: null,
-    allowedAsPrimary: true,
-    longTermEligible: false,
-  },
-  {
-    code: 'Z00.1',
-    nameVi: 'Khám trẻ em thường quy',
-    nameEn: 'Routine child health examination',
-    chapter: 'XXI',
-    daggerAsterisk: null,
-    allowedAsPrimary: true,
-    longTermEligible: false,
-  },
-];
 
 export interface SelectedDiagnosis {
   code: string;
@@ -89,36 +68,6 @@ export function DiagnosisSection({
             .map((d) => d.code)}
           onChange={onSelectPrimary}
         />
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] text-slate-500">
-            Người khám bình thường:
-          </span>
-          {NORMAL_CHECKUP_PRESETS.map((preset) => {
-            const active = primaryDiagnosis?.code === preset.code;
-            const label =
-              preset.code === 'Z00.0'
-                ? 'Bình thường · Khám tổng quát (Z00.0)'
-                : 'Trẻ khỏe · Khám thường quy (Z00.1)';
-            return (
-              <Button
-                key={preset.code}
-                type="button"
-                size="sm"
-                variant={active ? 'default' : 'outline'}
-                aria-pressed={active}
-                onClick={() => onSelectPrimary(active ? null : preset)}
-                className={
-                  active
-                    ? 'h-7 px-2.5 text-[11px] bg-teal-700 hover:bg-teal-800 text-white'
-                    : 'h-7 px-2.5 text-[11px] border-teal-200 bg-teal-50/50 text-teal-900 hover:bg-teal-100/70'
-                }
-              >
-                {active && <CheckCircle2 className="w-3 h-3 mr-1" />}
-                {label}
-              </Button>
-            );
-          })}
-        </div>
       </div>
 
       <div className="space-y-2">

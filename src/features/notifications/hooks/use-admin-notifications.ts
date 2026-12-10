@@ -3,6 +3,7 @@
 import { useAuth } from '@/features/auth/context/auth-context';
 import {
   formatNotificationTime,
+  markAllNotificationsRead,
   markNotificationsRead,
   useNotificationFeed,
   type NotificationItem,
@@ -171,4 +172,8 @@ export function useAdminNotifications(
 
 export async function markAdminNotificationsRead(ids: string[]) {
   return markNotificationsRead(ids, refreshEvent);
+}
+
+export async function markAllAdminNotificationsRead() {
+  return markAllNotificationsRead(refreshEvent);
 }

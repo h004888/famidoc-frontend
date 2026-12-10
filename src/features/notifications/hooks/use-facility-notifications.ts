@@ -4,6 +4,7 @@ import { isFacilityRole } from '@/components/layout/facility-verification-gate';
 import { useAuth } from '@/features/auth/context/auth-context';
 import {
   formatNotificationTime,
+  markAllNotificationsRead,
   markNotificationsRead,
   useNotificationFeed,
   type NotificationItem,
@@ -175,4 +176,8 @@ export function useFacilityNotifications(
 
 export async function markFacilityNotificationsRead(ids: string[]) {
   return markNotificationsRead(ids, refreshEvent);
+}
+
+export async function markAllFacilityNotificationsRead() {
+  return markAllNotificationsRead(refreshEvent);
 }

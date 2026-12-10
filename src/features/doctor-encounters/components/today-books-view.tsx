@@ -11,6 +11,7 @@ import {
   Clock,
   Home,
   Search,
+  Users,
   Video,
 } from 'lucide-react';
 import { encountersApi, type EncounterItem } from '@/lib/api/encounters.api';
@@ -535,11 +536,16 @@ export function TodayBooksView() {
                 : 'text-slate-600 hover:text-slate-900'
               }`}
           >
-            <CalendarDays size={14} aria-hidden="true" />
-            Hôm nay
-            {todayHomeVisits.length > 0 && (
-              <span className="rounded-full bg-white/20 px-1.5 py-0.2 text-[11px] tabular-nums">
-                {todayHomeVisits.length}
+            <Users size={14} aria-hidden="true" />
+            Hộ gia đình
+            {families.length > 0 && (
+              <span
+                className={`rounded-full px-1.5 py-0.2 text-[11px] tabular-nums ${activeTab === 'today'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-slate-200 text-slate-700'
+                  }`}
+              >
+                {families.length}
               </span>
             )}
           </button>

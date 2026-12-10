@@ -17,6 +17,7 @@ import { useFacilityNotificationOwner } from '../hooks/use-facility-notification
 import {
   getAdminNotificationAction,
   getAdminNotificationTime,
+  markAllAdminNotificationsRead,
   markAdminNotificationsRead,
   useAdminNotificationOwner,
   useAdminNotifications,
@@ -24,6 +25,7 @@ import {
 import {
   getDoctorNotificationAction,
   getDoctorNotificationTime,
+  markAllDoctorNotificationsRead,
   markDoctorNotificationsRead,
   useDoctorNotificationOwner,
   useDoctorNotifications,
@@ -79,6 +81,7 @@ function DoctorNotificationsView({ userId }: { userId: string }) {
       getAction={getDoctorNotificationAction}
       getTime={getDoctorNotificationTime}
       markRead={markDoctorNotificationsRead}
+      markAllRead={markAllDoctorNotificationsRead}
     />
   );
 }
@@ -110,6 +113,7 @@ function AdminNotificationsView({ userId }: { userId: string }) {
       getAction={getAdminNotificationAction}
       getTime={getAdminNotificationTime}
       markRead={markAdminNotificationsRead}
+      markAllRead={markAllAdminNotificationsRead}
     />
   );
 }
@@ -138,6 +142,7 @@ interface RoleNotificationsCenterProps {
   getAction: (item: NotificationItem) => NotificationAction;
   getTime: (item: NotificationItem) => string;
   markRead: (ids: string[]) => Promise<void>;
+  markAllRead?: () => Promise<void>;
 }
 
 function RoleNotificationsCenter({
@@ -155,6 +160,7 @@ function RoleNotificationsCenter({
   getAction,
   getTime,
   markRead,
+  markAllRead,
 }: RoleNotificationsCenterProps) {
   const items = feed.data?.items ?? [];
   const total = feed.data?.total ?? 0;
@@ -193,17 +199,35 @@ function RoleNotificationsCenter({
               )}
             </div>
           </div>
-          {items.some((item) => !item.isRead) && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => handleMarkRead(items.filter((i) => !i.isRead).map((i) => i.id))}
-              className="shrink-0 rounded-xl bg-white"
-            >
-              Đọc tất cả trên trang
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {items.some((item) => !item.isRead) && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleMarkRead(items.filter((i) => !i.isRead).map((i) => i.id))}
+                className="rounded-xl bg-white"
+              >
+                Đọc tất cả trên trang
+              </Button>
+            )}
+            {markAllRead && unreadCount > items.filter((i) => !i.isRead).length && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  void markAllRead()
+                    .then(() => {
+                      if (filter === 'unread' && page > 1) onPageChange(1);
+                    })
+                    .catch((error: Error) => toast.error(error.message));
+                }}
+                className="rounded-xl"
+              >
+                Đọc tất cả ({unreadCount})
+              </Button>
+            )}
+          </div>
         </header>
 
         <div className="flex gap-2">

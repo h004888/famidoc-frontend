@@ -105,4 +105,33 @@ describe('getDoctorNotificationAction', () => {
       }).href,
     ).toBe('/admin/contracts');
   });
+
+  it('điều hướng DOCTOR_QUOTA_PROPOSAL_* về /doctor/profile thay vì hồ sơ hành nghề', () => {
+    const action = getDoctorNotificationAction(
+      makeNotif({ type: 'DOCTOR_QUOTA_PROPOSAL_APPROVED', referenceId: 'P1' }),
+    );
+    expect(action.href).toBe('/doctor/profile');
+  });
+
+  it('điều hướng ca Video ENCOUNTER_* thẳng sang phòng Video hoặc wrap-up', () => {
+    expect(
+      getDoctorNotificationAction(
+        makeNotif({
+          type: 'ENCOUNTER_CONFIRMED',
+          content: '[Gia đình · #MC-01] [Tư vấn Video] Lịch Tư vấn Video ngày 14/12/2026 đã xác nhận.',
+          referenceId: 'E-VIDEO-1',
+        }),
+      ).href,
+    ).toBe('/doctor/telemedicine?encounterId=E-VIDEO-1');
+
+    expect(
+      getDoctorNotificationAction(
+        makeNotif({
+          type: 'ENCOUNTER_RECORD_OVERDUE',
+          content: '[#MC-01] [Tư vấn Video] Ca khám đã quá hạn nộp hồ sơ 23:59 ngày khám.',
+          referenceId: 'E-VIDEO-2',
+        }),
+      ).href,
+    ).toBe('/doctor/encounters/E-VIDEO-2/wrap-up');
+  });
 });

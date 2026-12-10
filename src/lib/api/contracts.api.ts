@@ -168,6 +168,7 @@ export interface MedicalContractDetailDto {
   memberCount?: number;
   remainingHomeVisits?: number;
   remainingTelehealth?: number;
+  heldTelehealth?: number;
   additionalTerms?: string | null;
   homeVisitAddress?: string | null;
   careGroupName?: string | null;

@@ -4,6 +4,7 @@ import { isFamilyRole } from '@/components/layout/family-subscription-gate';
 import { useAuth } from '@/features/auth/context/auth-context';
 import {
   formatNotificationTime,
+  markAllNotificationsRead,
   markNotificationsRead,
   useNotificationFeed,
   type NotificationItem,
@@ -185,4 +186,8 @@ export function useFamilyNotifications(
 
 export async function markFamilyNotificationsRead(ids: string[]) {
   return markNotificationsRead(ids, refreshEvent);
+}
+
+export async function markAllFamilyNotificationsRead() {
+  return markAllNotificationsRead(refreshEvent);
 }

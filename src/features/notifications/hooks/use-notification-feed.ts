@@ -135,3 +135,8 @@ export async function markNotificationsRead(ids: string[], refreshEvent: string)
     throw new Error('Chưa đánh dấu được một số thông báo. Vui lòng thử lại.');
   }
 }
+
+export async function markAllNotificationsRead(refreshEvent: string) {
+  await httpClient.patch(`${endpoint}/read-all`);
+  window.dispatchEvent(new Event(refreshEvent));
+}

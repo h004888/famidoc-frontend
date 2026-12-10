@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import {
   getNotificationAction,
   getNotificationTime,
+  markAllFamilyNotificationsRead,
   markFamilyNotificationsRead,
   useFamilyNotificationOwner,
   useFamilyNotifications,
@@ -13,6 +14,7 @@ import {
 import {
   getFacilityNotificationAction,
   getFacilityNotificationTime,
+  markAllFacilityNotificationsRead,
   markFacilityNotificationsRead,
   useFacilityNotificationOwner,
   useFacilityNotifications,
@@ -20,6 +22,7 @@ import {
 import {
   getDoctorNotificationAction,
   getDoctorNotificationTime,
+  markAllDoctorNotificationsRead,
   markDoctorNotificationsRead,
   useDoctorNotificationOwner,
   useDoctorNotifications,
@@ -27,6 +30,7 @@ import {
 import {
   getAdminNotificationAction,
   getAdminNotificationTime,
+  markAllAdminNotificationsRead,
   markAdminNotificationsRead,
   useAdminNotificationOwner,
   useAdminNotifications,
@@ -64,6 +68,7 @@ interface RoleFeed {
   };
   toItem: (item: NotificationItem) => TopbarNotificationItem;
   markRead: (ids: string[]) => Promise<void>;
+  markAllRead: () => Promise<void>;
 }
 
 const TOPBAR_PAGE_SIZE = 8;
@@ -138,6 +143,7 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
         title: 'Thông báo gia đình',
         feed: familyNotifications,
         markRead: markFamilyNotificationsRead,
+        markAllRead: markAllFamilyNotificationsRead,
         toItem: (item) => {
           const action = getNotificationAction(item);
           return {
@@ -155,6 +161,7 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
           title: 'Thông báo Cơ sở Y tế',
           feed: facilityNotifications,
           markRead: markFacilityNotificationsRead,
+          markAllRead: markAllFacilityNotificationsRead,
           toItem: (item) => {
             const action = getFacilityNotificationAction(item);
             return {
@@ -172,6 +179,7 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
             title: 'Thông báo Bác sĩ',
             feed: doctorNotifications,
             markRead: markDoctorNotificationsRead,
+            markAllRead: markAllDoctorNotificationsRead,
             toItem: (item) => {
               const action = getDoctorNotificationAction(item);
               return {
@@ -192,6 +200,7 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
               title: 'Thông báo Quản trị viên',
               feed: adminNotifications,
               markRead: markAdminNotificationsRead,
+              markAllRead: markAllAdminNotificationsRead,
               toItem: (item) => {
                 const action = getAdminNotificationAction(item);
                 return {
@@ -216,7 +225,9 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
   const totalPages = Math.max(1, Math.ceil(totalCount / TOPBAR_PAGE_SIZE));
   const showDropdownPagination = totalCount > TOPBAR_PAGE_SIZE || page > 1;
   const unreadCount = role?.feed.data?.unreadCount ?? 0;
-  const hasVisibleUnread = visibleNotifications.some((item) => !item.isRead);
+  const visibleUnreadCount = visibleNotifications.filter((item) => !item.isRead).length;
+  const hasVisibleUnread = visibleUnreadCount > 0;
+  const hasMoreUnreadBeyondPage = unreadCount > visibleUnreadCount;
 
   const handlePageChange = (nextPage: number) => {
     setExpandedId(null);
@@ -230,6 +241,11 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
 
   const markAllAsRead = () => {
     markRead(visibleNotifications.filter((item) => !item.isRead).map((item) => item.id));
+  };
+
+  const markEveryUnreadAsRead = () => {
+    if (!role || unreadCount === 0) return;
+    void role.markAllRead().catch((error: Error) => toast.error(error.message));
   };
 
   const markItemAsRead = (id: string) => {
@@ -298,14 +314,27 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
               )}
             </div>
 
-            {hasVisibleUnread && (
-              <button
-                type="button"
-                onClick={markAllAsRead}
-                className="shrink-0 text-[11px] font-semibold text-slate-500 hover:text-[#0046c0] transition-colors cursor-pointer"
-              >
-                Đọc các tin này
-              </button>
+            {(hasVisibleUnread || hasMoreUnreadBeyondPage) && (
+              <div className="flex shrink-0 items-center gap-2">
+                {hasVisibleUnread && (
+                  <button
+                    type="button"
+                    onClick={markAllAsRead}
+                    className="text-[11px] font-semibold text-slate-500 hover:text-[#0046c0] transition-colors cursor-pointer"
+                  >
+                    Đọc các tin này
+                  </button>
+                )}
+                {hasMoreUnreadBeyondPage && (
+                  <button
+                    type="button"
+                    onClick={markEveryUnreadAsRead}
+                    className="text-[11px] font-bold text-[#0046c0] hover:text-[#0037c1] transition-colors cursor-pointer"
+                  >
+                    Đọc tất cả ({unreadCount})
+                  </button>
+                )}
+              </div>
             )}
           </div>
 

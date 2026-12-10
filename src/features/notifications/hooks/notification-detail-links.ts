@@ -50,8 +50,10 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
       if (isCareContractType(type)) return `/family/subscription/${ref}`;
       return null;
     case 'doctor':
-      // Phản ánh dịch vụ gắn với hợp đồng: bác sĩ không có trang khiếu nại riêng.
-      if (isCareContractType(type) || type === 'COMPLAINT') return `/doctor/contracts/${ref}`;
+      if (type === 'COMPLAINT' || type.startsWith('COMPLAINT_')) {
+        return '/doctor/complaints';
+      }
+      if (isCareContractType(type)) return `/doctor/contracts/${ref}`;
       if (type === 'ENCOUNTER_MANUAL_SCHEDULE_REQUIRED') {
         return '/doctor/timetable/manual-schedule';
       }

@@ -175,9 +175,9 @@ export function DoctorVisitWorkspace({
         <Card className="p-5 border border-rose-200 bg-rose-50 text-sm text-rose-800">
           {error || 'Không tìm thấy ca khám.'}
         </Card>
-        <Link href="/doctor/timetable" className="inline-flex items-center text-sm font-semibold text-teal-800 hover:underline">
+        <Link href="/doctor/encounters" className="inline-flex items-center text-sm font-semibold text-teal-800 hover:underline">
           <ChevronLeft className="w-4 h-4 mr-1" />
-          Quay về Lịch trực &amp; Ca khám
+          Quay lại Sổ khám bệnh
         </Link>
       </div>
     );
@@ -194,11 +194,11 @@ export function DoctorVisitWorkspace({
     return (
       <div className="mx-auto max-w-2xl p-6 space-y-4">
         <Link
-          href="/doctor/timetable"
+          href="/doctor/encounters"
           className="inline-flex items-center gap-1 text-sm font-semibold text-teal-800 hover:underline"
         >
           <ChevronLeft className="h-4 w-4" />
-          Quay về Lịch trực &amp; Ca khám
+          Quay lại Sổ khám bệnh
         </Link>
         <Card className="p-6 border border-indigo-200 bg-indigo-50/40 space-y-3">
           <h1 className="text-base font-bold text-slate-900">
@@ -347,11 +347,11 @@ export function DoctorVisitWorkspace({
     <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          href="/doctor/timetable"
+          href="/doctor/encounters"
           className="inline-flex items-center gap-1 text-sm font-semibold text-teal-800 hover:underline"
         >
           <ChevronLeft className="h-4 w-4" />
-          Quay về Lịch trực &amp; Ca khám
+          Quay lại Sổ khám bệnh
         </Link>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <Badge variant="outline">
