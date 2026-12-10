@@ -1,17 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
+  AlertTriangle,
   ArrowLeft,
+  Clock,
   Download,
   ExternalLink,
   FileText,
   RefreshCw,
+  X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { contractsApi, type MedicalContractDetailDto } from '@/lib/api';
+import { extractErrorMessage } from '@/lib/api/error-handler';
 import {
   describeSignedPdfError,
   openSignedPdf,
@@ -93,6 +98,22 @@ const STATUS_LABEL_MAP: Record<string, { label: string; className: string }> = {
   },
 };
 
+const DRAFT_CANCELLABLE_STATUSES = new Set([
+  'DRAFT',
+  'PENDING_PAYMENT',
+  'PENDING_APPROVAL',
+  'PENDING_DOCTOR_REVIEW',
+]);
+
+const SELF_CANCELLABLE_STATUSES = new Set(['ACTIVE', 'PENDING_ACTIVATION']);
+
+interface CancelTarget {
+  id: string;
+  contractNumber: string;
+  contractStatus: string;
+  isChildRenewal?: boolean;
+}
+
 export function SubscriptionContractDetailView({
   contractId,
 }: SubscriptionContractDetailViewProps) {
@@ -101,10 +122,23 @@ export function SubscriptionContractDetailView({
   const [error, setError] = useState('');
   const [isRenewOpen, setIsRenewOpen] = useState(false);
 
+  const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelAck, setCancelAck] = useState(false);
+  const [cancelSubmitting, setCancelSubmitting] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfError, setPdfError] = useState('');
   const [pdfNonce, setPdfNonce] = useState(0);
+
+  const reloadDetail = useCallback(() => {
+    return contractsApi
+      .getMedicalContractDetail(contractId)
+      .then((res) => setDetail(res))
+      .catch(() => undefined);
+  }, [contractId]);
 
   useEffect(() => {
     let active = true;
@@ -220,14 +254,79 @@ export function SubscriptionContractDetailView({
     className: 'bg-slate-100 text-slate-700 border-slate-200',
   };
 
+  const isEnded =
+    detail.contractStatus === 'TERMINATED' ||
+    detail.contractStatus === 'CANCELLED';
+
   const homeTotal = detail.servicePackage?.periodicVisitsQuota ?? 0;
-  const homeRemaining = Math.max(0, detail.remainingHomeVisits ?? homeTotal);
+  const homeRemaining = isEnded
+    ? 0
+    : Math.max(0, detail.remainingHomeVisits ?? homeTotal);
   const homeUsed = Math.max(0, homeTotal - homeRemaining);
 
   const teleTotal = detail.servicePackage?.telehealthQuota ?? 0;
-  const teleRemaining = Math.max(0, detail.remainingTelehealth ?? teleTotal);
+  const teleRemaining = isEnded
+    ? 0
+    : Math.max(0, detail.remainingTelehealth ?? teleTotal);
   const teleUsed = Math.max(0, teleTotal - teleRemaining);
   const isUnlimitedTele = detail.servicePackage?.videoQuotaPolicy === 'UNLIMITED';
+
+  const activeChildRenewal =
+    detail.activeChildRenewal ??
+    detail.upgrades?.find(
+      (u) =>
+        u.contractStatus === 'PENDING_PAYMENT' ||
+        u.contractStatus === 'PENDING_ACTIVATION',
+    ) ??
+    null;
+
+  const canCancelMainContract =
+    SELF_CANCELLABLE_STATUSES.has(detail.contractStatus) ||
+    DRAFT_CANCELLABLE_STATUSES.has(detail.contractStatus);
+
+  const openCancelDialog = (target: CancelTarget) => {
+    setCancelTarget(target);
+    setCancelReason('');
+    setCancelAck(false);
+    setCancelError('');
+  };
+
+  const handleConfirmCancel = async () => {
+    if (!cancelTarget) return;
+    const isSelfCancel = SELF_CANCELLABLE_STATUSES.has(
+      cancelTarget.contractStatus,
+    );
+    const trimmedReason = cancelReason.trim();
+    if (isSelfCancel && trimmedReason.length < 10) {
+      setCancelError('Vui lòng nhập lý do hủy gói tối thiểu 10 ký tự.');
+      return;
+    }
+    if (isSelfCancel && !cancelAck) {
+      setCancelError('Vui lòng xác nhận đã hiểu điều khoản hủy gói.');
+      return;
+    }
+
+    setCancelSubmitting(true);
+    setCancelError('');
+    try {
+      if (isSelfCancel) {
+        await contractsApi.cancelFamilyContract(cancelTarget.id, trimmedReason);
+      } else {
+        await contractsApi.cancelDraftContract(
+          cancelTarget.id,
+          trimmedReason || 'Gia đình hủy yêu cầu chưa kích hoạt',
+        );
+      }
+      await reloadDetail();
+      setCancelTarget(null);
+    } catch (err) {
+      setCancelError(
+        extractErrorMessage(err, 'Không thể hủy gói dịch vụ. Vui lòng thử lại.'),
+      );
+    } finally {
+      setCancelSubmitting(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#f5f6f8] text-slate-900 font-sans antialiased">
@@ -335,6 +434,22 @@ export function SubscriptionContractDetailView({
                 <Link href="/doctors">Mua gói mới</Link>
               </Button>
             )}
+            {canCancelMainContract && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  openCancelDialog({
+                    id: detail.id,
+                    contractNumber: detail.contractNumber,
+                    contractStatus: detail.contractStatus,
+                  })
+                }
+                className="rounded-xl border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800 text-xs sm:text-sm font-semibold cursor-pointer"
+              >
+                Hủy gói dịch vụ
+              </Button>
+            )}
             <Button
               asChild
               variant="outline"
@@ -396,12 +511,87 @@ export function SubscriptionContractDetailView({
         <FamilyDoctorReplacementCard
           contractId={contractId}
           onReplaced={() => {
-            contractsApi
-              .getMedicalContractDetail(contractId)
-              .then((res) => setDetail(res))
-              .catch(() => undefined);
+            void reloadDetail();
           }}
         />
+
+        {activeChildRenewal && (
+          <section
+            data-testid="active-child-renewal-card"
+            className="flex flex-col justify-between gap-4 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-5 shadow-xs sm:flex-row sm:items-center"
+          >
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  variant="outline"
+                  className={
+                    activeChildRenewal.contractStatus === 'PENDING_PAYMENT'
+                      ? 'border-amber-300 bg-amber-100 text-amber-900 text-xs'
+                      : 'border-sky-300 bg-sky-100 text-sky-900 text-xs'
+                  }
+                >
+                  {activeChildRenewal.contractStatus === 'PENDING_PAYMENT'
+                    ? 'Kỳ gia hạn chờ thanh toán'
+                    : 'Kỳ gia hạn đã thanh toán – chờ hiệu lực'}
+                </Badge>
+                <span className="text-xs font-semibold text-slate-600 tabular-nums">
+                  #{activeChildRenewal.contractNumber}
+                </span>
+              </div>
+              <p className="text-sm font-bold text-slate-900">
+                Thời hạn kỳ tiếp theo:{' '}
+                <span className="tabular-nums">
+                  {formatContractDate(activeChildRenewal.startDate)} –{' '}
+                  {formatContractDate(activeChildRenewal.endDate)}
+                </span>
+              </p>
+              {activeChildRenewal.contractStatus === 'PENDING_PAYMENT' &&
+                activeChildRenewal.holdExpiresAt && (
+                  <p className="flex items-center gap-1.5 text-xs text-amber-800">
+                    <Clock className="size-3.5" aria-hidden="true" />
+                    <span>
+                      Hạn thanh toán:{' '}
+                      {formatContractDate(activeChildRenewal.holdExpiresAt)}
+                    </span>
+                  </p>
+                )}
+              {activeChildRenewal.contractStatus === 'PENDING_ACTIVATION' && (
+                <p className="text-xs text-sky-900">
+                  Kỳ gia hạn sẽ tự động kích hoạt ngay sau khi kỳ hiện tại kết thúc.
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {activeChildRenewal.contractStatus === 'PENDING_PAYMENT' && (
+                <Button
+                  type="button"
+                  onClick={() => setIsRenewOpen(true)}
+                  className="rounded-xl text-xs font-semibold cursor-pointer"
+                >
+                  Tiếp tục thanh toán
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  openCancelDialog({
+                    id: activeChildRenewal.id,
+                    contractNumber: activeChildRenewal.contractNumber,
+                    contractStatus: activeChildRenewal.contractStatus,
+                    isChildRenewal: true,
+                  })
+                }
+                className="rounded-xl border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold cursor-pointer"
+              >
+                {activeChildRenewal.contractStatus === 'PENDING_PAYMENT'
+                  ? 'Hủy gia hạn'
+                  : 'Hủy kỳ gia hạn'}
+              </Button>
+            </div>
+          </section>
+        )}
 
         {/* Hạn mức quyền lợi */}
         <section className="space-y-3">
@@ -571,8 +761,125 @@ export function SubscriptionContractDetailView({
         <ContractRenewalDialog
           contractId={detail.id}
           onClose={() => setIsRenewOpen(false)}
-          onSuccess={() => setPdfNonce((n) => n + 1)}
+          onSuccess={() => {
+            setPdfNonce((n) => n + 1);
+            void reloadDetail();
+          }}
         />
+      )}
+
+      {cancelTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Xác nhận hủy gói dịch vụ"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+        >
+          <div className="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-4">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+                  <AlertTriangle className="size-4" aria-hidden="true" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">
+                    {cancelTarget.isChildRenewal
+                      ? 'Xác nhận hủy kỳ gia hạn'
+                      : 'Xác nhận hủy gói dịch vụ'}
+                  </h2>
+                  <p className="text-xs text-slate-500 tabular-nums">
+                    Hợp đồng #{cancelTarget.contractNumber}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                aria-label="Đóng hộp thoại hủy"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            {SELF_CANCELLABLE_STATUSES.has(cancelTarget.contractStatus) && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 space-y-1">
+                <p className="font-bold">Lưu ý quan trọng khi hủy gói:</p>
+                <ul className="list-disc pl-4 space-y-0.5">
+                  <li>Toàn bộ quyền lợi khám tại nhà và tư vấn video còn lại sẽ bị mất ngay lập tức.</li>
+                  <li>Các lịch hẹn sắp tới chưa diễn ra sẽ bị hủy tự động.</li>
+                  <li>Gói đã hủy sẽ không được hoàn tiền theo chính sách dịch vụ.</li>
+                </ul>
+              </div>
+            )}
+
+            {cancelError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
+              >
+                {cancelError}
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="cancel-contract-reason"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                Lý do hủy gói{' '}
+                {SELF_CANCELLABLE_STATUSES.has(cancelTarget.contractStatus)
+                  ? '(bắt buộc, tối thiểu 10 ký tự)'
+                  : '(không bắt buộc)'}
+              </label>
+              <textarea
+                id="cancel-contract-reason"
+                rows={3}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Nhập lý do hủy gói dịch vụ..."
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            {SELF_CANCELLABLE_STATUSES.has(cancelTarget.contractStatus) && (
+              <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 p-3 text-xs text-slate-700 cursor-pointer">
+                <Checkbox
+                  checked={cancelAck}
+                  onCheckedChange={(checked) => setCancelAck(Boolean(checked))}
+                />
+                <span>
+                  Tôi hiểu rằng việc hủy gói sẽ làm mất toàn bộ quyền lợi còn lại, hủy các lịch hẹn tương lai và không được hoàn tiền.
+                </span>
+              </label>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCancelTarget(null)}
+                disabled={cancelSubmitting}
+                className="rounded-xl text-xs"
+              >
+                Quay lại
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={
+                  cancelSubmitting ||
+                  (SELF_CANCELLABLE_STATUSES.has(cancelTarget.contractStatus) &&
+                    (cancelReason.trim().length < 10 || !cancelAck))
+                }
+                onClick={() => void handleConfirmCancel()}
+                className="rounded-xl text-xs font-semibold"
+              >
+                {cancelSubmitting ? 'Đang xử lý…' : 'Xác nhận hủy gói'}
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

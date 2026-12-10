@@ -81,7 +81,6 @@ function buildBachMaiPropsForPrescription(
     address:
       ctx?.address?.trim() ||
       visit.homeVisitAddress?.trim() ||
-      visit.homeEnvironment?.visitAddress?.trim() ||
       undefined,
     diagnosis: exam?.icd10Code
       ? `${exam.icd10Code} — ${exam.icd10Diagnosis}`
@@ -242,7 +241,6 @@ function ReadVisit({
     (d) => !d.isPrimary && d.icd10Code !== exam?.icd10Code,
   );
   const homeMeds = visit.homeMedications ?? [];
-  const homeEnv = visit.homeEnvironment;
   const informantText = [exam?.informantName, exam?.informantRelation]
     .filter(Boolean)
     .join(' · ');
@@ -254,8 +252,7 @@ function ReadVisit({
       prescription ||
       visit.referralOrder ||
       vitalItems.length ||
-      homeMeds.length ||
-      homeEnv,
+      homeMeds.length,
   );
   const consultNote = visit.consultNote ?? null;
   const consultSections = consultNote
@@ -366,8 +363,7 @@ function ReadVisit({
       {visitSubTab === 'clinical' &&
         !exam &&
         !vitalItems.length &&
-        !homeMeds.length &&
-        !homeEnv && (
+        !homeMeds.length && (
           <section className={`${paper} p-6 text-center space-y-2`}>
             <Info className="mx-auto size-8 text-slate-300" aria-hidden="true" />
             <p className="text-sm font-medium text-slate-700">
@@ -379,8 +375,7 @@ function ReadVisit({
       {visitSubTab === 'clinical' &&
         (exam ||
           vitalItems.length > 0 ||
-          homeMeds.length > 0 ||
-          homeEnv) && (
+          homeMeds.length > 0) && (
           <div className={`${paper} overflow-hidden divide-y divide-slate-100`}>
             {vitalItems.length > 0 && (
               <section className="space-y-3 p-4 sm:p-5">
@@ -559,97 +554,6 @@ function ReadVisit({
                     </p>
                   </div>
                 )}
-              </section>
-            )}
-
-            {homeEnv && (
-              <section className="space-y-3 p-4 sm:p-5">
-                <h4 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <Home size={16} className="text-primary" aria-hidden="true" />
-                  Môi trường sống &amp; Bối cảnh tại nhà
-                </h4>
-                <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                  {homeEnv.visitAddress && (
-                    <div className="min-w-0">
-                      <dt className="text-xs font-semibold text-slate-500">
-                        Địa chỉ khám
-                      </dt>
-                      <dd className="mt-1 break-words text-slate-900">
-                        {homeEnv.visitAddress}
-                      </dd>
-                    </div>
-                  )}
-                  {homeEnv.primaryInformantName && (
-                    <div className="min-w-0">
-                      <dt className="text-xs font-semibold text-slate-500">
-                        Người tiếp đón / cung cấp thông tin
-                      </dt>
-                      <dd className="mt-1 break-words text-slate-900">
-                        {homeEnv.primaryInformantName}
-                      </dd>
-                    </div>
-                  )}
-                  {homeEnv.waterSource && (
-                    <div className="min-w-0">
-                      <dt className="text-xs font-semibold text-slate-500">
-                        Nguồn nước
-                      </dt>
-                      <dd className="mt-1 break-words text-slate-900">
-                        {homeEnv.waterSource}
-                      </dd>
-                    </div>
-                  )}
-                  {homeEnv.pets && (
-                    <div className="min-w-0">
-                      <dt className="text-xs font-semibold text-slate-500">
-                        Vật nuôi
-                      </dt>
-                      <dd className="mt-1 break-words text-slate-900">
-                        {homeEnv.pets}
-                      </dd>
-                    </div>
-                  )}
-                  {(homeEnv.fallRisk !== null &&
-                    homeEnv.fallRisk !== undefined) ||
-                  (homeEnv.smokingInHouse !== null &&
-                    homeEnv.smokingInHouse !== undefined) ? (
-                    <div className="flex flex-wrap gap-2 sm:col-span-2">
-                      {homeEnv.fallRisk !== null &&
-                        homeEnv.fallRisk !== undefined && (
-                          <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">
-                            Nguy cơ té ngã: {homeEnv.fallRisk ? 'Có' : 'Không'}
-                          </span>
-                        )}
-                      {homeEnv.smokingInHouse !== null &&
-                        homeEnv.smokingInHouse !== undefined && (
-                          <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">
-                            Hút thuốc trong nhà:{' '}
-                            {homeEnv.smokingInHouse ? 'Có' : 'Không'}
-                          </span>
-                        )}
-                    </div>
-                  ) : null}
-                  {homeEnv.housingNotes && (
-                    <div className="min-w-0 sm:col-span-2">
-                      <dt className="text-xs font-semibold text-slate-500">
-                        Điều kiện nhà ở
-                      </dt>
-                      <dd className="mt-1 whitespace-pre-wrap break-words text-slate-900">
-                        {homeEnv.housingNotes}
-                      </dd>
-                    </div>
-                  )}
-                  {homeEnv.notes && (
-                    <div className="min-w-0 sm:col-span-2">
-                      <dt className="text-xs font-semibold text-slate-500">
-                        Ghi chú môi trường
-                      </dt>
-                      <dd className="mt-1 whitespace-pre-wrap break-words text-slate-900">
-                        {homeEnv.notes}
-                      </dd>
-                    </div>
-                  )}
-                </dl>
               </section>
             )}
 
@@ -833,8 +737,7 @@ function ReadVisit({
         visit.isFinalized &&
         !exam &&
         !vitalItems.length &&
-        !homeMeds.length &&
-        !homeEnv && (
+        !homeMeds.length && (
           <footer className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-slate-900">
             Bác sĩ xác nhận: <strong>{visit.doctorName}</strong>
             {visit.finalizedAt && (

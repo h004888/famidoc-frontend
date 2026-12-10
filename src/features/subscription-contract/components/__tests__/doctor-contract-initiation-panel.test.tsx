@@ -408,7 +408,11 @@ describe('DoctorContractInitiationPanel', () => {
     );
 
     // Không thay đổi gì -> đi tiếp hợp đồng cũ, không gọi API tạo mới
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục theo dõi hợp đồng hiện có/i }));
+    const continueBtn = screen.getByRole('button', { name: /Tiếp tục theo dõi hợp đồng hiện có/i });
+    await waitFor(() => {
+      expect(continueBtn).toBeEnabled();
+    });
+    fireEvent.click(continueBtn);
     expect(initiateSpy).not.toHaveBeenCalled();
     expect(pushMock).toHaveBeenCalledWith('/booking/tracking?contractId=ctr-draft-1');
 
@@ -879,7 +883,9 @@ describe('DoctorContractInitiationPanel', () => {
     vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValue(mockDoctor);
     const updateSpy = vi
       .spyOn(patientsApi, 'updateFamilyMember')
-      .mockResolvedValue(memberWithHistory[0] as never);
+      .mockImplementation(
+        async (id) => (memberWithHistory.find((m) => m.id === id) ?? memberWithHistory[0]) as never
+      );
     const deleteAllergySpy = vi
       .spyOn(patientsApi, 'deleteMemberAllergy')
       .mockResolvedValue({} as never);
@@ -937,13 +943,26 @@ describe('DoctorContractInitiationPanel', () => {
       );
     });
 
-    // Tích xác nhận nhanh cho thành viên 2 rồi remount giả lập đổi bác sĩ
+    // Mở form cập nhật cho thành viên 2, tích xác nhận trong form và lưu, rồi remount giả lập đổi bác sĩ
     const card2 = await screen.findByTestId('intake-member-card-pat-quick-2');
-    const checkboxes = card2.querySelectorAll('input[type="checkbox"]');
-    fireEvent.click(checkboxes[1]); // không bệnh nền
-    fireEvent.click(checkboxes[2]); // chưa ghi nhận dị ứng
+    const editBtn2 = Array.from(card2.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Cập nhật hồ sơ')
+    );
+    expect(editBtn2).toBeDefined();
+    fireEvent.click(editBtn2!);
+    await screen.findByTestId('intake-member-editor');
+    fireEvent.click(
+      screen.getByLabelText(/Xác nhận thành viên hiện không có bệnh nền \/ bệnh mạn tính/i)
+    );
+    fireEvent.click(
+      screen.getByLabelText(/Xác nhận thành viên chưa ghi nhận dị ứng thuốc \/ thực phẩm \/ môi trường/i)
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Lưu hồ sơ thành viên/i }));
     await waitFor(() => {
-      expect(card2).toHaveTextContent('Đủ thông tin ✓');
+      const updatedCard2 = screen.getByTestId('intake-member-card-pat-quick-2');
+      expect(updatedCard2).toHaveTextContent('Đủ thông tin ✓');
+      expect(updatedCard2).toHaveTextContent('Không có bệnh nền');
+      expect(updatedCard2).toHaveTextContent('Chưa ghi nhận dị ứng');
     });
 
     unmount();
@@ -953,6 +972,8 @@ describe('DoctorContractInitiationPanel', () => {
     );
     const card2Remounted = await screen.findByTestId('intake-member-card-pat-quick-2');
     expect(card2Remounted).toHaveTextContent('Đủ thông tin ✓');
+    expect(card2Remounted).toHaveTextContent('Không có bệnh nền');
+    expect(card2Remounted).toHaveTextContent('Chưa ghi nhận dị ứng');
   });
 
   it('hiển thị đúng ngữ cảnh thẩm định ở banner hợp đồng nháp PENDING_DOCTOR_REVIEW và không lộ thuật ngữ nội bộ khi 409', async () => {

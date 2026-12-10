@@ -332,4 +332,66 @@ describe('ContractRenewalDialog & SubscriptionContractDetailView (R1–R10)', ()
     });
     expect(contractsApi.downloadSignedPdf).not.toHaveBeenCalled();
   });
+
+  it('tự động khôi phục màn hình VietQR khi preview trả về RENEWAL_ALREADY_EXISTS ở trạng thái PENDING_PAYMENT', async () => {
+    vi.mocked((contractsApi as any).getRenewalPreview).mockResolvedValue({
+      sourceContractId: 'ctr-1',
+      sourceContractNumber: 'HD-001',
+      sourceStatus: 'ACTIVE',
+      eligible: false,
+      suggestBuyNew: false,
+      caseType: 'CASE_A',
+      graceDays: 7,
+      graceEndsAt: '2026-12-17',
+      expectedStartDate: '2026-12-11',
+      expectedEndDate: '2027-03-11',
+      paymentDeadlineAt: '2026-11-27T05:00:00.000Z',
+      blockingReasons: [
+        {
+          code: 'RENEWAL_ALREADY_EXISTS',
+          message: 'Đã có kỳ gia hạn đang chờ thanh toán.',
+        },
+      ],
+      existingRenewal: {
+        id: 'ren-existing-1',
+        contractNumber: 'MC-REN-EX',
+        contractStatus: 'PENDING_PAYMENT',
+        holdExpiresAt: '2026-11-27T05:00:00.000Z',
+      },
+      package: null,
+      doctor: null,
+      facility: null,
+      members: [],
+      pricing: null,
+      termsHash: null,
+    });
+
+    vi.mocked(contractsApi.createVietQRPayment).mockResolvedValue({
+      id: 'pay-resume-1',
+      contractId: 'ren-existing-1',
+      familyId: 'fam-1',
+      environment: 'TEST',
+      attempt: 1,
+      paymentCode: 'FDRESUME99',
+      amountVnd: 3_500_000,
+      currency: 'VND',
+      qrUrl: 'https://vietqr.app/img?acc=000',
+      expectedAccountNumber: '000',
+      expectedGateway: 'TEST_BANK',
+      status: 'PENDING',
+      createdAt: '2026-11-26T05:00:00.000Z',
+      expiresAt: '2026-11-26T05:15:00.000Z',
+      paidAt: null,
+      acceptedTransactionId: null,
+    });
+
+    render(<ContractRenewalDialog contractId="ctr-1" onClose={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(contractsApi.createVietQRPayment).toHaveBeenCalledWith('ren-existing-1');
+    });
+    expect(screen.getByText(/FDRESUME99/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Kiểm tra thanh toán/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Hủy yêu cầu gia hạn/i })).toBeTruthy();
+  });
 });

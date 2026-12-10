@@ -378,7 +378,6 @@ export function DoctorVisitWorkspace({
       <VisitStepper
         current={resolveVisitStep({
           encounterStatus: String(encounter.encounterStatus ?? ''),
-          hasHomeEnvironment: !isWaitingFamilyArrival,
           finalizedCount: finalizedMemberCount,
           presentCount: presentMemberCount,
           hasPrescriptionPending: false,

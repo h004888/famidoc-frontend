@@ -88,8 +88,26 @@ export function ContractRenewalDialog({
     setError('');
     contractsApi
       .getRenewalPreview(contractId)
-      .then((res) => {
-        if (active) setPreview(res);
+      .then(async (res) => {
+        if (!active) return;
+        setPreview(res);
+        const hasPendingPaymentRenewal =
+          !res.eligible &&
+          res.existingRenewal?.contractStatus === 'PENDING_PAYMENT' &&
+          res.blockingReasons.some((r) => r.code === 'RENEWAL_ALREADY_EXISTS');
+        if (hasPendingPaymentRenewal && res.existingRenewal) {
+          setRenewalContractId(res.existingRenewal.id);
+          try {
+            const qr = await contractsApi.createVietQRPayment(res.existingRenewal.id);
+            if (active) setPayment(qr);
+          } catch (qrErr) {
+            if (active) {
+              setError(
+                extractErrorMessage(qrErr, 'Không thể tải mã QR thanh toán gia hạn.'),
+              );
+            }
+          }
+        }
       })
       .catch((err) => {
         if (active) {
@@ -158,6 +176,7 @@ export function ContractRenewalDialog({
         renewalContractId,
         'Gia đình hủy yêu cầu gia hạn chưa thanh toán',
       );
+      onSuccess?.();
       onClose();
     } catch (err) {
       setError(

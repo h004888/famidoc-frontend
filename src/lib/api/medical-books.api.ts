@@ -86,49 +86,6 @@ export interface HomeMedication {
   notes?: string | null;
 }
 
-export interface HomeEnvironmentParticipant {
-  patientId: string;
-  attendanceStatus: ParticipantAttendanceStatus;
-  absenceReason?: string | null;
-}
-
-export interface HomeEnvironment {
-  id?: string;
-  encounterId?: string;
-  visitAddress?: string | null;
-  primaryInformantName?: string | null;
-  housingNotes?: string | null;
-  fallRisk?: boolean | null;
-  waterSource?: string | null;
-  smokingInHouse?: boolean | null;
-  pets?: string | null;
-  notes?: string | null;
-  participants?: HomeEnvironmentParticipant[];
-}
-
-export interface HomeEnvironmentEnvelope {
-  encounterId?: string;
-  homeEnvironment: HomeEnvironment | null;
-  participants?: HomeEnvironmentParticipant[];
-}
-
-export interface SaveHomeEnvironmentBody {
-  visitAddress?: string;
-  primaryInformantName?: string;
-  housingNotes?: string;
-  fallRisk?: boolean;
-  waterSource?: string;
-  smokingInHouse?: boolean;
-  pets?: string;
-  notes?: string;
-  participants: Array<{
-    patientId: string;
-    attendanceStatus: Exclude<ParticipantAttendanceStatus, 'EXAMINED'>;
-    absenceReason?: string;
-  }>;
-  copyFromPreviousVisit?: boolean;
-}
-
 export interface BookConsultNote {
   id: string;
   patientId: string;
@@ -157,7 +114,6 @@ export interface BookVisitDetail extends Omit<BookVisit, 'diagnosis'> {
   consultNote?: BookConsultNote | null;
   diagnoses?: VisitDiagnosis[];
   homeMedications?: HomeMedication[];
-  homeEnvironment?: HomeEnvironment | null;
   progression?: 'STABLE' | 'IMPROVED' | 'WORSENED' | null;
   vitals?: (VisitVitals & { recordedAt: string; source: 'DRAFT' | 'PREVIOUS' }) | null;
   finalizedAt: string | null;
@@ -470,43 +426,6 @@ export const medicalBooksApi = {
       ),
     );
   },
-  async homeEnvironment(encounterId: string, signal?: AbortSignal) {
-    const raw = unwrapApiEnvelope<HomeEnvironment | HomeEnvironmentEnvelope | null>(
-      await httpClient.get(
-        `${path}/visits/${encodeURIComponent(encounterId)}/home-environment`,
-        undefined,
-        { signal, cache: 'no-store' },
-      ),
-    );
-    return normalizeHomeEnvironmentResponse(raw);
-  },
-  async previousHomeEnvironment(encounterId: string, signal?: AbortSignal) {
-    return unwrapApiEnvelope<{
-      sourceEncounterId: string;
-      sourceDate: string;
-      housingNotes?: string | null;
-      waterSource?: string | null;
-      pets?: string | null;
-      fallRisk?: boolean | null;
-      smokingInHouse?: boolean | null;
-      notes?: string | null;
-    } | null>(
-      await httpClient.get(
-        `${path}/visits/${encodeURIComponent(encounterId)}/home-environment/previous`,
-        undefined,
-        { signal, cache: 'no-store' },
-      ),
-    );
-  },
-  async saveHomeEnvironment(encounterId: string, body: SaveHomeEnvironmentBody) {
-    const raw = unwrapApiEnvelope<HomeEnvironment | HomeEnvironmentEnvelope>(
-      await httpClient.put(
-        `${path}/visits/${encodeURIComponent(encounterId)}/home-environment`,
-        body,
-      ),
-    );
-    return normalizeHomeEnvironmentResponse(raw) ?? {};
-  },
   async upsertReferralOrder(
     encounterId: string,
     patientId: string,
@@ -564,22 +483,3 @@ export const medicalBooksApi = {
     );
   },
 };
-
-export function normalizeHomeEnvironmentResponse(
-  raw: HomeEnvironment | HomeEnvironmentEnvelope | null | undefined,
-): HomeEnvironment | null {
-  if (!raw) return null;
-  if ('homeEnvironment' in raw) {
-    const nested = raw.homeEnvironment;
-    const participants = raw.participants ?? nested?.participants;
-    if (!nested && (!participants || participants.length === 0)) {
-      return null;
-    }
-    return {
-      ...(nested ?? {}),
-      ...(raw.encounterId ? { encounterId: raw.encounterId } : {}),
-      ...(participants ? { participants } : {}),
-    };
-  }
-  return raw;
-}

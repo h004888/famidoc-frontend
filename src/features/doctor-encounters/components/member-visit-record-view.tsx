@@ -313,7 +313,6 @@ export function VisitRecordSections({
               address={
                 detail.prescription.clinicalContext?.address?.trim() ||
                 detail.homeVisitAddress?.trim() ||
-                detail.homeEnvironment?.visitAddress?.trim() ||
                 undefined
               }
               diagnosis={

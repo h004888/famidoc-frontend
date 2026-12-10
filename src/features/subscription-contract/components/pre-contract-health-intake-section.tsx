@@ -1312,20 +1312,10 @@ export function PreContractHealthIntakeSection({
                         {member.chronicDiseases ||
                           member.chronicConditions?.map((c) => c.conditionName).join(', ')}
                       </span>
+                    ) : decl?.noKnownChronicConditions ? (
+                      <span className="text-slate-600">Không có bệnh nền</span>
                     ) : (
-                      <label className="inline-flex items-center gap-1.5 text-slate-600 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(decl?.noKnownChronicConditions)}
-                          onChange={(e) =>
-                            updateDeclaration(member.id, {
-                              noKnownChronicConditions: e.target.checked,
-                            })
-                          }
-                          className="h-3.5 w-3.5 rounded border-slate-300"
-                        />
-                        <span>Xác nhận không có bệnh nền</span>
-                      </label>
+                      <span className="text-slate-500">Chưa cập nhật</span>
                     )}
                   </div>
 
@@ -1335,20 +1325,10 @@ export function PreContractHealthIntakeSection({
                       <span className="text-rose-700 font-medium">
                         {member.allergies?.map((a) => a.allergenName).join(', ')}
                       </span>
+                    ) : decl?.noKnownAllergies ? (
+                      <span className="text-slate-600">Chưa ghi nhận dị ứng</span>
                     ) : (
-                      <label className="inline-flex items-center gap-1.5 text-slate-600 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(decl?.noKnownAllergies)}
-                          onChange={(e) =>
-                            updateDeclaration(member.id, {
-                              noKnownAllergies: e.target.checked,
-                            })
-                          }
-                          className="h-3.5 w-3.5 rounded border-slate-300"
-                        />
-                        <span>Xác nhận chưa ghi nhận dị ứng</span>
-                      </label>
+                      <span className="text-slate-500">Chưa cập nhật</span>
                     )}
                   </div>
 

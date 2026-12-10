@@ -45,7 +45,6 @@ describe('AdminTelehealthView - Giám sát lịch khám', () => {
         clinicalEmrs: [],
         consultNotes: [],
         adminSummary: {
-          hasHomeEnvironment: false,
           hasClinicalEmr: false,
           emrCount: 0,
           finalizedEmrCount: 0,
@@ -104,7 +103,6 @@ describe('AdminTelehealthView - Giám sát lịch khám', () => {
       clinicalEmrs: [],
       consultNotes: [],
       adminSummary: {
-        hasHomeEnvironment: false,
         hasClinicalEmr: false,
         emrCount: 0,
         finalizedEmrCount: 0,
@@ -235,14 +233,6 @@ describe('AdminTelehealthView - Giám sát lịch khám', () => {
           durationMonths: 12,
         },
       },
-      homeEnvironment: {
-        id: 'env-1',
-        visitAddress: 'Times City, Hà Nội',
-        primaryInformantName: 'Trần Thị Mai',
-        fallRisk: true,
-        waterSource: 'Nước máy',
-        smokingInHouse: false,
-      },
       clinicalEmrs: [
         {
           id: 'emr-1',
@@ -297,7 +287,6 @@ describe('AdminTelehealthView - Giám sát lịch khám', () => {
       ],
       consultNotes: [],
       adminSummary: {
-        hasHomeEnvironment: true,
         hasClinicalEmr: true,
         emrCount: 1,
         finalizedEmrCount: 1,
@@ -380,7 +369,6 @@ describe('AdminTelehealthView - Giám sát lịch khám', () => {
       ],
       clinicalEmrs: [],
       adminSummary: {
-        hasHomeEnvironment: false,
         hasClinicalEmr: false,
         emrCount: 0,
         finalizedEmrCount: 0,

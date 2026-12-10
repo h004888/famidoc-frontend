@@ -799,21 +799,7 @@ export interface AdminEncounterConsultNoteDto {
   patient?: AdminEncounterPatientRefDto | null;
 }
 
-export interface AdminEncounterHomeEnvironmentDto {
-  id: string;
-  visitAddress?: string | null;
-  primaryInformantName?: string | null;
-  housingNotes?: string | null;
-  fallRisk?: boolean | null;
-  waterSource?: string | null;
-  smokingInHouse?: boolean | null;
-  pets?: string | null;
-  notes?: string | null;
-  updatedAt?: string;
-}
-
 export interface AdminEncounterSummaryDto {
-  hasHomeEnvironment: boolean;
   hasClinicalEmr: boolean;
   emrCount: number;
   finalizedEmrCount: number;
@@ -841,7 +827,6 @@ export interface AdminEncounterDetailDto extends TelehealthEncounterItem {
   familyConfirmedArrivalAt?: string | null;
   doctorCompletedAt?: string | null;
   confirmedAt?: string | null;
-  homeEnvironment?: AdminEncounterHomeEnvironmentDto | null;
   telehealthSession?: (TelehealthSessionDto & {
     doctorJoinedAt?: string | null;
     familyJoinedAt?: string | null;

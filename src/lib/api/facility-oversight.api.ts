@@ -156,16 +156,6 @@ export interface OversightEncounterDetail extends OversightEncounter {
     doctorJoinedAt: string | null;
     familyJoinedAt: string | null;
   } | null;
-  homeEnvironment?: {
-    visitAddress: string | null;
-    primaryInformantName: string | null;
-    housingNotes: string | null;
-    fallRisk: boolean | null;
-    waterSource: string | null;
-    smokingInHouse: boolean | null;
-    pets: string | null;
-    notes: string | null;
-  } | null;
   review?: {
     ratingStars: number;
     reviewComment: string | null;

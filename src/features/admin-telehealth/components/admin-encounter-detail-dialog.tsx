@@ -568,7 +568,6 @@ export function AdminEncounterDetailDialog({
   const contract = data.contract;
   const servicePackage = contract?.servicePackage;
   const facility = data.doctor?.facility ?? contract?.facility;
-  const homeEnvironment = detail?.homeEnvironment ?? null;
   const telehealthSession = detail?.telehealthSession ?? null;
   const clinicalEmrs = detail?.clinicalEmrs ?? [];
   const consultNotes = detail?.consultNotes ?? [];
@@ -942,65 +941,6 @@ export function AdminEncounterDetailDialog({
                   </div>
                 )}
 
-                <div>
-                  <span className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Đánh giá môi trường sống tại nhà:
-                  </span>
-                  {homeEnvironment ? (
-                    <div className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200/70 bg-white p-3 text-xs sm:grid-cols-2">
-                      {homeEnvironment.primaryInformantName && (
-                        <div>
-                          <span className="text-slate-500">Người cung cấp thông tin: </span>
-                          <strong className="text-slate-800">{homeEnvironment.primaryInformantName}</strong>
-                        </div>
-                      )}
-                      {homeEnvironment.waterSource && (
-                        <div>
-                          <span className="text-slate-500">Nguồn nước sinh hoạt: </span>
-                          <strong className="text-slate-800">{homeEnvironment.waterSource}</strong>
-                        </div>
-                      )}
-                      {homeEnvironment.fallRisk != null && (
-                        <div>
-                          <span className="text-slate-500">Nguy cơ té ngã: </span>
-                          <strong className={homeEnvironment.fallRisk ? 'text-rose-700' : 'text-emerald-700'}>
-                            {homeEnvironment.fallRisk ? 'Có nguy cơ' : 'Không ghi nhận'}
-                          </strong>
-                        </div>
-                      )}
-                      {homeEnvironment.smokingInHouse != null && (
-                        <div>
-                          <span className="text-slate-500">Hút thuốc trong nhà: </span>
-                          <strong className="text-slate-800">
-                            {homeEnvironment.smokingInHouse ? 'Có' : 'Không'}
-                          </strong>
-                        </div>
-                      )}
-                      {homeEnvironment.pets && (
-                        <div>
-                          <span className="text-slate-500">Thú cưng: </span>
-                          <strong className="text-slate-800">{homeEnvironment.pets}</strong>
-                        </div>
-                      )}
-                      {homeEnvironment.housingNotes && (
-                        <div className="sm:col-span-2">
-                          <span className="text-slate-500">Điều kiện nhà ở: </span>
-                          <span className="text-slate-800">{homeEnvironment.housingNotes}</span>
-                        </div>
-                      )}
-                      {homeEnvironment.notes && (
-                        <div className="sm:col-span-2">
-                          <span className="text-slate-500">Ghi chú thêm: </span>
-                          <span className="text-slate-800">{homeEnvironment.notes}</span>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="text-xs italic text-slate-500">
-                      Chưa ghi nhận phiếu đánh giá môi trường sống cho buổi khám này.
-                    </p>
-                  )}
-                </div>
               </div>
             )}
 

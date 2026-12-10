@@ -2,25 +2,31 @@ import { describe, expect, it } from 'vitest';
 import { isVisitDayReached, resolveVisitStep } from '../visit-flow';
 
 describe('resolveVisitStep', () => {
-  it('CONFIRMED + chưa có môi trường sống -> start', () => {
+  it('CONFIRMED + finalizedCount=0 -> exam (không còn bước start)', () => {
     expect(
       resolveVisitStep({
         encounterStatus: 'CONFIRMED',
-        hasHomeEnvironment: false,
         finalizedCount: 0,
         presentCount: 2,
         hasPrescriptionPending: false,
       }),
-    ).toBe('start');
+    ).toBe('exam');
   });
 
-  it('CONFIRMED + có môi trường sống + finalizedCount=0 -> exam', () => {
+  it('IN_PROGRESS / PENDING_RECORD + finalizedCount=0 -> exam', () => {
     expect(
       resolveVisitStep({
-        encounterStatus: 'CONFIRMED',
-        hasHomeEnvironment: true,
+        encounterStatus: 'IN_PROGRESS',
         finalizedCount: 0,
         presentCount: 2,
+        hasPrescriptionPending: false,
+      }),
+    ).toBe('exam');
+    expect(
+      resolveVisitStep({
+        encounterStatus: 'PENDING_RECORD',
+        finalizedCount: 0,
+        presentCount: 1,
         hasPrescriptionPending: false,
       }),
     ).toBe('exam');
@@ -30,7 +36,6 @@ describe('resolveVisitStep', () => {
     expect(
       resolveVisitStep({
         encounterStatus: 'IN_PROGRESS',
-        hasHomeEnvironment: true,
         finalizedCount: 2,
         presentCount: 2,
         hasPrescriptionPending: true,
@@ -42,7 +47,6 @@ describe('resolveVisitStep', () => {
     expect(
       resolveVisitStep({
         encounterStatus: 'IN_PROGRESS',
-        hasHomeEnvironment: true,
         finalizedCount: 2,
         presentCount: 2,
         hasPrescriptionPending: false,
@@ -51,7 +55,6 @@ describe('resolveVisitStep', () => {
     expect(
       resolveVisitStep({
         encounterStatus: 'PENDING_RECORD',
-        hasHomeEnvironment: true,
         finalizedCount: 1,
         presentCount: 1,
         hasPrescriptionPending: false,
@@ -63,7 +66,6 @@ describe('resolveVisitStep', () => {
     expect(
       resolveVisitStep({
         encounterStatus: 'COMPLETED',
-        hasHomeEnvironment: true,
         finalizedCount: 2,
         presentCount: 2,
         hasPrescriptionPending: false,
@@ -72,7 +74,6 @@ describe('resolveVisitStep', () => {
     expect(
       resolveVisitStep({
         encounterStatus: 'WRAP_UP',
-        hasHomeEnvironment: true,
         finalizedCount: 2,
         presentCount: 2,
         hasPrescriptionPending: false,
@@ -86,7 +87,6 @@ describe('resolveVisitStep với doctorCompletedAt (Task 1)', () => {
     expect(
       resolveVisitStep({
         encounterStatus: 'CONFIRMED',
-        hasHomeEnvironment: true,
         finalizedCount: 1,
         presentCount: 1,
         hasPrescriptionPending: false,
@@ -99,7 +99,6 @@ describe('resolveVisitStep với doctorCompletedAt (Task 1)', () => {
     expect(
       resolveVisitStep({
         encounterStatus: 'CONFIRMED',
-        hasHomeEnvironment: true,
         finalizedCount: 1,
         presentCount: 1,
         hasPrescriptionPending: false,

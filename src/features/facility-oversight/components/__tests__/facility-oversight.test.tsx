@@ -70,7 +70,6 @@ function detail(overrides: Partial<OversightEncounterDetail> = {}): OversightEnc
       doctorJoinedAt: '2026-11-06T03:59:00.000Z',
       familyJoinedAt: '2026-11-06T04:00:00.000Z',
     },
-    homeEnvironment: null,
     review: {
       ratingStars: 4,
       reviewComment: 'Bác sĩ tư vấn kỹ càng',
