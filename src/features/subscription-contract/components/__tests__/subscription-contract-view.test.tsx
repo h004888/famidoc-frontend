@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SubscriptionContractView } from '../subscription-contract-view';
 
@@ -155,5 +155,60 @@ describe('SubscriptionContractView (/family/subscription) — FamilyDoctorReplac
     expect(screen.getByText(/Người liên hệ: Ông Hùng · 0909888777/i)).toBeInTheDocument();
     expect(screen.getByTestId('open-contracts-quota-badge')).toHaveTextContent('3 / 3 gói đang mở');
     expect(screen.getByTestId('add-care-group-contract-btn')).toBeDisabled();
+  });
+
+  it('tách card gói đang hoạt động với quyền lợi/nút thao tác và gom gói đã hủy vào lịch sử thu gọn được', async () => {
+    mockGetMedicalContracts.mockResolvedValue([
+      {
+        id: 'ctr-cancelled-renewal',
+        contractNumber: 'MC9B4C0',
+        upgradedFromId: 'ctr-active-main',
+        status: 'CANCELLED',
+        contractStatus: 'CANCELLED',
+        packageName: 'Gói thử',
+        packagePrice: 540000,
+        doctorName: 'BS. Nguyễn Minh Tuấn',
+        facilityName: 'Bệnh viện Đa khoa Trung ương FamiDoc Special',
+        membersCount: 1,
+      },
+      {
+        id: 'ctr-active-main',
+        contractNumber: 'MC8F2A1',
+        status: 'ACTIVE',
+        contractStatus: 'ACTIVE',
+        packageName: 'Gói thử',
+        packagePrice: 540000,
+        doctorName: 'BS. Nguyễn Minh Tuấn',
+        facilityName: 'Bệnh viện Đa khoa Trung ương FamiDoc Special',
+        homeVisitAddress: 'Số 212 , Nếnh , Bắc Ninh',
+        membersCount: 1,
+        remainingHomeVisits: 2,
+        totalHomeVisits: 2,
+        remainingTelehealth: 3,
+        totalTelehealth: 3,
+      },
+    ]);
+    mockListIncidents.mockResolvedValue({ items: [], total: 0, page: 1, limit: 5, totalPages: 1 });
+
+    render(<SubscriptionContractView />);
+
+    const activeSection = await screen.findByTestId('active-contracts-section');
+    const historySection = screen.getByTestId('history-contracts-section');
+
+    expect(activeSection).toHaveTextContent('Gói đang hoạt động (1)');
+    expect(activeSection).toHaveTextContent('MC8F2A1');
+    expect(activeSection).toHaveTextContent('Còn 2 / 2 lượt');
+    expect(activeSection).toHaveTextContent('Còn 3 / 3 lượt');
+    expect(activeSection).toHaveTextContent('Điểm khám: Số 212, Nếnh, Bắc Ninh');
+    expect(activeSection).toHaveTextContent('Xem chi tiết & PDF');
+    expect(activeSection).toHaveTextContent('Gia hạn hợp đồng');
+    expect(activeSection).toHaveTextContent('Hủy gói dịch vụ');
+
+    expect(historySection).toHaveTextContent('Lịch sử gói & hợp đồng đã kết thúc (1)');
+    expect(historySection).toHaveTextContent('Kỳ gia hạn');
+    expect(historySection).toHaveTextContent('Đã hủy');
+
+    fireEvent.click(screen.getByTestId('toggle-history-contracts-btn'));
+    expect(screen.queryByText('MC9B4C0 · 540.000 đ · 1 thành viên')).not.toBeInTheDocument();
   });
 });

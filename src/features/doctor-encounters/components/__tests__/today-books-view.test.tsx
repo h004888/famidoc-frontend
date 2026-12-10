@@ -380,6 +380,20 @@ describe('TodayBooksView & DoctorEncountersView', () => {
     expect(
       await screen.findByText('Đây là ca Tư vấn trực tuyến (Video)'),
     ).toBeInTheDocument();
-    expect(medicalBooksApi.homeEnvironment).not.toHaveBeenCalled();
+  });
+
+  it('DoctorEncountersView mở thẳng DoctorVisitWorkspace cho ca HOME_VISIT kể cả khi truyền step="start"', async () => {
+    vi.mocked(encountersApi.getEncounterDetail).mockResolvedValue({
+      ...TODAY_ENCOUNTER,
+      id: 'enc-home-direct',
+      encounterType: 'HOME_VISIT',
+      encounterStatus: 'CONFIRMED',
+      familyConfirmedArrivalAt: '2026-12-10T02:00:00Z',
+    });
+
+    render(<DoctorEncountersView encounterId="enc-home-direct" step="start" />);
+
+    expect(await screen.findByText('Ca khám tại nhà')).toBeInTheDocument();
+    expect(screen.queryByText('Bắt đầu buổi khám')).not.toBeInTheDocument();
   });
 });

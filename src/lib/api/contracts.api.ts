@@ -201,8 +201,18 @@ export interface MedicalContractDetailDto {
     startDate: string;
     endDate: string;
     holdExpiresAt?: string | null;
+    totalAmount?: string | number | null;
     createdAt: string;
   }>;
+  activeChildRenewal?: {
+    id: string;
+    contractNumber: string;
+    contractStatus: BackendContractStatus;
+    startDate: string;
+    endDate: string;
+    holdExpiresAt?: string | null;
+    totalAmount?: string | number | null;
+  } | null;
   signatures?: Array<{
     id?: string;
     signerRole: BackendSignerRole;
@@ -621,8 +631,18 @@ export interface StaffingContractItem {
     startDate: string;
     endDate: string;
     holdExpiresAt?: string | null;
+    totalAmount?: string | number | null;
     createdAt: string;
   }>;
+  activeChildRenewal?: {
+    id: string;
+    contractNumber: string;
+    contractStatus: BackendContractStatus;
+    startDate: string;
+    endDate: string;
+    holdExpiresAt?: string | null;
+    totalAmount?: string | number | null;
+  } | null;
   contractTerms?: string;
   revisionReason?: string | null;
   terminationRequestStatus?: string | null;
@@ -1187,6 +1207,30 @@ export const contractsApi = {
       reason ? { reason } : {}
     );
     return unwrapEnvelope<{ id: string; contractStatus: BackendContractStatus }>(response);
+  },
+
+  /**
+   * Gia đình tự hủy ngay hợp đồng ACTIVE hoặc PENDING_ACTIVATION (1 bước, không hoàn tiền).
+   */
+  cancelFamilyContract: async (
+    contractId: string,
+    reason: string
+  ): Promise<{
+    id: string;
+    contractStatus: BackendContractStatus;
+    terminationReason?: string;
+    refundProcessed?: boolean;
+  }> => {
+    const response = await httpClient.post<unknown>(
+      `/api/v1/contracts/${contractId}/termination`,
+      { reason: reason.trim() }
+    );
+    return unwrapEnvelope<{
+      id: string;
+      contractStatus: BackendContractStatus;
+      terminationReason?: string;
+      refundProcessed?: boolean;
+    }>(response);
   },
 
   assignDoctor: (contractId: string, payload: AssignDoctorPayload): Promise<{ id: string; doctorId: string }> => {

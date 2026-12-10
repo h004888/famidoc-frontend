@@ -13,6 +13,12 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+vi.mock('@/lib/api/catalogs.api', () => ({
+  catalogsApi: {
+    getCatalogs: vi.fn().mockResolvedValue({ facilityTiers: [] }),
+  },
+}));
+
 vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
   return {

@@ -108,15 +108,15 @@ describe('SubscriptionContractView (table) & SubscriptionContractDetailView (PDF
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
   });
 
-  it('renders packages in a table and navigates to /family/subscription/[id] when clicking a row', async () => {
+  it('renders active packages as a card and navigates to /family/subscription/[id] when clicking it', async () => {
     render(<SubscriptionContractView />);
 
-    const table = await screen.findByRole('table');
-    expect(table).toBeInTheDocument();
+    const card = await screen.findByTestId('active-contract-card-ctr-real-1');
+    expect(card).toBeInTheDocument();
     expect(screen.getByText('Đồng hành 124')).toBeInTheDocument();
     expect(screen.getByText('Lâm Khánh Chi')).toBeInTheDocument();
     expect(screen.getByText(/150\.000 đ/)).toBeInTheDocument();
-    expect(screen.getByText('24/11/2026 – 24/12/2026')).toBeInTheDocument();
+    expect(screen.getByText(/24\/11\/2026 – 24\/12\/2026/)).toBeInTheDocument();
 
     const mapped = mapMedicalContractToFourParty({
       id: 'ctr-real-1',
