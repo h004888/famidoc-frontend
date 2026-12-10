@@ -4,9 +4,9 @@ import type { NotificationItem } from './use-notification-feed';
  * Trang CHI TIẾT của bản ghi mà thông báo nói tới (nút "Xem chi tiết").
  *
  * `referenceId` do backend gán theo loại thông báo:
- * - CONTRACT / CONTRACT_* / ADDENDUM_* / COMPLAINT gửi cho các bên hợp đồng → mã hợp đồng 4 bên.
- * - COMPLAINT gửi cho Admin → mã khiếu nại.
- * - STAFFING_CONTRACT_* → mã hợp đồng B2B nhân lực.
+ * - CONTRACT / CONTRACT_* / ADDENDUM_* → mã hợp đồng 4 bên.
+ * - COMPLAINT → mã khiếu nại (thống nhất cho cả 4 vai trò).
+ * - STAFFING_CONTRACT_* / B2B_CONTRACT_EXPIRING_30D → mã hợp đồng B2B nhân lực.
  * - DOCTOR_* → mã bác sĩ (trừ DOCTOR_QUOTA_* là mã đề xuất, DOCTOR_REVIEW là mã đánh giá).
  * - FACILITY_* → mã cơ sở y tế.
  *
@@ -41,17 +41,34 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
   if (role === 'family' && type.startsWith('MATCHING_QUEUE_')) {
     return '/doctors/matching';
   }
+  if (role === 'facility' && type === 'FACILITY_ACCOUNT_CREATED') {
+    return '/facility/legal-profile';
+  }
+  if (role === 'admin' && (type === 'SETTLEMENT' || type.startsWith('SETTLEMENT_'))) {
+    return '/admin/reconciliation?tab=settlements';
+  }
+  if (role === 'admin' && type === 'ENCOUNTER_RECORD_OVERDUE_ESCALATION') {
+    return '/admin/disputes?tab=DUAL_LANE';
+  }
   if (!ref) return null;
   switch (role) {
     case 'family':
+      if (type === 'COMPLAINT' || type.startsWith('COMPLAINT_')) {
+        return `/family/feedback?tab=disputes&complaintId=${ref}`;
+      }
+      if (type === 'ENCOUNTER_CADENCE_FINALIZED') {
+        return `/family/appointments?contractId=${ref}`;
+      }
       if (FAMILY_PRE_ACTIVATION_CONTRACT_TYPES.has(type)) {
         return `/booking/tracking?contractId=${ref}`;
       }
       if (isCareContractType(type)) return `/family/subscription/${ref}`;
       return null;
     case 'doctor':
-      // Phản ánh dịch vụ gắn với hợp đồng: bác sĩ không có trang khiếu nại riêng.
-      if (isCareContractType(type) || type === 'COMPLAINT') return `/doctor/contracts/${ref}`;
+      if (type === 'COMPLAINT' || type.startsWith('COMPLAINT_')) {
+        return `/doctor/complaints?complaintId=${ref}`;
+      }
+      if (isCareContractType(type)) return `/doctor/contracts/${ref}`;
       if (type === 'ENCOUNTER_MANUAL_SCHEDULE_REQUIRED') {
         return '/doctor/timetable/manual-schedule';
       }
@@ -62,12 +79,17 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
       }
       return null;
     case 'facility':
-      if (type.startsWith('STAFFING_CONTRACT_')) return `/facility/contracts/${ref}`;
+      if (type.startsWith('STAFFING_CONTRACT_') || type === 'B2B_CONTRACT_EXPIRING_30D') {
+        return `/facility/contracts/${ref}`;
+      }
+      if (type === 'COMPLAINT' || type.startsWith('COMPLAINT_')) {
+        return `/facility/complaints?complaintId=${ref}`;
+      }
       if (type === 'RENEWAL_ACTIVATION_BLOCKED' || isCareContractType(type)) {
         return `/facility/coordination/${ref}`;
       }
       if (type === 'ENCOUNTER_RECORD_OVERDUE_ESCALATION') {
-        return `/facility/encounters?encounterId=${ref}`;
+        return `/facility/encounters/${ref}`;
       }
       if (
         type === 'ENCOUNTER_AUTO_SCHEDULE_FAILED' ||
@@ -86,16 +108,15 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
       if (type === 'SUPPORT_CASE_PAYMENT' || type === 'SUPPORT_CASE') {
         return `/admin/reconciliation?tab=payment-issues&supportCaseId=${ref}`;
       }
-      if (type === 'ENCOUNTER_RECORD_OVERDUE_ESCALATION') {
-        return '/admin/disputes?tab=DUAL_LANE';
-      }
       if (type === 'COMPLAINT' || type.startsWith('COMPLAINT_')) {
         return `/admin/disputes?complaintId=${ref}`;
       }
       if (type.startsWith('DOCTOR_QUOTA')) return '/admin#admin-quota-proposals';
       if (isDoctorProfileType(type)) return `/admin/doctors/${ref}`;
       if (type.startsWith('FACILITY_')) return `/admin/facilities/${ref}`;
-      if (type.startsWith('STAFFING_CONTRACT_')) return `/admin/contracts/staffing/${ref}`;
+      if (type.startsWith('STAFFING_CONTRACT_') || type === 'B2B_CONTRACT_EXPIRING_30D') {
+        return `/admin/contracts/staffing/${ref}`;
+      }
       if (type === 'RENEWAL_ACTIVATION_BLOCKED' || isCareContractType(type)) {
         return `/admin/contracts/${ref}/review`;
       }
@@ -126,4 +147,52 @@ export function getSecondaryActionHref(
 ) {
   if (!actionHref || actionHref === NOTIFICATION_CENTER || actionHref === detailHref) return null;
   return actionHref;
+}
+
+const URGENT_NOTIFICATION_TYPES = new Set([
+  'ENCOUNTER_RECORD_OVERDUE',
+  'ENCOUNTER_RECORD_OVERDUE_ESCALATION',
+  'ENCOUNTER_AUTO_SCHEDULE_FAILED',
+  'CONTRACT_APPROVAL_REJECTED',
+  'CONTRACT_CLINICAL_REVIEW_EXPIRED',
+  'ENCOUNTER_RESCHEDULE_REJECTED',
+  'RENEWAL_ACTIVATION_BLOCKED',
+  'DOCTOR_REPLACEMENT_REJECTED_BY_FAMILY',
+  'MATCHING_QUEUE_EXPIRED',
+  'PAYMENT_FAILED',
+]);
+
+const WARNING_NOTIFICATION_TYPES = new Set([
+  'B2B_CONTRACT_EXPIRING_30D',
+  'ENCOUNTER_RECORD_DUE_SOON',
+  'ENCOUNTER_MANUAL_SCHEDULE_REQUIRED',
+  'ENCOUNTER_AUTO_SCHEDULE_MISSING_DATA',
+  'TELEHEALTH_SESSION_AUTO_CLOSED',
+  'ENCOUNTER_ATTENDANCE_CHECK',
+  'CONTRACT_PENDING_DOCTOR_REVIEW',
+]);
+
+/** Phân màu badge theo mức độ khẩn cấp đồng nhất cho cả 4 vai trò. */
+export function getNotificationSeverityBadgeClass(
+  rawType: string | null | undefined,
+  defaultBadgeClass: string,
+): string {
+  const type = (rawType || '').toUpperCase();
+  if (URGENT_NOTIFICATION_TYPES.has(type)) {
+    return 'bg-rose-50 text-rose-700 border-rose-200';
+  }
+  if (
+    WARNING_NOTIFICATION_TYPES.has(type) ||
+    type.startsWith('DOCTOR_INCIDENT_') ||
+    type.startsWith('DOCTOR_REPLACEMENT_') ||
+    type === 'COMPLAINT' ||
+    type.startsWith('COMPLAINT_') ||
+    type.startsWith('DISPUTE') ||
+    type === 'SUPPORT_CASE_COMPLAINT' ||
+    type.startsWith('ENCOUNTER_RESCHEDULE_') ||
+    type.startsWith('RESCHEDULE_')
+  ) {
+    return 'bg-amber-50 text-amber-800 border-amber-200';
+  }
+  return defaultBadgeClass;
 }

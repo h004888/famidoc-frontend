@@ -3,14 +3,16 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { Bell } from 'lucide-react';
-import { DashboardPageShell } from '@/components/shared';
+import { DashboardPageShell, EmptyState } from '@/components/shared';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { NotificationItemActions } from './notification-item-actions';
 import { NotificationPagination } from './notification-pagination';
+import { getNotificationSeverityBadgeClass } from '../hooks/notification-detail-links';
 import {
   getFacilityNotificationAction,
   getFacilityNotificationTime,
+  markAllFacilityNotificationsRead,
   markFacilityNotificationsRead,
   useFacilityNotifications,
 } from '../hooks/use-facility-notifications';
@@ -26,6 +28,7 @@ export function FacilityNotificationsView({ userId }: { userId: string }) {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(DEFAULT_PAGE_LIMIT);
   const [readError, setReadError] = useState('');
+  const [isMarkingAll, setIsMarkingAll] = useState(false);
   const { data, error, reload } = useFacilityNotifications(
     userId,
     page,
@@ -33,7 +36,7 @@ export function FacilityNotificationsView({ userId }: { userId: string }) {
     filter,
   );
   const items = data?.items ?? [];
-  const hasUnreadOnPage = items.some((item) => !item.isRead);
+  const unreadCount = data?.unreadCount ?? 0;
 
   function markRead(ids: string[]) {
     setReadError('');
@@ -51,6 +54,26 @@ export function FacilityNotificationsView({ userId }: { userId: string }) {
       .catch((failure: Error) => setReadError(failure.message));
   }
 
+  async function handleMarkAllRead() {
+    if (unreadCount === 0 || isMarkingAll) return;
+    setReadError('');
+    setIsMarkingAll(true);
+    try {
+      await markAllFacilityNotificationsRead();
+      if (filter === 'unread' && page > 1) {
+        setPage(1);
+      }
+    } catch (failure) {
+      setReadError(
+        failure instanceof Error
+          ? failure.message
+          : 'Chưa đánh dấu được tất cả thông báo đã đọc. Vui lòng thử lại.',
+      );
+    } finally {
+      setIsMarkingAll(false);
+    }
+  }
+
   return (
     <DashboardPageShell containerClassName="max-w-5xl">
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-200/70 bg-gradient-to-br from-white to-blue-50/70 p-5 sm:p-7">
@@ -62,9 +85,9 @@ export function FacilityNotificationsView({ userId }: { userId: string }) {
             <h1 className="text-2xl font-semibold tracking-tight">
               Thông báo Cơ sở Y tế
             </h1>
-            {Boolean(data?.unreadCount) && (
+            {unreadCount > 0 && (
               <p className="mt-1 text-sm text-slate-600 tabular-nums">
-                {data?.unreadCount} thông báo chưa đọc
+                {unreadCount} thông báo chưa đọc
               </p>
             )}
           </div>
@@ -92,22 +115,25 @@ export function FacilityNotificationsView({ userId }: { userId: string }) {
                   setFilter(tab.id);
                 }}
               >
-                {tab.label}
+                {tab.id === 'unread' ? (
+                  <>
+                    Chưa đọc (<span className="tabular-nums">{unreadCount}</span>)
+                  </>
+                ) : (
+                  tab.label
+                )}
               </Button>
             ))}
           </div>
-          {hasUnreadOnPage && (
+          {unreadCount > 0 && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() =>
-                markRead(
-                  items.filter((item) => !item.isRead).map((item) => item.id),
-                )
-              }
+              disabled={isMarkingAll}
+              onClick={() => void handleMarkAllRead()}
             >
-              Đọc tất cả trên trang
+              {isMarkingAll ? 'Đang xử lý…' : 'Đánh dấu tất cả đã đọc'}
             </Button>
           )}
         </div>
@@ -132,13 +158,21 @@ export function FacilityNotificationsView({ userId }: { userId: string }) {
           </p>
         )}
         {data && items.length === 0 && (
-          <p className="p-5 text-sm text-slate-600">
-            Chưa có thông báo trong mục này.
-          </p>
+          <div className="p-8">
+            <EmptyState
+              icon="notifications_none"
+              title="Chưa có thông báo mới"
+              description="Các cập nhật về điều phối lịch khám, nhân sự bác sĩ và hợp đồng của cơ sở y tế sẽ hiển thị tại đây."
+            />
+          </div>
         )}
         <ul className="divide-y divide-slate-100">
           {items.map((item) => {
             const action = getFacilityNotificationAction(item);
+            const badgeClass = getNotificationSeverityBadgeClass(
+              item.type,
+              'bg-blue-50 text-primary border-blue-200',
+            );
             return (
               <li
                 key={item.id}
@@ -146,10 +180,10 @@ export function FacilityNotificationsView({ userId }: { userId: string }) {
               >
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                    <span className="rounded-full bg-blue-100 px-2 py-0.5 font-medium text-primary">
+                    <span className={`rounded-full border px-2 py-0.5 font-medium ${badgeClass}`}>
                       {action.type}
                     </span>
-                    <time dateTime={item.createdAt}>
+                    <time dateTime={item.createdAt} className="tabular-nums">
                       {getFacilityNotificationTime(item)}
                     </time>
                     {!item.isRead && (
@@ -161,7 +195,7 @@ export function FacilityNotificationsView({ userId }: { userId: string }) {
                   <h2 className="text-sm font-semibold text-slate-950">
                     {item.title}
                   </h2>
-                  <p className="break-words text-sm text-slate-600">
+                  <p className="whitespace-pre-line break-words text-sm text-slate-600">
                     {item.content}
                   </p>
                 </div>

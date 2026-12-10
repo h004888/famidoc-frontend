@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { DoctorComplaintsView } from '@/features/doctor-complaints/components/doctor-complaints-view';
 
 export const metadata = {
@@ -5,5 +6,9 @@ export const metadata = {
 };
 
 export default function DoctorComplaintsPage() {
-  return <DoctorComplaintsView />;
+  return (
+    <Suspense fallback={null}>
+      <DoctorComplaintsView />
+    </Suspense>
+  );
 }

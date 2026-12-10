@@ -13,7 +13,12 @@ import { ApiError } from '@/lib/http/errors';
 import { FamilyFeedbackView } from '../family-feedback-view';
 
 let query: URLSearchParams;
-vi.mock('next/navigation', () => ({ useSearchParams: () => query }));
+const mockReplace = vi.fn();
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => query,
+  useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
+  usePathname: () => '/family/feedback',
+}));
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api')>();
@@ -710,5 +715,41 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
         },
       );
     });
+  });
+
+  it('tự động mở chi tiết khiếu nại từ ?tab=disputes&complaintId= và xử lý an toàn khi 404', async () => {
+    query = new URLSearchParams(`tab=disputes&complaintId=${resolvedComplaint.id}`);
+    vi.mocked(reviewsApi.listComplaints).mockResolvedValue({
+      items: [resolvedComplaint],
+      total: 1,
+      page: 1,
+      limit: 50,
+    });
+    vi.mocked(reviewsApi.getComplaintById).mockResolvedValue(resolvedComplaint);
+    vi.mocked(supportCasesApi.list).mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 10,
+    });
+
+    const { unmount } = render(<FamilyFeedbackView />);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(resolvedComplaint.description);
+    expect(reviewsApi.getComplaintById).toHaveBeenCalledWith(resolvedComplaint.id);
+    unmount();
+
+    // Khi bản ghi cũ không tìm thấy -> xóa complaintId khỏi URL, không mở modal lỗi chặn màn hình
+    query = new URLSearchParams('tab=disputes&complaintId=legacy-id');
+    vi.mocked(reviewsApi.getComplaintById).mockRejectedValueOnce(new Error('Not found'));
+    mockReplace.mockClear();
+
+    render(<FamilyFeedbackView />);
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/family/feedback?tab=disputes', {
+        scroll: false,
+      });
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

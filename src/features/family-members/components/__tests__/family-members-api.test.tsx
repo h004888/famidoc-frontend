@@ -439,6 +439,7 @@ describe('FamilyMembersView full real API integration', () => {
         gender: 'MALE',
         relationshipToHead: 'SELF',
         status: 'ACTIVE',
+        verificationStatus: 'VERIFIED',
         membershipStatus: 'LOCKED_ACTIVE',
         lockedContract: {
           id: 'ctr-1',
@@ -491,6 +492,57 @@ describe('FamilyMembersView full real API integration', () => {
     expect(screen.getByTestId('unassigned-members-group')).toHaveTextContent('Bà Trần Thị Lan');
     expect(screen.getAllByRole('button', { name: 'Gỡ Ông Nguyễn Văn Hùng khỏi danh sách' })[0]).toBeDisabled();
     expect(screen.getAllByRole('button', { name: 'Gỡ Bà Trần Thị Lan khỏi danh sách' })[0]).toBeEnabled();
+    expect(screen.queryByText('Đã xác minh')).not.toBeInTheDocument();
+    expect(screen.queryByText(/HĐ #MC-001/)).not.toBeInTheDocument();
+  });
+
+  it('ẩn nhóm gói chăm sóc / hợp đồng đang chờ xử lý khi chưa có thành viên nào được gắn', async () => {
+    vi.spyOn(contractsApi, 'getFamilyGateStatus').mockResolvedValueOnce({
+      hasActiveContract: true,
+      activeContract: {
+        id: 'ctr-1',
+        contractNumber: 'MC-REAL-001',
+        memberCount: 2,
+        endDate: '2027-01-01T00:00:00.000Z',
+        packageName: 'Gói Trải Nghiệm',
+        packageDescription: 'Chăm sóc tại nhà cơ bản',
+        doctor: null,
+      },
+      pendingContract: {
+        id: 'ctr-pending',
+        contractNumber: 'MC03C909118D8543AD96BA60794AAE4B01',
+        status: 'PENDING_PAYMENT',
+        memberCount: 2,
+      },
+      familyUnit: null,
+      patientCount: 1,
+    });
+    vi.spyOn(patientsApi, 'getFamilyMembers').mockResolvedValueOnce([
+      {
+        id: 'pt-1',
+        familyId: 'fam-1',
+        fullName: 'Nguyễn Văn A',
+        dateOfBirth: '1990-01-01',
+        gender: 'MALE',
+        relationshipToHead: 'SELF',
+        status: 'ACTIVE',
+        membershipStatus: 'LOCKED_ACTIVE',
+        lockedContract: {
+          id: 'ctr-1',
+          contractNumber: 'MC-REAL-001',
+          careGroupName: 'Gia đình Q.1',
+          status: 'ACTIVE',
+        },
+        createdAt: '2026-11-14T00:00:00.000Z',
+        updatedAt: '2026-11-14T00:00:00.000Z',
+      },
+    ]);
+
+    render(<FamilyMembersView />);
+
+    expect(await screen.findByTestId('contract-members-group-ctr-1')).toBeInTheDocument();
+    expect(screen.queryByTestId('contract-members-group-ctr-pending')).not.toBeInTheDocument();
+    expect(screen.queryByText('MC03C909118D8543AD96BA60794AAE4B01')).not.toBeInTheDocument();
   });
 
   it('hiển thị lỗi kèm nút Tải lại danh sách (không chồng Empty State) và khôi phục khi retry thành công', async () => {

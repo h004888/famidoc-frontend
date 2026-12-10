@@ -4,6 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DoctorComplaintsView } from '../doctor-complaints-view';
 import { reviewsApi, type ComplaintItem } from '@/lib/api';
 
+const mockSearchParams = { current: new URLSearchParams() };
+const mockReplace = vi.fn();
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => mockSearchParams.current,
+  useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
+  usePathname: () => '/doctor/complaints',
+}));
+
 vi.mock('@/lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api')>();
   return {
@@ -54,6 +62,7 @@ const pendingItem: ComplaintItem = {
 describe('DoctorComplaintsView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockSearchParams.current = new URLSearchParams();
   });
 
   it('hiển thị hồ sơ cần bác sĩ giải trình và cho gửi giải trình kèm ảnh bằng chứng', async () => {
@@ -180,5 +189,33 @@ describe('DoctorComplaintsView', () => {
     await waitFor(() => {
       expect(reviewsApi.confirmCloseComplaint).toHaveBeenCalledWith('doc-filed-1');
     });
+  });
+
+  it('tự động mở chi tiết hồ sơ khiếu nại từ ?complaintId= và xử lý an toàn khi 404', async () => {
+    vi.mocked(reviewsApi.listComplaints).mockResolvedValue({
+      items: [pendingItem],
+      total: 1,
+      page: 1,
+      limit: 50,
+    });
+    vi.mocked(reviewsApi.getComplaintById).mockResolvedValueOnce(pendingItem);
+    mockSearchParams.current = new URLSearchParams('complaintId=doc-c-1');
+
+    const { unmount } = render(<DoctorComplaintsView />);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Gia đình phản ánh bác sĩ không đến đúng khung giờ.');
+    expect(reviewsApi.getComplaintById).toHaveBeenCalledWith('doc-c-1');
+    unmount();
+
+    // Khi bản ghi cũ không tìm thấy (404) -> không crash, xóa complaintId khỏi URL
+    vi.mocked(reviewsApi.getComplaintById).mockRejectedValueOnce(new Error('Not found'));
+    mockSearchParams.current = new URLSearchParams('complaintId=legacy-contract-id');
+    mockReplace.mockClear();
+
+    render(<DoctorComplaintsView />);
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/doctor/complaints', { scroll: false });
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

@@ -99,42 +99,12 @@ export function MemberDirectoryList({
                           >
                             {m.relationship}
                           </span>
-                          {m.membershipStatus === 'LOCKED_ACTIVE' && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
-                              <span className="material-symbols-outlined text-[12px]" aria-hidden="true">lock</span>
-                              <span>
-                                {m.lockedContract?.careGroupName ||
-                                  (m.lockedContract?.contractNumber
-                                    ? `HĐ #${m.lockedContract.contractNumber}`
-                                    : 'Đang thuộc gói')}
-                              </span>
-                            </span>
-                          )}
-                          {m.membershipStatus === 'LOCKED_PENDING' && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
-                              <span className="material-symbols-outlined text-[12px]" aria-hidden="true">hourglass_top</span>
-                              <span>
-                                {m.lockedContract?.careGroupName ||
-                                  (m.lockedContract?.contractNumber
-                                    ? `HĐ #${m.lockedContract.contractNumber}`
-                                    : 'Gói đang chờ')}
-                              </span>
-                            </span>
-                          )}
-                          {m.verificationStatus === 'VERIFIED' ? (
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              Đã xác minh
-                            </span>
-                          ) : m.verificationStatus === 'NEEDS_CORRECTION' ? (
+                          {m.verificationStatus === 'NEEDS_CORRECTION' && (
                             <span
                               title={m.verificationNote ?? undefined}
                               className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200"
                             >
                               Cần chỉnh sửa
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
-                              Chờ bác sĩ xác minh
                             </span>
                           )}
                         </div>
@@ -381,16 +351,6 @@ export function MemberDirectoryList({
                       <span className="text-slate-500">
                         {m.gender} • {ageDisplay}
                       </span>
-                      {m.membershipStatus === 'LOCKED_ACTIVE' && (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
-                          Đang tham gia gói
-                        </span>
-                      )}
-                      {m.membershipStatus === 'LOCKED_PENDING' && (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/70">
-                          Chờ xử lý gói
-                        </span>
-                      )}
                     </div>
                   </div>
                 </div>
