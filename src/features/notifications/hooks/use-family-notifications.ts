@@ -67,8 +67,8 @@ export function getNotificationAction(item: FamilyNotification) {
   }
   // Lời dặn sau buổi Tư vấn Video (bác sĩ gửi ngay / hoàn tất ca).
   if (
-    item.type === 'TELEHEALTH_CONSULT_NOTE_SHARED' ||
-    item.type === 'TELEHEALTH_ENCOUNTER_COMPLETED'
+    type === 'TELEHEALTH_CONSULT_NOTE_SHARED' ||
+    type === 'TELEHEALTH_ENCOUNTER_COMPLETED'
   ) {
     return {
       href: '/family/doctor-notes',
@@ -77,7 +77,7 @@ export function getNotificationAction(item: FamilyNotification) {
       type: 'Lời dặn bác sĩ',
     };
   }
-  if (item.type === 'REFERRAL_ORDER_ISSUED') {
+  if (type === 'REFERRAL_ORDER_ISSUED') {
     return {
       href: item.referenceId
         ? `/family/medical-book?encounterId=${encodeURIComponent(item.referenceId)}`
@@ -87,11 +87,22 @@ export function getNotificationAction(item: FamilyNotification) {
       type: 'Chỉ định khám',
     };
   }
+  if (type === 'ENCOUNTER_CADENCE_FINALIZED') {
+    const contractQuery = item.referenceId
+      ? `?contractId=${encodeURIComponent(item.referenceId)}`
+      : '';
+    return {
+      href: `/family/appointments${contractQuery}`,
+      label: 'Xem lịch định kỳ',
+      icon: 'calendar_month',
+      type: 'Lộ trình định kỳ',
+    };
+  }
   // Xếp lịch tự động sau thanh toán chưa xong: referenceId là mã hợp đồng.
   if (
-    item.type === 'ENCOUNTER_MANUAL_SCHEDULE_REQUIRED' ||
-    item.type === 'ENCOUNTER_AUTO_SCHEDULE_FAILED' ||
-    item.type === 'ENCOUNTER_AUTO_SCHEDULE_MISSING_DATA'
+    type === 'ENCOUNTER_MANUAL_SCHEDULE_REQUIRED' ||
+    type === 'ENCOUNTER_AUTO_SCHEDULE_FAILED' ||
+    type === 'ENCOUNTER_AUTO_SCHEDULE_MISSING_DATA'
   ) {
     const contractQuery = item.referenceId
       ? `?contractId=${encodeURIComponent(item.referenceId)}`
@@ -101,17 +112,17 @@ export function getNotificationAction(item: FamilyNotification) {
       label: 'Xem lịch hẹn',
       icon: 'event_busy',
       type:
-        item.type === 'ENCOUNTER_MANUAL_SCHEDULE_REQUIRED'
+        type === 'ENCOUNTER_MANUAL_SCHEDULE_REQUIRED'
           ? 'Chờ bác sĩ xếp lịch'
-          : item.type === 'ENCOUNTER_AUTO_SCHEDULE_FAILED'
+          : type === 'ENCOUNTER_AUTO_SCHEDULE_FAILED'
             ? 'Xếp lịch chưa thành công'
             : 'Cần bổ sung thông tin',
     };
   }
   if (
-    item.type.startsWith('ENCOUNTER_') ||
-    item.type.startsWith('RESCHEDULE_') ||
-    item.type === 'HOME_VISIT'
+    type.startsWith('ENCOUNTER_') ||
+    type.startsWith('RESCHEDULE_') ||
+    type === 'HOME_VISIT'
   ) {
     return {
       href: '/family/appointments',
@@ -121,9 +132,9 @@ export function getNotificationAction(item: FamilyNotification) {
     };
   }
   if (
-    item.type === 'CONTRACT' ||
-    item.type.startsWith('CONTRACT_') ||
-    item.type.startsWith('ADDENDUM_')
+    type === 'CONTRACT' ||
+    type.startsWith('CONTRACT_') ||
+    type.startsWith('ADDENDUM_')
   ) {
     return {
       href: item.referenceId
@@ -135,12 +146,13 @@ export function getNotificationAction(item: FamilyNotification) {
     };
   }
   if (
-    item.type === 'COMPLAINT' ||
-    item.type === 'SUPPORT_CASE_COMPLAINT'
+    type === 'COMPLAINT' ||
+    type.startsWith('COMPLAINT_') ||
+    type === 'SUPPORT_CASE_COMPLAINT'
   ) {
     return {
       href:
-        item.type === 'SUPPORT_CASE_COMPLAINT'
+        type === 'SUPPORT_CASE_COMPLAINT'
           ? '/family/feedback' + supportQuery
           : '/family/feedback?tab=disputes',
       label: 'Xem khiếu nại & giải trình',
@@ -149,8 +161,8 @@ export function getNotificationAction(item: FamilyNotification) {
     };
   }
   if (
-    item.type === 'SUPPORT_CASE_PAYMENT' ||
-    item.type === 'SUPPORT_CASE'
+    type === 'SUPPORT_CASE_PAYMENT' ||
+    type === 'SUPPORT_CASE'
   ) {
     return {
       href: '/family/billing' + supportQuery,
@@ -188,6 +200,6 @@ export async function markFamilyNotificationsRead(ids: string[]) {
   return markNotificationsRead(ids, refreshEvent);
 }
 
-export async function markAllFamilyNotificationsRead() {
-  return markAllNotificationsRead(refreshEvent);
+export async function markAllFamilyNotificationsRead(type?: string) {
+  return markAllNotificationsRead(refreshEvent, type);
 }

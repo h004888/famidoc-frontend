@@ -28,7 +28,7 @@ export function getFacilityNotificationAction(item: FacilityNotification) {
     return {
       href: item.referenceId
         ? `/facility/coordination/${encodeURIComponent(item.referenceId)}`
-        : '/facility/coordination',
+        : '/facility/contracts?type=FOUR_PARTY',
       label: 'Xếp lịch lại',
       icon: 'event_repeat',
       type:
@@ -41,7 +41,7 @@ export function getFacilityNotificationAction(item: FacilityNotification) {
   if (type === 'ENCOUNTER_RECORD_OVERDUE_ESCALATION') {
     return {
       href: item.referenceId
-        ? `/facility/encounters?encounterId=${encodeURIComponent(item.referenceId)}`
+        ? `/facility/encounters/${encodeURIComponent(item.referenceId)}`
         : '/facility/encounters',
       label: 'Xem ca khám quá hạn',
       icon: 'assignment_late',
@@ -92,19 +92,26 @@ export function getFacilityNotificationAction(item: FacilityNotification) {
     };
   }
   // Hợp đồng B2B cung ứng nhân lực với nền tảng.
-  if (type.startsWith('STAFFING_CONTRACT_') || type.startsWith('MATCHING_QUEUE_')) {
+  if (
+    type === 'B2B_CONTRACT_EXPIRING_30D' ||
+    type.startsWith('STAFFING_CONTRACT_') ||
+    type.startsWith('MATCHING_QUEUE_')
+  ) {
     return {
       href: '/facility/contracts',
       label: 'Danh sách hợp đồng B2B',
       icon: 'contract_edit',
-      type: 'Hợp đồng B2B',
+      type:
+        type === 'B2B_CONTRACT_EXPIRING_30D'
+          ? 'Hợp đồng B2B sắp hết hạn'
+          : 'Hợp đồng B2B',
     };
   }
-  // Hợp đồng chăm sóc 4 bên (referenceId là mã hợp đồng) → mục Điều phối.
+  // Hợp đồng chăm sóc 4 bên (referenceId là mã hợp đồng) → danh sách hợp đồng 4 bên.
   if (type === 'CONTRACT' || type.startsWith('CONTRACT_') || type.startsWith('ADDENDUM_')) {
     return {
-      href: '/facility/coordination',
-      label: 'Danh sách điều phối',
+      href: '/facility/contracts?type=FOUR_PARTY',
+      label: 'Danh sách hợp đồng 4 bên',
       icon: 'contract',
       type: 'Hợp đồng',
     };
@@ -137,7 +144,7 @@ export function getFacilityNotificationAction(item: FacilityNotification) {
       type: 'Đối soát B2B',
     };
   }
-  if (type.startsWith('FACILITY_LEGAL_')) {
+  if (type === 'FACILITY_ACCOUNT_CREATED' || type.startsWith('FACILITY_LEGAL_')) {
     return {
       href: '/facility/legal-profile',
       label: 'Hồ sơ pháp lý',
@@ -178,6 +185,6 @@ export async function markFacilityNotificationsRead(ids: string[]) {
   return markNotificationsRead(ids, refreshEvent);
 }
 
-export async function markAllFacilityNotificationsRead() {
-  return markAllNotificationsRead(refreshEvent);
+export async function markAllFacilityNotificationsRead(type?: string) {
+  return markAllNotificationsRead(refreshEvent, type);
 }

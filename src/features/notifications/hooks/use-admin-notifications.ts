@@ -48,9 +48,18 @@ export function getAdminNotificationAction(item: AdminNotification) {
     };
   }
 
+  if (type === 'SETTLEMENT' || type.startsWith('SETTLEMENT_')) {
+    return {
+      href: '/admin/reconciliation?tab=settlements',
+      label: 'Xem đối soát quyết toán',
+      icon: 'receipt_long',
+      type: 'Quyết toán CSYT',
+      badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+    };
+  }
+
   if (
     type.startsWith('PAYMENT') ||
-    type.startsWith('SETTLEMENT') ||
     type.startsWith('INVOICE') ||
     type.startsWith('RECONCILIATION') ||
     type === 'SUPPORT_CASE_PAYMENT' ||
@@ -125,7 +134,7 @@ export function getAdminNotificationAction(item: AdminNotification) {
     };
   }
   if (
-    type === 'RENEWAL_ACTIVATION_BLOCKED' ||
+    type === 'B2B_CONTRACT_EXPIRING_30D' ||
     type === 'CONTRACT' ||
     type.startsWith('CONTRACT_') ||
     type.startsWith('STAFFING_CONTRACT_') ||
@@ -135,8 +144,14 @@ export function getAdminNotificationAction(item: AdminNotification) {
       href: '/admin/contracts',
       label: 'Danh sách hợp đồng',
       icon: 'contract_edit',
-      type: 'Hợp đồng',
-      badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+      type:
+        type === 'B2B_CONTRACT_EXPIRING_30D'
+          ? 'Hợp đồng B2B sắp hết hạn'
+          : 'Hợp đồng',
+      badgeClass:
+        type === 'B2B_CONTRACT_EXPIRING_30D'
+          ? 'bg-amber-50 text-amber-800 border-amber-200'
+          : 'bg-blue-50 text-blue-700 border-blue-200',
     };
   }
 
@@ -174,6 +189,6 @@ export async function markAdminNotificationsRead(ids: string[]) {
   return markNotificationsRead(ids, refreshEvent);
 }
 
-export async function markAllAdminNotificationsRead() {
-  return markAllNotificationsRead(refreshEvent);
+export async function markAllAdminNotificationsRead(type?: string) {
+  return markAllNotificationsRead(refreshEvent, type);
 }

@@ -5,7 +5,15 @@ import userEvent from '@testing-library/user-event';
 import { LandingHeader } from '../landing-header';
 import * as authContextModule from '@/features/auth/context/auth-context';
 import { contractsApi, type FamilyGateStatusDto } from '@/lib/api/contracts.api';
+import { httpClient } from '@/lib/api/http-client';
 import { FAMILY_GATE_REFRESH_EVENT } from '@/components/layout/family-subscription-gate';
+
+vi.mock('@/lib/api/http-client', () => ({
+  httpClient: {
+    get: vi.fn(),
+    patch: vi.fn(),
+  },
+}));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
@@ -72,6 +80,11 @@ describe('LandingHeader - menu tài khoản nhận biết vai trò và trạng t
     vi.mocked(contractsApi.getFamilyGateStatus).mockResolvedValue(
       gateStatus({})
     );
+    vi.mocked(httpClient.get).mockResolvedValue({
+      items: [],
+      total: 0,
+      unreadCount: 0,
+    });
   });
 
   it('renders a neutral skeleton and never shows Login or Register while auth is loading (desktop & mobile)', async () => {
@@ -451,5 +464,38 @@ describe('LandingHeader - menu tài khoản nhận biết vai trò và trạng t
     await waitFor(() => {
       expect(contractsApi.getFamilyGateStatus).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('shows notification bell with unread badge on LandingHeader for authenticated FAMILY/PATIENT and hides it for guest or staff roles', async () => {
+    vi.mocked(httpClient.get).mockResolvedValue({
+      items: [
+        {
+          id: 'n-land-1',
+          title: 'Bác sĩ đã chấp nhận tiếp nhận hồ sơ sức khỏe',
+          content: 'Mời bạn vào ký hợp đồng điện tử 4 bên.',
+          type: 'CONTRACT_CLINICAL_REVIEW_ACCEPTED',
+          referenceId: 'ctr-land-1',
+          isRead: false,
+          createdAt: '2026-12-09T09:00:00.000Z',
+        },
+      ],
+      total: 1,
+      unreadCount: 1,
+    });
+
+    mockAuth('FAMILY');
+    const { unmount } = render(<LandingHeader />);
+    expect(await screen.findByTestId('notification-unread-badge')).toHaveTextContent('1');
+    expect(screen.getByRole('button', { name: /Thông báo hệ thống/i })).toBeInTheDocument();
+    unmount();
+
+    mockAuth('FAMILY', { isAuthenticated: false });
+    const { unmount: unmountGuest } = render(<LandingHeader />);
+    expect(screen.queryByRole('button', { name: /Thông báo hệ thống/i })).not.toBeInTheDocument();
+    unmountGuest();
+
+    mockAuth('DOCTOR');
+    render(<LandingHeader />);
+    expect(screen.queryByRole('button', { name: /Thông báo hệ thống/i })).not.toBeInTheDocument();
   });
 });

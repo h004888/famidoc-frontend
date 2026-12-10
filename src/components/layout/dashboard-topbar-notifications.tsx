@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
@@ -38,6 +38,7 @@ import {
 import type { NotificationItem } from '@/features/notifications/hooks/use-notification-feed';
 import {
   getNotificationDetailHref,
+  getNotificationSeverityBadgeClass,
   getSecondaryActionHref,
   type NotificationRole,
 } from '@/features/notifications/hooks/notification-detail-links';
@@ -58,9 +59,12 @@ export interface TopbarNotificationItem {
   badgeClass: string;
 }
 
+type TopbarFilter = 'all' | 'unread';
+
 interface RoleFeed {
   key: NotificationRole;
   title: string;
+  isAdmin: boolean;
   feed: {
     data?: { items: NotificationItem[]; total: number; unreadCount: number };
     error?: string;
@@ -68,7 +72,7 @@ interface RoleFeed {
   };
   toItem: (item: NotificationItem) => TopbarNotificationItem;
   markRead: (ids: string[]) => Promise<void>;
-  markAllRead: () => Promise<void>;
+  markAllRead: () => Promise<unknown>;
 }
 
 const TOPBAR_PAGE_SIZE = 8;
@@ -91,24 +95,203 @@ function baseItem(
   };
 }
 
+interface TopbarNotificationContextValue {
+  hasProvider: boolean;
+  page: number;
+  filter: TopbarFilter;
+  role: RoleFeed | null;
+  setPage: (nextPage: number) => void;
+  setFilter: (nextFilter: TopbarFilter) => void;
+  resetPage: () => void;
+}
+
+const DEFAULT_TOPBAR_CONTEXT: TopbarNotificationContextValue = {
+  hasProvider: false,
+  page: 1,
+  filter: 'all',
+  role: null,
+  setPage: () => {},
+  setFilter: () => {},
+  resetPage: () => {},
+};
+
+const TopbarNotificationContext =
+  createContext<TopbarNotificationContextValue>(DEFAULT_TOPBAR_CONTEXT);
+
+function useTopbarNotificationState(enabled: boolean): TopbarNotificationContextValue {
+  const [page, setPageState] = useState(1);
+  const [filter, setFilterState] = useState<TopbarFilter>('all');
+
+  const rawFamilyOwner = useFamilyNotificationOwner();
+  const rawFacilityOwner = useFacilityNotificationOwner();
+  const rawDoctorOwner = useDoctorNotificationOwner();
+  const rawAdminOwner = useAdminNotificationOwner();
+
+  const familyOwner = enabled ? rawFamilyOwner : undefined;
+  const facilityOwner = enabled ? rawFacilityOwner : undefined;
+  const doctorOwner = enabled ? rawDoctorOwner : undefined;
+  const adminOwner = enabled ? rawAdminOwner : undefined;
+
+  const activeOwnerId = familyOwner ?? facilityOwner ?? doctorOwner ?? adminOwner ?? null;
+  const lastOwnerRef = useRef<string | null>(activeOwnerId);
+
+  useEffect(() => {
+    if (lastOwnerRef.current !== activeOwnerId) {
+      lastOwnerRef.current = activeOwnerId;
+      setPageState(1);
+      setFilterState('all');
+    }
+  }, [activeOwnerId]);
+
+  const familyNotifications = useFamilyNotifications(familyOwner, page, TOPBAR_PAGE_SIZE, filter);
+  const facilityNotifications = useFacilityNotifications(facilityOwner, page, TOPBAR_PAGE_SIZE, filter);
+  const doctorNotifications = useDoctorNotifications(doctorOwner, page, TOPBAR_PAGE_SIZE, filter);
+  const adminNotifications = useAdminNotifications(adminOwner, page, TOPBAR_PAGE_SIZE, filter);
+
+  const setFilter = useCallback((nextFilter: TopbarFilter) => {
+    setFilterState(nextFilter);
+    setPageState(1);
+  }, []);
+
+  const resetPage = useCallback(() => {
+    setPageState(1);
+  }, []);
+
+  const role: RoleFeed | null = familyOwner
+    ? {
+        key: 'family',
+        title: 'Thông báo gia đình',
+        isAdmin: false,
+        feed: familyNotifications,
+        markRead: markFamilyNotificationsRead,
+        markAllRead: () => markAllFamilyNotificationsRead(),
+        toItem: (item) => {
+          const action = getNotificationAction(item);
+          return {
+            ...baseItem('family', item, getNotificationTime(item), action?.href),
+            typeLabel: action?.type ?? 'Hệ thống',
+            actionLabel: action?.label ?? 'Xem thông báo',
+            icon: action?.icon ?? 'notifications',
+            badgeClass: getNotificationSeverityBadgeClass(
+              item.type,
+              'bg-teal-50 text-teal-800 border-teal-200',
+            ),
+          };
+        },
+      }
+    : facilityOwner
+      ? {
+          key: 'facility',
+          title: 'Thông báo Cơ sở Y tế',
+          isAdmin: false,
+          feed: facilityNotifications,
+          markRead: markFacilityNotificationsRead,
+          markAllRead: () => markAllFacilityNotificationsRead(),
+          toItem: (item) => {
+            const action = getFacilityNotificationAction(item);
+            return {
+              ...baseItem('facility', item, getFacilityNotificationTime(item), action.href),
+              typeLabel: action.type,
+              actionLabel: action.label,
+              icon: action.icon,
+              badgeClass: getNotificationSeverityBadgeClass(
+                item.type,
+                'bg-blue-50 text-primary border-blue-200',
+              ),
+            };
+          },
+        }
+      : doctorOwner
+        ? {
+            key: 'doctor',
+            title: 'Thông báo Bác sĩ',
+            isAdmin: false,
+            feed: doctorNotifications,
+            markRead: markDoctorNotificationsRead,
+            markAllRead: () => markAllDoctorNotificationsRead(),
+            toItem: (item) => {
+              const action = getDoctorNotificationAction(item);
+              return {
+                ...baseItem('doctor', item, getDoctorNotificationTime(item), action.href),
+                typeLabel: action.type,
+                actionLabel: action.label,
+                icon: action.icon,
+                badgeClass: getNotificationSeverityBadgeClass(
+                  item.type,
+                  'bg-indigo-50 text-indigo-800 border-indigo-200',
+                ),
+              };
+            },
+          }
+        : adminOwner
+          ? {
+              key: 'admin',
+              title: 'Thông báo Quản trị viên',
+              isAdmin: true,
+              feed: adminNotifications,
+              markRead: markAdminNotificationsRead,
+              markAllRead: () => markAllAdminNotificationsRead(),
+              toItem: (item) => {
+                const action = getAdminNotificationAction(item);
+                const defaultAdminBadge =
+                  action.badgeClass ??
+                  (action.href === '/admin/disputes'
+                    ? 'bg-purple-50 text-purple-700 border-purple-200'
+                    : action.href === '/admin/reconciliation'
+                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                      : 'bg-blue-50 text-primary border-blue-200');
+                return {
+                  ...baseItem('admin', item, getAdminNotificationTime(item), action.href),
+                  typeLabel: action.type,
+                  actionLabel: action.label,
+                  icon: action.icon,
+                  badgeClass: action.badgeClass
+                    ? defaultAdminBadge
+                    : getNotificationSeverityBadgeClass(item.type, defaultAdminBadge),
+                };
+              },
+            }
+          : null;
+
+  return {
+    hasProvider: enabled,
+    page,
+    filter,
+    role,
+    setPage: setPageState,
+    setFilter,
+    resetPage,
+  };
+}
+
+/**
+ * Provider dùng chung giữa `SiteHeader` (desktop) và `DashboardSidebar` (mobile)
+ * để tránh nhân đôi vòng polling GET /api/v1/notifications.
+ */
+export function TopbarNotificationProvider({ children }: { children: React.ReactNode }) {
+  const value = useTopbarNotificationState(true);
+  return (
+    <TopbarNotificationContext.Provider value={value}>
+      {children}
+    </TopbarNotificationContext.Provider>
+  );
+}
+
 export interface DashboardTopbarNotificationsProps {
-  /** Nút gọn hơn cho thanh tiêu đề trên điện thoại/tablet. */
+  /** Nút gọn hơn cho thanh tiêu đề trên điện thoại/tablet hoặc LandingHeader. */
   compact?: boolean;
 }
 
 export function DashboardTopbarNotifications({ compact = false }: DashboardTopbarNotificationsProps = {}) {
-  const [page, setPage] = useState(1);
-  const familyOwner = useFamilyNotificationOwner();
-  const familyNotifications = useFamilyNotifications(familyOwner, page, TOPBAR_PAGE_SIZE);
-  const facilityOwner = useFacilityNotificationOwner();
-  const facilityNotifications = useFacilityNotifications(facilityOwner, page, TOPBAR_PAGE_SIZE);
-  const doctorOwner = useDoctorNotificationOwner();
-  const doctorNotifications = useDoctorNotifications(doctorOwner, page, TOPBAR_PAGE_SIZE);
-  const adminOwner = useAdminNotificationOwner();
-  const adminNotifications = useAdminNotifications(adminOwner, page, TOPBAR_PAGE_SIZE);
+  const shared = useContext(TopbarNotificationContext);
+  const local = useTopbarNotificationState(!shared.hasProvider);
+  const state = shared.hasProvider ? shared : local;
+  const { page, filter, role, setPage, setFilter, resetPage } = state;
+
   const [isOpen, setIsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [isMarkingAll, setIsMarkingAll] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -137,97 +320,11 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
     };
   }, [isOpen]);
 
-  const role: RoleFeed | null = familyOwner
-    ? {
-        key: 'family',
-        title: 'Thông báo gia đình',
-        feed: familyNotifications,
-        markRead: markFamilyNotificationsRead,
-        markAllRead: markAllFamilyNotificationsRead,
-        toItem: (item) => {
-          const action = getNotificationAction(item);
-          return {
-            ...baseItem('family', item, getNotificationTime(item), action?.href),
-            typeLabel: action?.type ?? 'Hệ thống',
-            actionLabel: action?.label ?? 'Xem thông báo',
-            icon: action?.icon ?? 'notifications',
-            badgeClass: 'bg-teal-50 text-teal-800 border-teal-200',
-          };
-        },
-      }
-    : facilityOwner
-      ? {
-          key: 'facility',
-          title: 'Thông báo Cơ sở Y tế',
-          feed: facilityNotifications,
-          markRead: markFacilityNotificationsRead,
-          markAllRead: markAllFacilityNotificationsRead,
-          toItem: (item) => {
-            const action = getFacilityNotificationAction(item);
-            return {
-              ...baseItem('facility', item, getFacilityNotificationTime(item), action.href),
-              typeLabel: action.type,
-              actionLabel: action.label,
-              icon: action.icon,
-              badgeClass: 'bg-blue-50 text-primary border-blue-200',
-            };
-          },
-        }
-      : doctorOwner
-        ? {
-            key: 'doctor',
-            title: 'Thông báo Bác sĩ',
-            feed: doctorNotifications,
-            markRead: markDoctorNotificationsRead,
-            markAllRead: markAllDoctorNotificationsRead,
-            toItem: (item) => {
-              const action = getDoctorNotificationAction(item);
-              return {
-                ...baseItem('doctor', item, getDoctorNotificationTime(item), action.href),
-                typeLabel: action.type,
-                actionLabel: action.label,
-                icon: action.icon,
-                badgeClass:
-                  item.type === 'ENCOUNTER_RECORD_OVERDUE'
-                    ? 'bg-rose-50 text-rose-700 border-rose-200'
-                    : 'bg-indigo-50 text-indigo-800 border-indigo-200',
-              };
-            },
-          }
-        : adminOwner
-          ? {
-              key: 'admin',
-              title: 'Thông báo Quản trị viên',
-              feed: adminNotifications,
-              markRead: markAdminNotificationsRead,
-              markAllRead: markAllAdminNotificationsRead,
-              toItem: (item) => {
-                const action = getAdminNotificationAction(item);
-                return {
-                  ...baseItem('admin', item, getAdminNotificationTime(item), action.href),
-                  typeLabel: action.type,
-                  actionLabel: action.label,
-                  icon: action.icon,
-                  badgeClass:
-                    action.badgeClass ??
-                    (action.href === '/admin/disputes'
-                      ? 'bg-purple-50 text-purple-700 border-purple-200'
-                      : action.href === '/admin/reconciliation'
-                        ? 'bg-rose-50 text-rose-700 border-rose-200'
-                        : 'bg-blue-50 text-primary border-blue-200'),
-                };
-              },
-            }
-          : null;
-
   const visibleNotifications = role ? (role.feed.data?.items ?? []).map(role.toItem) : [];
   const totalCount = role?.feed.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / TOPBAR_PAGE_SIZE));
   const showDropdownPagination = totalCount > TOPBAR_PAGE_SIZE || page > 1;
   const unreadCount = role?.feed.data?.unreadCount ?? 0;
-  const visibleUnreadCount = visibleNotifications.filter((item) => !item.isRead).length;
-  const hasVisibleUnread = visibleUnreadCount > 0;
-  const hasMoreUnreadBeyondPage = unreadCount > visibleUnreadCount;
 
   const handlePageChange = (nextPage: number) => {
     setExpandedId(null);
@@ -239,13 +336,20 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
     void role.markRead(ids).catch((error: Error) => toast.error(error.message));
   }
 
-  const markAllAsRead = () => {
-    markRead(visibleNotifications.filter((item) => !item.isRead).map((item) => item.id));
-  };
-
-  const markEveryUnreadAsRead = () => {
-    if (!role || unreadCount === 0) return;
-    void role.markAllRead().catch((error: Error) => toast.error(error.message));
+  const markAllAsRead = async () => {
+    if (!role || unreadCount === 0 || isMarkingAll) return;
+    setIsMarkingAll(true);
+    try {
+      await role.markAllRead();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'Chưa thể đánh dấu tất cả thông báo đã đọc. Vui lòng thử lại.',
+      );
+    } finally {
+      setIsMarkingAll(false);
+    }
   };
 
   const markItemAsRead = (id: string) => {
@@ -258,14 +362,20 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
       ? role.feed.error
       : !role.feed.data
         ? 'Đang tải thông báo…'
-        : 'Không có thông báo mới.';
+        : filter === 'unread'
+          ? 'Không có thông báo chưa đọc.'
+          : 'Không có thông báo mới.';
 
   return (
     <div className="relative" ref={menuRef}>
       <button
         type="button"
         onClick={() => {
-          if (role && !isOpen) role.feed.reload();
+          if (!isOpen) {
+            setExpandedId(null);
+            resetPage();
+            role?.feed.reload();
+          }
           setIsOpen(!isOpen);
         }}
         aria-label={
@@ -302,7 +412,7 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
           <div className="p-3.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <span className="material-symbols-outlined text-[18px] text-[#0046c0]">
-                {adminOwner ? 'admin_panel_settings' : 'notifications'}
+                {role?.isAdmin ? 'admin_panel_settings' : 'notifications'}
               </span>
               <span className="truncate text-xs sm:text-sm font-bold text-slate-900">
                 {role?.title ?? 'Thông báo hệ thống'}
@@ -314,34 +424,63 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
               )}
             </div>
 
-            {(hasVisibleUnread || hasMoreUnreadBeyondPage) && (
-              <div className="flex shrink-0 items-center gap-2">
-                {hasVisibleUnread && (
-                  <button
-                    type="button"
-                    onClick={markAllAsRead}
-                    className="text-[11px] font-semibold text-slate-500 hover:text-[#0046c0] transition-colors cursor-pointer"
-                  >
-                    Đọc các tin này
-                  </button>
-                )}
-                {hasMoreUnreadBeyondPage && (
-                  <button
-                    type="button"
-                    onClick={markEveryUnreadAsRead}
-                    className="text-[11px] font-bold text-[#0046c0] hover:text-[#0037c1] transition-colors cursor-pointer"
-                  >
-                    Đọc tất cả ({unreadCount})
-                  </button>
-                )}
-              </div>
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                disabled={isMarkingAll}
+                onClick={() => void markAllAsRead()}
+                className="shrink-0 text-[11px] font-semibold text-slate-600 hover:text-[#0046c0] transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {isMarkingAll ? 'Đang xử lý…' : 'Đánh dấu tất cả đã đọc'}
+              </button>
             )}
           </div>
 
-          {adminOwner && (
+          {role?.isAdmin && (
             <div className="px-3.5 py-2 bg-blue-50/60 border-b border-blue-100 text-[11px] text-slate-600 leading-tight">
-              Tiếp nhận: <strong>Sự cố bác sĩ</strong>, <strong>hợp đồng</strong>,{' '}
-              <strong>đối soát thanh toán</strong> &amp; <strong>khiếu nại tranh chấp</strong>.
+              Tiếp nhận: <strong>Sự cố bác sĩ</strong>, <strong>hợp đồng 4 bên &amp; B2B</strong>,{' '}
+              <strong>hồ sơ CSYT/bác sĩ</strong>, <strong>đối soát &amp; quyết toán</strong>,{' '}
+              <strong>khiếu nại</strong> &amp; <strong>cảnh báo ca khám</strong>.
+            </div>
+          )}
+
+          {/* Bộ lọc nhanh Tất cả / Chưa đọc */}
+          {role && (
+            <div
+              role="group"
+              aria-label="Lọc nhanh thông báo"
+              className="flex items-center gap-1.5 border-b border-slate-100 bg-white px-3.5 py-2"
+            >
+              <button
+                type="button"
+                aria-pressed={filter === 'all'}
+                onClick={() => {
+                  setExpandedId(null);
+                  setFilter('all');
+                }}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  filter === 'all'
+                    ? 'bg-[#0046c0] text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                }`}
+              >
+                Tất cả
+              </button>
+              <button
+                type="button"
+                aria-pressed={filter === 'unread'}
+                onClick={() => {
+                  setExpandedId(null);
+                  setFilter('unread');
+                }}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer tabular-nums ${
+                  filter === 'unread'
+                    ? 'bg-[#0046c0] text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                }`}
+              >
+                Chưa đọc{unreadCount > 0 ? ` (${unreadCount})` : ''}
+              </button>
             </div>
           )}
 

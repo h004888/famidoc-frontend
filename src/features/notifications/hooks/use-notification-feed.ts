@@ -123,6 +123,11 @@ export function useNotificationFeed<T extends NotificationItem>({
   return { ...visible, reload: () => setVersion((value) => value + 1) };
 }
 
+export interface MarkAllNotificationsReadResult {
+  updatedCount: number;
+  unreadCount: number;
+}
+
 export async function markNotificationsRead(ids: string[], refreshEvent: string) {
   if (!ids.length) return;
   const outcomes = await Promise.allSettled(
@@ -136,7 +141,12 @@ export async function markNotificationsRead(ids: string[], refreshEvent: string)
   }
 }
 
-export async function markAllNotificationsRead(refreshEvent: string) {
-  await httpClient.patch(`${endpoint}/read-all`);
+export async function markAllNotificationsRead(
+  refreshEvent: string,
+  type?: string,
+): Promise<MarkAllNotificationsReadResult> {
+  const query = type ? `?type=${encodeURIComponent(type)}` : '';
+  const response = await httpClient.patch(`${endpoint}/read-all${query}`);
   window.dispatchEvent(new Event(refreshEvent));
+  return unwrapApiEnvelope<MarkAllNotificationsReadResult>(response);
 }

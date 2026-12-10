@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import {
   contractsApi,
@@ -29,14 +29,18 @@ export type { DoctorEncounterReview };
 
 export function FamilyFeedbackView() {
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const requestedCaseId = searchParams?.get('supportCaseId')?.trim();
+  const requestedComplaintId = searchParams?.get('complaintId')?.trim() || '';
   const requestedTab = searchParams?.get('tab')?.trim();
+  const handledComplaintIdRef = useRef<string | null>(null);
   const [activeTab, setActiveTab] = useState<
     'reviews' | 'disputes' | 'doctor_reports'
   >(() =>
     requestedTab === 'doctor_reports'
       ? 'doctor_reports'
-      : requestedTab === 'disputes'
+      : requestedTab === 'disputes' || Boolean(requestedComplaintId)
         ? 'disputes'
         : 'reviews',
   );
@@ -288,6 +292,54 @@ export function FamilyFeedbackView() {
     },
     [loadSupportCaseDetail],
   );
+
+  const clearComplaintIdFromUrl = useCallback(() => {
+    if (!requestedComplaintId) return;
+    const next = new URLSearchParams(searchParams?.toString());
+    next.delete('complaintId');
+    const query = next.toString();
+    router?.replace?.(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [pathname, requestedComplaintId, router, searchParams]);
+
+  const clearComplaintIdRef = useRef(clearComplaintIdFromUrl);
+  const openComplaintDetailRef = useRef(openComplaintDetail);
+  useEffect(() => {
+    clearComplaintIdRef.current = clearComplaintIdFromUrl;
+    openComplaintDetailRef.current = openComplaintDetail;
+  }, [clearComplaintIdFromUrl, openComplaintDetail]);
+
+  useEffect(() => {
+    if (!requestedComplaintId || requestedCaseId) {
+      handledComplaintIdRef.current = null;
+      return;
+    }
+    if (handledComplaintIdRef.current === requestedComplaintId) return;
+    handledComplaintIdRef.current = requestedComplaintId;
+
+    let active = true;
+    reviewsApi
+      .getComplaintById(requestedComplaintId)
+      .then((fresh) => {
+        if (!active) return;
+        setActiveTab(
+          fresh.complainantUser?.role === 'DOCTOR' ? 'doctor_reports' : 'disputes',
+        );
+        void openComplaintDetailRef.current(fresh.id, fresh);
+      })
+      .catch((cause) => {
+        if (!active) return;
+        toast.error(
+          extractErrorMessage(
+            cause,
+            'Không tìm thấy hồ sơ khiếu nại tương ứng. Vui lòng xem trong danh sách bên dưới.',
+          ),
+        );
+        clearComplaintIdRef.current();
+      });
+    return () => {
+      active = false;
+    };
+  }, [requestedCaseId, requestedComplaintId]);
 
   useEffect(() => {
     if (!requestedCaseId) return;
@@ -852,6 +904,7 @@ export function FamilyFeedbackView() {
           setFamilyExplainNotes('');
           setFamilyExplainFiles([]);
           setFamilyExplainError('');
+          clearComplaintIdFromUrl();
         }}
         onConfirmCloseComplaint={() => void handleConfirmCloseComplaint()}
         onFamilyExplainNotesChange={setFamilyExplainNotes}

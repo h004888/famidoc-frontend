@@ -483,7 +483,7 @@ export function ComplaintDialog({
                     Khiếu nại gắn với một ca khám cụ thể. Mở bệnh án và đơn thuốc của ca để đối chiếu chuyên môn.
                   </p>
                   <Button asChild size="sm" variant="outline" className="bg-white">
-                    <Link href={`/facility/encounters?encounterId=${encodeURIComponent(data.encounterId)}`}>
+                    <Link href={`/facility/encounters/${encodeURIComponent(data.encounterId)}`}>
                       Xem ca khám liên quan
                     </Link>
                   </Button>

@@ -89,6 +89,22 @@ function hasSupportCaseQuery(
   return Boolean(toSearchParams(query).get('supportCaseId')?.trim());
 }
 
+function hasFeedbackDisputeQuery(
+  pathname: string | null | undefined,
+  search?: string | null,
+): boolean {
+  const inlineQuery = pathname?.includes('?')
+    ? pathname.slice(pathname.indexOf('?') + 1)
+    : '';
+  const query = search?.trim() || inlineQuery;
+  if (!query) return false;
+  const params = toSearchParams(query);
+  return (
+    params.get('tab')?.trim() === 'disputes' ||
+    Boolean(params.get('complaintId')?.trim())
+  );
+}
+
 export function canAccessFamilyBillingHistory(
   pathname: string | null | undefined,
   gateStatus: FamilyGateStatusDto | null,
@@ -129,6 +145,12 @@ export function isRestrictedFamilyPath(
   if (
     (normalized === '/family/billing' || normalized === '/family/feedback') &&
     hasSupportCaseQuery(pathname, search)
+  ) {
+    return false;
+  }
+  if (
+    normalized === '/family/feedback' &&
+    hasFeedbackDisputeQuery(pathname, search)
   ) {
     return false;
   }

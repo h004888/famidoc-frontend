@@ -123,27 +123,31 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
     expect(container.innerHTML).toContain('tabular-nums');
   });
 
-  it('marks all unread ADMIN notifications as read via API', async () => {
+  it('marks all unread ADMIN notifications as read via read-all API', async () => {
     mockAdminAuth();
     vi.mocked(httpClient.get).mockResolvedValue({ items: adminItems, total: 3, unreadCount: 2 });
-    vi.mocked(httpClient.patch).mockResolvedValue({ isRead: true });
+    vi.mocked(httpClient.patch).mockResolvedValue({ updatedCount: 2, unreadCount: 0 });
 
     render(<NotificationsView />);
-    fireEvent.click(await screen.findByRole('button', { name: /Đọc tất cả trên trang/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Đánh dấu tất cả đã đọc/i }));
 
     await waitFor(() => {
-      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/adm-n1/read');
-      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/adm-n2/read');
+      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/read-all');
     });
-    expect(httpClient.patch).not.toHaveBeenCalledWith('/api/v1/notifications/adm-n3/read');
   });
 
-  it('shows an error state when the ADMIN feed fails to load', async () => {
+  it('shows an error state with Tải lại button when the ADMIN feed fails to load', async () => {
     mockAdminAuth();
-    vi.mocked(httpClient.get).mockRejectedValue(new Error('network'));
+    vi.mocked(httpClient.get).mockRejectedValueOnce(new Error('network'));
 
     render(<NotificationsView />);
     expect(await screen.findByRole('alert')).toHaveTextContent(/Chưa tải được thông báo quản trị/i);
+    const retryBtn = screen.getByRole('button', { name: 'Tải lại' });
+    expect(retryBtn).toBeInTheDocument();
+
+    vi.mocked(httpClient.get).mockResolvedValueOnce({ items: adminItems, total: 3, unreadCount: 2 });
+    fireEvent.click(retryBtn);
+    expect(await screen.findByText('Khiếu nại mới từ gia đình')).toBeInTheDocument();
   });
 
 
@@ -214,11 +218,10 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
       '/facility/contracts',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Đọc tất cả trên trang' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu tất cả đã đọc' }));
 
     await waitFor(() => {
-      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/fac-n-1/read');
-      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/fac-n-2/read');
+      expect(httpClient.patch).toHaveBeenCalledWith('/api/v1/notifications/read-all');
     });
   });
 
@@ -337,5 +340,63 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
       expect.objectContaining({ page: 2, limit: 10 }),
       expect.any(Object),
     );
+  });
+
+  it('shows Chưa đọc (N), EmptyState, whitespace-pre-line and scoped read-all type on FAMILY Đơn thuốc tab', async () => {
+    vi.spyOn(authContext, 'useAuth').mockReturnValue({
+      role: 'FAMILY',
+      user: {
+        id: 'FAM-USER-1',
+        name: 'Gia đình Nguyễn Văn A',
+        phone: '0901234567',
+        role: 'FAMILY',
+        avatarText: 'NA',
+      },
+      isAuthenticated: true,
+      isLoading: false,
+      applySession: vi.fn(),
+      login: vi.fn(),
+      logout: vi.fn(),
+      getDefaultPathForRole: () => '/family',
+    });
+
+    vi.mocked(httpClient.get).mockResolvedValue({
+      items: [
+        {
+          id: 'fam-rx-1',
+          title: 'Đơn thuốc mới từ bác sĩ',
+          content: 'Dòng 1\nDòng 2',
+          type: 'PRESCRIPTION_SHARED',
+          referenceId: 'rx-1',
+          isRead: false,
+          createdAt: '2026-12-09T09:00:00Z',
+        },
+      ],
+      total: 1,
+      unreadCount: 4,
+    });
+    vi.mocked(httpClient.patch).mockResolvedValue({ updatedCount: 1, unreadCount: 3 });
+
+    render(<NotificationsView />);
+
+    expect(await screen.findByText('Đơn thuốc mới từ bác sĩ')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Chưa đọc \(4\)/i })).toBeInTheDocument();
+    expect(screen.getByText(/Dòng 1/).className).toContain('whitespace-pre-line');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đơn thuốc' }));
+    await waitFor(() => {
+      expect(httpClient.get).toHaveBeenLastCalledWith(
+        '/api/v1/notifications',
+        expect.objectContaining({ type: 'PRESCRIPTION_SHARED' }),
+        expect.any(Object),
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu tất cả đã đọc' }));
+    await waitFor(() => {
+      expect(httpClient.patch).toHaveBeenCalledWith(
+        '/api/v1/notifications/read-all?type=PRESCRIPTION_SHARED',
+      );
+    });
   });
 });

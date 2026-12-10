@@ -196,7 +196,7 @@ export function FacilityDashboardView() {
           title: 'Tỷ lệ hoàn thành lịch khám',
           value: `${overview.encounters.completionRatePercent}%`,
           subtitle: `Hạn mức hộ ${overview.doctors.panelUtilizationPercent}% (${overview.doctors.activePanelCount}/${overview.doctors.maxPanelCapacity} hộ)`,
-          href: '/facility/coordination',
+          href: '/facility/contracts?type=FOUR_PARTY',
           icon: 'vital_signs',
           iconBg: 'bg-violet-50 text-violet-600',
         },
@@ -440,7 +440,7 @@ export function FacilityDashboardView() {
                     </div>
                     {isFacilityActive === true && (
                       <Link
-                        href="/facility/coordination"
+                        href="/facility/contracts?type=FOUR_PARTY"
                         className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
                       >
                         <span>Xem tất cả</span>
@@ -597,7 +597,7 @@ export function FacilityDashboardView() {
                         <strong className="text-slate-900 tabular-nums">{overview.pendingRescheduleCount} yêu cầu</strong>
                       </span>
                       <Button asChild size="sm" variant="outline" className="h-8 rounded-full border-slate-200 px-3 text-xs font-semibold">
-                        <Link href="/facility/coordination">
+                        <Link href="/facility/contracts?type=FOUR_PARTY">
                           <span>Xem chi tiết</span>
                           <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
                         </Link>
