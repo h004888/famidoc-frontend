@@ -101,8 +101,11 @@ export default function BookVideoConsultationPage() {
   const [selectedWindow, setSelectedWindow] = useState<SlotWindow>('MORNING');
   const selectedDateRef = useRef(selectedDate);
   const selectedWindowRef = useRef(selectedWindow);
-  selectedDateRef.current = selectedDate;
-  selectedWindowRef.current = selectedWindow;
+
+  useEffect(() => {
+    selectedDateRef.current = selectedDate;
+    selectedWindowRef.current = selectedWindow;
+  }, [selectedDate, selectedWindow]);
 
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [reason, setReason] = useState('');
@@ -361,8 +364,9 @@ export default function BookVideoConsultationPage() {
       } as any);
       toast.success('Đã gửi yêu cầu Tư vấn Video tới Bác sĩ phụ trách.');
       router.push('/family/appointments');
-    } catch (err: any) {
-      const code = err?.code ?? err?.data?.code ?? err?.response?.data?.code;
+    } catch (err: unknown) {
+      const errObj = err as { code?: string; data?: { code?: string }; response?: { data?: { code?: string } } };
+      const code = errObj?.code ?? errObj?.data?.code ?? errObj?.response?.data?.code;
       if (
         code === 'SLOT_TAKEN' ||
         (err instanceof Error && err.message.includes('Ca này vừa có người đặt'))
