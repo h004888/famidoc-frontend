@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import type { VisitStep } from '../lib/visit-flow';
 
 const STEPS: Array<{ key: VisitStep; label: string }> = [
-  { key: 'start', label: 'Bắt đầu buổi' },
   { key: 'exam', label: 'Khám từng thành viên' },
   { key: 'prescription', label: 'Kê đơn' },
   { key: 'finalize', label: 'Chốt hồ sơ' },

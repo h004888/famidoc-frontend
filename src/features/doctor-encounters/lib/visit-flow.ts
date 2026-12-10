@@ -1,8 +1,7 @@
-export type VisitStep = 'start' | 'exam' | 'prescription' | 'finalize' | 'complete';
+export type VisitStep = 'exam' | 'prescription' | 'finalize' | 'complete';
 
 export interface ResolveVisitStepInput {
   encounterStatus: string;
-  hasHomeEnvironment: boolean;
   finalizedCount: number;
   presentCount: number;
   hasPrescriptionPending: boolean;
@@ -18,15 +17,9 @@ export function resolveVisitStep(input: ResolveVisitStepInput): VisitStep {
   ) {
     return 'complete';
   }
-  if (!input.hasHomeEnvironment && status === 'CONFIRMED') {
-    return 'start';
-  }
   if (input.presentCount > 0 && input.finalizedCount >= input.presentCount) {
     if (input.hasPrescriptionPending) return 'prescription';
     return 'finalize';
-  }
-  if (status === 'IN_PROGRESS' || status === 'PENDING_RECORD') {
-    return input.hasHomeEnvironment ? 'exam' : 'start';
   }
   return 'exam';
 }

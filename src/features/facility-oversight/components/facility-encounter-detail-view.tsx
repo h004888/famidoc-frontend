@@ -137,68 +137,6 @@ function TimelineBlock({ detail }: { detail: OversightEncounterDetail }) {
           </dl>
         </div>
       )}
-
-      {detail.homeEnvironment && (
-        <div className="space-y-2 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-emerald-800">
-            Bối cảnh khám tại nhà
-          </h3>
-          <dl className="grid gap-2 text-sm sm:grid-cols-2">
-            {detail.homeEnvironment.visitAddress && (
-              <div className="sm:col-span-2">
-                <dt className="text-xs text-slate-500">Địa chỉ khám</dt>
-                <dd className="font-medium text-slate-900">{detail.homeEnvironment.visitAddress}</dd>
-              </div>
-            )}
-            {detail.homeEnvironment.primaryInformantName && (
-              <div>
-                <dt className="text-xs text-slate-500">Người cung cấp thông tin chính</dt>
-                <dd className="font-medium text-slate-900">{detail.homeEnvironment.primaryInformantName}</dd>
-              </div>
-            )}
-            {detail.homeEnvironment.fallRisk !== null && (
-              <div>
-                <dt className="text-xs text-slate-500">Nguy cơ té ngã</dt>
-                <dd className="font-medium text-slate-900">
-                  {detail.homeEnvironment.fallRisk ? 'Có nguy cơ' : 'Không'}
-                </dd>
-              </div>
-            )}
-            {detail.homeEnvironment.waterSource && (
-              <div>
-                <dt className="text-xs text-slate-500">Nguồn nước</dt>
-                <dd className="font-medium text-slate-900">{detail.homeEnvironment.waterSource}</dd>
-              </div>
-            )}
-            {detail.homeEnvironment.smokingInHouse !== null && (
-              <div>
-                <dt className="text-xs text-slate-500">Hút thuốc trong nhà</dt>
-                <dd className="font-medium text-slate-900">
-                  {detail.homeEnvironment.smokingInHouse ? 'Có' : 'Không'}
-                </dd>
-              </div>
-            )}
-            {detail.homeEnvironment.pets && (
-              <div>
-                <dt className="text-xs text-slate-500">Vật nuôi</dt>
-                <dd className="font-medium text-slate-900">{detail.homeEnvironment.pets}</dd>
-              </div>
-            )}
-            {detail.homeEnvironment.housingNotes && (
-              <div className="sm:col-span-2">
-                <dt className="text-xs text-slate-500">Ghi chú nhà ở</dt>
-                <dd className="font-medium text-slate-900">{detail.homeEnvironment.housingNotes}</dd>
-              </div>
-            )}
-            {detail.homeEnvironment.notes && (
-              <div className="sm:col-span-2">
-                <dt className="text-xs text-slate-500">Ghi chú thêm</dt>
-                <dd className="font-medium text-slate-900">{detail.homeEnvironment.notes}</dd>
-              </div>
-            )}
-          </dl>
-        </div>
-      )}
     </section>
   );
 }

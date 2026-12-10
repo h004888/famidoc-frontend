@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SubscriptionContractDetailView } from '../subscription-contract-detail-view';
 import { contractsApi } from '@/lib/api';
 
@@ -28,6 +28,8 @@ vi.mock('@/lib/api', async (importOriginal) => {
       ...actual.contractsApi,
       getMedicalContractDetail: vi.fn(),
       downloadSignedPdf: vi.fn(),
+      cancelFamilyContract: vi.fn(),
+      cancelDraftContract: vi.fn(),
     },
   };
 });
@@ -107,6 +109,116 @@ describe('SubscriptionContractDetailView (X-case 8)', () => {
     await waitFor(() => {
       expect(screen.getByText('Tư Vấn Video Telehealth')).toBeInTheDocument();
     });
+    expect(screen.queryByRole('link', { name: /Đặt lịch Tư vấn Video/i })).not.toBeInTheDocument();
+  });
+
+  it('displays activeChildRenewal card for PENDING_PAYMENT and PENDING_ACTIVATION', async () => {
+    vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValueOnce({
+      ...baseDetail,
+      activeChildRenewal: {
+        id: 'ren-pay-1',
+        contractNumber: 'FMD-REN-001',
+        contractStatus: 'PENDING_PAYMENT',
+        startDate: '2027-03-01T00:00:00.000Z',
+        endDate: '2027-06-01T00:00:00.000Z',
+        holdExpiresAt: '2026-12-12T00:00:00.000Z',
+      },
+    } as any);
+
+    const first = render(<SubscriptionContractDetailView contractId="ctr-1" />);
+    const card1 = await screen.findByTestId('active-child-renewal-card');
+    expect(card1).toHaveTextContent('#FMD-REN-001');
+    expect(card1).toHaveTextContent('Kỳ gia hạn chờ thanh toán');
+    expect(screen.getByRole('button', { name: /Tiếp tục thanh toán/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Hủy gia hạn/i })).toBeInTheDocument();
+    first.unmount();
+
+    vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValueOnce({
+      ...baseDetail,
+      activeChildRenewal: {
+        id: 'ren-act-1',
+        contractNumber: 'FMD-REN-002',
+        contractStatus: 'PENDING_ACTIVATION',
+        startDate: '2027-03-01T00:00:00.000Z',
+        endDate: '2027-06-01T00:00:00.000Z',
+        holdExpiresAt: null,
+      },
+    } as any);
+
+    render(<SubscriptionContractDetailView contractId="ctr-1" />);
+    const card2 = await screen.findByTestId('active-child-renewal-card');
+    expect(card2).toHaveTextContent('#FMD-REN-002');
+    expect(card2).toHaveTextContent('Kỳ gia hạn đã thanh toán – chờ hiệu lực');
+    expect(screen.queryByRole('button', { name: /Tiếp tục thanh toán/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Hủy kỳ gia hạn/i })).toBeInTheDocument();
+  });
+
+  it('allows 1-step family self-cancellation with reason + warning ack and refreshes to TERMINATED with 0 quotas', async () => {
+    vi.mocked(contractsApi.getMedicalContractDetail)
+      .mockResolvedValueOnce(baseDetail as any)
+      .mockResolvedValueOnce({
+        ...baseDetail,
+        contractStatus: 'TERMINATED',
+        remainingHomeVisits: 0,
+        remainingTelehealth: 0,
+      } as any);
+    vi.mocked(contractsApi.cancelFamilyContract).mockResolvedValueOnce({
+      id: 'ctr-1',
+      contractStatus: 'TERMINATED',
+      terminationReason: 'Gia đình chuyển sang tỉnh khác sinh sống',
+      refundProcessed: false,
+    });
+
+    render(<SubscriptionContractDetailView contractId="ctr-1" />);
+
+    const cancelBtn = await screen.findByRole('button', { name: /Hủy gói dịch vụ/i });
+    fireEvent.click(cancelBtn);
+
+    const confirmBtn = screen.getByRole('button', { name: /Xác nhận hủy gói/i }) as HTMLButtonElement;
+    expect(confirmBtn.disabled).toBe(true);
+
+    const textarea = screen.getByLabelText(/Lý do hủy gói/i);
+    fireEvent.change(textarea, {
+      target: { value: 'Gia đình chuyển sang tỉnh khác sinh sống' },
+    });
+    expect(confirmBtn.disabled).toBe(true);
+
+    const checkbox = screen.getByRole('checkbox');
+    fireEvent.click(checkbox);
+    expect(confirmBtn.disabled).toBe(false);
+
+    fireEvent.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(contractsApi.cancelFamilyContract).toHaveBeenCalledWith(
+        'ctr-1',
+        'Gia đình chuyển sang tỉnh khác sinh sống',
+      );
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Đã chấm dứt')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Còn 0 / 2 lượt')).toBeInTheDocument();
+    expect(screen.getByText('Còn 0 / 1 lượt')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Đặt lịch Tư vấn Video/i })).not.toBeInTheDocument();
+  });
+
+  it('displays 0 remaining quotas on TERMINATED contracts even if payload had stale non-zero counts', async () => {
+    vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValueOnce({
+      ...baseDetail,
+      contractStatus: 'TERMINATED',
+      remainingHomeVisits: 2,
+      remainingTelehealth: 1,
+    } as any);
+
+    render(<SubscriptionContractDetailView contractId="ctr-1" />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Đã chấm dứt')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Còn 0 / 2 lượt')).toBeInTheDocument();
+    expect(screen.getByText('Còn 0 / 1 lượt')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Đặt lịch Tư vấn Video/i })).not.toBeInTheDocument();
   });
 });
