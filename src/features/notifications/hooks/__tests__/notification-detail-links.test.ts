@@ -21,6 +21,7 @@ describe('"Xem chi tiết" opens the exact record the notification refers to', (
     ['family', 'MATCHING_QUEUE_EXPIRED', '/doctors/matching'],
     ['doctor', 'CONTRACT', '/doctor/contracts/ref-1'],
     ['doctor', 'COMPLAINT', '/doctor/complaints?complaintId=ref-1'],
+    ['doctor', 'COMPLAINT_DOCTOR_RESPONSE', '/doctor/complaints?complaintId=ref-1'],
     ['doctor', 'ENCOUNTER_CADENCE_DRAFT_READY', '/doctor/contracts/ref-1'],
     ['doctor', 'ENCOUNTER_CADENCE_CONFIRMED', '/doctor/contracts/ref-1'],
     ['doctor', 'ENCOUNTER_CADENCE_FINALIZED', '/doctor/contracts/ref-1'],

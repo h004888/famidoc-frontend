@@ -19,7 +19,6 @@ import {
   type BookVisit,
 } from '@/lib/api/medical-books.api';
 import { HealthTimeline } from './health-timeline';
-import { MemberDocuments } from './medical-book-documents';
 import { VisitPage } from './medical-book-visit-detail';
 import {
   choice,
@@ -40,7 +39,6 @@ export function MedicalBookView({
   initialPatientId?: string;
   initialVisitId?: string;
 }) {
-  const [pending, setPending] = useState(false);
   const request = useCallback(
     (signal: AbortSignal) => medicalBooksApi.families(1, signal),
     [],
@@ -60,8 +58,6 @@ export function MedicalBookView({
           family={family}
           initialPatientId={initialPatientId}
           initialVisitId={initialVisitId}
-          pending={pending}
-          setPending={setPending}
         />
       ) : (
         <div className="space-y-4">
@@ -106,21 +102,16 @@ export function MedicalBookView({
 const MEMBER_TABS = {
   visits: 'Lần khám',
   timeline: 'Dòng thời gian',
-  documents: 'Tài liệu',
 } as const;
 
 function FamilyBook({
   family,
   initialPatientId,
   initialVisitId,
-  pending,
-  setPending,
 }: {
   family: BookFamily;
   initialPatientId?: string;
   initialVisitId?: string;
-  pending: boolean;
-  setPending: (value: boolean) => void;
 }) {
   const [patientId, setPatientId] = useState(initialPatientId ?? '');
   const [tab, setTab] = useState<keyof typeof MEMBER_TABS>('visits');
@@ -210,7 +201,6 @@ function FamilyBook({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  disabled={pending}
                   aria-pressed={tab === key}
                   className="cursor-pointer rounded-lg text-xs font-semibold text-slate-600 aria-pressed:bg-primary aria-pressed:text-white aria-pressed:shadow-xs"
                   onClick={() => {
@@ -250,7 +240,6 @@ function FamilyBook({
                     <li key={item.id} className="min-w-0 lg:w-full">
                       <button
                         type="button"
-                        disabled={pending}
                         aria-pressed={isSelected}
                         className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-all cursor-pointer ${
                           isSelected
@@ -309,7 +298,6 @@ function FamilyBook({
               setVisitId={setVisitId}
               encounterFilter={encounterFilter}
               setEncounterFilter={setEncounterFilter}
-              pending={pending}
             />
           )}
         </aside>
@@ -327,8 +315,6 @@ function FamilyBook({
               visitsLoaded={Boolean(visitsQuery.data)}
               visitsError={visitsQuery.error}
               retryVisits={visitsQuery.reload}
-              pending={pending}
-              setPending={setPending}
             />
           ) : (
             <p className={`${paper} p-6 text-sm text-slate-600`}>
@@ -353,7 +339,6 @@ function MemberBook({
   visitsLoaded,
   visitsError,
   retryVisits,
-  setPending,
 }: {
   familyId: string;
   member: BookMember;
@@ -372,8 +357,6 @@ function MemberBook({
   visitsLoaded: boolean;
   visitsError?: string;
   retryVisits: () => void;
-  pending: boolean;
-  setPending: (value: boolean) => void;
 }) {
   return (
     <section
@@ -428,12 +411,6 @@ function MemberBook({
             </DialogContent>
           </Dialog>
         </>
-      ) : tab === 'documents' ? (
-        <MemberDocuments
-          familyId={familyId}
-          patientId={member.id}
-          setPending={setPending}
-        />
       ) : selectedVisit ? (
         <VisitPage
           key={selectedVisit.id}
@@ -478,7 +455,6 @@ function VisitSidebar({
   setVisitId,
   encounterFilter,
   setEncounterFilter,
-  pending,
 }: {
   visits: BookVisit[];
   hasAnyVisits: boolean;
@@ -492,7 +468,6 @@ function VisitSidebar({
   setVisitId: (id: string) => void;
   encounterFilter: string;
   setEncounterFilter: (value: string) => void;
-  pending: boolean;
 }) {
   return (
     <section className={`${paper} space-y-3 p-3.5`} aria-label="Lịch sử khám">
@@ -509,7 +484,6 @@ function VisitSidebar({
           <select
             aria-label="Lọc loại hình khám"
             value={encounterFilter}
-            disabled={pending}
             onChange={(e) => setEncounterFilter(e.target.value)}
             className="h-7 rounded-lg border border-slate-200 bg-slate-50 px-2 text-[11px] font-medium text-slate-700 outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
           >
@@ -553,7 +527,6 @@ function VisitSidebar({
               type="button"
               className={choice}
               aria-pressed={selectedVisitId === item.id}
-              disabled={pending}
               onClick={() => setVisitId(item.id)}
             >
               <span className="block text-sm font-semibold tabular-nums">
@@ -575,7 +548,7 @@ function VisitSidebar({
       <Pager
         page={page}
         next={hasNextPage}
-        disabled={pending}
+        disabled={false}
         change={setPage}
         label="Phân trang lịch sử khám"
       />

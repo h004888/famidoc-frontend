@@ -21,7 +21,12 @@ export const emptyPrescriptionContext = {
   longTermReason: "",
 };
 type ContextForm = typeof emptyPrescriptionContext;
-const date = new Intl.DateTimeFormat("vi-VN", { timeZone: "UTC" });
+const date = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "UTC",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
 const fields = [
   {
     key: "weightKg",

@@ -82,9 +82,20 @@ const PROGRESS_LABELS: Record<ReferralPatientProgress, string> = {
 
 function formatDateVi(iso?: string | null) {
   if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
-  return d.toLocaleDateString('vi-VN');
+  const raw = String(iso).trim();
+  const dateOnly = raw.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateOnly) && !raw.includes('T')) {
+    const [yyyy, mm, dd] = dateOnly.split('-');
+    return `${dd}/${mm}/${yyyy}`;
+  }
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return dateOnly;
+  return new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(d);
 }
 
 function getSafeExternalUrl(url?: string | null): string | null {

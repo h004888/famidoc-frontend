@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -34,14 +34,37 @@ const QUICK_TAGS = [
 ];
 
 /** Ngày hôm nay theo giờ Việt Nam (toISOString() là UTC → lệch ngày trước 07:00). */
-function vnTodayIso(): string {
-  return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+function vnTodayIso(nowMs: number = Date.now()): string {
+  return new Date(nowMs + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 function shiftMonth(month: string, delta: number): string {
   const [y, m] = month.split('-').map(Number);
   const d = new Date(Date.UTC(y, m - 1 + delta, 1));
   return d.toISOString().slice(0, 7);
+}
+
+/**
+ * Đồng bộ logic với backend (`buildVideoAvailabilityDays`):
+ * cho phép đặt trong ngày nếu mốc 15 phút gần nhất sau (now + 15 phút)
+ * chưa vượt quá mốc cuối nhận lịch của buổi (Sáng 11:30, Chiều 17:00).
+ */
+function computeFreshTodayCandidateTime(
+  slotWindow: SlotWindow,
+  nowMs: number = Date.now(),
+): { time: string | null; expired: boolean } {
+  const vnNow = new Date(nowMs + 7 * 60 * 60 * 1000);
+  const nowMinutes = vnNow.getUTCHours() * 60 + vnNow.getUTCMinutes();
+  const earliest = Math.ceil((nowMinutes + 15) / 15) * 15;
+  const start = slotWindow === 'MORNING' ? 8 * 60 : 13 * 60 + 30;
+  const lastStart = slotWindow === 'MORNING' ? 11 * 60 + 30 : 17 * 60;
+  const minute = Math.max(start, earliest);
+  if (minute > lastStart) {
+    return { time: null, expired: true };
+  }
+  const hh = String(Math.floor(minute / 60)).padStart(2, '0');
+  const mm = String(minute % 60).padStart(2, '0');
+  return { time: `${hh}:${mm}`, expired: false };
 }
 
 export default function BookVideoConsultationPage() {
@@ -51,7 +74,8 @@ export default function BookVideoConsultationPage() {
       ? new URLSearchParams(window.location.search).get('contractId')?.trim() || ''
       : '',
   );
-  const [todayIso] = useState(vnTodayIso);
+  const [todayIso, setTodayIso] = useState(() => vnTodayIso());
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const [step, setStep] = useState<1 | 2>(1);
   const [loading, setLoading] = useState(true);
@@ -61,10 +85,11 @@ export default function BookVideoConsultationPage() {
   const [doctorId, setDoctorId] = useState('');
   const [doctorName, setDoctorName] = useState('Bác sĩ phụ trách');
   const [remainingText, setRemainingText] = useState('');
-  const [monthAnchor, setMonthAnchor] = useState(todayIso.slice(0, 7));
+  const [bookingBlockedReason, setBookingBlockedReason] = useState<string | null>(null);
+  const [monthAnchor, setMonthAnchor] = useState(() => vnTodayIso().slice(0, 7));
   const minMonth = todayIso.slice(0, 7);
   // Bác sĩ nhận lịch Video tối đa 30 ngày tới.
-  const maxMonth = new Date(Date.now() + (7 + 30 * 24) * 60 * 60 * 1000).toISOString().slice(0, 7);
+  const maxMonth = vnTodayIso(nowMs + 30 * 24 * 60 * 60 * 1000).slice(0, 7);
   const [days, setDays] = useState<VideoDayAvailability[]>([]);
   const [nearestSlot, setNearestSlot] = useState<{
     date: string;
@@ -72,14 +97,31 @@ export default function BookVideoConsultationPage() {
     suggestedTime: string;
   } | null>(null);
 
-  const [selectedDate, setSelectedDate] = useState(todayIso);
+  const [selectedDate, setSelectedDate] = useState(() => vnTodayIso());
   const [selectedWindow, setSelectedWindow] = useState<SlotWindow>('MORNING');
+  const selectedDateRef = useRef(selectedDate);
+  const selectedWindowRef = useRef(selectedWindow);
+
+  useEffect(() => {
+    selectedDateRef.current = selectedDate;
+    selectedWindowRef.current = selectedWindow;
+  }, [selectedDate, selectedWindow]);
+
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // Cập nhật mốc thời gian thực mỗi 30 giây để tránh gửi giờ hẹn đã trễ nếu mở trang lâu.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
   const loadContractDetail = useCallback(async (targetId: string) => {
     const detail = await contractsApi.getMedicalContractDetail(targetId);
+    const currentToday = vnTodayIso();
     setContractId(targetId);
     setCareGroupName(
       detail?.careGroupName ||
@@ -87,16 +129,48 @@ export default function BookVideoConsultationPage() {
         detail?.contractNumber ||
         '',
     );
-    setDoctorId(detail?.doctor?.id ?? '');
+    const resolvedDoctorId = detail?.doctor?.id ?? '';
+    setDoctorId(resolvedDoctorId);
     setDoctorName(detail?.doctor?.doctorName ?? 'Bác sĩ phụ trách');
+
     const policy = detail?.servicePackage?.videoQuotaPolicy ?? 'FIXED';
+    const remaining = detail?.remainingTelehealth ?? 0;
+    const held = detail?.heldTelehealth ?? 0;
+    const availableQuota = Math.max(0, remaining - held);
+
     setRemainingText(
       policy === 'UNLIMITED'
         ? 'Không giới hạn'
         : policy === 'CONTRACT'
           ? 'Theo hợp đồng'
-          : `Còn ${detail?.remainingTelehealth ?? 0} lượt`,
+          : held > 0
+            ? `Còn ${availableQuota} lượt khả dụng (${held} đang chờ duyệt)`
+            : `Còn ${remaining} lượt`,
     );
+
+    if (!resolvedDoctorId) {
+      setBookingBlockedReason('Hợp đồng chưa có bác sĩ phụ trách để đặt Tư vấn Video.');
+      return;
+    }
+    if (detail?.contractStatus && detail.contractStatus !== 'ACTIVE') {
+      setBookingBlockedReason(
+        'Hợp đồng hiện không ở trạng thái đang hoạt động nên không thể đặt Tư vấn Video.',
+      );
+      return;
+    }
+    if (detail?.endDate && String(detail.endDate).slice(0, 10) < currentToday) {
+      setBookingBlockedReason('Hợp đồng đã hết hạn sử dụng.');
+      return;
+    }
+    if (policy === 'FIXED' && availableQuota <= 0) {
+      setBookingBlockedReason(
+        held > 0
+          ? 'Toàn bộ lượt Tư vấn Video còn lại của hợp đồng đang ở trạng thái chờ bác sĩ duyệt.'
+          : 'Hợp đồng đã sử dụng hết lượt Tư vấn Video trong gói.',
+      );
+      return;
+    }
+    setBookingBlockedReason(null);
   }, []);
 
   useEffect(() => {
@@ -127,7 +201,15 @@ export default function BookVideoConsultationPage() {
 
   const handleSelectContract = async (nextContractId: string) => {
     if (!nextContractId || nextContractId === contractId) return;
+    const currentToday = vnTodayIso();
     setStep(1);
+    setDays([]);
+    setNearestSlot(null);
+    setBookingBlockedReason(null);
+    setTodayIso(currentToday);
+    setSelectedDate(currentToday);
+    setSelectedWindow('MORNING');
+    setMonthAnchor(currentToday.slice(0, 7));
     setLoading(true);
     try {
       await loadContractDetail(nextContractId);
@@ -137,19 +219,46 @@ export default function BookVideoConsultationPage() {
   };
 
   const reloadAvailability = React.useCallback(async () => {
-    if (!doctorId || !contractId) return;
+    if (!doctorId || !contractId || bookingBlockedReason) return;
     try {
       const res = await encountersApi.getDoctorVideoAvailability(
         doctorId,
         monthAnchor,
         contractId,
       );
-      setDays(Array.isArray(res?.days) ? res.days : []);
-      setNearestSlot(res?.nearestAvailableSlot ?? null);
+      const nextDays: VideoDayAvailability[] = Array.isArray(res?.days) ? res.days : [];
+      const nextNearest = res?.nearestAvailableSlot ?? null;
+      setDays(nextDays);
+      setNearestSlot(nextNearest);
+
+      const curDate = selectedDateRef.current;
+      const curWin = selectedWindowRef.current;
+      const curDayInfo = nextDays.find((d) => d.date === curDate);
+
+      if (curDayInfo && (curDayInfo.morning.available || curDayInfo.afternoon.available)) {
+        // Nếu khung buổi đang chọn đã qua/kín nhưng buổi còn lại trong ngày vẫn trống -> tự chọn buổi còn trống
+        if (curWin === 'MORNING' && !curDayInfo.morning.available && curDayInfo.afternoon.available) {
+          setSelectedWindow('AFTERNOON');
+        } else if (
+          curWin === 'AFTERNOON' &&
+          !curDayInfo.afternoon.available &&
+          curDayInfo.morning.available
+        ) {
+          setSelectedWindow('MORNING');
+        }
+      } else if (nextNearest) {
+        // Ngày đang chọn đã hết slot -> tự động nhảy sang ngày & khung trống gần nhất
+        setSelectedDate(nextNearest.date);
+        setSelectedWindow(nextNearest.slotWindow);
+        const nearestMonth = nextNearest.date.slice(0, 7);
+        if (nearestMonth !== monthAnchor && nearestMonth >= minMonth && nearestMonth <= maxMonth) {
+          setMonthAnchor(nearestMonth);
+        }
+      }
     } catch {
       setDays([]);
     }
-  }, [doctorId, contractId, monthAnchor]);
+  }, [doctorId, contractId, bookingBlockedReason, monthAnchor, minMonth, maxMonth]);
 
   useEffect(() => {
     void reloadAvailability();
@@ -164,6 +273,17 @@ export default function BookVideoConsultationPage() {
   const selectedDayInfo = dayMap.get(selectedDate);
   const gridCells = useMemo(() => getMonthGridDays(`${monthAnchor}-01`), [monthAnchor]);
 
+  const handleSelectDate = (iso: string) => {
+    setSelectedDate(iso);
+    const info = dayMap.get(iso);
+    if (!info) return;
+    if (selectedWindow === 'MORNING' && !info.morning.available && info.afternoon.available) {
+      setSelectedWindow('AFTERNOON');
+    } else if (selectedWindow === 'AFTERNOON' && !info.afternoon.available && info.morning.available) {
+      setSelectedWindow('MORNING');
+    }
+  };
+
   const toggleTag = (tag: string) => {
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
@@ -172,10 +292,63 @@ export default function BookVideoConsultationPage() {
 
   const selectedSlot =
     selectedWindow === 'MORNING' ? selectedDayInfo?.morning : selectedDayInfo?.afternoon;
-  const selectedTime = selectedSlot?.candidateTimes?.[0];
+  const backendSelectedTime = selectedSlot?.candidateTimes?.[0];
+
+  const liveTodayIso = vnTodayIso(nowMs);
+  const liveTodayCandidate = useMemo(() => {
+    if (selectedDate !== liveTodayIso) {
+      return { time: backendSelectedTime ?? null, expired: false };
+    }
+    const fresh = computeFreshTodayCandidateTime(selectedWindow, nowMs);
+    if (fresh.expired) {
+      return { time: null, expired: true };
+    }
+    const effective =
+      backendSelectedTime && fresh.time
+        ? backendSelectedTime >= fresh.time
+          ? backendSelectedTime
+          : fresh.time
+        : fresh.time ?? backendSelectedTime ?? null;
+    return { time: effective, expired: false };
+  }, [selectedDate, liveTodayIso, selectedWindow, nowMs, backendSelectedTime]);
+
+  const selectedTime = liveTodayCandidate.time;
+  const isTodayWindowExpired = selectedDate === liveTodayIso && liveTodayCandidate.expired;
 
   const handleConfirmBooking = async () => {
-    if (!contractId) return;
+    if (!contractId || bookingBlockedReason) return;
+
+    const submitNowMs = Date.now();
+    const submitTodayIso = vnTodayIso(submitNowMs);
+    if (submitTodayIso !== todayIso) {
+      toast.error('Đã qua ngày mới, hệ thống đang cập nhật lại lịch trống.');
+      setTodayIso(submitTodayIso);
+      setNowMs(submitNowMs);
+      setSelectedDate(submitTodayIso);
+      setMonthAnchor(submitTodayIso.slice(0, 7));
+      setStep(1);
+      void reloadAvailability();
+      return;
+    }
+
+    let resolvedTime = selectedTime;
+    if (selectedDate === submitTodayIso) {
+      const fresh = computeFreshTodayCandidateTime(selectedWindow, submitNowMs);
+      if (fresh.expired || !fresh.time) {
+        toast.error(
+          'Đã quá giờ nhận lịch Tư vấn Video cho khung buổi hôm nay. Vui lòng chọn khung hoặc ngày khác.',
+        );
+        setNowMs(submitNowMs);
+        setStep(1);
+        void reloadAvailability();
+        return;
+      }
+      resolvedTime =
+        backendSelectedTime && backendSelectedTime >= fresh.time
+          ? backendSelectedTime
+          : fresh.time;
+    }
+
     setSubmitting(true);
     try {
       await encountersApi.createAdHocEncounter({
@@ -184,16 +357,20 @@ export default function BookVideoConsultationPage() {
         visitScope: 'FAMILY',
         desiredDate: selectedDate,
         slotWindow: selectedWindow,
-        // Ca trong ngày: giờ gợi ý (vd 14:15) thay vì mốc đầu buổi đã qua.
-        ...(selectedTime ? { desiredTime: `${selectedTime}:00` } : {}),
+        // Ca trong ngày: dùng giờ hợp lệ mới nhất (>= now + 15p) thay vì mốc cũ đã trôi qua.
+        ...(resolvedTime ? { desiredTime: `${resolvedTime}:00` } : {}),
         quickTags: selectedTags,
         reason: reason.trim() || undefined,
       } as any);
       toast.success('Đã gửi yêu cầu Tư vấn Video tới Bác sĩ phụ trách.');
       router.push('/family/appointments');
-    } catch (err: any) {
-      const code = err?.code ?? err?.data?.code ?? err?.response?.data?.code;
-      if (code === 'SLOT_TAKEN' || (err instanceof Error && err.message.includes('Ca này vừa có người đặt'))) {
+    } catch (err: unknown) {
+      const errObj = err as { code?: string; data?: { code?: string }; response?: { data?: { code?: string } } };
+      const code = errObj?.code ?? errObj?.data?.code ?? errObj?.response?.data?.code;
+      if (
+        code === 'SLOT_TAKEN' ||
+        (err instanceof Error && err.message.includes('Ca này vừa có người đặt'))
+      ) {
         toast.error('Ca này vừa có người đặt, vui lòng chọn ca khác');
         setStep(1);
         void reloadAvailability();
@@ -274,6 +451,34 @@ export default function BookVideoConsultationPage() {
           <Card className="p-10 text-center text-xs text-slate-500">
             Đang tải lịch trống của Bác sĩ...
           </Card>
+        ) : !contractId ? (
+          <Card role="alert" className="p-6 border border-amber-200 bg-amber-50/70 space-y-3">
+            <p className="text-sm font-semibold text-amber-950">
+              Hiện chưa có hợp đồng chăm sóc nào đang hoạt động để đặt Tư vấn Video.
+            </p>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/family/appointments">Quay lại Lịch hẹn</Link>
+            </Button>
+          </Card>
+        ) : bookingBlockedReason ? (
+          <Card role="alert" className="p-6 border border-amber-200 bg-amber-50/70 space-y-3">
+            <p className="text-sm font-semibold text-amber-950">{bookingBlockedReason}</p>
+            <p className="text-xs text-amber-900">
+              {activeContracts.length > 1
+                ? 'Bạn có thể chọn một gói chăm sóc khác ở phía trên hoặc quay lại trang lịch hẹn.'
+                : 'Vui lòng kiểm tra lại hợp đồng hoặc quay lại trang lịch hẹn.'}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline" size="sm">
+                <Link href="/family/appointments">Quay lại Lịch hẹn</Link>
+              </Button>
+              <Button asChild variant="ghost" size="sm">
+                <Link href={`/family/contracts/${encodeURIComponent(contractId)}`}>
+                  Xem chi tiết hợp đồng
+                </Link>
+              </Button>
+            </div>
+          </Card>
         ) : step === 1 ? (
           <div className="space-y-4">
             {nearestSlot && (
@@ -346,7 +551,7 @@ export default function BookVideoConsultationPage() {
                         key={cell.iso}
                         type="button"
                         disabled={!cell.isCurrentMonth || !hasSlot}
-                        onClick={() => setSelectedDate(cell.iso)}
+                        onClick={() => handleSelectDate(cell.iso)}
                         className={`h-12 rounded-lg border text-xs font-semibold flex flex-col items-center justify-center transition-colors ${
                           isSelected
                             ? 'border-primary bg-primary/10 text-primary'
@@ -435,7 +640,7 @@ export default function BookVideoConsultationPage() {
                     ? 'Khung Sáng (08:00 – 11:30)'
                     : 'Khung Chiều (13:30 – 17:30)'}
                 </strong>
-                {selectedDate === todayIso && selectedTime && (
+                {selectedDate === liveTodayIso && selectedTime && (
                   <> · gọi sớm nhất lúc <strong>{selectedTime}</strong> hôm nay</>
                 )}
               </div>
@@ -443,6 +648,15 @@ export default function BookVideoConsultationPage() {
                 Bác sĩ: <strong>{doctorName}</strong>
               </div>
             </div>
+
+            {isTodayWindowExpired && (
+              <div
+                role="alert"
+                className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+              >
+                Đã quá giờ nhận lịch Tư vấn Video cho khung buổi hôm nay. Vui lòng quay lại để chọn khung hoặc ngày khác.
+              </div>
+            )}
 
             <div className="space-y-2">
               <div className="text-xs font-semibold">Chủ đề hỏi nhanh (tùy chọn):</div>
@@ -482,12 +696,22 @@ export default function BookVideoConsultationPage() {
             </div>
 
             <div className="flex gap-2.5 pt-2">
-              <Button type="button" variant="outline" onClick={() => setStep(1)} className="flex-1">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setStep(1);
+                  if (isTodayWindowExpired) {
+                    void reloadAvailability();
+                  }
+                }}
+                className="flex-1"
+              >
                 ← Đổi buổi
               </Button>
               <Button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || isTodayWindowExpired}
                 onClick={() => void handleConfirmBooking()}
                 className="flex-1"
               >

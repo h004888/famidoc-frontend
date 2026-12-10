@@ -136,11 +136,11 @@ export const COMPLAINT_OUTCOME_DESCRIPTIONS: Record<
   },
   WARNING: {
     label: 'Nhắc nhở rút kinh nghiệm',
-    desc: 'Gửi nhắc nhở tới bác sĩ hoặc bên liên quan để khắc phục tác phong, quy trình làm việc.',
+    desc: 'Gửi nhắc nhở tới bác sĩ hoặc bên liên quan; nếu là ca khám tại nhà bác sĩ vắng mặt, hệ thống tự động xếp lịch khám bù cho gia đình (khám Video sẽ hoàn +1 lượt).',
   },
   SERVICE_CORRECTION: {
     label: 'Bù lượt khám hoặc khắc phục sự cố',
-    desc: 'Hoàn trả lượt khám bị ảnh hưởng, sắp xếp lại lịch khám hoặc khắc phục lỗi hệ thống cho gia đình.',
+    desc: 'Hoàn trả lượt khám bị ảnh hưởng, tự động sắp xếp lại lịch khám bù sớm nhất cho gia đình và gửi thông báo cho cả Gia đình lẫn Bác sĩ.',
   },
   REFERRED_TO_FACILITY: {
     label: 'Chuyển Cơ sở y tế xử lý nội bộ',

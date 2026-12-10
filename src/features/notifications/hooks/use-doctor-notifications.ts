@@ -116,16 +116,34 @@ export function getDoctorNotificationAction(item: DoctorNotification) {
   }
   if (type.startsWith('ENCOUNTER_')) {
     if (item.referenceId) {
+      const refId = encodeURIComponent(item.referenceId);
+      const isVideoHint = /tư vấn video|telehealth|trực tuyến \(video\)/i.test(
+        `${item.title} ${item.content}`,
+      );
+      const isWrapUpReminder =
+        item.type === 'ENCOUNTER_RECORD_OVERDUE' ||
+        item.type === 'ENCOUNTER_RECORD_DUE_SOON';
+      const href = isVideoHint
+        ? isWrapUpReminder
+          ? `/doctor/encounters/${refId}/wrap-up`
+          : `/doctor/telemedicine?encounterId=${refId}`
+        : `/doctor/encounters?encounterId=${refId}`;
       return {
-        href: `/doctor/encounters?encounterId=${encodeURIComponent(item.referenceId)}`,
-        label: 'Mở ca khám',
-        icon: 'clinical_notes',
+        href,
+        label: isVideoHint
+          ? isWrapUpReminder
+            ? 'Hoàn tất ca Video'
+            : 'Mở phòng Video'
+          : 'Mở ca khám',
+        icon: isVideoHint ? 'video_call' : 'clinical_notes',
         type:
           type === 'ENCOUNTER_RECORD_OVERDUE'
             ? 'Quá hạn hồ sơ'
             : type === 'ENCOUNTER_RECORD_DUE_SOON'
               ? 'Nhắc hạn hồ sơ'
-              : 'Ca khám',
+              : isVideoHint
+                ? 'Tư vấn Video'
+                : 'Ca khám',
       };
     }
     return {
@@ -174,6 +192,14 @@ export function getDoctorNotificationAction(item: DoctorNotification) {
       label: 'Xem đánh giá',
       icon: 'star',
       type: 'Đánh giá',
+    };
+  }
+  if (type.startsWith('DOCTOR_QUOTA')) {
+    return {
+      href: '/doctor/profile',
+      label: 'Xem hạn mức hồ sơ',
+      icon: 'groups',
+      type: 'Hạn mức bác sĩ',
     };
   }
   if (type.startsWith('DOCTOR_')) {

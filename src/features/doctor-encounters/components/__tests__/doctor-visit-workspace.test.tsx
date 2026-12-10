@@ -233,8 +233,8 @@ describe('DoctorVisitWorkspace + MemberExamWizard (4-step auto-save DB)', () => 
     expect(
       await screen.findByText(/Tổng hợp kết quả khám từng thành viên/i),
     ).toBeInTheDocument();
-    const backLinks = screen.getAllByRole('link', { name: /Quay về Lịch trực & Ca khám/i });
-    expect(backLinks[0]).toHaveAttribute('href', '/doctor/timetable');
+    const backLinks = screen.getAllByRole('link', { name: /Quay lại Sổ khám bệnh/i });
+    expect(backLinks[0]).toHaveAttribute('href', '/doctor/encounters');
   });
 
   it('Task 11: hiển thị wizard-skeleton khi visit đang tải và mount wizard với dữ liệu sau khi resolve', async () => {

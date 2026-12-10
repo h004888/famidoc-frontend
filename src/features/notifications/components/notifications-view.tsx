@@ -19,8 +19,8 @@ import { useFacilityNotificationOwner } from '../hooks/use-facility-notification
 import {
   getAdminNotificationAction,
   getAdminNotificationTime,
-  markAdminNotificationsRead,
   markAllAdminNotificationsRead,
+  markAdminNotificationsRead,
   useAdminNotificationOwner,
   useAdminNotifications,
 } from '../hooks/use-admin-notifications';

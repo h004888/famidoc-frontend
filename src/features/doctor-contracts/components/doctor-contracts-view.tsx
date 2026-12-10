@@ -23,6 +23,18 @@ import {
 import type { FourPartyContract } from '@/features/four-party-contract';
 import { DoctorContinuityPanel } from './doctor-continuity-panel';
 
+function formatSignedDate(value?: string | null): string | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(parsed);
+}
+
 function createDoctorTermsHash(): string {
   return `DOC-HASH-${Date.now()}`;
 }
@@ -389,9 +401,7 @@ export function DoctorContractsView() {
                       {selectedContract.familyRepresentativeName || 'Hộ gia đình'}
                     </div>
                     <div className="text-[10px] text-slate-500 mt-0.5">
-                      {selectedContract.signatures?.family?.signedAt
-                        ? new Date(selectedContract.signatures.family.signedAt).toLocaleDateString('vi-VN')
-                        : 'Đã ký xác nhận'}
+                      {formatSignedDate(selectedContract.signatures?.family?.signedAt) || 'Đã ký xác nhận'}
                     </div>
                   </div>
 
@@ -403,9 +413,7 @@ export function DoctorContractsView() {
                     </div>
                     <div className="mt-2 font-bold text-slate-900 truncate">Quản Trị Hệ Thống</div>
                     <div className="text-[10px] text-slate-500 mt-0.5">
-                      {selectedContract.signatures?.platform?.signedAt
-                        ? new Date(selectedContract.signatures.platform.signedAt).toLocaleDateString('vi-VN')
-                        : 'Đã duyệt SmartCA'}
+                      {formatSignedDate(selectedContract.signatures?.platform?.signedAt) || 'Đã duyệt SmartCA'}
                     </div>
                   </div>
 
@@ -419,9 +427,7 @@ export function DoctorContractsView() {
                       {selectedContract.facilityName || 'Bệnh viện / Phòng khám'}
                     </div>
                     <div className="text-[10px] text-slate-500 mt-0.5">
-                      {selectedContract.signatures?.facility?.signedAt
-                        ? new Date(selectedContract.signatures.facility.signedAt).toLocaleDateString('vi-VN')
-                        : 'Đã phân công BS'}
+                      {formatSignedDate(selectedContract.signatures?.facility?.signedAt) || 'Đã phân công BS'}
                     </div>
                   </div>
 
@@ -446,9 +452,7 @@ export function DoctorContractsView() {
                     <div className="mt-2 font-bold text-slate-900 truncate">{doctorDisplayName}</div>
                     <div className="text-[10px] text-slate-600 mt-0.5">
                       {isDoctorSigned
-                        ? selectedContract.signatures?.doctor?.signedAt
-                          ? new Date(selectedContract.signatures.doctor.signedAt).toLocaleDateString('vi-VN')
-                          : 'Đã ký số Bên D'
+                        ? formatSignedDate(selectedContract.signatures?.doctor?.signedAt) || 'Đã ký số Bên D'
                         : 'Chờ bạn ký số'}
                     </div>
                   </div>

@@ -221,9 +221,9 @@ export function VisitCompletionSummary({
 
       <div className="flex justify-start">
         <Button asChild variant="outline" className="rounded-xl">
-          <Link href="/doctor/timetable">
+          <Link href="/doctor/encounters">
             <ArrowLeft className="w-4 h-4 mr-1.5" />
-            ◄ Quay về Lịch trực &amp; Ca khám
+            Quay lại Sổ khám bệnh
           </Link>
         </Button>
       </div>

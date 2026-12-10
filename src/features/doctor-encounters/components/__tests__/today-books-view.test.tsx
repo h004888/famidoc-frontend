@@ -123,8 +123,11 @@ describe('TodayBooksView & DoctorEncountersView', () => {
       expect(screen.getByText('Tất cả gia đình')).toBeInTheDocument();
     });
 
+    expect(screen.getByRole('tab', { name: /Hộ gia đình/i })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Hôm nay/i })).not.toBeInTheDocument();
+
     expect(screen.queryByText('Sổ cần mở hôm nay')).not.toBeInTheDocument();
-    expect(await screen.findByText('Hộ gia đình')).toBeInTheDocument();
+    expect(await screen.findByRole('columnheader', { name: 'Hộ gia đình' })).toBeInTheDocument();
     expect(screen.getByText('Địa chỉ')).toBeInTheDocument();
     expect(screen.getByText('123 Nguyễn Trãi, Q.1')).toBeInTheDocument();
     expect(screen.getByText('Gói dịch vụ')).toBeInTheDocument();
@@ -163,6 +166,9 @@ describe('TodayBooksView & DoctorEncountersView', () => {
       expect(screen.getByText('Tất cả gia đình')).toBeInTheDocument();
     });
 
+    expect(screen.getByRole('tab', { name: /Hộ gia đình/i })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Hôm nay/i })).not.toBeInTheDocument();
+
     expect(screen.queryByText('Đã hoàn tất hôm nay')).not.toBeInTheDocument();
 
     fireEvent.click(
@@ -185,6 +191,9 @@ describe('TodayBooksView & DoctorEncountersView', () => {
     await waitFor(() => {
       expect(screen.getByText('Tất cả gia đình')).toBeInTheDocument();
     });
+
+    expect(screen.getByRole('tab', { name: /Hộ gia đình/i })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Hôm nay/i })).not.toBeInTheDocument();
   });
 
   it('cho phép bác sĩ bấm Chi tiết để chuyển sang tab Quản lý & Lịch sử khám lọc đúng gia đình', async () => {
