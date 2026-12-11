@@ -19,6 +19,17 @@ export function getDoctorNotificationTime(item: DoctorNotification) {
 export function getDoctorNotificationAction(item: DoctorNotification) {
   const type = (item.type || '').toUpperCase();
 
+  if (type === 'CARE_MESSAGE_RECEIVED') {
+    return {
+      href: item.referenceId
+        ? `/doctor/messages?contractId=${encodeURIComponent(item.referenceId)}`
+        : '/doctor/messages',
+      label: 'Mở tin nhắn',
+      icon: 'chat',
+      type: 'Tin nhắn mới',
+    };
+  }
+
   if (
     type.startsWith('DOCTOR_INCIDENT_') ||
     type.startsWith('DOCTOR_REPLACEMENT_')

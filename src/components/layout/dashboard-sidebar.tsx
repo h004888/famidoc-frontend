@@ -19,6 +19,7 @@ import {
 import {
   buildPendingContractHref,
   canAccessFamilyBillingHistory,
+  canAccessFamilyMessagesHistory,
   canAccessFamilyRenewalPages,
   getGatePendingContracts,
   isRestrictedFamilyPath,
@@ -44,6 +45,7 @@ import {
 } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { useOptionalCareChatUnread } from '@/features/care-chat/context/care-chat-unread-context';
 
 export interface NavItem {
   href: string;
@@ -188,6 +190,13 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
         icon: 'videocam',
       },
       {
+        group: 'Việc hôm nay',
+        href: '/doctor/messages',
+        label: 'Tin nhắn gia đình',
+        shortLabel: 'Tin nhắn',
+        icon: 'chat',
+      },
+      {
         group: 'Bệnh nhân của tôi',
         href: '/doctor/families',
         label: 'Gia đình tôi phụ trách',
@@ -253,6 +262,13 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
         shortLabel: 'Telemed',
         icon: 'videocam',
       },
+      {
+        group: 'Khám & Điều trị',
+        href: '/family/messages',
+        label: 'Nhắn tin bác sĩ',
+        shortLabel: 'Nhắn tin',
+        icon: 'chat',
+      },
       { group: 'Khám & Điều trị', href: '/family/medical-book', label: 'Sổ khám', icon: 'clinical_notes' },
       { group: 'Khám & Điều trị', href: '/family/doctor-notes', label: 'Lời dặn của bác sĩ', shortLabel: 'Lời dặn', icon: 'medication' },
       { group: 'Gói dịch vụ & Hỗ trợ', href: '/family/subscription', label: 'Gói Chăm sóc & Hợp đồng', shortLabel: 'Gói & HĐ', icon: 'history_edu' },
@@ -281,6 +297,13 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
         label: 'Phòng khám Video',
         shortLabel: 'Telemed',
         icon: 'videocam',
+      },
+      {
+        group: 'Khám & Điều trị',
+        href: '/family/messages',
+        label: 'Nhắn tin bác sĩ',
+        shortLabel: 'Nhắn tin',
+        icon: 'chat',
       },
       { group: 'Khám & Điều trị', href: '/family/medical-book', label: 'Sổ khám', icon: 'clinical_notes' },
       { group: 'Khám & Điều trị', href: '/family/doctor-notes', label: 'Lời dặn của bác sĩ', shortLabel: 'Lời dặn', icon: 'medication' },
@@ -311,6 +334,7 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
     pendingContracts.length > 0 ? pendingContracts : getGatePendingContracts(gateStatus);
   const { facilityProfile, isFacilityLocked } = useFacilityVerificationGateState();
   const { doctorProfile, isDoctorLocked } = useDoctorVerificationGateState();
+  const { totalUnread: careChatUnreadTotal } = useOptionalCareChatUnread();
   const sidebar = useOptionalSidebar();
 
   const [mounted, setMounted] = useState(false);
@@ -422,7 +446,8 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
               (isFamilyLocked &&
                 isRestrictedFamilyPath(item.href) &&
                 !canAccessFamilyBillingHistory(item.href, gateStatus) &&
-                !canAccessFamilyRenewalPages(item.href, gateStatus)) ||
+                !canAccessFamilyRenewalPages(item.href, gateStatus) &&
+                !canAccessFamilyMessagesHistory(item.href, gateStatus)) ||
               facilityLock.locked ||
               doctorItemLocked;
             const lockTooltip = facilityLock.locked
@@ -501,6 +526,19 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
               );
             }
 
+            const isChatNavItem =
+              item.href === '/family/messages' || item.href === '/doctor/messages';
+            const dynamicBadge =
+              isChatNavItem && careChatUnreadTotal > 0
+                ? careChatUnreadTotal > 99
+                  ? '99+'
+                  : String(careChatUnreadTotal)
+                : item.badge;
+            const dynamicBadgeColor =
+              isChatNavItem && careChatUnreadTotal > 0
+                ? 'bg-rose-600 text-white'
+                : item.badgeColor;
+
             const linkEl = (
               <Link
                 key={item.href}
@@ -529,16 +567,16 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
                     <span className="leading-snug">{item.label}</span>
                   )}
                 </div>
-                {!isCollapsedState && item.badge && (
+                {!isCollapsedState && dynamicBadge && (
                   <span
                     className={cn(
                       'shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold transition-colors',
                       isActive
                         ? 'bg-white/20 text-white'
-                        : item.badgeColor || 'bg-slate-100 text-slate-700'
+                        : dynamicBadgeColor || 'bg-slate-100 text-slate-700'
                     )}
                   >
-                    {item.badge}
+                    {dynamicBadge}
                   </span>
                 )}
               </Link>
@@ -738,7 +776,8 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
               (isFamilyLocked &&
                 isRestrictedFamilyPath(item.href) &&
                 !canAccessFamilyBillingHistory(item.href, gateStatus) &&
-                !canAccessFamilyRenewalPages(item.href, gateStatus)) ||
+                !canAccessFamilyRenewalPages(item.href, gateStatus) &&
+                !canAccessFamilyMessagesHistory(item.href, gateStatus)) ||
               facilityLock.locked ||
               doctorItemLocked;
             const lockTooltip = facilityLock.locked
