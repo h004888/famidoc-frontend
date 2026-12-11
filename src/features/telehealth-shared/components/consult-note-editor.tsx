@@ -288,8 +288,7 @@ export function ConsultNoteEditor({
             </>
           )}
           {saveState === 'error' && 'Lưu thất bại'}
-          {saveState === 'idle' &&
-            (activeNote?.sharedAt ? 'Gia đình đã xem được ghi chú này' : 'Tự lưu khi gõ')}
+          {saveState === 'idle' && activeNote?.sharedAt && 'Gia đình đã xem được ghi chú này'}
         </span>
         {!readOnly && (
           <Button

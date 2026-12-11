@@ -198,4 +198,24 @@ describe('DoctorTelemedicineView', () => {
     });
     expect(screen.queryByRole('button', { name: 'Tham gia phòng ngay' })).toBeNull();
   });
+
+  it('khóa nút Tham gia phòng ngay và báo giờ mở phòng khi chưa tới mốc -30 phút trước giờ hẹn', async () => {
+    mockSearchQuery = 'encounterId=enc-future';
+    (encountersApi.getEncounterDetail as any).mockResolvedValue({
+      id: 'enc-future',
+      encounterType: 'TELEHEALTH',
+      encounterStatus: 'CONFIRMED',
+      scheduledDate: '2099-12-09',
+      scheduledTime: '14:00',
+      patient: { fullName: 'Trần Minh Tuấn' },
+    });
+
+    render(<DoctorTelemedicineView />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Phòng gọi Video chưa mở/i)).toBeTruthy();
+    });
+    expect(screen.getByText(/13:30 ngày 09\/12\/2099/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tham gia phòng ngay' })).toBeDisabled();
+  });
 });

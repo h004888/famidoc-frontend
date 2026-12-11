@@ -1,9 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Activity, Calendar, NotebookPen, Stethoscope, User, VideoOff } from 'lucide-react';
+import { Calendar, NotebookPen, Stethoscope, User, VideoOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -12,9 +12,11 @@ import { telehealthApi, type ConsultNoteDto } from '@/lib/api/telehealth.api';
 import {
   canEnterTelehealthRoom,
   formatEncounterTime,
+  formatTelehealthOpenAtText,
+  getTelehealthRoomOpenAt,
   isTelehealthJoinWindowExpired,
+  isTelehealthRoomOpenYet,
 } from '@/lib/encounter-dual-lane';
-import { patientsApi, type VitalSignDto } from '@/lib/api/patients.api';
 import {
   ConsultNoteCard,
   TelehealthChatPanel,
@@ -28,13 +30,13 @@ export function FamilyTelemedicineView() {
   const contractIdParam = searchParams.get('contractId');
 
   const [encounter, setEncounter] = useState<EncounterItem | null>(null);
-  const [vitals, setVitals] = useState<VitalSignDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [hasJoined, setHasJoined] = useState(false);
   const [notes, setNotes] = useState<ConsultNoteDto[]>([]);
   const [activeTab, setActiveTab] = useState('chat');
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
     let cancelled = false;
@@ -66,14 +68,6 @@ export function FamilyTelemedicineView() {
 
         if (cancelled) return;
         setEncounter(selected);
-
-        const patientId = selected?.patientId ?? selected?.patient?.id;
-        if (patientId) {
-          const vitalRes = await patientsApi.getMemberVitalSigns(patientId, 30).catch(() => []);
-          if (!cancelled) {
-            setVitals(Array.isArray(vitalRes) ? vitalRes : []);
-          }
-        }
       } catch (err) {
         if (!cancelled) {
           setLoadError(err instanceof Error ? err.message : 'Không thể tải thông tin buổi khám.');
@@ -88,12 +82,21 @@ export function FamilyTelemedicineView() {
     };
   }, [encounterIdParam, contractIdParam, reloadNonce]);
 
+  const now = new Date(nowMs);
   const activeEncounterId = encounter?.id ?? null;
-  const joinWindowClosed = encounter ? isTelehealthJoinWindowExpired(encounter) : false;
+  const joinWindowClosed = encounter ? isTelehealthJoinWindowExpired(encounter, now) : false;
+  const roomOpenAt = encounter ? getTelehealthRoomOpenAt(encounter) : null;
+  const isBeforeOpenWindow = encounter ? !isTelehealthRoomOpenYet(encounter, now) : false;
   const isJoinable =
     encounter?.encounterType === 'TELEHEALTH' &&
     !joinWindowClosed &&
     (encounter?.encounterStatus === 'CONFIRMED' || encounter?.encounterStatus === 'IN_PROGRESS');
+
+  useEffect(() => {
+    if (!isBeforeOpenWindow) return;
+    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [isBeforeOpenWindow]);
 
   const reloadNotes = useCallback(async () => {
     if (!activeEncounterId) return;
@@ -111,7 +114,7 @@ export function FamilyTelemedicineView() {
 
   const roomState = useLivekitTelehealthRoom({
     encounterId: activeEncounterId,
-    enabled: Boolean(activeEncounterId && isJoinable && hasJoined),
+    enabled: Boolean(activeEncounterId && isJoinable && !isBeforeOpenWindow && hasJoined),
     onConsultNoteShared: handleNoteShared,
   });
 
@@ -127,7 +130,6 @@ export function FamilyTelemedicineView() {
   const primaryPatientId = encounter?.patientId ?? encounter?.patient?.id;
   const doctorName =
     encounter?.doctor?.doctorName ?? encounter?.doctor?.user?.name ?? 'Bác sĩ phụ trách';
-  const latestVital = useMemo(() => vitals[0] ?? null, [vitals]);
 
   const handleEndCall = async () => {
     setHasJoined(false);
@@ -250,8 +252,18 @@ export function FamilyTelemedicineView() {
                 Nếu bạn rời phòng giữa chừng, phòng vẫn mở để quay lại.
               </p>
             </div>
+            {isBeforeOpenWindow && roomOpenAt && (
+              <div
+                role="status"
+                className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+              >
+                Phòng gọi Video chưa mở. Phòng sẽ mở lúc{' '}
+                <strong>{formatTelehealthOpenAtText(roomOpenAt)}</strong> (trước giờ hẹn 30 phút).
+                Bạn vẫn có thể nhắn tin chuẩn bị trước ở thẻ Chat bên cạnh.
+              </div>
+            )}
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-              <Button type="button" onClick={() => setHasJoined(true)}>
+              <Button type="button" disabled={isBeforeOpenWindow} onClick={() => setHasJoined(true)}>
                 Tham gia phòng ngay
               </Button>
               <Button asChild variant="outline">
@@ -272,12 +284,11 @@ export function FamilyTelemedicineView() {
 
       <div className="min-w-0 xl:col-span-4">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex h-[75dvh] min-h-[460px] flex-col xl:h-[620px]">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="chat" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Chat</TabsTrigger>
             <TabsTrigger value="notes" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">
               Lời dặn{notes.length > 0 ? ` (${notes.length})` : ''}
             </TabsTrigger>
-            <TabsTrigger value="vitals" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Sinh hiệu</TabsTrigger>
             <TabsTrigger value="doctor" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Bác sĩ</TabsTrigger>
           </TabsList>
 
@@ -306,45 +317,6 @@ export function FamilyTelemedicineView() {
               onSendMessage={roomState.sendMessage}
               onUploadAttachment={roomState.uploadAttachment}
             />
-          </TabsContent>
-
-          <TabsContent value="vitals" className="mt-3">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-sm">
-                  <Activity className="h-4 w-4 text-primary" />
-                  Chỉ số sinh hiệu gần nhất
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2 text-sm">
-                {latestVital ? (
-                  <>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Huyết áp:</span>
-                      <span className="font-medium tabular-nums">
-                        {latestVital.systolicBp ?? '--'}/{latestVital.diastolicBp ?? '--'} mmHg
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Nhịp tim:</span>
-                      <span className="font-medium tabular-nums">{latestVital.heartRate ?? '--'} bpm</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">SpO2:</span>
-                      <span className="font-medium tabular-nums">{latestVital.spo2 ?? '--'} %</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Nhiệt độ:</span>
-                      <span className="font-medium">{latestVital.temperature ?? '--'} °C</span>
-                    </div>
-                  </>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Chưa có dữ liệu sinh hiệu nào được ghi nhận cho thành viên này.
-                  </p>
-                )}
-              </CardContent>
-            </Card>
           </TabsContent>
 
           <TabsContent value="doctor" className="mt-3">

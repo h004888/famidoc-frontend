@@ -13,7 +13,10 @@ import { formatVnDate } from '@/lib/calendar-dates';
 import {
   canEnterTelehealthRoom,
   formatEncounterTime,
+  formatTelehealthOpenAtText,
+  getTelehealthRoomOpenAt,
   isTelehealthJoinWindowExpired,
+  isTelehealthRoomOpenYet,
 } from '@/lib/encounter-dual-lane';
 import {
   ConsultNoteEditor,
@@ -78,6 +81,7 @@ export function DoctorTelemedicineView() {
   const [endConfirmOpen, setEndConfirmOpen] = useState(false);
   const [ending, setEnding] = useState(false);
   const [endError, setEndError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
     let cancelled = false;
@@ -122,8 +126,11 @@ export function DoctorTelemedicineView() {
     };
   }, [encounterIdParam]);
 
+  const now = new Date(nowMs);
   const activeEncounterId = encounter?.id ?? null;
-  const joinWindowClosed = encounter ? isTelehealthJoinWindowExpired(encounter) : false;
+  const joinWindowClosed = encounter ? isTelehealthJoinWindowExpired(encounter, now) : false;
+  const roomOpenAt = encounter ? getTelehealthRoomOpenAt(encounter) : null;
+  const isBeforeOpenWindow = encounter ? !isTelehealthRoomOpenYet(encounter, now) : false;
   const isJoinable =
     encounter?.encounterType === 'TELEHEALTH' &&
     !joinWindowClosed &&
@@ -132,9 +139,15 @@ export function DoctorTelemedicineView() {
     encounter?.encounterType === 'TELEHEALTH' &&
     ['CONFIRMED', 'IN_PROGRESS', 'WRAP_UP'].includes(encounter?.encounterStatus ?? '');
 
+  useEffect(() => {
+    if (!isBeforeOpenWindow) return;
+    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [isBeforeOpenWindow]);
+
   const roomState = useLivekitTelehealthRoom({
     encounterId: activeEncounterId,
-    enabled: Boolean(activeEncounterId && isJoinable && hasJoined),
+    enabled: Boolean(activeEncounterId && isJoinable && !isBeforeOpenWindow && hasJoined),
   });
 
   const handleConfirmDefinitiveEnd = async () => {
@@ -225,6 +238,8 @@ export function DoctorTelemedicineView() {
                 : '—';
               const timeText = formatEncounterTime(item.scheduledTime);
               const isLive = String(item.encounterStatus || '').toUpperCase() === 'IN_PROGRESS';
+              const itemOpenAt = getTelehealthRoomOpenAt(item);
+              const itemWaitingOpen = !isTelehealthRoomOpenYet(item, now);
               return (
                 <Card
                   key={item.id}
@@ -237,10 +252,16 @@ export function DoctorTelemedicineView() {
                         className={
                           isLive
                             ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                            : 'border-sky-200 bg-sky-50 text-sky-800'
+                            : itemWaitingOpen
+                              ? 'border-amber-200 bg-amber-50 text-amber-800'
+                              : 'border-sky-200 bg-sky-50 text-sky-800'
                         }
                       >
-                        {isLive ? 'Đang trong phòng gọi' : 'Đã xếp lịch Video'}
+                        {isLive
+                          ? 'Đang trong phòng gọi'
+                          : itemWaitingOpen && itemOpenAt
+                            ? `Mở lúc ${new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }).format(itemOpenAt)}`
+                            : 'Đã xếp lịch Video'}
                       </Badge>
                       <span className="text-xs font-semibold text-slate-700 tabular-nums">
                         {timeText} · {dateText}
@@ -332,7 +353,22 @@ export function DoctorTelemedicineView() {
                 phòng. Bạn có thể ghi chú cho gia đình ngay trong lúc gọi ở thẻ “Ghi chú khám”.
               </p>
             </div>
-            <Button type="button" className="w-full sm:w-auto" onClick={() => setHasJoined(true)}>
+            {isBeforeOpenWindow && roomOpenAt && (
+              <div
+                role="status"
+                className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+              >
+                Phòng gọi Video chưa mở. Phòng sẽ mở lúc{' '}
+                <strong>{formatTelehealthOpenAtText(roomOpenAt)}</strong> (trước giờ hẹn 30 phút).
+                Bạn vẫn có thể xem hồ sơ hoặc soạn ghi chú chuẩn bị trước buổi khám.
+              </div>
+            )}
+            <Button
+              type="button"
+              className="w-full sm:w-auto"
+              disabled={isBeforeOpenWindow}
+              onClick={() => setHasJoined(true)}
+            >
               Tham gia phòng ngay
             </Button>
           </Card>

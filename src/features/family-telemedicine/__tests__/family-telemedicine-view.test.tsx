@@ -81,4 +81,26 @@ describe('FamilyTelemedicineView', () => {
     });
     expect(screen.queryByText(/mem-01/)).toBeNull();
   });
+
+  it('khóa nút Tham gia phòng ngay trước giờ mở (-30p) và ẩn tab Sinh hiệu', async () => {
+    (encountersApi.getFamilyTimetable as any).mockResolvedValue([
+      {
+        id: 'enc-fam-future',
+        encounterType: 'TELEHEALTH',
+        encounterStatus: 'CONFIRMED',
+        scheduledDate: '2099-12-09',
+        scheduledTime: '14:00',
+        doctor: { doctorName: 'BS. Minh' },
+      },
+    ]);
+
+    render(<FamilyTelemedicineView />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Phòng gọi Video chưa mở/i)).toBeTruthy();
+    });
+    expect(screen.getByText(/13:30 ngày 09\/12\/2099/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tham gia phòng ngay' })).toBeDisabled();
+    expect(screen.queryByRole('tab', { name: /Sinh hiệu/i })).toBeNull();
+  });
 });

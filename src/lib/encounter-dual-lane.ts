@@ -74,7 +74,63 @@ export function parseVnEncounterStart(
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+const DEFAULT_TELEHEALTH_JOIN_EARLY_MINUTES = 30;
 const TELEHEALTH_JOIN_LATE_MINUTES = 120;
+
+function readTelehealthEarlyMinutes(): number {
+  const raw = process.env.NEXT_PUBLIC_TELEHEALTH_JOIN_EARLY_MINUTES;
+  if (raw !== undefined && raw.trim() !== '') {
+    const parsed = Number.parseInt(raw, 10);
+    if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+  }
+  return DEFAULT_TELEHEALTH_JOIN_EARLY_MINUTES;
+}
+
+export function getTelehealthRoomOpenAt(
+  encounter: Pick<
+    EncounterItem,
+    'encounterType' | 'encounterStatus' | 'scheduledDate' | 'scheduledTime'
+  >,
+): Date | null {
+  const type = String(encounter.encounterType || '').toUpperCase();
+  if (type !== 'TELEHEALTH' && type !== 'TELEMEDICINE') return null;
+  if (String(encounter.encounterStatus || '').toUpperCase() !== 'CONFIRMED') {
+    return null;
+  }
+  const start = parseVnEncounterStart(
+    encounter.scheduledDate,
+    encounter.scheduledTime,
+  );
+  if (!start) return null;
+  return new Date(start.getTime() - readTelehealthEarlyMinutes() * 60 * 1000);
+}
+
+export function isTelehealthRoomOpenYet(
+  encounter: Pick<
+    EncounterItem,
+    'encounterType' | 'encounterStatus' | 'scheduledDate' | 'scheduledTime'
+  >,
+  now: Date = new Date(),
+): boolean {
+  const openAt = getTelehealthRoomOpenAt(encounter);
+  if (!openAt) return true;
+  return now.getTime() >= openAt.getTime();
+}
+
+export function formatTelehealthOpenAtText(openAt: Date): string {
+  const time = new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(openAt);
+  const date = new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(openAt);
+  return `${time} ngày ${date}`;
+}
 
 export function isTelehealthJoinWindowExpired(
   encounter: Pick<

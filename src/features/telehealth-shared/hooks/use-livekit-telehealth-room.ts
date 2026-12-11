@@ -194,6 +194,29 @@ export function useLivekitTelehealthRoom({
     messagesRef.current = messages;
   }, [messages]);
 
+  // Tải lịch sử tin nhắn ngay khi mở trang phòng khám (kể cả ở Pre-Join / trước giờ mở cuộc gọi).
+  useEffect(() => {
+    if (!encounterId) {
+      setMessages([]);
+      return;
+    }
+    let cancelled = false;
+    telehealthApi
+      .listMessages(encounterId)
+      .then((initial) => {
+        if (cancelled) return;
+        setMessages((prev) => {
+          const seen = new Set(initial.map((m) => m.id));
+          const extra = prev.filter((m) => !seen.has(m.id));
+          return [...initial, ...extra];
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [encounterId]);
+
   const syncTracks = useCallback((room: Room) => {
     const camPub = room.localParticipant.getTrackPublication(Track.Source.Camera);
     setLocalCameraTrack(camPub?.track ?? null);
