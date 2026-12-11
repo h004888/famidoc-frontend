@@ -93,6 +93,9 @@ export interface EncounterPatient {
 export interface EncounterContract {
   id: string;
   contractNumber?: string;
+  contractStatus?: string;
+  startDate?: string | null;
+  endDate?: string | null;
   careGroupName?: string | null;
   isProxyRegistration?: boolean;
   homeVisitAddress?: string | null;
@@ -149,6 +152,8 @@ export interface EncounterRescheduleUsage {
 export interface EncounterItem {
   id: string;
   contractId: string;
+  contractStatus?: string;
+  contractStartDate?: string | null;
   patientId?: string;
   doctorId: string;
   visitScope?: EncounterVisitScope;

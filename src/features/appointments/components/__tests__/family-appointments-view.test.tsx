@@ -606,4 +606,38 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     const link = screen.getByRole('link', { name: 'Đề xuất đổi lịch' });
     expect(link).toHaveAttribute('href', '/family/appointments/enc-normal-future/reschedule');
   });
+
+  it('khóa nút Đề xuất đổi lịch và hiển thị ngày mở khóa cho ca CONFIRMED thuộc hợp đồng PENDING_ACTIVATION', async () => {
+    const user = userEvent.setup();
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-pending-renewal',
+          contractId: 'c-renewal-1',
+          doctorId: 'd-1',
+          scheduledDate: '2099-07-15',
+          scheduledTime: '08:00',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'CONFIRMED',
+          clinicalEmrs: [],
+          doctor: { id: 'd-1', doctorName: 'BS. Minh' },
+          contract: {
+            id: 'c-renewal-1',
+            contractStatus: 'PENDING_ACTIVATION',
+            startDate: '2099-07-01T00:00:00.000Z',
+          },
+        },
+      ] as any,
+      pagination: { page: 1, pageSize: 50, totalItems: 1, totalPages: 1 },
+    });
+
+    render(<FamilyAppointmentsView />);
+
+    await user.click(await screen.findByRole('tab', { name: /Sắp tới \(1\)/i }));
+
+    expect(screen.queryByRole('link', { name: 'Đề xuất đổi lịch' })).not.toBeInTheDocument();
+    const lockNotice = screen.getByTestId('pending-activation-lock-notice');
+    expect(lockNotice).toHaveTextContent('01/07/2099');
+  });
 });

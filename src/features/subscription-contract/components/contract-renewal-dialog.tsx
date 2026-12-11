@@ -79,6 +79,7 @@ export function ContractRenewalDialog({
   const [renewalContractId, setRenewalContractId] = useState<string | null>(null);
   const [payment, setPayment] = useState<VietQRPaymentRequestDto | null>(null);
   const [checkingPayment, setCheckingPayment] = useState(false);
+  const [paymentStatusHint, setPaymentStatusHint] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [paidStatus, setPaidStatus] = useState<'PENDING_ACTIVATION' | 'ACTIVE' | null>(null);
 
@@ -145,18 +146,52 @@ export function ContractRenewalDialog({
     }
   };
 
-  const handleCheckPayment = async () => {
-    if (!payment) return;
-    setCheckingPayment(true);
-    setError('');
-    try {
-      const status = await contractsApi.getPaymentStatus(payment.id);
+  const applyPaidStatusIfReady = React.useCallback(
+    (status: VietQRPaymentRequestDto): boolean => {
       if (status.status === 'PAID') {
         const isPendingActivation =
           status.activation?.blockingReasons?.includes('AWAITING_START_DATE') ||
           preview?.caseType === 'CASE_A';
+        setPaymentStatusHint('');
         setPaidStatus(isPendingActivation ? 'PENDING_ACTIVATION' : 'ACTIVE');
         onSuccess?.();
+        return true;
+      }
+      return false;
+    },
+    [onSuccess, preview?.caseType],
+  );
+
+  useEffect(() => {
+    if (!payment?.id || paidStatus) return;
+    let active = true;
+    const interval = setInterval(() => {
+      void contractsApi
+        .getPaymentStatus(payment.id)
+        .then((status) => {
+          if (active) applyPaidStatusIfReady(status);
+        })
+        .catch(() => undefined);
+    }, 3000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [applyPaidStatusIfReady, paidStatus, payment?.id]);
+
+  const handleCheckPayment = async () => {
+    if (!payment) return;
+    setCheckingPayment(true);
+    setError('');
+    setPaymentStatusHint('');
+    try {
+      const status = await contractsApi.getPaymentStatus(payment.id);
+      if (!applyPaidStatusIfReady(status)) {
+        setPaymentStatusHint(
+          status.status === 'EXPIRED' || status.status === 'CANCELLED'
+            ? 'Mã thanh toán đã hết hạn hoặc bị hủy. Vui lòng tạo lại yêu cầu gia hạn.'
+            : 'Chưa ghi nhận thanh toán. Hệ thống sẽ tự động cập nhật ngay khi nhận được chuyển khoản.',
+        );
       }
     } catch (err) {
       setError(
@@ -250,6 +285,14 @@ export function ContractRenewalDialog({
                   {error}
                 </div>
               )}
+              {paymentStatusHint && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+                >
+                  {paymentStatusHint}
+                </div>
+              )}
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center space-y-3">
                 <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
                   <QrCode className="size-4" />
@@ -333,6 +376,14 @@ export function ContractRenewalDialog({
               {error && (
                 <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
                   {error}
+                </div>
+              )}
+              {paymentStatusHint && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+                >
+                  {paymentStatusHint}
                 </div>
               )}
 

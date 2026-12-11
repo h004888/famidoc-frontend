@@ -945,6 +945,12 @@ export function FamilyAppointmentsView() {
                   )}
                   {(() => {
                     const statusUpper = String(enc.encounterStatus || '').toUpperCase();
+                    const contractStatus = enc.contractStatus ?? enc.contract?.contractStatus;
+                    const isPendingActivation = contractStatus === 'PENDING_ACTIVATION';
+                    const unlockDateRaw = enc.contractStartDate ?? enc.contract?.startDate;
+                    const unlockDateLabel = unlockDateRaw
+                      ? formatVnDate(String(unlockDateRaw).slice(0, 10))
+                      : 'ngày có hiệu lực';
                     const canRescheduleStatus =
                       statusUpper === 'CONFIRMED' ||
                       (statusUpper === 'REQUESTED' && Boolean(enc.needsReschedule));
@@ -957,6 +963,16 @@ export function FamilyAppointmentsView() {
                       rescheduleUsage.familyUsed >= rescheduleUsage.familyLimit;
                     if (!canRescheduleStatus || showNeedsReschedule || hasPendingReschedule(enc)) {
                       return null;
+                    }
+                    if (isPendingActivation && !enc.needsReschedule) {
+                      return (
+                        <span
+                          data-testid="pending-activation-lock-notice"
+                          className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-1"
+                        >
+                          Lịch kỳ gia hạn đã giữ chỗ · Mở khóa đổi/hủy từ {unlockDateLabel}
+                        </span>
+                      );
                     }
                     if (isLimitReached) {
                       return (

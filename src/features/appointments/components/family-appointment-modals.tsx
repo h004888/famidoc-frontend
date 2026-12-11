@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { encountersApi, type EncounterItem } from '@/lib/api/encounters.api';
+import { formatVnDate } from '@/lib/calendar-dates';
 import {
   canEnterTelehealthRoom,
   canFamilyConfirmAttendance,
@@ -135,7 +136,8 @@ export function AppointmentDetailDialog({
                     </Button>
                   );
                 })()}
-                {appointment.status === 'requested' && (
+                {appointment.status === 'requested' &&
+                  appointment.contractStatus !== 'PENDING_ACTIVATION' && (
                   <Button
                     type="button"
                     variant="outline"
@@ -172,6 +174,22 @@ export function AppointmentDetailDialog({
                     appointment.needsReschedule)) &&
                   !appointment.pendingReschedule &&
                   (() => {
+                    if (
+                      appointment.contractStatus === 'PENDING_ACTIVATION' &&
+                      !appointment.needsReschedule
+                    ) {
+                      const unlockDateLabel = appointment.contractStartDate
+                        ? formatVnDate(String(appointment.contractStartDate).slice(0, 10))
+                        : 'ngày có hiệu lực';
+                      return (
+                        <span
+                          data-testid="modal-pending-activation-lock-notice"
+                          className="text-[11px] font-medium text-amber-800"
+                        >
+                          Lịch kỳ gia hạn đã giữ chỗ · Mở khóa đổi/hủy từ {unlockDateLabel}.
+                        </span>
+                      );
+                    }
                     const usage = appointment.rescheduleUsage;
                     const familyUsed = usage?.familyUsed ?? 0;
                     const familyLimit = usage?.familyLimit ?? FAMILY_RESCHEDULE_LIMIT;
