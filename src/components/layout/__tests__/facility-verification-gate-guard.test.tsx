@@ -242,7 +242,9 @@ describe('FacilityVerificationGateGuard & DashboardSidebar Facility Gate', () =>
 
       await waitFor(() => {
         expect(screen.getByTestId('facility-b2b-gate-blocked')).toBeInTheDocument();
-        expect(mockReplace).toHaveBeenCalledWith('/facility/contracts');
+        expect(mockReplace).toHaveBeenCalledWith(
+          '/facility/contracts?type=B2B',
+        );
       });
       expect(screen.queryByTestId('stage2-protected')).not.toBeInTheDocument();
       unmount();

@@ -515,7 +515,7 @@ export function FacilityStaffView() {
               Cơ sở y tế cần có Hợp đồng B2B trạng thái ACTIVE trước khi khởi tạo thêm tài khoản bác sĩ mới.
             </div>
             <Link
-              href="/facility/contracts"
+              href="/facility/contracts?type=B2B"
               className="inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0"
             >
               Xem Hợp đồng B2B

@@ -256,7 +256,7 @@ export function FacilityDashboardView() {
                     href={
                       pendingContract
                         ? `/facility/contracts/${pendingContract.id}`
-                        : '/facility/contracts'
+                        : '/facility/contracts?type=B2B'
                     }
                   >
                     <span className="material-symbols-outlined text-[16px]">contract_edit</span>

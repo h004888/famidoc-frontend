@@ -508,14 +508,10 @@ export const facilitiesApi = {
 
   // Cơ sở Y tế xem hồ sơ của chính mình
   getMyFacilityProfile: async (): Promise<AdminFacilityItem | null> => {
-    try {
-      const res = await httpClient.get<any>('/api/v1/facilities/me');
-      if (res && typeof res === 'object') {
-        if (res.data) return normalizeFacility(res.data);
-        return normalizeFacility(res);
-      }
-    } catch {
-      // Ignore
+    const res = await httpClient.get<any>('/api/v1/facilities/me');
+    if (res && typeof res === 'object') {
+      if (res.data) return normalizeFacility(res.data);
+      return normalizeFacility(res);
     }
     return null;
   },
