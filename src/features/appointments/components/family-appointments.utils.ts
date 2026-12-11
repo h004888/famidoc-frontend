@@ -33,6 +33,8 @@ export function getRescheduleUsage(
 export interface Appointment {
   id: string;
   contractId?: string;
+  contractStatus?: string;
+  contractStartDate?: string | null;
   careGroupName?: string | null;
   type: 'home' | 'telehealth';
   category: 'PERIODIC_ROUTINE' | 'AD_HOC_ON_DEMAND' | string;
@@ -194,6 +196,8 @@ export function mapEncounterToAppointment(item: EncounterItem): Appointment {
   return {
     id: item.id,
     contractId: item.contractId || item.contract?.id,
+    contractStatus: item.contractStatus ?? item.contract?.contractStatus,
+    contractStartDate: item.contractStartDate ?? item.contract?.startDate ?? null,
     careGroupName,
     type: isHome ? 'home' : 'telehealth',
     category: item.category || 'PERIODIC_ROUTINE',
