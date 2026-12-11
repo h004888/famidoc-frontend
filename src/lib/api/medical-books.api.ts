@@ -314,11 +314,11 @@ export const medicalBooksApi = {
       ),
     );
   },
-  async families(page: number, signal: AbortSignal) {
+  async families(page: number, signal: AbortSignal, contractId?: string) {
     return unwrapApiEnvelope<PrescriptionPage<BookFamily>>(
       await httpClient.get(
         `${path}/families`,
-        { page },
+        { page, ...(contractId ? { contractId } : {}) },
         { signal, cache: 'no-store' },
       ),
     );
@@ -328,11 +328,12 @@ export const medicalBooksApi = {
     patientId: string,
     page: number,
     signal: AbortSignal,
+    contractId?: string,
   ) {
     return unwrapApiEnvelope<PrescriptionPage<BookVisit>>(
       await httpClient.get(
         `${patientPath(familyId, patientId)}/visits`,
-        { page },
+        { page, ...(contractId ? { contractId } : {}) },
         { signal, cache: 'no-store' },
       ),
     );
@@ -351,8 +352,13 @@ export const medicalBooksApi = {
     patientId: string,
     cursor: string | null,
     signal: AbortSignal,
+    contractId?: string,
   ) {
-    const params = cursor ? { cursor, limit: 20 } : { limit: 20 };
+    const params = {
+      ...(cursor ? { cursor } : {}),
+      limit: 20,
+      ...(contractId ? { contractId } : {}),
+    };
     return unwrapApiEnvelope<TimelinePage>(
       await httpClient.get(
         `${patientPath(familyId, patientId)}/timeline`,

@@ -19,6 +19,7 @@ import {
   type FamilyGateStatusDto,
   type FourPartyContract,
 } from '@/lib/api';
+import { useFamilySubscriptionGate } from '@/components/layout/family-subscription-gate';
 import { ContractRenewalDialog } from './contract-renewal-dialog';
 import { DoctorContractInitiationPanel } from './doctor-contract-initiation-panel';
 import { FamilyDoctorReplacementCard } from './family-doctor-replacement-card';
@@ -165,6 +166,7 @@ export function SubscriptionContractView() {
     (packageParam && doctorParam) || matchSessionParam || queueParam,
   );
 
+  const { selectedContractId } = useFamilySubscriptionGate();
   const [contracts, setContracts] = useState<FourPartyContract[]>([]);
   const [gateStatus, setGateStatus] = useState<FamilyGateStatusDto | null>(null);
   const [loading, setLoading] = useState(!hasDoctorBookingContext);
@@ -219,6 +221,10 @@ export function SubscriptionContractView() {
   const activeContracts = extendedContracts.filter(
     (item) => getEffectiveContractStatus(item) === 'ACTIVE',
   );
+  const scopedActiveContracts =
+    selectedContractId && activeContracts.some((item) => item.id === selectedContractId)
+      ? activeContracts.filter((item) => item.id === selectedContractId)
+      : activeContracts;
   const pendingOpenContracts = extendedContracts.filter((item) => {
     const status = getEffectiveContractStatus(item);
     return status !== 'ACTIVE' && OPEN_CONTRACT_STATUS_SET.has(status);
@@ -232,14 +238,12 @@ export function SubscriptionContractView() {
   ).length;
 
   const openContractCount = gateStatus?.openContractCount ?? computedOpenCount;
-  const maxOpenContracts = gateStatus?.maxOpenContracts ?? 3;
-  const isContractCapReached = openContractCount >= maxOpenContracts;
 
   return (
     <div className="min-h-screen bg-[#f5f6f8] text-slate-900 font-sans antialiased">
       <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         {!loading &&
-          activeContracts.map((activeContract) => (
+          scopedActiveContracts.map((activeContract) => (
             <FamilyDoctorReplacementCard
               key={activeContract.id}
               contractId={activeContract.id}
@@ -259,45 +263,27 @@ export function SubscriptionContractView() {
                 <Badge
                   data-testid="open-contracts-quota-badge"
                   variant="outline"
-                  className={`text-[11px] font-semibold tabular-nums ${
-                    isContractCapReached
-                      ? 'border-amber-300 bg-amber-50 text-amber-900'
-                      : 'border-primary/25 bg-primary/5 text-primary'
-                  }`}
+                  className="border-primary/25 bg-primary/5 text-[11px] font-semibold tabular-nums text-primary"
                 >
-                  {openContractCount} / {maxOpenContracts} gói đang mở
+                  {openContractCount} gói đang mở
                 </Badge>
               </div>
               <p className="text-xs text-slate-600">
-                Chọn một gói dịch vụ bên dưới để xem hạn mức quyền lợi và bản hợp đồng PDF. Tài khoản có thể quản lý tối đa {maxOpenContracts} nhóm chăm sóc song song.
+                Chọn một gói dịch vụ bên dưới để xem hạn mức quyền lợi và bản hợp đồng PDF. Bạn có thể quản lý nhiều nhóm chăm sóc song song.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {isContractCapReached ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled
-                  data-testid="add-care-group-contract-btn"
-                  title={`Tài khoản đã đạt giới hạn tối đa ${maxOpenContracts} gói chăm sóc đang mở`}
-                  className="rounded-xl text-xs font-semibold"
-                >
+              <Button
+                asChild
+                size="sm"
+                data-testid="add-care-group-contract-btn"
+                className="rounded-xl text-xs font-semibold"
+              >
+                <Link href="/doctors">
                   <Plus className="mr-1 size-3.5" aria-hidden="true" />
                   Đăng ký thêm gói chăm sóc
-                </Button>
-              ) : (
-                <Button
-                  asChild
-                  size="sm"
-                  data-testid="add-care-group-contract-btn"
-                  className="rounded-xl text-xs font-semibold"
-                >
-                  <Link href="/doctors">
-                    <Plus className="mr-1 size-3.5" aria-hidden="true" />
-                    Đăng ký thêm gói chăm sóc
-                  </Link>
-                </Button>
-              )}
+                </Link>
+              </Button>
               <Button
                 type="button"
                 variant="outline"
@@ -348,13 +334,13 @@ export function SubscriptionContractView() {
           ) : (
             <div className="space-y-6">
               {/* 1. Gói đang hoạt động (Card nổi bật) */}
-              {activeContracts.length > 0 && (
+              {scopedActiveContracts.length > 0 && (
                 <div data-testid="active-contracts-section" className="space-y-3">
                   <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-800">
-                    Gói đang hoạt động ({activeContracts.length})
+                    Gói đang hoạt động ({scopedActiveContracts.length})
                   </h2>
                   <div className="space-y-3">
-                    {activeContracts.map((item) => {
+                    {scopedActiveContracts.map((item) => {
                       const price = Number(
                         item.totalAmountVnd ?? item.packagePrice ?? 0,
                       );

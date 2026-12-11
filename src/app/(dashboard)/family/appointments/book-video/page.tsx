@@ -12,7 +12,10 @@ import {
   encountersApi,
   type FamilyGateActiveContractDto,
 } from '@/lib/api';
-import { getGateActiveContracts } from '@/components/layout/family-subscription-gate';
+import {
+  getGateActiveContracts,
+  useFamilySubscriptionGate,
+} from '@/components/layout/family-subscription-gate';
 import { getMonthGridDays } from '@/lib/calendar-dates';
 
 type SlotWindow = 'MORNING' | 'AFTERNOON';
@@ -69,6 +72,8 @@ function computeFreshTodayCandidateTime(
 
 export default function BookVideoConsultationPage() {
   const router = useRouter();
+  const { selectedContractId: gateSelectedContractId, setSelectedContractId: setGateSelectedContractId } =
+    useFamilySubscriptionGate();
   const [queryContractId] = useState(() =>
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('contractId')?.trim() || ''
@@ -173,6 +178,18 @@ export default function BookVideoConsultationPage() {
     setBookingBlockedReason(null);
   }, []);
 
+  const resetWizardState = useCallback(() => {
+    const currentToday = vnTodayIso();
+    setStep(1);
+    setDays([]);
+    setNearestSlot(null);
+    setBookingBlockedReason(null);
+    setTodayIso(currentToday);
+    setSelectedDate(currentToday);
+    setSelectedWindow('MORNING');
+    setMonthAnchor(currentToday.slice(0, 7));
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -183,12 +200,15 @@ export default function BookVideoConsultationPage() {
         setActiveContracts(list);
         const initial =
           (queryContractId && list.find((c) => c.id === queryContractId)) ||
+          (gateSelectedContractId && list.find((c) => c.id === gateSelectedContractId)) ||
           list[0] ||
           null;
         if (!initial) {
           if (!cancelled) setLoading(false);
           return;
         }
+        // Gate đổi hợp đồng từ bên ngoài (header/switcher) -> reset toàn bộ wizard để không rò slot cũ.
+        if (!cancelled) resetWizardState();
         await loadContractDetail(initial.id);
       } finally {
         if (!cancelled) setLoading(false);
@@ -197,19 +217,13 @@ export default function BookVideoConsultationPage() {
     return () => {
       cancelled = true;
     };
-  }, [loadContractDetail, queryContractId]);
+  }, [loadContractDetail, queryContractId, gateSelectedContractId, resetWizardState]);
 
   const handleSelectContract = async (nextContractId: string) => {
     if (!nextContractId || nextContractId === contractId) return;
-    const currentToday = vnTodayIso();
-    setStep(1);
-    setDays([]);
-    setNearestSlot(null);
-    setBookingBlockedReason(null);
-    setTodayIso(currentToday);
-    setSelectedDate(currentToday);
-    setSelectedWindow('MORNING');
-    setMonthAnchor(currentToday.slice(0, 7));
+    resetWizardState();
+    // Đồng bộ ngược lên gate để các trang khác dùng cùng hợp đồng.
+    setGateSelectedContractId(nextContractId);
     setLoading(true);
     try {
       await loadContractDetail(nextContractId);

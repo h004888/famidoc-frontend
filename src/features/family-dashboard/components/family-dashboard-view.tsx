@@ -31,7 +31,10 @@ import {
   canEnterTelehealthRoom,
   isEncounterActiveToday,
 } from '@/lib/encounter-dual-lane';
-import { getGateActiveContracts } from '@/components/layout/family-subscription-gate';
+import {
+  getGateActiveContracts,
+  useFamilySubscriptionGate,
+} from '@/components/layout/family-subscription-gate';
 import { FamilyTodayVisitCard } from './family-today-visit-card';
 
 type FamilyMemberOverviewData = Omit<MemberHealthData, 'age'> & {
@@ -261,8 +264,12 @@ function normalizeToContractListItem(
 }
 
 export function FamilyDashboardView() {
+  const {
+    hasProvider: hasGateProvider,
+    isLoadingGate,
+    selectedContractId: gateSelectedContractId,
+  } = useFamilySubscriptionGate();
   const [activeContracts, setActiveContracts] = useState<MedicalContractListItem[]>([]);
-  const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
   const [activeContract, setActiveContract] = useState<MedicalContractListItem | null>(null);
   const [realPatients, setRealPatients] = useState<PatientDto[]>([]);
   const [nextEncounter, setNextEncounter] = useState<EncounterItem | null>(null);
@@ -277,18 +284,20 @@ export function FamilyDashboardView() {
   const [doctorImgError, setDoctorImgError] = useState(false);
 
   useEffect(() => {
+    if (hasGateProvider && isLoadingGate) return;
     let isMounted = true;
-    setIsLoading(true);
-    setErrorMessage(null);
     prescriptionsApi
-      .listForFamily(1)
+      .listForFamily(1, undefined, undefined, gateSelectedContractId ?? undefined)
       .then((res) => {
         if (!isMounted || !Array.isArray(res?.items)) return;
         setIssuedPrescriptions(res.items.filter((item) => item.status === 'ISSUED'));
       })
       .catch(() => {});
     encountersApi
-      .getFamilyTimetable({ pageSize: 10 })
+      .getFamilyTimetable({
+        ...(gateSelectedContractId ? { contractId: gateSelectedContractId } : {}),
+        pageSize: 10,
+      })
       .then((res) => {
         if (!isMounted || !Array.isArray(res.data)) return;
         const upcomingList = res.data.filter((e) =>
@@ -303,9 +312,14 @@ export function FamilyDashboardView() {
         setRealPatients((currentPatients) => {
           if (currentPatients.length > 0) {
             setActiveContract((currentContract) => {
+              const hasLockedInfo = currentPatients.some((p) => Boolean(p.lockedContract?.id));
+              const scoped =
+                currentContract && hasLockedInfo
+                  ? currentPatients.filter((p) => p.lockedContract?.id === currentContract.id)
+                  : currentPatients;
               setMembersData(
                 convertPatientsToMembersData(
-                  currentPatients,
+                  scoped,
                   currentContract,
                   vitalsByMemberRef.current,
                   upcoming
@@ -318,6 +332,16 @@ export function FamilyDashboardView() {
         });
       })
       .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, [hasGateProvider, isLoadingGate, gateSelectedContractId, reloadNonce]);
+
+  useEffect(() => {
+    if (hasGateProvider && isLoadingGate) return;
+    let isMounted = true;
+    setIsLoading(true);
+    setErrorMessage(null);
     Promise.allSettled([
       contractsApi.getMedicalContracts(),
       contractsApi.getFamilyGateStatus(),
@@ -333,6 +357,9 @@ export function FamilyDashboardView() {
       const gateActiveList =
         gateRes.status === 'fulfilled' ? getGateActiveContracts(gateRes.value) : [];
       const gateActive =
+        (gateSelectedContractId
+          ? gateActiveList.find((c) => c.id === gateSelectedContractId)
+          : undefined) ??
         gateActiveList[0] ??
         (gateRes.status === 'fulfilled' ? gateRes.value.activeContract : null);
 
@@ -381,6 +408,9 @@ export function FamilyDashboardView() {
       setActiveContracts(mergedActiveList);
 
       let found =
+        (gateSelectedContractId
+          ? mergedActiveList.find((c) => c.id === gateSelectedContractId)
+          : undefined) ||
         mergedActiveList[0] ||
         list.find((c) => c.contractStatus === 'ACTIVE') ||
         list[0] ||
@@ -417,7 +447,6 @@ export function FamilyDashboardView() {
       }
 
       if (found) {
-        setSelectedContractId(found.id);
         setDoctorImgError(false);
         setActiveContract(found);
         if (!found.doctorAvatarUrl && found.doctorId) {
@@ -434,10 +463,10 @@ export function FamilyDashboardView() {
         }
         setRealPatients((currentPatients) => {
           if (currentPatients.length > 0) {
-            const scoped =
-              currentPatients.some((p) => p.lockedContract?.id === found.id)
-                ? currentPatients.filter((p) => p.lockedContract?.id === found.id)
-                : currentPatients;
+            const hasLockedInfo = currentPatients.some((p) => Boolean(p.lockedContract?.id));
+            const scoped = hasLockedInfo
+              ? currentPatients.filter((p) => p.lockedContract?.id === found.id)
+              : currentPatients;
             setMembersData(
               convertPatientsToMembersData(
                 scoped,
@@ -453,7 +482,9 @@ export function FamilyDashboardView() {
     });
 
     patientsApi
-      .getFamilyMembers()
+      .getFamilyMembers(
+        gateSelectedContractId ? { contractId: gateSelectedContractId } : undefined
+      )
       .then(async (res) => {
         if (!isMounted) return;
         const list = extractListPayload<PatientDto>(res);
@@ -478,9 +509,9 @@ export function FamilyDashboardView() {
           vitalsByMemberRef.current = nextVitalsMap;
           setRealPatients(effectiveList);
           setActiveContract((currentContract) => {
+            const hasLockedInfo = effectiveList.some((p) => Boolean(p.lockedContract?.id));
             const scoped =
-              currentContract &&
-              effectiveList.some((p) => p.lockedContract?.id === currentContract.id)
+              currentContract && hasLockedInfo
                 ? effectiveList.filter((p) => p.lockedContract?.id === currentContract.id)
                 : effectiveList;
             setMembersData(
@@ -510,16 +541,32 @@ export function FamilyDashboardView() {
     return () => {
       isMounted = false;
     };
-  }, [reloadNonce]);
+  }, [hasGateProvider, isLoadingGate, gateSelectedContractId, reloadNonce]);
 
-  const handleSwitchContract = (target: MedicalContractListItem) => {
-    setSelectedContractId(target.id);
+  useEffect(() => {
+    if (!gateSelectedContractId || activeContracts.length === 0) return;
+    const target = activeContracts.find((c) => c.id === gateSelectedContractId);
+    if (!target) return;
+
     setDoctorImgError(false);
     setActiveContract(target);
+    let isMounted = true;
+    if (!target.doctorAvatarUrl && target.doctorId) {
+      publicApi
+        .getDoctorDetail(target.doctorId)
+        .then((detail) => {
+          if (!isMounted || !detail?.avatarUrl) return;
+          setDoctorImgError(false);
+          setActiveContract((prev) =>
+            prev && prev.id === target.id ? { ...prev, doctorAvatarUrl: detail.avatarUrl } : prev
+          );
+        })
+        .catch(() => {});
+    }
     if (realPatients.length > 0) {
+      // Nhiều hợp đồng: chỉ lấy thành viên thuộc hợp đồng đang chọn, không fallback sang toàn bộ.
       const scopedPatients =
-        activeContracts.length > 1 &&
-        realPatients.some((p) => p.lockedContract?.id === target.id)
+        activeContracts.length > 1
           ? realPatients.filter((p) => p.lockedContract?.id === target.id)
           : realPatients;
       setMembersData(
@@ -531,10 +578,13 @@ export function FamilyDashboardView() {
         )
       );
     }
-  };
+    return () => {
+      isMounted = false;
+    };
+  }, [gateSelectedContractId, activeContracts, realPatients]);
 
   const membersList = Object.values(membersData);
-  const totalMembers = membersList.length > 0 ? membersList.length : realPatients.length;
+  const totalMembers = membersList.length;
   const warningMembers = membersList.filter((m) => m.status === 'warning');
   const warningMember = warningMembers.length > 0 ? warningMembers[0] : null;
   const unmeasuredMembers = membersList.filter((m) => !m.measuredToday);
@@ -689,42 +739,6 @@ export function FamilyDashboardView() {
             </Link>
           </div>
         </header>
-
-        {activeContracts.length > 1 && (
-          <section
-            aria-label="Chuyển đổi nhóm chăm sóc"
-            data-testid="dashboard-contract-switcher"
-            className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs text-xs"
-          >
-            <span className="font-semibold text-slate-500">Nhóm chăm sóc đang xem:</span>
-            {activeContracts.map((contractItem) => {
-              const isSelected = selectedContractId === contractItem.id;
-              return (
-                <button
-                  key={contractItem.id}
-                  type="button"
-                  onClick={() => handleSwitchContract(contractItem)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-semibold transition-colors cursor-pointer ${
-                    isSelected
-                      ? 'border-primary bg-primary text-white'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-primary/40 hover:bg-white'
-                  }`}
-                >
-                  <span>
-                    {contractItem.careGroupName ||
-                      contractItem.packageName ||
-                      `HĐ #${contractItem.contractNumber}`}
-                  </span>
-                  {contractItem.doctorName && (
-                    <span className={isSelected ? 'text-white/80' : 'text-slate-500'}>
-                      · {contractItem.doctorName}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </section>
-        )}
 
         {/* BANNER NHẮC THANH TOÁN VIETQR HỢP ĐỒNG (CHỈ KHI CHỜ THANH TOÁN) */}
         {activeContract && activeContract.contractStatus === 'PENDING_PAYMENT' && (

@@ -19,10 +19,24 @@ const mockDeleteMemberVitalSign = vi.fn();
 const mockGetFamilyTimetable = vi.fn();
 const mockUploadFileWithMeta = vi.fn();
 
+const mockReplace = vi.fn();
+let mockSelectedContractId: string | null = null;
+
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: mockReplace }),
   usePathname: () => '/family/members/mem-real-1',
 }));
+
+vi.mock('@/components/layout/family-subscription-gate', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/components/layout/family-subscription-gate')>();
+  return {
+    ...actual,
+    useFamilySubscriptionGate: () => ({
+      ...actual.useFamilySubscriptionGate(),
+      selectedContractId: mockSelectedContractId,
+    }),
+  };
+});
 
 vi.mock('sonner', () => ({
   toast: {
@@ -553,5 +567,33 @@ describe('FamilyMemberCareView Integration & Responsive Layout', () => {
     });
     expect(screen.queryByText('Xét nghiệm mỡ máu Q3')).not.toBeInTheDocument();
     openSpy.mockRestore();
+  });
+
+  it('redirects to /family/members when selectedContractId does not own the viewed member', async () => {
+    mockReplace.mockClear();
+    mockSelectedContractId = 'ctr-other';
+    mockGetMemberById.mockResolvedValueOnce({
+      id: 'mem-real-1',
+      familyId: 'fam-1',
+      fullName: 'Nguyễn Văn A',
+      relationshipToHead: 'SELF',
+      dateOfBirth: '1990-01-01',
+      gender: 'MALE',
+      lockedContract: {
+        id: 'ctr-owner',
+        contractNumber: 'MC-1',
+        contractStatus: 'ACTIVE',
+      },
+      allergies: [],
+      documents: [],
+    });
+    mockGetMemberVitalSigns.mockResolvedValueOnce([]);
+
+    render(<FamilyMemberCareView memberId="mem-real-1" />);
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/family/members');
+    });
+    mockSelectedContractId = null;
   });
 });

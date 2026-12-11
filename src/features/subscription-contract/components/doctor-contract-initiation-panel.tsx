@@ -1053,7 +1053,7 @@ export function DoctorContractInitiationPanel({
                 Thông tin nhóm chăm sóc &amp; Hình thức đăng ký
               </p>
               <p className="text-xs text-slate-600">
-                Đặt tên gợi nhớ để dễ phân biệt khi bạn quản lý nhiều gói chăm sóc cùng lúc (tối đa 3 gói đang mở trên một tài khoản).
+                Đặt tên gợi nhớ để dễ phân biệt khi bạn quản lý nhiều gói chăm sóc cùng lúc.
               </p>
             </div>
 

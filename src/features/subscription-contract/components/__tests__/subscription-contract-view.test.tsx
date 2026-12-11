@@ -99,11 +99,11 @@ describe('SubscriptionContractView (/family/subscription) — FamilyDoctorReplac
     expect(screen.getByText(/BS Trần Mới/i)).toBeInTheDocument();
     expect(screen.queryByText(/Mã hợp đồng/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/#HD-ACTIVE-001/i)).not.toBeInTheDocument();
-    expect(screen.getByTestId('open-contracts-quota-badge')).toHaveTextContent('1 / 3 gói đang mở');
+    expect(screen.getByTestId('open-contracts-quota-badge')).toHaveTextContent('1 gói đang mở');
     expect(screen.getByTestId('add-care-group-contract-btn')).toHaveAttribute('href', '/doctors');
   });
 
-  it('hiển thị tên nhóm chăm sóc, chỉ báo 3 / 3 gói đang mở và khóa nút đăng ký thêm gói khi chạm trần', async () => {
+  it('hiển thị tên nhóm chăm sóc, chỉ báo 3 gói đang mở và vẫn mở nút đăng ký thêm gói không giới hạn', async () => {
     mockGetMedicalContracts.mockResolvedValue([
       {
         id: 'ctr-1',
@@ -153,8 +153,8 @@ describe('SubscriptionContractView (/family/subscription) — FamilyDoctorReplac
     expect(await screen.findByText('Bố mẹ Q.3')).toBeInTheDocument();
     expect(screen.getByText(/Điểm khám: 20 Võ Văn Tần, Q\.3/i)).toBeInTheDocument();
     expect(screen.getByText(/Người liên hệ: Ông Hùng · 0909888777/i)).toBeInTheDocument();
-    expect(screen.getByTestId('open-contracts-quota-badge')).toHaveTextContent('3 / 3 gói đang mở');
-    expect(screen.getByTestId('add-care-group-contract-btn')).toBeDisabled();
+    expect(screen.getByTestId('open-contracts-quota-badge')).toHaveTextContent('3 gói đang mở');
+    expect(screen.getByTestId('add-care-group-contract-btn')).toHaveAttribute('href', '/doctors');
   });
 
   it('tách card gói đang hoạt động với quyền lợi/nút thao tác và gom gói đã hủy vào lịch sử thu gọn được', async () => {

@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import type { PatientAllergyDto, PatientDocumentDto, PatientDto, VitalSignDto } from '@/lib/api';
 import { extractErrorMessage, patientsApi } from '@/lib/api';
+import { useFamilySubscriptionGate } from '@/components/layout/family-subscription-gate';
 import { MemberVitalSignsSection } from './member-vital-signs-section';
 import { MemberHeroBanner } from './member-hero-section';
 import { HealthMetricsCards } from './member-metrics-cards';
@@ -30,6 +32,8 @@ export interface MemberHealthData {
    ═══════════════════════════════════════════════════ */
 
 export function FamilyMemberCareView({ memberId }: { memberId: string }) {
+  const router = useRouter();
+  const { selectedContractId } = useFamilySubscriptionGate();
   const [member, setMember] = useState<PatientDto | null>(null);
   const [allergies, setAllergies] = useState<PatientAllergyDto[]>([]);
   const [documents, setDocuments] = useState<PatientDocumentDto[]>([]);
@@ -69,6 +73,21 @@ export function FamilyMemberCareView({ memberId }: { memberId: string }) {
     void load();
     return () => { cancelled = true; };
   }, [memberId]);
+
+  /* Redirect back to /family/members if switching to a contract that does not own this member */
+  useEffect(() => {
+    if (
+      selectedContractId &&
+      member?.lockedContract?.id &&
+      member.lockedContract.id !== selectedContractId
+    ) {
+      if (typeof router.replace === 'function') {
+        router.replace('/family/members');
+      } else {
+        router.push('/family/members');
+      }
+    }
+  }, [selectedContractId, member?.lockedContract?.id, router]);
 
   /* Derived state */
   const age = member ? MP.calculateAge(member.dateOfBirth) : null;
