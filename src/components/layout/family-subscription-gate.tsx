@@ -51,6 +51,7 @@ export function buildPendingContractHref(contract: {
 import { ApiError } from '@/lib/http/errors';
 
 export const FAMILY_GATE_REFRESH_EVENT = 'famidoc:family-gate-refresh';
+export const SELECTED_FAMILY_CONTRACT_STORAGE_KEY = 'famidoc_selected_family_contract_id';
 
 export function isUnauthorizedOrForbiddenError(error: unknown): boolean {
   if (error instanceof ApiError) {
@@ -236,7 +237,10 @@ export interface FamilySubscriptionGateContextValue {
   activeContracts: FamilyGateActiveContractDto[];
   pendingContracts: FamilyGatePendingContractDto[];
   openContractCount: number;
-  maxOpenContracts: number;
+  maxOpenContracts: number | null;
+  selectedContractId: string | null;
+  selectedContract: FamilyGateActiveContractDto | null;
+  setSelectedContractId: (contractId: string) => void;
   isLoadingGate: boolean;
   gateError: string | null;
   isPermissionDenied: boolean;
@@ -251,7 +255,10 @@ const DEFAULT_GATE_CONTEXT: FamilySubscriptionGateContextValue = {
   activeContracts: [],
   pendingContracts: [],
   openContractCount: 0,
-  maxOpenContracts: 3,
+  maxOpenContracts: null,
+  selectedContractId: null,
+  selectedContract: null,
+  setSelectedContractId: () => {},
   isLoadingGate: false,
   gateError: null,
   isPermissionDenied: false,
@@ -272,9 +279,13 @@ function useFamilySubscriptionGateInternal(enabled: boolean): FamilySubscription
   const isFamily = isAuthenticated && isFamilyRole(role);
 
   const [gateStatus, setGateStatus] = useState<FamilyGateStatusDto | null>(null);
-  const [isLoadingGate, setIsLoadingGate] = useState<boolean>(false);
+  // Mặc định đang tải cho tài khoản gia đình để các view không render nhầm trạng thái rỗng trước khi gate trả về.
+  const [isLoadingGate, setIsLoadingGate] = useState<boolean>(enabled && isFamily);
   const [gateError, setGateError] = useState<string | null>(null);
   const [isPermissionDenied, setIsPermissionDenied] = useState<boolean>(false);
+  const [selectedContractIdState, setSelectedContractIdState] = useState<string | null>(null);
+  const searchParams = useSearchParams();
+  const urlContractId = searchParams?.get('contractId')?.trim() || null;
 
   const refreshGateStatus = useCallback(async (options?: { silent?: boolean }) => {
     if (!enabled || !isFamily) {
@@ -320,6 +331,7 @@ function useFamilySubscriptionGateInternal(enabled: boolean): FamilySubscription
     if (authLoading) return;
     let active = true;
     async function loadInitialGateStatus() {
+      setIsLoadingGate(true);
       try {
         const status = await contractsApi.getFamilyGateStatus();
         if (!active) return;
@@ -368,7 +380,58 @@ function useFamilySubscriptionGateInternal(enabled: boolean): FamilySubscription
   const openContractCount =
     effectiveGateStatus?.openContractCount ??
     activeContracts.length + pendingContracts.length;
-  const maxOpenContracts = effectiveGateStatus?.maxOpenContracts ?? 3;
+  const maxOpenContracts = effectiveGateStatus?.maxOpenContracts ?? null;
+
+  const setSelectedContractId = useCallback((contractId: string) => {
+    setSelectedContractIdState(contractId);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(SELECTED_FAMILY_CONTRACT_STORAGE_KEY, contractId);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!enabled || !isFamily) {
+      setSelectedContractIdState(null);
+      return;
+    }
+    if (activeContracts.length === 0) {
+      return;
+    }
+    const validIds = new Set(activeContracts.map((c) => c.id));
+    if (urlContractId && validIds.has(urlContractId)) {
+      if (selectedContractIdState !== urlContractId) {
+        setSelectedContractId(urlContractId);
+      }
+      return;
+    }
+    if (selectedContractIdState && validIds.has(selectedContractIdState)) {
+      return;
+    }
+    let storedId: string | null = null;
+    if (typeof window !== 'undefined') {
+      try {
+        storedId = window.localStorage.getItem(SELECTED_FAMILY_CONTRACT_STORAGE_KEY);
+      } catch {
+        // ignore storage errors
+      }
+    }
+    const nextId =
+      storedId && validIds.has(storedId) ? storedId : activeContracts[0]?.id ?? null;
+    if (nextId) {
+      setSelectedContractId(nextId);
+    }
+  }, [enabled, isFamily, activeContracts, selectedContractIdState, setSelectedContractId, urlContractId]);
+
+  const selectedContract =
+    activeContracts.find((c) => c.id === selectedContractIdState) ??
+    activeContracts[0] ??
+    null;
+  const selectedContractId = selectedContract?.id ?? null;
+
   const isFamilyLocked =
     enabled &&
     isFamily &&
@@ -384,6 +447,9 @@ function useFamilySubscriptionGateInternal(enabled: boolean): FamilySubscription
     pendingContracts,
     openContractCount,
     maxOpenContracts,
+    selectedContractId,
+    selectedContract,
+    setSelectedContractId,
     isLoadingGate: enabled && isFamily ? authLoading || isLoadingGate : false,
     gateError: effectiveGateError,
     isPermissionDenied: effectivePermissionDenied,
@@ -473,11 +539,11 @@ export function FamilySubscriptionGateGuard({ children }: { children: React.Reac
     const currentPath = pathname ?? null;
     if (lastPathnameRef.current !== currentPath) {
       lastPathnameRef.current = currentPath;
-      if (isFamily && !authLoading && !gateStatus?.hasActiveContract && !isPermissionDenied) {
+      if (isFamily && !authLoading && !hasAnyActiveFamilyContract(gateStatus) && !isPermissionDenied) {
         void refreshGateStatus();
       }
     }
-  }, [pathname, isFamily, authLoading, gateStatus?.hasActiveContract, isPermissionDenied, refreshGateStatus]);
+  }, [pathname, isFamily, authLoading, gateStatus, isPermissionDenied, refreshGateStatus]);
 
   useEffect(() => {
     if (isPermissionDeniedForRoute) {

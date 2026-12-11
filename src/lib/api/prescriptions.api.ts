@@ -162,10 +162,15 @@ export const prescriptionsApi = {
       response,
     );
   },
-  async listForFamily(page: number, patientId?: string, signal?: AbortSignal) {
+  async listForFamily(
+    page: number,
+    patientId?: string,
+    signal?: AbortSignal,
+    contractId?: string,
+  ) {
     const response = await httpClient.get(
       path,
-      { page, patientId },
+      { page, patientId, ...(contractId ? { contractId } : {}) },
       { signal, cache: 'no-store' },
     );
     return unwrapApiEnvelope<PrescriptionPage<FamilyPrescription>>(response);

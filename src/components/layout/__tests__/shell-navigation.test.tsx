@@ -7,6 +7,7 @@ import { SiteHeader } from '../site-header';
 import { FamilySubscriptionGateProvider } from '../family-subscription-gate';
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { contractsApi } from '@/lib/api/contracts.api';
 
 let mockPathname = '/admin/disputes';
 let mockRole = 'ADMIN';
@@ -36,6 +37,7 @@ let mockGateStatus: {
 vi.mock('next/navigation', () => ({
   usePathname: () => mockPathname,
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('next/link', () => ({
@@ -363,5 +365,82 @@ describe('Dashboard Shell Navigation (Sidebar + SiteHeader)', () => {
     const currentPage = within(breadcrumbNav).getByText('Sổ khám bệnh');
     expect(currentPage).toHaveAttribute('aria-current', 'page');
     expect(currentPage).toHaveClass('font-semibold', 'text-primary');
+  });
+
+  it('renders global package switcher in sidebar and mobile bar when family has > 1 active contract, and hides when 1', async () => {
+    const user = userEvent.setup();
+    mockRole = 'FAMILY';
+    mockPathname = '/family/members';
+    (mockGateStatus as Record<string, unknown>).activeContracts = [
+      {
+        id: 'ctr-1',
+        contractNumber: 'MC-1',
+        contractStatus: 'ACTIVE',
+        careGroupName: 'Gia đình nhỏ Q.7',
+        packageName: 'Gói Gia Đình',
+        memberCount: 3,
+        endDate: '2027-01-01T00:00:00.000Z',
+        doctor: { id: 'd-1', fullName: 'BS. Nguyễn An', title: 'BS', hospitalName: 'BV', avatarUrl: null, phone: null, experienceYears: 5 },
+      },
+      {
+        id: 'ctr-2',
+        contractNumber: 'MC-2',
+        contractStatus: 'ACTIVE',
+        careGroupName: 'Bố mẹ Q.3',
+        packageName: 'Gói Lão Khoa',
+        memberCount: 2,
+        endDate: '2027-02-01T00:00:00.000Z',
+        doctor: { id: 'd-2', fullName: 'BS. Trần Bình', title: 'BS', hospitalName: 'BV', avatarUrl: null, phone: null, experienceYears: 8 },
+      },
+    ];
+    mockGateStatus.activeContract = (mockGateStatus as any).activeContracts[0];
+
+    const { unmount } = render(
+      <FamilySubscriptionGateProvider>
+        <TooltipProvider>
+          <SidebarProvider defaultOpen={true}>
+            <DashboardSidebar />
+            <SiteHeader />
+          </SidebarProvider>
+        </TooltipProvider>
+      </FamilySubscriptionGateProvider>,
+    );
+
+    const sidebarSwitcher = await screen.findByTestId('sidebar-package-switcher');
+    const mobileSwitcher = await screen.findByTestId('mobile-package-switcher');
+    expect(sidebarSwitcher).toHaveTextContent('Gia đình nhỏ Q.7');
+    expect(sidebarSwitcher).toHaveTextContent('BS. Nguyễn An · MC-1 · 3 thành viên');
+    expect(mobileSwitcher).toHaveTextContent('Gia đình nhỏ Q.7');
+
+    const trigger = within(sidebarSwitcher).getByRole('button', { name: 'Chuyển đổi gói chăm sóc' });
+    await user.click(trigger);
+    await user.click(within(sidebarSwitcher).getByText('Bố mẹ Q.3'));
+
+    expect(sidebarSwitcher).toHaveTextContent('Bố mẹ Q.3');
+    expect(mobileSwitcher).toHaveTextContent('Bố mẹ Q.3');
+
+    unmount();
+    vi.mocked(contractsApi.getFamilyGateStatus).mockClear();
+
+    // Single contract -> hidden
+    (mockGateStatus as Record<string, unknown>).activeContracts = [
+      (mockGateStatus as any).activeContracts[0],
+    ];
+    render(
+      <FamilySubscriptionGateProvider>
+        <TooltipProvider>
+          <SidebarProvider defaultOpen={true}>
+            <DashboardSidebar />
+            <SiteHeader />
+          </SidebarProvider>
+        </TooltipProvider>
+      </FamilySubscriptionGateProvider>,
+    );
+
+    await waitFor(() => {
+      expect(contractsApi.getFamilyGateStatus).toHaveBeenCalled();
+    });
+    expect(screen.queryByTestId('sidebar-package-switcher')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('mobile-package-switcher')).not.toBeInTheDocument();
   });
 });

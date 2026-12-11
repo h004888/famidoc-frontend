@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EncounterItem, encountersApi } from '@/lib/api/encounters.api';
 import { telehealthApi, type ConsultNoteDto } from '@/lib/api/telehealth.api';
+import { useFamilySubscriptionGate } from '@/components/layout/family-subscription-gate';
 import {
   canEnterTelehealthRoom,
   formatEncounterTime,
@@ -26,8 +27,14 @@ import {
 
 export function FamilyTelemedicineView() {
   const searchParams = useSearchParams();
+  const { hasProvider: hasGateProvider, isLoadingGate, selectedContractId } =
+    useFamilySubscriptionGate();
   const encounterIdParam = searchParams.get('encounterId');
   const contractIdParam = searchParams.get('contractId');
+  const effectiveContractId = contractIdParam || selectedContractId || undefined;
+  const appointmentsHref = effectiveContractId
+    ? `/family/appointments?contractId=${encodeURIComponent(effectiveContractId)}`
+    : '/family/appointments';
 
   const [encounter, setEncounter] = useState<EncounterItem | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,6 +46,7 @@ export function FamilyTelemedicineView() {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
+    if (!encounterIdParam && !contractIdParam && hasGateProvider && isLoadingGate) return;
     let cancelled = false;
     (async () => {
       setLoading(true);
@@ -51,7 +59,7 @@ export function FamilyTelemedicineView() {
         } else {
           const res = await encountersApi.getFamilyTimetable({
             encounterType: 'TELEHEALTH',
-            ...(contractIdParam ? { contractId: contractIdParam } : {}),
+            ...(effectiveContractId ? { contractId: effectiveContractId } : {}),
           });
           const list: EncounterItem[] = Array.isArray(res)
             ? res
@@ -80,7 +88,7 @@ export function FamilyTelemedicineView() {
     return () => {
       cancelled = true;
     };
-  }, [encounterIdParam, contractIdParam, reloadNonce]);
+  }, [encounterIdParam, contractIdParam, hasGateProvider, isLoadingGate, effectiveContractId, reloadNonce]);
 
   const now = new Date(nowMs);
   const activeEncounterId = encounter?.id ?? null;
@@ -177,8 +185,8 @@ export function FamilyTelemedicineView() {
             <Button asChild>
               <Link
                 href={
-                  contractIdParam
-                    ? `/family/appointments?contractId=${encodeURIComponent(contractIdParam)}`
+                  effectiveContractId
+                    ? `/family/appointments?contractId=${encodeURIComponent(effectiveContractId)}`
                     : '/family/appointments'
                 }
               >
@@ -238,7 +246,7 @@ export function FamilyTelemedicineView() {
                   : `Trạng thái hiện tại: ${encounter.encounterStatus}. Phòng chỉ mở khi bác sĩ đã xác nhận lịch.`}
             </p>
             <Button asChild variant="outline" size="sm" className="w-fit">
-              <Link href={joinWindowClosed ? '/family/appointments' : '/family/doctor-notes'}>
+              <Link href={joinWindowClosed ? appointmentsHref : '/family/doctor-notes'}>
                 {joinWindowClosed ? 'Về Lịch hẹn Gia đình' : 'Xem tất cả lời dặn của bác sĩ'}
               </Link>
             </Button>
@@ -267,7 +275,7 @@ export function FamilyTelemedicineView() {
                 Tham gia phòng ngay
               </Button>
               <Button asChild variant="outline">
-                <Link href="/family/appointments">Quay lại Lịch hẹn</Link>
+                <Link href={appointmentsHref}>Quay lại Lịch hẹn</Link>
               </Button>
             </div>
           </Card>

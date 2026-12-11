@@ -16,6 +16,7 @@ import {
   FAMILY_GATE_REFRESH_EVENT,
   getGateActiveContracts,
   getGatePendingContracts,
+  useFamilySubscriptionGate,
 } from '@/components/layout/family-subscription-gate';
 import { AddMemberModal } from './add-member-modal';
 import { DeleteMemberModal } from './delete-member-modal';
@@ -38,6 +39,12 @@ export type { MemberProfile };
 export { getInitials, mapPatientDtoToMemberProfile, mapRelationLabelToCode };
 
 export function FamilyMembersView() {
+  const {
+    hasProvider: hasGateProvider,
+    isLoadingGate,
+    selectedContractId,
+    selectedContract,
+  } = useFamilySubscriptionGate();
   const [membersList, setMembersList] = useState<MemberProfile[]>([]);
   const [gateStatus, setGateStatus] = useState<FamilyGateStatusDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -78,12 +85,15 @@ export function FamilyMembersView() {
   };
 
   const loadFamilyMembersData = useCallback(async (isMountedCheck?: () => boolean) => {
+    if (hasGateProvider && isLoadingGate) return;
     const requestId = ++loadRequestIdRef.current;
     setIsLoading(true);
     setLoadError(null);
 
     const [membersResult, gateResult] = await Promise.allSettled([
-      patientsApi.getFamilyMembers(),
+      patientsApi.getFamilyMembers(
+        selectedContractId ? { contractId: selectedContractId } : undefined,
+      ),
       contractsApi.getFamilyGateStatus(),
     ]);
 
@@ -118,7 +128,7 @@ export function FamilyMembersView() {
     }
 
     setIsLoading(false);
-  }, []);
+  }, [hasGateProvider, isLoadingGate, selectedContractId]);
 
   useEffect(() => {
     if (addError && addErrorRef.current && typeof addErrorRef.current.scrollIntoView === 'function') {
@@ -142,8 +152,19 @@ export function FamilyMembersView() {
 
   const activeContracts = getGateActiveContracts(gateStatus);
   const pendingContracts = getGatePendingContracts(gateStatus);
+  const effectiveSelectedContract =
+    (selectedContractId
+      ? activeContracts.find((c) => c.id === selectedContractId)
+      : undefined) ??
+    selectedContract ??
+    (activeContracts.length === 1 ? activeContracts[0] : null) ??
+    gateStatus?.activeContract ??
+    null;
+  const scopedActiveContracts = selectedContractId
+    ? activeContracts.filter((c) => c.id === selectedContractId)
+    : activeContracts;
   const openContracts = [
-    ...activeContracts.map((c) => ({ ...c, groupKind: 'ACTIVE' as const })),
+    ...scopedActiveContracts.map((c) => ({ ...c, groupKind: 'ACTIVE' as const })),
     ...pendingContracts.map((c) => ({
       ...c,
       packageName: undefined,
@@ -151,11 +172,15 @@ export function FamilyMembersView() {
       groupKind: 'PENDING' as const,
     })),
   ];
-  const activeContract = activeContracts[0] ?? gateStatus?.activeContract ?? null;
+  const activeContract = effectiveSelectedContract;
   const familyUnit = gateStatus?.familyUnit ?? null;
   const assignedDoctor = activeContract?.doctor ?? null;
-  const memberLimit =
-    activeContracts.length === 1 && pendingContracts.length === 0
+  // Đã chọn hợp đồng cụ thể: hạn mức thành viên theo hợp đồng đó, không bị ảnh hưởng bởi hợp đồng chờ khác.
+  const memberLimit = selectedContractId
+    ? (scopedActiveContracts.length === 1
+        ? (scopedActiveContracts[0].memberCount ?? null)
+        : null)
+    : scopedActiveContracts.length === 1 && pendingContracts.length === 0
       ? (activeContract?.memberCount ?? null)
       : null;
   const remainingSlots =
@@ -164,9 +189,9 @@ export function FamilyMembersView() {
   const repName = familyUnit?.representativeName || 'Đại diện hộ gia đình';
   const repPhone = familyUnit?.emergencyPhone || 'Chưa cập nhật';
   const packageName =
-    activeContracts.length > 1
-      ? `${activeContracts.length} gói chăm sóc đang hiệu lực`
-      : activeContract?.packageName || 'Gói chăm sóc gia đình đang kích hoạt';
+    activeContract?.careGroupName ||
+    activeContract?.packageName ||
+    'Gói chăm sóc gia đình đang kích hoạt';
 
   const handleAttachToContract = async (member: MemberProfile, contractId: string) => {
     setAttachingMemberId(member.id);

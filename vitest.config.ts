@@ -7,6 +7,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     testTimeout: 20000,
+    maxWorkers: 4,
     include: ['src/**/__tests__/**/*.test.{ts,tsx}'],
   },
   resolve: {

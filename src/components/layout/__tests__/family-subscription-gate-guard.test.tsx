@@ -7,6 +7,8 @@ import {
   DashboardShellGate,
   FamilySubscriptionGateGuard,
   FamilySubscriptionGateProvider,
+  SELECTED_FAMILY_CONTRACT_STORAGE_KEY,
+  useFamilySubscriptionGate,
 } from '../family-subscription-gate';
 import { DashboardSidebar } from '../dashboard-sidebar';
 import { contractsApi } from '@/lib/api/contracts.api';
@@ -872,5 +874,86 @@ describe('FamilySubscriptionGateGuard & DashboardSidebar gate', () => {
     expect(await screen.findByTestId('family-disputes-content')).toBeInTheDocument();
     expect(mockReplace).not.toHaveBeenCalled();
     expect(screen.queryByTestId('family-gate-blocked')).not.toBeInTheDocument();
+  });
+
+  it('initializes selectedContractId from activeContracts[0], persists changes to localStorage, and honors ?contractId= override', async () => {
+    window.localStorage.removeItem(SELECTED_FAMILY_CONTRACT_STORAGE_KEY);
+    window.history.replaceState({}, '', '/family');
+    vi.mocked(contractsApi.getFamilyGateStatus).mockResolvedValue({
+      hasActiveContract: true,
+      activeContract: {
+        id: 'ctr-1',
+        contractNumber: 'MC-1',
+        contractStatus: 'ACTIVE',
+        memberCount: 2,
+        endDate: '2027-01-01T00:00:00.000Z',
+        careGroupName: 'Gói 1',
+      },
+      activeContracts: [
+        {
+          id: 'ctr-1',
+          contractNumber: 'MC-1',
+          contractStatus: 'ACTIVE',
+          memberCount: 2,
+          endDate: '2027-01-01T00:00:00.000Z',
+          careGroupName: 'Gói 1',
+        },
+        {
+          id: 'ctr-2',
+          contractNumber: 'MC-2',
+          contractStatus: 'ACTIVE',
+          memberCount: 3,
+          endDate: '2027-02-01T00:00:00.000Z',
+          careGroupName: 'Gói 2',
+        },
+      ],
+      pendingContract: null,
+      patientCount: 5,
+      maxOpenContracts: null,
+    });
+
+    function Probe() {
+      const { selectedContractId, selectedContract, setSelectedContractId, maxOpenContracts } =
+        useFamilySubscriptionGate();
+      return (
+        <div>
+          <span data-testid="selected-id">{selectedContractId ?? 'none'}</span>
+          <span data-testid="selected-name">{selectedContract?.careGroupName ?? 'none'}</span>
+          <span data-testid="max-open">{maxOpenContracts === null ? 'unlimited' : maxOpenContracts}</span>
+          <button type="button" onClick={() => setSelectedContractId('ctr-2')}>
+            Switch to 2
+          </button>
+        </div>
+      );
+    }
+
+    const { unmount } = render(
+      <FamilySubscriptionGateProvider>
+        <Probe />
+      </FamilySubscriptionGateProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('selected-id')).toHaveTextContent('ctr-1');
+      expect(window.localStorage.getItem(SELECTED_FAMILY_CONTRACT_STORAGE_KEY)).toBe('ctr-1');
+    });
+    expect(screen.getByTestId('selected-name')).toHaveTextContent('Gói 1');
+    expect(screen.getByTestId('max-open')).toHaveTextContent('unlimited');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to 2' }));
+    expect(screen.getByTestId('selected-id')).toHaveTextContent('ctr-2');
+    expect(window.localStorage.getItem(SELECTED_FAMILY_CONTRACT_STORAGE_KEY)).toBe('ctr-2');
+
+    unmount();
+    window.history.replaceState({}, '', '/family?contractId=ctr-1');
+    render(
+      <FamilySubscriptionGateProvider>
+        <Probe />
+      </FamilySubscriptionGateProvider>,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('selected-id')).toHaveTextContent('ctr-1');
+    });
+    window.history.replaceState({}, '', '/family');
   });
 });

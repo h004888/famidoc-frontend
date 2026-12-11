@@ -131,10 +131,12 @@ function TimelineItem({
 export function HealthTimeline({
   familyId,
   patientId,
+  contractId,
   onOpenVisit,
 }: {
   familyId: string;
   patientId: string;
+  contractId?: string;
   onOpenVisit: (
     encounterId: string,
     defaultSubTab?: 'clinical' | 'prescription' | 'referral',
@@ -153,8 +155,9 @@ export function HealthTimeline({
     const controller = new AbortController();
     setLoading(true);
     setError('');
-    medicalBooksApi
-      .timeline(familyId, patientId, null, controller.signal)
+    (contractId
+      ? medicalBooksApi.timeline(familyId, patientId, null, controller.signal, contractId)
+      : medicalBooksApi.timeline(familyId, patientId, null, controller.signal))
       .then((page) => {
         if (controller.signal.aborted) return;
         setItems(page.items);
@@ -171,7 +174,7 @@ export function HealthTimeline({
       });
 
     return () => controller.abort();
-  }, [familyId, patientId, reloadTick]);
+  }, [familyId, patientId, contractId, reloadTick]);
 
   async function handleLoadMore() {
     if (!nextCursor || loadingMore) return;
@@ -179,12 +182,20 @@ export function HealthTimeline({
     setLoadingMore(true);
     setError('');
     try {
-      const page = await medicalBooksApi.timeline(
-        familyId,
-        patientId,
-        nextCursor,
-        controller.signal,
-      );
+      const page = contractId
+        ? await medicalBooksApi.timeline(
+            familyId,
+            patientId,
+            nextCursor,
+            controller.signal,
+            contractId,
+          )
+        : await medicalBooksApi.timeline(
+            familyId,
+            patientId,
+            nextCursor,
+            controller.signal,
+          );
       setItems((prev) => [...prev, ...page.items]);
       setNextCursor(page.nextCursor);
     } catch (err) {

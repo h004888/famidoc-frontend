@@ -9,22 +9,33 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { telehealthApi, type ConsultNoteDto } from '@/lib/api/telehealth.api';
 import { ConsultNoteCard } from '@/features/telehealth-shared';
+import { useFamilySubscriptionGate } from '@/components/layout/family-subscription-gate';
 
 /**
  * "Lời dặn của bác sĩ" — gia đình xem lại các ghi chú bác sĩ gửi sau mỗi buổi
  * Tư vấn Video: bệnh ghi nhận, thuốc cần mua, ăn uống, vận động, dấu hiệu nguy hiểm.
  */
 export function FamilyConsultNotesView() {
+  const { hasProvider: hasGateProvider, isLoadingGate, selectedContractId } =
+    useFamilySubscriptionGate();
   const [notes, setNotes] = useState<ConsultNoteDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [memberFilter, setMemberFilter] = useState<string>('ALL');
+
+  // Đổi hợp đồng: bộ lọc thành viên cũ không còn thuộc hợp đồng mới -> về 'ALL'.
+  useEffect(() => {
+    setMemberFilter('ALL');
+  }, [selectedContractId]);
   const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
+    if (hasGateProvider && isLoadingGate) return;
     let cancelled = false;
     setError(null);
     telehealthApi
-      .listFamilyConsultNotes()
+      .listFamilyConsultNotes(
+        selectedContractId ? { contractId: selectedContractId } : undefined,
+      )
       .then((res) => {
         if (!cancelled) setNotes(res);
       })
@@ -34,7 +45,7 @@ export function FamilyConsultNotesView() {
     return () => {
       cancelled = true;
     };
-  }, [reloadNonce]);
+  }, [hasGateProvider, isLoadingGate, selectedContractId, reloadNonce]);
 
   const members = useMemo(() => {
     const map = new Map<string, string>();

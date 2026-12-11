@@ -13,6 +13,7 @@ import {
   getGatePendingContracts,
   useFamilySubscriptionGateState,
 } from './family-subscription-gate';
+import { FamilyPackageSwitcher } from './family-package-switcher';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -126,7 +127,8 @@ export function SiteHeader({ initialRole }: SiteHeaderProps = {}) {
   const isFamilyOverviewHub = pathname === '/family';
 
   return (
-    <header className="sticky top-0 z-30 hidden h-16 shrink-0 items-center justify-between border-b border-slate-200/90 bg-white px-4 shadow-[0_1px_3px_rgba(0,0,0,0.02)] sm:px-6 lg:flex lg:px-8">
+    <>
+      <header className="sticky top-0 z-30 hidden h-16 shrink-0 items-center justify-between border-b border-slate-200/90 bg-white px-4 shadow-[0_1px_3px_rgba(0,0,0,0.02)] sm:px-6 lg:flex lg:px-8">
       <div className="flex min-w-0 items-center gap-3">
         <SidebarTrigger
           className="h-9 w-9 rounded-xl text-slate-600 hover:bg-accent hover:text-primary cursor-pointer"
@@ -224,5 +226,11 @@ export function SiteHeader({ initialRole }: SiteHeaderProps = {}) {
         </React.Suspense>
       </div>
     </header>
+      {isFamilyAccount && (
+        <div className="border-b border-slate-200/90 bg-white px-4 py-2 empty:hidden lg:hidden">
+          <FamilyPackageSwitcher compact />
+        </div>
+      )}
+    </>
   );
 }

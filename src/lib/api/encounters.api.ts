@@ -484,9 +484,12 @@ export const encountersApi = {
     return unwrapApiEnvelope(raw) as EncounterRescheduleRequestItem;
   },
 
-  getPendingRescheduleRequests: async (): Promise<EncounterRescheduleRequestItem[]> => {
+  getPendingRescheduleRequests: async (
+    contractId?: string,
+  ): Promise<EncounterRescheduleRequestItem[]> => {
     const raw = await httpClient.get<EncounterRescheduleRequestItem[]>(
-      '/api/v1/encounters/reschedule-requests/pending'
+      '/api/v1/encounters/reschedule-requests/pending',
+      contractId ? { contractId } : undefined,
     );
     const unwrapped = unwrapApiEnvelope(raw);
     return Array.isArray(unwrapped) ? unwrapped : [];

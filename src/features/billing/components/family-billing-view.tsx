@@ -74,8 +74,14 @@ export function FamilyBillingView() {
   const router = useRouter();
   const search = useSearchParams();
   const requestedCaseId = search.get('supportCaseId')?.trim();
-  const { gateStatus, gateError, isLoadingGate, refreshGateStatus } =
-    useFamilySubscriptionGateState();
+  const {
+    gateStatus,
+    gateError,
+    isLoadingGate,
+    refreshGateStatus,
+    selectedContractId,
+    selectedContract,
+  } = useFamilySubscriptionGateState();
   const pendingContracts =
     gateStatus?.pendingContracts && gateStatus.pendingContracts.length > 0
       ? gateStatus.pendingContracts
@@ -91,7 +97,11 @@ export function FamilyBillingView() {
   const pending =
     pendingContracts.find((c) => c.contractStatus === 'PENDING_PAYMENT') ??
     gateStatus?.pendingContract;
-  const gateActive = activeContracts[0] ?? gateStatus?.activeContract ?? null;
+  const gateActive =
+    selectedContract ??
+    (activeContracts.length === 1 ? activeContracts[0] : null) ??
+    gateStatus?.activeContract ??
+    null;
   const queryContractId = search.get('contractId')?.trim() || '';
   const addendumId = search.get('addendumId')?.trim() || undefined;
   const isQueryContractAlreadyActive =
@@ -108,13 +118,15 @@ export function FamilyBillingView() {
           ? pending.id
           : undefined);
   const [selectedContractFilter, setSelectedContractFilter] = useState<string>(
-    () => (isQueryContractAlreadyActive ? queryContractId : 'ALL'),
+    () => (isQueryContractAlreadyActive ? queryContractId : selectedContractId ?? 'ALL'),
   );
   useEffect(() => {
     if (isQueryContractAlreadyActive && queryContractId) {
       setSelectedContractFilter(queryContractId);
+    } else if (selectedContractId) {
+      setSelectedContractFilter(selectedContractId);
     }
-  }, [isQueryContractAlreadyActive, queryContractId]);
+  }, [isQueryContractAlreadyActive, queryContractId, selectedContractId]);
   const contractNameById = useMemo(() => {
     const map = new Map<string, string>();
     for (const c of [...activeContracts, ...pendingContracts]) {
@@ -229,16 +241,41 @@ export function FamilyBillingView() {
     return cleaned;
   }, [requests]);
 
+  // Hợp đồng chờ thanh toán luôn được giữ quyền truy cập dù đang lọc hợp đồng khác.
+  const pendingPaymentContractIds = useMemo(
+    () =>
+      new Set(
+        pendingContracts
+          .filter((c) => c.contractStatus === 'PENDING_PAYMENT')
+          .map((c) => c.id),
+      ),
+    [pendingContracts],
+  );
+  const isInSelectedContractScope = useCallback(
+    (cid?: string | null) =>
+      selectedContractFilter === 'ALL' ||
+      cid === selectedContractFilter ||
+      (Boolean(cid) && pendingPaymentContractIds.has(cid as string)),
+    [selectedContractFilter, pendingPaymentContractIds],
+  );
+  const scopedBaseRequests = useMemo(
+    () => baseRequests.filter((item) => isInSelectedContractScope(item.contractId)),
+    [baseRequests, isInSelectedContractScope],
+  );
+  const scopedSupportCases = useMemo(
+    () => supportCases.filter((c) => isInSelectedContractScope(c.contractId)),
+    [supportCases, isInSelectedContractScope],
+  );
   const paidRequests = useMemo(
-    () => baseRequests.filter((item) => item.status === 'PAID'),
-    [baseRequests],
+    () => scopedBaseRequests.filter((item) => item.status === 'PAID'),
+    [scopedBaseRequests],
   );
   const archivedRequests = useMemo(
     () =>
-      baseRequests.filter(
+      scopedBaseRequests.filter(
         (item) => item.status === 'EXPIRED' || item.status === 'CANCELLED',
       ),
-    [baseRequests],
+    [scopedBaseRequests],
   );
   const hasAttentionArchivedItem = useMemo(
     () =>
@@ -344,7 +381,7 @@ export function FamilyBillingView() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {distinctContractOptions.length > 1 && (
+            {!selectedContractId && distinctContractOptions.length > 1 && (
               <select
                 aria-label="Lọc hóa đơn theo hợp đồng"
                 data-testid="billing-contract-filter"
@@ -588,14 +625,14 @@ export function FamilyBillingView() {
         )}
 
         {/* Các hồ sơ báo lỗi chuyển khoản đã xử lý trước đó để gia đình tra cứu lại */}
-        {supportCases.filter((c) => !isOpenSupportCaseStatus(c.status)).length >
+        {scopedSupportCases.filter((c) => !isOpenSupportCaseStatus(c.status)).length >
           0 && (
           <div className="space-y-2.5 border-t border-slate-100 pt-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Hồ sơ báo lỗi chuyển khoản đã hoàn tất
             </h3>
             <div className="space-y-2">
-              {supportCases
+              {scopedSupportCases
                 .filter((c) => !isOpenSupportCaseStatus(c.status))
                 .map((sc) => (
                   <div

@@ -492,7 +492,7 @@ export interface FamilyGateStatusDto {
   pendingContract: FamilyGatePendingContractDto | null;
   pendingContracts?: FamilyGatePendingContractDto[];
   openContractCount?: number;
-  maxOpenContracts?: number;
+  maxOpenContracts?: number | null;
   familyUnit?: {
     id: string;
     homeAddress: string;

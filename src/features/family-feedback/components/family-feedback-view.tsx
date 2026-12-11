@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useFamilySubscriptionGate } from '@/components/layout/family-subscription-gate';
 import { toast } from 'sonner';
 import {
   contractsApi,
@@ -29,6 +30,8 @@ export type { DoctorEncounterReview };
 
 export function FamilyFeedbackView() {
   const searchParams = useSearchParams();
+  const { hasProvider: hasGateProvider, isLoadingGate, selectedContractId } =
+    useFamilySubscriptionGate();
   const router = useRouter();
   const pathname = usePathname();
   const requestedCaseId = searchParams?.get('supportCaseId')?.trim();
@@ -48,8 +51,12 @@ export function FamilyFeedbackView() {
   const [encountersLoading, setEncountersLoading] = useState(true);
 
   useEffect(() => {
+    if (hasGateProvider && isLoadingGate) return;
     let active = true;
-    const req = encountersApi?.getFamilyTimetable?.({ pageSize: 50 });
+    const req = encountersApi?.getFamilyTimetable?.({
+      ...(selectedContractId ? { contractId: selectedContractId } : {}),
+      pageSize: 50,
+    });
     if (!req || typeof req.then !== 'function') {
       setEncountersLoading(false);
       return;
@@ -90,7 +97,7 @@ export function FamilyFeedbackView() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [hasGateProvider, isLoadingGate, selectedContractId]);
 
   // Dữ liệu thật cho Hợp đồng & Khiếu nại của gia đình
   const [contracts, setContracts] = useState<FourPartyContract[]>([]);
@@ -163,17 +170,29 @@ export function FamilyFeedbackView() {
     Boolean(item.doctorId || item.assignedDoctorId),
   );
 
+  // Đổi hợp đồng ở gate: đồng bộ hợp đồng khiếu nại và quay về trang 1 để không giữ trang của hợp đồng cũ.
+  useEffect(() => {
+    if (!selectedContractId) return;
+    setDisputeContractId(selectedContractId);
+    setComplaintsPage(1);
+  }, [selectedContractId]);
+
   const loadComplaintSupportCases = useCallback(async () => {
     try {
       const pageData = await supportCasesApi.list({
         type: 'COMPLAINT',
         limit: 50,
       });
-      setComplaintSupportCases(pageData.items ?? []);
+      const items = pageData.items ?? [];
+      setComplaintSupportCases(
+        selectedContractId
+          ? items.filter((item) => item.contractId === selectedContractId)
+          : items,
+      );
     } catch {
       // Không chặn hiển thị danh sách khiếu nại chính nếu phần hồ sơ bổ sung chưa tải được
     }
-  }, []);
+  }, [selectedContractId]);
 
   const loadComplaints = useCallback(
     async (page: number, status: ComplaintStatus | '') => {
@@ -185,6 +204,7 @@ export function FamilyFeedbackView() {
             page,
             limit: 20,
             status: status || undefined,
+            ...(selectedContractId ? { contractId: selectedContractId } : {}),
           }),
           loadComplaintSupportCases(),
         ]);
@@ -201,7 +221,7 @@ export function FamilyFeedbackView() {
         setComplaintsLoading(false);
       }
     },
-    [loadComplaintSupportCases],
+    [loadComplaintSupportCases, selectedContractId],
   );
 
   useEffect(() => {
@@ -231,8 +251,9 @@ export function FamilyFeedbackView() {
   }, []);
 
   useEffect(() => {
+    if (hasGateProvider && isLoadingGate) return;
     void loadComplaints(complaintsPage, complaintsStatus);
-  }, [complaintsPage, complaintsStatus, loadComplaints]);
+  }, [hasGateProvider, isLoadingGate, complaintsPage, complaintsStatus, loadComplaints]);
 
   const loadSupportCaseDetail = useCallback(async (caseId: string) => {
     setCaseDetailLoading(true);

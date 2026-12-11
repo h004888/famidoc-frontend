@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react';
 import { BookOpen, CalendarDays, Users } from 'lucide-react';
 import { DashboardPageShell } from '@/components/shared';
+import { useFamilySubscriptionGate } from '@/components/layout/family-subscription-gate';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -39,11 +40,14 @@ export function MedicalBookView({
   initialPatientId?: string;
   initialVisitId?: string;
 }) {
+  const { hasProvider: hasGateProvider, isLoadingGate, selectedContractId } =
+    useFamilySubscriptionGate();
   const request = useCallback(
-    (signal: AbortSignal) => medicalBooksApi.families(1, signal),
-    [],
+    (signal: AbortSignal) =>
+      medicalBooksApi.families(1, signal, selectedContractId ?? undefined),
+    [selectedContractId],
   );
-  const query = useBookQuery(request);
+  const query = useBookQuery(hasGateProvider && isLoadingGate ? null : request);
   const families = query.data?.items ?? [];
   const family = families[0];
 
@@ -54,8 +58,9 @@ export function MedicalBookView({
     >
       {family ? (
         <FamilyBook
-          key={family.id}
+          key={`${family.id}-${selectedContractId ?? 'default'}`}
           family={family}
+          contractId={selectedContractId ?? undefined}
           initialPatientId={initialPatientId}
           initialVisitId={initialVisitId}
         />
@@ -106,10 +111,12 @@ const MEMBER_TABS = {
 
 function FamilyBook({
   family,
+  contractId,
   initialPatientId,
   initialVisitId,
 }: {
   family: BookFamily;
+  contractId?: string;
   initialPatientId?: string;
   initialVisitId?: string;
 }) {
@@ -129,9 +136,15 @@ function FamilyBook({
   const visitsRequest = useCallback(
     (signal: AbortSignal) =>
       effectivePatientId
-        ? medicalBooksApi.visits(family.id, effectivePatientId, visitPage, signal)
+        ? medicalBooksApi.visits(
+            family.id,
+            effectivePatientId,
+            visitPage,
+            signal,
+            contractId,
+          )
         : Promise.resolve({ items: [], hasNextPage: false }),
-    [family.id, effectivePatientId, visitPage],
+    [family.id, effectivePatientId, visitPage, contractId],
   );
   const visitsQuery = useBookQuery(visitsRequest);
   const allVisits = visitsQuery.data?.items ?? [];
@@ -307,6 +320,7 @@ function FamilyBook({
             <MemberBook
               key={member.id}
               familyId={family.id}
+              contractId={contractId}
               member={member}
               tab={tab}
               timelineModal={timelineModal}
@@ -331,6 +345,7 @@ function FamilyBook({
 
 function MemberBook({
   familyId,
+  contractId,
   member,
   tab,
   timelineModal,
@@ -341,6 +356,7 @@ function MemberBook({
   retryVisits,
 }: {
   familyId: string;
+  contractId?: string;
   member: BookMember;
   tab: keyof typeof MEMBER_TABS;
   timelineModal: {
@@ -368,6 +384,7 @@ function MemberBook({
           <HealthTimeline
             familyId={familyId}
             patientId={member.id}
+            contractId={contractId}
             onOpenVisit={(visitId, defaultSubTab = 'clinical') =>
               setTimelineModal({ visitId, initialSubTab: defaultSubTab })
             }

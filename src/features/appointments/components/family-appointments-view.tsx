@@ -86,6 +86,7 @@ export function FamilyAppointmentsView() {
     hasProvider: hasGateProvider,
     activeContracts: gateContracts,
     isLoadingGate,
+    selectedContractId: gateSelectedContractId,
   } = useFamilySubscriptionGate();
   const [isLoading, setIsLoading] = useState(true);
   const [quotasLoading, setQuotasLoading] = useState(true);
@@ -121,20 +122,22 @@ export function FamilyAppointmentsView() {
   const todayIso = getVnTodayIso();
   const [calendarAnchorIso, setCalendarAnchorIso] = useState(todayIso);
   const [mobileSelectedDate, setMobileSelectedDate] = useState(todayIso);
-  const [activeContracts, setActiveContracts] = useState<FamilyGateActiveContractDto[]>([]);
-  const [selectedContractFilter, setSelectedContractFilter] = useState<string>(() => {
-    if (typeof window === 'undefined') return 'ALL';
-    const param = new URLSearchParams(window.location.search).get('contractId')?.trim();
-    return param || 'ALL';
+  const [activeContractId, setActiveContractId] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('contractId')?.trim() || '';
   });
-  const [activeContractId, setActiveContractId] = useState('');
+
+  const effectiveContractId = gateSelectedContractId || activeContractId;
 
   const loadTimetable = useCallback(async () => {
     setLoadError(null);
     try {
       const [res, pendingList] = await Promise.all([
-        encountersApi.getFamilyTimetable({ pageSize: 50 }),
-        encountersApi.getPendingRescheduleRequests().catch(() => []),
+        encountersApi.getFamilyTimetable({
+          ...(effectiveContractId ? { contractId: effectiveContractId } : {}),
+          pageSize: 50,
+        }),
+        encountersApi.getPendingRescheduleRequests(effectiveContractId || undefined).catch(() => []),
       ]);
       const pendingOnly = (pendingList ?? []).filter((r) => r.status === 'PENDING');
       const pendingByEncounter = new Map(pendingOnly.map((r) => [r.encounterId, r]));
@@ -159,7 +162,7 @@ export function FamilyAppointmentsView() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [effectiveContractId]);
 
   const loadContractQuotas = useCallback(async (targetContractId: string) => {
     if (!targetContractId) {
@@ -203,13 +206,12 @@ export function FamilyAppointmentsView() {
     }
   }, []);
 
-  const initialFilterRef = React.useRef(selectedContractFilter);
   const loadedQuotaContractRef = React.useRef('');
 
   useEffect(() => {
-    if (authLoading) return;
+    if (authLoading || (hasGateProvider && isLoadingGate)) return;
     void loadTimetable();
-  }, [authLoading, loadTimetable]);
+  }, [authLoading, hasGateProvider, isLoadingGate, loadTimetable]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -217,12 +219,15 @@ export function FamilyAppointmentsView() {
 
     const applyContractList = async (list: FamilyGateActiveContractDto[]) => {
       if (cancelled) return;
-      setActiveContracts(list);
-      const preferred = initialFilterRef.current;
       const queryTarget =
-        preferred !== 'ALL' && list.some((c) => c.id === preferred)
-          ? preferred
-          : list[0]?.id ?? '';
+        (gateSelectedContractId && list.some((c) => c.id === gateSelectedContractId)
+          ? gateSelectedContractId
+          : undefined) ||
+        (activeContractId && list.some((c) => c.id === activeContractId)
+          ? activeContractId
+          : undefined) ||
+        list[0]?.id ||
+        '';
       if (!queryTarget) {
         setQuotasLoading(false);
         return;
@@ -259,19 +264,7 @@ export function FamilyAppointmentsView() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, hasGateProvider, isLoadingGate, gateContracts, loadContractQuotas]);
-
-  const handleSelectContractFilter = (nextFilter: string) => {
-    setSelectedContractFilter(nextFilter);
-    setStatusPage(1);
-    const targetId =
-      nextFilter !== 'ALL' ? nextFilter : activeContracts[0]?.id ?? '';
-    if (targetId && targetId !== activeContractId) {
-      setActiveContractId(targetId);
-      loadedQuotaContractRef.current = targetId;
-      void loadContractQuotas(targetId);
-    }
-  };
+  }, [authLoading, hasGateProvider, isLoadingGate, gateContracts, gateSelectedContractId, activeContractId, loadContractQuotas]);
 
   const handleDecideReschedule = async (
     encounterId: string,
@@ -308,38 +301,34 @@ export function FamilyAppointmentsView() {
   };
 
   const canBookTelehealth =
-    Boolean(activeContractId) &&
+    Boolean(effectiveContractId) &&
     (quotas.videoPolicy === 'UNLIMITED' ||
       quotas.videoPolicy === 'CONTRACT' ||
       quotas.telehealth > 0);
 
-  const visibleAppointments =
-    selectedContractFilter === 'ALL'
-      ? appointments
-      : appointments.filter((a) => a.contractId === selectedContractFilter);
+  const visibleAppointments = effectiveContractId
+    ? appointments.filter((a) => !a.contractId || a.contractId === effectiveContractId)
+    : appointments;
 
-  const visibleRawEncounters =
-    selectedContractFilter === 'ALL'
-      ? rawEncounters
-      : rawEncounters.filter((e) => e.contractId === selectedContractFilter);
+  const visibleRawEncounters = effectiveContractId
+    ? rawEncounters.filter((e) => !e.contractId || e.contractId === effectiveContractId)
+    : rawEncounters;
 
   const visibleEncounterIds = new Set(visibleRawEncounters.map((e) => e.id));
-  const visibleOutgoingReschedules =
-    selectedContractFilter === 'ALL'
-      ? outgoingReschedules
-      : outgoingReschedules.filter((r) => visibleEncounterIds.has(r.encounterId));
-  const visiblePendingReschedules =
-    selectedContractFilter === 'ALL'
-      ? pendingReschedules
-      : pendingReschedules.filter((r) => visibleEncounterIds.has(r.encounterId));
+  const visibleOutgoingReschedules = effectiveContractId
+    ? outgoingReschedules.filter((r) => visibleEncounterIds.has(r.encounterId))
+    : outgoingReschedules;
+  const visiblePendingReschedules = effectiveContractId
+    ? pendingReschedules.filter((r) => visibleEncounterIds.has(r.encounterId))
+    : pendingReschedules;
 
   const filteredAppointments = [...visibleAppointments].sort((a, b) =>
     `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`),
   );
 
   const pendingRescheduleEncounterIds = new Set([
-    ...pendingReschedules.map((r) => r.encounterId),
-    ...outgoingReschedules.map((r) => r.encounterId),
+    ...visiblePendingReschedules.map((r) => r.encounterId),
+    ...visibleOutgoingReschedules.map((r) => r.encounterId),
   ]);
   const hasPendingReschedule = (enc: EncounterItem) =>
     pendingRescheduleEncounterIds.has(enc.id) ||
@@ -408,40 +397,6 @@ export function FamilyAppointmentsView() {
             </Button>
           </div>
         </header>
-
-        {activeContracts.length > 1 && (
-          <div
-            data-testid="appointments-contract-filter"
-            className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs"
-          >
-            <span className="font-semibold text-slate-500">Nhóm chăm sóc:</span>
-            <button
-              type="button"
-              onClick={() => handleSelectContractFilter('ALL')}
-              className={`rounded-full px-3 py-1 font-semibold transition-colors cursor-pointer ${
-                selectedContractFilter === 'ALL'
-                  ? 'bg-primary text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              Tất cả ({activeContracts.length})
-            </button>
-            {activeContracts.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => handleSelectContractFilter(c.id)}
-                className={`rounded-full px-3 py-1 font-semibold transition-colors cursor-pointer ${
-                  selectedContractFilter === c.id
-                    ? 'bg-primary text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                {c.careGroupName || c.packageName || c.contractNumber}
-              </button>
-            ))}
-          </div>
-        )}
 
         {/* 2. COMPACT QUOTA STRIP */}
         <section

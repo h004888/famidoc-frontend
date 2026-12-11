@@ -173,8 +173,11 @@ export interface CreateVitalSignDto {
 export type UpdateVitalSignDto = Partial<CreateVitalSignDto>;
 
 export const patientsApi = {
-  getFamilyMembers: async (): Promise<PatientDto[]> => {
-    const payload = await httpClient.get<unknown>('/api/v1/patients');
+  getFamilyMembers: async (params?: { contractId?: string }): Promise<PatientDto[]> => {
+    const payload = await httpClient.get<unknown>(
+      '/api/v1/patients',
+      params?.contractId ? { contractId: params.contractId } : undefined,
+    );
     return unwrapApiEnvelope<PatientDto[]>(payload);
   },
 
