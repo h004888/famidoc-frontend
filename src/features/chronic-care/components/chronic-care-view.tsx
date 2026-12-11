@@ -4,7 +4,10 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { contractsApi, extractErrorMessage, patientsApi } from '@/lib/api';
-import { getGateActiveContracts } from '@/components/layout/family-subscription-gate';
+import {
+  getGateActiveContracts,
+  useFamilySubscriptionGate,
+} from '@/components/layout/family-subscription-gate';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,6 +20,8 @@ import { ChronicCareLogs } from './chronic-care-logs';
 import { ChronicCareAddModal } from './chronic-care-add-modal';
 
 export function ChronicCareView() {
+  const { selectedContractId, selectedContract, isLoadingGate, hasProvider } =
+    useFamilySubscriptionGate();
   const [selectedMemberId, setSelectedMemberId] = useState<string>('mem-01');
   const [timeRange, setTimeRange] = useState<'7d' | '30d' | '90d'>('7d');
   const [membersVitals, setMembersVitals] =
@@ -25,30 +30,37 @@ export function ChronicCareView() {
   const [showAddModal, setShowAddModal] = useState(false);
 
   useEffect(() => {
+    // Chờ gate xác định hợp đồng đang chọn để không tải nhầm dữ liệu toàn gia đình.
+    if (hasProvider && isLoadingGate) return;
     let cancelled = false;
     async function loadRealFamilyVitals() {
       const [membersRes, gateRes] = await Promise.allSettled([
-        patientsApi.getFamilyMembers(),
+        patientsApi.getFamilyMembers(
+          selectedContractId ? { contractId: selectedContractId } : undefined,
+        ),
         contractsApi.getFamilyGateStatus(),
       ]);
       if (cancelled) return;
 
       const activeContracts =
         gateRes.status === 'fulfilled' ? getGateActiveContracts(gateRes.value) : [];
-      if (activeContracts.length > 1) {
+      const currentContract =
+        (selectedContractId
+          ? activeContracts.find((c) => c.id === selectedContractId)
+          : undefined) ??
+        selectedContract ??
+        (selectedContractId ? null : (activeContracts[0] ?? null));
+      if (currentContract) {
         setContractLabel(
-          activeContracts
-            .map((c) => c.careGroupName || `HĐ #${c.contractNumber}`)
-            .join(' · ')
-        );
-      } else if (activeContracts[0]) {
-        setContractLabel(
-          activeContracts[0].careGroupName || `HĐ #${activeContracts[0].contractNumber}`
+          currentContract.careGroupName || `HĐ #${currentContract.contractNumber}`
         );
       }
 
       if (membersRes.status === 'fulfilled' && Array.isArray(membersRes.value) && membersRes.value.length > 0) {
-        const members = membersRes.value;
+        const rawMembers = membersRes.value;
+        const members = selectedContractId
+          ? rawMembers.filter((m) => m.lockedContract?.id === selectedContractId)
+          : rawMembers;
         const vitalsResults = await Promise.allSettled(
           members.map((m) => patientsApi.getMemberVitalSigns(m.id, 30))
         );
@@ -56,7 +68,7 @@ export function ChronicCareView() {
 
         const nextMap: Record<string, MemberVitalProfile> = {};
         const fallbackDoctorName =
-          activeContracts[0]?.doctor?.fullName || 'Bác sĩ gia đình';
+          currentContract?.doctor?.fullName || 'Bác sĩ gia đình';
         const doctorByContractId = new Map<string, string>();
         for (const c of activeContracts) {
           if (c.doctor?.fullName) doctorByContractId.set(c.id, c.doctor.fullName);
@@ -147,7 +159,7 @@ export function ChronicCareView() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [selectedContractId, hasProvider, isLoadingGate]);
 
   // State cho Form Ghi nhận số đo mới
   const [newBpSys, setNewBpSys] = useState('120');

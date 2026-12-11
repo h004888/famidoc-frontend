@@ -9,6 +9,31 @@ const mockGetFamilyGateStatus = vi.fn();
 const mockGetFamilyMembers = vi.fn();
 const mockGetMemberVitalSigns = vi.fn();
 const mockListPrescriptionsForFamily = vi.fn();
+let mockSelectedContractId: string | null = null;
+
+vi.mock('@/components/layout/family-subscription-gate', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/components/layout/family-subscription-gate')>();
+  return {
+    ...actual,
+    useFamilySubscriptionGate: () => ({
+      selectedContractId: mockSelectedContractId,
+      selectedContract: null,
+      setSelectedContractId: vi.fn(),
+      activeContracts: [],
+      pendingContracts: [],
+      openContractCount: 0,
+      maxOpenContracts: null,
+      hasProvider: true,
+      gateStatus: null,
+      isLoadingGate: false,
+      gateError: null,
+      isPermissionDenied: false,
+      isFamilyLocked: false,
+      unlockTargetHref: '/doctors',
+      refreshGateStatus: vi.fn(),
+    }),
+  };
+});
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: any) => (
@@ -56,6 +81,7 @@ vi.mock('@/lib/api/prescriptions.api', () => ({
 describe('FamilyDashboardView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockSelectedContractId = null;
     mockGetFamilyTimetable.mockResolvedValue({ data: [] });
     mockGetMedicalContracts.mockResolvedValue([]);
     mockGetFamilyGateStatus.mockResolvedValue({ activeContract: null });
@@ -416,5 +442,40 @@ describe('FamilyDashboardView', () => {
     });
     expect(screen.queryByText(/45\s*tuổi/)).not.toBeInTheDocument();
     expect(screen.getAllByText(/Chưa cập nhật/).length).toBeGreaterThan(0);
+  });
+
+  it('consumes selectedContractId from context, passes contractId to timetable/prescriptions, and omits duplicate switcher', async () => {
+    mockSelectedContractId = 'ctr-2';
+    mockGetFamilyMembers.mockResolvedValue([
+      {
+        id: 'p-1',
+        fullName: 'Thành viên Gói 1',
+        relationshipToHead: 'SELF',
+        lockedContract: { id: 'ctr-1', contractNumber: 'MC-1', contractStatus: 'ACTIVE', careGroupName: 'Gói 1' },
+      },
+      {
+        id: 'p-2',
+        fullName: 'Thành viên Gói 2',
+        relationshipToHead: 'PARENT',
+        lockedContract: { id: 'ctr-2', contractNumber: 'MC-2', contractStatus: 'ACTIVE', careGroupName: 'Gói 2' },
+      },
+    ]);
+    mockGetMedicalContracts.mockResolvedValue([
+      { id: 'ctr-1', contractNumber: 'MC-1', status: 'ACTIVE', packageName: 'Gói 1', careGroupName: 'Gói 1' },
+      { id: 'ctr-2', contractNumber: 'MC-2', status: 'ACTIVE', packageName: 'Gói 2', careGroupName: 'Gói 2' },
+    ]);
+
+    render(<FamilyDashboardView />);
+
+    await waitFor(() => {
+      expect(mockGetFamilyTimetable).toHaveBeenCalledWith({
+        contractId: 'ctr-2',
+        pageSize: 10,
+      });
+    });
+    expect(mockListPrescriptionsForFamily).toHaveBeenCalledWith(1, undefined, undefined, 'ctr-2');
+    expect(screen.queryByTestId('dashboard-contract-switcher')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Thành viên Gói 2').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Thành viên Gói 1')).not.toBeInTheDocument();
   });
 });

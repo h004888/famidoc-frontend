@@ -24,6 +24,7 @@ import {
   isRestrictedFamilyPath,
   useFamilySubscriptionGateState,
 } from './family-subscription-gate';
+import { FamilyPackageSwitcher } from './family-package-switcher';
 import {
   Sheet,
   SheetContent,
@@ -401,6 +402,13 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
 
 
       </div>
+
+      {/* Global Family Package Switcher */}
+      {!isCollapsedState && (effectiveRole === 'FAMILY' || effectiveRole === 'PATIENT') && (
+        <div className="border-b border-slate-100 px-3 py-2.5 empty:hidden">
+          <FamilyPackageSwitcher />
+        </div>
+      )}
 
       {/* Nav Items List */}
       <div className="flex-1 space-y-4 overflow-y-auto px-3 py-3">

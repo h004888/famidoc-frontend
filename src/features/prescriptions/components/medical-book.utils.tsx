@@ -102,7 +102,9 @@ export function visitLabel(
   return [dateLabel(visit.scheduledDate), time].filter(Boolean).join(' · ');
 }
 
-export function useBookQuery<T>(request: (signal: AbortSignal) => Promise<T>) {
+export function useBookQuery<T>(
+  request: ((signal: AbortSignal) => Promise<T>) | null,
+) {
   const [attempt, retry] = useState(0);
   const [result, setResult] = useState<{
     request: typeof request;
@@ -112,6 +114,7 @@ export function useBookQuery<T>(request: (signal: AbortSignal) => Promise<T>) {
   }>();
 
   useEffect(() => {
+    if (!request) return;
     const controller = new AbortController();
     request(controller.signal).then(
       (data) => {

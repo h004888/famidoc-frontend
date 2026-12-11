@@ -420,6 +420,7 @@ export const telehealthApi = {
     category?: string;
     fromDate?: string;
     toDate?: string;
+    contractId?: string;
   }): Promise<TelehealthListResponse> => {
     const response = await httpClient.get<TelehealthListResponse>(
       '/api/v1/encounters/timetable/family',
@@ -430,6 +431,7 @@ export const telehealthApi = {
         category: params?.category === 'ALL' ? undefined : params?.category,
         fromDate: params?.fromDate,
         toDate: params?.toDate,
+        contractId: params?.contractId,
       },
       { cache: 'no-store' },
     );
@@ -550,10 +552,12 @@ export const telehealthApi = {
   listFamilyConsultNotes: async (params?: {
     patientId?: string;
     encounterId?: string;
+    contractId?: string;
   }): Promise<ConsultNoteDto[]> => {
     const res = await httpClient.get<any>('/api/v1/telehealth/consult-notes', {
       patientId: params?.patientId,
       encounterId: params?.encounterId,
+      ...(params?.contractId ? { contractId: params.contractId } : {}),
     });
     return unwrapApiEnvelope<ConsultNoteDto[]>(res) ?? [];
   },

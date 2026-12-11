@@ -217,7 +217,15 @@ export const paymentsApi = {
     return unwrapApiEnvelope(await httpClient.get('/api/v1/payments/transactions', params, { cache: 'no-store' }));
   },
 
-  listMyPaymentRequests: async (): Promise<FamilyPaymentRequestItem[]> => {
-    return unwrapApiEnvelope(await httpClient.get('/api/v1/payments/my-requests', undefined, { cache: 'no-store' }));
+  listMyPaymentRequests: async (
+    params?: { contractId?: string },
+  ): Promise<FamilyPaymentRequestItem[]> => {
+    return unwrapApiEnvelope(
+      await httpClient.get(
+        '/api/v1/payments/my-requests',
+        params?.contractId ? { contractId: params.contractId } : undefined,
+        { cache: 'no-store' },
+      ),
+    );
   },
 };

@@ -85,6 +85,7 @@ export const reviewsApi = {
     status?: ComplaintStatus;
     page?: number;
     limit?: number;
+    contractId?: string;
   }): Promise<ComplaintPage> => {
     const raw = await httpClient.get<unknown>(
       '/api/v1/complaints',
