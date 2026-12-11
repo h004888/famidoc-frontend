@@ -850,4 +850,27 @@ describe('FamilySubscriptionGateGuard & DashboardSidebar gate', () => {
       expect(mockReplace).toHaveBeenCalledWith('/booking/payment?contractId=mc-pending-2');
     });
   });
+
+  it('miễn trừ FamilySubscriptionGateGuard cho /family/feedback khi mở khiếu nại (?tab=disputes hoặc ?complaintId=) kể cả khi không còn hợp đồng ACTIVE', async () => {
+    mockPathname = '/family/feedback';
+    mockSearchParams = new URLSearchParams('tab=disputes&complaintId=cmp-1');
+    vi.mocked(contractsApi.getFamilyGateStatus).mockResolvedValue({
+      hasActiveContract: false,
+      activeContract: null,
+      pendingContract: null,
+      patientCount: 0,
+    });
+
+    render(
+      <FamilySubscriptionGateProvider>
+        <FamilySubscriptionGateGuard>
+          <div data-testid="family-disputes-content">Hồ sơ khiếu nại gia đình</div>
+        </FamilySubscriptionGateGuard>
+      </FamilySubscriptionGateProvider>,
+    );
+
+    expect(await screen.findByTestId('family-disputes-content')).toBeInTheDocument();
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('family-gate-blocked')).not.toBeInTheDocument();
+  });
 });

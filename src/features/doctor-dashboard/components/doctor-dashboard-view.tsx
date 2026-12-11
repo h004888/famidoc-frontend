@@ -741,7 +741,7 @@ export function DoctorDashboardView() {
                         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                           <div className="space-y-1">
                             <p className="text-sm font-bold text-slate-900">
-                              {getPrimaryPatientName(enc)} • {String(enc.scheduledDate).slice(0, 10)}
+                              {getPrimaryPatientName(enc)} • {formatEncounterDate(enc.scheduledDate)}
                             </p>
                             <p className="text-xs text-amber-900">
                               {lane.familyConfirmed

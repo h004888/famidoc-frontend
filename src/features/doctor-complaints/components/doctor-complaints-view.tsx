@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
   Building2,
@@ -137,6 +138,12 @@ const DOCTOR_FILED_WORKFLOW_STEPS = [
 ] as const;
 
 export function DoctorComplaintsView() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const requestedComplaintId = searchParams?.get('complaintId')?.trim() || '';
+  const handledComplaintIdRef = useRef<string | null>(null);
+
   const [activeTab, setActiveTab] = useState<'family_reports' | 'doctor_filed'>(
     'doctor_filed',
   );
@@ -221,6 +228,62 @@ export function DoctorComplaintsView() {
       mounted = false;
     };
   }, []);
+
+  const clearComplaintIdFromUrl = useCallback(() => {
+    if (!requestedComplaintId) return;
+    const next = new URLSearchParams(searchParams?.toString());
+    next.delete('complaintId');
+    const query = next.toString();
+    router?.replace?.(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [pathname, requestedComplaintId, router, searchParams]);
+
+  const clearComplaintIdRef = useRef(clearComplaintIdFromUrl);
+  useEffect(() => {
+    clearComplaintIdRef.current = clearComplaintIdFromUrl;
+  }, [clearComplaintIdFromUrl]);
+
+  useEffect(() => {
+    if (!requestedComplaintId) {
+      handledComplaintIdRef.current = null;
+      return;
+    }
+    if (handledComplaintIdRef.current === requestedComplaintId) return;
+    handledComplaintIdRef.current = requestedComplaintId;
+
+    let active = true;
+    setDetailLoading(true);
+    reviewsApi
+      .getComplaintById(requestedComplaintId)
+      .then((fresh) => {
+        if (!active) return;
+        setActiveTab(
+          fresh.complainantUser?.role === 'DOCTOR'
+            ? 'doctor_filed'
+            : 'family_reports',
+        );
+        setSelected(fresh);
+        setDetail(fresh);
+        setNotes('');
+        setFiles([]);
+        setSubmitError('');
+      })
+      .catch((cause) => {
+        if (!active) return;
+        toast.error(
+          extractErrorMessage(
+            cause,
+            'Không tìm thấy hồ sơ khiếu nại tương ứng. Vui lòng chọn trong danh sách bên dưới.',
+          ),
+        );
+        clearComplaintIdRef.current();
+      })
+      .finally(() => {
+        if (active) setDetailLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [requestedComplaintId]);
 
   const handleOpenDetail = async (item: ComplaintItem) => {
     setSelected(item);
@@ -736,6 +799,7 @@ export function DoctorComplaintsView() {
             setNotes('');
             setFiles([]);
             setSubmitError('');
+            clearComplaintIdFromUrl();
           }
         }}
       >

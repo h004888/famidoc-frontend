@@ -28,12 +28,14 @@ describe('Role notification actions route to real pages (no /notifications loop)
     expect(getDoctorNotificationAction(item(type)).href).toBe(href);
   });
 
-  it('facility 4-party CONTRACT → /facility/coordination; B2B staffing → /facility/contracts; ENCOUNTER_* → /facility/schedules', () => {
-    expect(getFacilityNotificationAction(item('CONTRACT')).href).toBe('/facility/coordination');
+  it('facility 4-party CONTRACT → /facility/contracts?type=FOUR_PARTY; B2B staffing → /facility/contracts; ENCOUNTER_* → /facility/schedules', () => {
+    expect(getFacilityNotificationAction(item('CONTRACT')).href).toBe('/facility/contracts?type=FOUR_PARTY');
     expect(getFacilityNotificationAction(item('STAFFING_CONTRACT_ACTIVE')).href).toBe('/facility/contracts');
+    expect(getFacilityNotificationAction(item('B2B_CONTRACT_EXPIRING_30D')).href).toBe('/facility/contracts');
+    expect(getFacilityNotificationAction(item('FACILITY_ACCOUNT_CREATED')).href).toBe('/facility/legal-profile');
     expect(getFacilityNotificationAction(item('ENCOUNTER_CONFIRMED')).href).toBe('/facility/schedules');
     expect(getFacilityNotificationAction(item('ENCOUNTER_RECORD_OVERDUE_ESCALATION')).href).toBe(
-      '/facility/encounters?encounterId=ref-1',
+      '/facility/encounters/ref-1',
     );
     expect(getFacilityNotificationAction(item('RENEWAL_ACTIVATION_BLOCKED')).href).toBe(
       '/facility/contracts?type=FOUR_PARTY',
@@ -42,16 +44,19 @@ describe('Role notification actions route to real pages (no /notifications loop)
 
   it('doctor COMPLAINT routes directly to /doctor/complaints (no /notifications loop)', () => {
     expect(getDoctorNotificationAction(item('COMPLAINT')).href).toBe('/doctor/complaints');
+    expect(getDoctorNotificationAction(item('complaint')).href).toBe('/doctor/complaints');
   });
 
   it.each([
     ['COMPLAINT_CREATED', '/admin/disputes'],
     ['SUPPORT_CASE_COMPLAINT', '/admin/disputes'],
+    ['SETTLEMENT', '/admin/reconciliation?tab=settlements'],
     ['PAYMENT_FAILED', '/admin/reconciliation'],
     ['SUPPORT_CASE_PAYMENT', '/admin/reconciliation'],
     ['DOCTOR_CREDENTIALS_SUBMITTED', '/admin/doctors'],
     ['FACILITY_REGISTERED', '/admin/facilities'],
     ['CONTRACT_SIGNED', '/admin/contracts'],
+    ['B2B_CONTRACT_EXPIRING_30D', '/admin/contracts'],
     ['SOMETHING_ELSE', '/notifications'],
   ])('admin %s → %s', (type, href) => {
     expect(getAdminNotificationAction(item(type)).href).toBe(href);

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Button } from '@/components/ui/button';
+import { DashboardTopbarNotifications } from '@/components/layout/dashboard-topbar-notifications';
 import { useAuth } from '@/features/auth/context/auth-context';
 import { isFamilyPortalRole } from '@/lib/portal-routing';
 import { useLandingFamilyGate } from '../hooks/use-landing-family-gate';
@@ -162,7 +163,9 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
                 className="h-9 w-28 sm:w-36 rounded-lg bg-slate-100 animate-pulse"
               />
             ) : isCustomerAuthenticated && user ? (
-              <div className="relative" ref={userMenuRef}>
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <DashboardTopbarNotifications compact />
+                <div className="relative" ref={userMenuRef}>
                 <button
                   type="button"
                   onClick={() => setIsUserMenuOpen((prev) => !prev)}
@@ -296,6 +299,7 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
                     </button>
                   </div>
                 )}
+                </div>
               </div>
             ) : (
               <>

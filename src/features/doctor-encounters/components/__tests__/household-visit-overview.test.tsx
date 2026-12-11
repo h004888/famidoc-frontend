@@ -143,7 +143,7 @@ describe('HouseholdVisitOverview & VisitCompletionSummary', () => {
     expect(onCompleteVisit).toHaveBeenCalledWith('Mất kết nối mạng tại vùng xa');
   });
 
-  it('VisitCompletionSummary hiển thị bảng tổng hợp chẩn đoán/đơn thuốc từng thành viên và link Quay về Lịch trực & Ca khám', () => {
+  it('VisitCompletionSummary hiển thị bảng tổng hợp chẩn đoán/đơn thuốc từng thành viên và link Quay lại Sổ khám bệnh', () => {
     const encounter = makeEncounter({
       encounterStatus: 'COMPLETED',
       doctorCompletedAt: '2026-11-25T11:10:00+07:00',
@@ -170,8 +170,8 @@ describe('HouseholdVisitOverview & VisitCompletionSummary', () => {
     expect(screen.getByText(/Tăng huyết áp vô căn/i)).toBeInTheDocument();
     expect(screen.getByText(/Amlodipine 5mg/i)).toBeInTheDocument();
 
-    const backLink = screen.getByRole('link', { name: /Quay về Lịch trực & Ca khám/i });
-    expect(backLink).toHaveAttribute('href', '/doctor/timetable');
+    const backLink = screen.getByRole('link', { name: /Quay lại Sổ khám bệnh/i });
+    expect(backLink).toHaveAttribute('href', '/doctor/encounters');
   });
 
   it('Task 18: mở dialog nhập lý do vắng, disable khi pending, hiện lỗi tại hàng, hoàn tác vắng, và badge mobile', async () => {

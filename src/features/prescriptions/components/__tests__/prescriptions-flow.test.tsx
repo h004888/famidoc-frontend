@@ -153,18 +153,7 @@ describe('Chia sẻ đơn thuốc với gia đình', () => {
         'child-5',
       ),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Tài liệu' }));
-    expect(
-      await screen.findByRole('link', { name: /Mở tài liệu Tài liệu mẫu/ }),
-    ).toHaveAttribute('href', 'https://example.invalid/result.pdf');
-    expect(
-      screen.getByText('Tải tài liệu cho thành viên này'),
-    ).toBeInTheDocument();
-    expect(medicalBooksApi.documents).toHaveBeenCalledWith(
-      'family-5',
-      'child-5',
-      expect.any(AbortSignal),
-    );
+    expect(screen.queryByRole('button', { name: 'Tài liệu' })).not.toBeInTheDocument();
   });
 
   it('mở đúng đơn thuốc từ thông báo API và lưu trạng thái đã đọc', async () => {

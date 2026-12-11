@@ -38,7 +38,6 @@ import {
   visitTypes,
 } from './medical-book.utils';
 import { NationalPrescriptionDialog } from './national-prescription-dialog';
-import { PatientAdherenceCard } from './patient-adherence-card';
 import { PrescriptionContextSummary } from './prescription-context-summary';
 import { ReferralOrderCard } from './referral-order-card';
 
@@ -657,17 +656,6 @@ function ReadVisit({
 
           <BachMaiPrescriptionSheet {...bachMaiProps} />
 
-          {visit.isFinalized && (
-            <PatientAdherenceCard
-              encounterId={visit.id}
-              patientId={visit.patient.id}
-              initialStatus={visit.patientAdherenceStatus}
-              initialNote={visit.patientAdherenceNote}
-              initialUpdatedAt={visit.patientAdherenceUpdatedAt}
-              onSaved={() => onRefresh?.()}
-            />
-          )}
-
           {Boolean(visit.prescriptionHistory?.length) && (
             <div
               data-testid="prescription-history-section"
@@ -720,17 +708,6 @@ function ReadVisit({
             </div>
           )}
         </section>
-      )}
-
-      {visitSubTab === 'clinical' && visit.isFinalized && !prescription && (
-        <PatientAdherenceCard
-          encounterId={visit.id}
-          patientId={visit.patient.id}
-          initialStatus={visit.patientAdherenceStatus}
-          initialNote={visit.patientAdherenceNote}
-          initialUpdatedAt={visit.patientAdherenceUpdatedAt}
-          onSaved={() => onRefresh?.()}
-        />
       )}
 
       {visitSubTab === 'clinical' &&

@@ -830,6 +830,9 @@ export function FamilyMembersView() {
                     const enrolledCount = membersList.filter(
                       (m) => m.lockedContract?.id === group.contractId,
                     ).length;
+                    if (enrolledCount === 0) {
+                      return null;
+                    }
                     const groupRemaining =
                       group.memberLimit !== null
                         ? Math.max(0, group.memberLimit - enrolledCount)

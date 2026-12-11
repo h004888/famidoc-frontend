@@ -212,7 +212,10 @@ export function ComplaintDialog({
                 ? 'Admin đã xác nhận phản ánh từ bác sĩ và chuyển sang bước xem xét.'
                 : 'Admin đã xác nhận khiếu nại và chuyển tiếp cho CSYT & Bác sĩ xác minh.'
           : action === 'RESOLVE'
-            ? 'Đã gửi kết quả giải quyết khiếu nại thành công.'
+            ? (outcome === 'SERVICE_CORRECTION' || outcome === 'WARNING') &&
+              (data.complaintCategory ?? item.complaintCategory) === 'DOCTOR_ABSENT'
+              ? 'Đã giải quyết khiếu nại: hệ thống đã hoàn lượt / tự động xếp lịch khám bù (nếu áp dụng) và gửi thông báo cho Gia đình & Bác sĩ.'
+              : 'Đã gửi kết quả giải quyết khiếu nại thành công.'
             : action === 'CLOSE'
               ? facility && isFacilityB2b
                 ? 'CSYT đã xác nhận đồng ý phương án thống nhất và đóng hồ sơ.'
@@ -480,7 +483,7 @@ export function ComplaintDialog({
                     Khiếu nại gắn với một ca khám cụ thể. Mở bệnh án và đơn thuốc của ca để đối chiếu chuyên môn.
                   </p>
                   <Button asChild size="sm" variant="outline" className="bg-white">
-                    <Link href={`/facility/encounters?encounterId=${encodeURIComponent(data.encounterId)}`}>
+                    <Link href={`/facility/encounters/${encodeURIComponent(data.encounterId)}`}>
                       Xem ca khám liên quan
                     </Link>
                   </Button>
