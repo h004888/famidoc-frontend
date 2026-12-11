@@ -29,6 +29,8 @@ vi.mock('@/lib/api/facilities.api', () => ({
   facilitiesApi: {
     getAdminFacilityDetail: vi.fn(),
     fetchLegalDocumentBlobUrl: vi.fn().mockResolvedValue('blob:mock-doc'),
+    fetchLegalDocumentBlobUrlFromPath: vi.fn().mockResolvedValue('blob:mock-doc'),
+    getAdminLegalDocuments: vi.fn().mockResolvedValue({ operating: [], business: [] }),
     verifyLegal: vi.fn(),
   },
 }));

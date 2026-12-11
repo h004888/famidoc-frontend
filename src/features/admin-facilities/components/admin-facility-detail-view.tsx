@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { facilitiesApi, type AdminFacilityItem } from '@/lib/api/facilities.api';
+import { facilitiesApi, type AdminFacilityItem, type FacilityLegalDocumentItem } from '@/lib/api/facilities.api';
 import { adminApi } from '@/lib/api/admin.api';
 import { useVietQrBanks } from '@/hooks/use-vietqr-banks';
 import {
@@ -52,6 +52,10 @@ function getContractSortWeight(contract: StaffingContractItem): number {
 export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewProps) {
   const router = useRouter();
   const [facility, setFacility] = useState<AdminFacilityItem | null>(null);
+  const [legalDocs, setLegalDocs] = useState<{
+    operating: FacilityLegalDocumentItem[];
+    business: FacilityLegalDocumentItem[];
+  }>({ operating: [], business: [] });
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<FacilityTabKey>('LEGAL_CONTACT');
   const [isActionLoading, setIsActionLoading] = useState(false);
@@ -186,6 +190,12 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
         if (isMounted) {
           setFacility(data || null);
           void fetchStaffingContracts();
+          void facilitiesApi
+            .getAdminLegalDocuments(facilityId)
+            .then((docs) => {
+              if (isMounted) setLegalDocs(docs);
+            })
+            .catch(() => undefined);
         }
       } catch (err) {
         if (isMounted) {
@@ -321,6 +331,16 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
     try {
       const url = await facilitiesApi.fetchLegalDocumentBlobUrl(facility.id, docType);
       window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'Không thể tải bản scan hồ sơ pháp lý.'));
+    }
+  };
+
+  const handleOpenLegalDocumentById = async (doc: FacilityLegalDocumentItem) => {
+    try {
+      const url = await facilitiesApi.fetchLegalDocumentBlobUrlFromPath(doc.fileUrl);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) {
       toast.error(extractErrorMessage(err, 'Không thể tải bản scan hồ sơ pháp lý.'));
     }
@@ -707,7 +727,21 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
                   </p>
                 </div>
 
-                {facility.hasOperatingLicense || facility.hasLegalDocument ? (
+                {legalDocs.operating.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {legalDocs.operating.map((doc) => (
+                      <button
+                        key={doc.id}
+                        type="button"
+                        onClick={() => void handleOpenLegalDocumentById(doc)}
+                        className="w-full inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-primary bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-sm">open_in_new</span>
+                        <span className="truncate">{doc.fileName}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : facility.hasOperatingLicense || facility.hasLegalDocument ? (
                   <button
                     type="button"
                     onClick={() => handleOpenLegalDocument('operating')}
@@ -755,7 +789,21 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
                   </p>
                 </div>
 
-                {facility.hasBusinessLicense ? (
+                {legalDocs.business.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {legalDocs.business.map((doc) => (
+                      <button
+                        key={doc.id}
+                        type="button"
+                        onClick={() => void handleOpenLegalDocumentById(doc)}
+                        className="w-full inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-primary bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-sm">open_in_new</span>
+                        <span className="truncate">{doc.fileName}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : facility.hasBusinessLicense ? (
                   <button
                     type="button"
                     onClick={() => handleOpenLegalDocument('business')}

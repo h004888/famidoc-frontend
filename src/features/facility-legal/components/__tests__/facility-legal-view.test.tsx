@@ -67,12 +67,38 @@ vi.mock('@/lib/api/facilities.api', () => ({
     createFacilityByAdmin: vi.fn(),
     verifyLegal: vi.fn(),
     fetchLegalDocumentBlobUrl: vi.fn().mockResolvedValue('blob:legal-doc'),
+    getMyLegalDocuments: vi.fn().mockResolvedValue({ operating: [], business: [] }),
+    fetchLegalDocumentBlobUrlFromPath: vi.fn().mockResolvedValue('blob:legal-doc'),
+    deleteMyLegalDocument: vi.fn().mockResolvedValue({ id: 'doc', deleted: true }),
   },
 }));
 
 describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(facilitiesApi.getMyLegalDocuments).mockResolvedValue({
+      operating: [
+        {
+          id: 'legacy-operating',
+          fileName: 'giay-phep-hoat-dong.pdf',
+          mimeType: 'application/pdf',
+          size: 0,
+          uploadedAt: '2026-01-01T00:00:00.000Z',
+          fileUrl:
+            '/api/v1/facilities/me/legal-document?type=operating',
+        },
+      ],
+      business: [
+        {
+          id: 'legacy-business',
+          fileName: 'giay-phep-kinh-doanh.pdf',
+          mimeType: 'application/pdf',
+          size: 0,
+          uploadedAt: '2026-01-01T00:00:00.000Z',
+          fileUrl: '/api/v1/facilities/me/legal-document?type=business',
+        },
+      ],
+    });
   });
 
   it('Cho phép CSYT nhập GPHĐ, MST, Ngân hàng và nộp hồ sơ thành công lên Backend API', async () => {
@@ -144,15 +170,15 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
           licenseNumber: '09988/BYT-GPHĐ',
           licenseIssuer: 'Bộ Y tế',
           licenseDate: '2024-05-15',
-          address: '10 Trần Huy Liệu, TP.HCM',
+          address: '10 Trần Huy Liệu, Quận Phú Nhuận, TP.HCM',
           taxCode: '0315999888',
           bankName: 'Vietcombank - Ngân hàng TMCP Ngoại thương Việt Nam',
           bankBin: '970436',
           bankCode: 'VCB',
           bankAccountNumber: '9988776655',
           bankAccountHolder: 'CONG TY CP Y TE AN SINH',
-          operatingLicenseFile: operatingFile,
-          businessLicenseFile: businessFile,
+          operatingLicenseFiles: [operatingFile],
+          businessLicenseFiles: [businessFile],
         })
       );
     });
@@ -368,7 +394,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
       });
 
       // Preview tài liệu -> mở modal xem trước và revokeObjectURL khi đóng modal
-      const viewButtons = screen.getAllByRole('button', { name: /Xem lại/i });
+      const viewButtons = screen.getAllByRole('button', { name: /^Xem$/i });
       fireEvent.click(viewButtons[0]);
       await vi.waitFor(() => {
         expect(
@@ -415,10 +441,10 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
 
     expect(screen.getByText(/2\. Giấy phép kinh doanh/i)).toBeInTheDocument();
     expect(
-      screen.getByText(
-        /Bản scan Giấy phép kinh doanh \(hoặc Quyết định thành lập nếu là cơ sở công lập\) có Mã số thuế/i,
-      ),
-    ).toBeInTheDocument();
+      screen.getAllByText(
+        /Tối đa 5 tệp \(PDF, PNG, JPG\/JPEG\), mỗi tệp ≤ 10MB/i,
+      ).length,
+    ).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(/ĐKKD|Đăng ký doanh nghiệp|đăng ký kinh doanh/i);
   });
 
@@ -537,9 +563,9 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     const taxInput = screen.getByPlaceholderText(/0102030405/i);
     const hotlineInput = screen.getByDisplayValue('0903456789');
 
-    // Admin-provisioned fields are read-only
-    expect(facilityNameInput).toBeDisabled();
-    expect(addressInput).toBeDisabled();
+    // CSYT được phép chỉnh sửa thông tin do Admin khởi tạo
+    expect(facilityNameInput).not.toBeDisabled();
+    expect(addressInput).not.toBeDisabled();
     // Server ISO date is formatted as dd/mm/yyyy
     expect(dateInput).toHaveValue('15/01/2024');
 
@@ -549,6 +575,8 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     fireEvent.change(dateInput, { target: { value: '31/02/2024' } });
     fireEvent.change(taxInput, { target: { value: '03159998881' } });
     fireEvent.change(hotlineInput, { target: { value: 'abc-hotline' } });
+    expect(hotlineInput).toHaveValue('-');
+    fireEvent.change(hotlineInput, { target: { value: '0123' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i }));
 

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { facilitiesApi, type AdminFacilityItem } from '@/lib/api/facilities.api';
+import { facilitiesApi, type AdminFacilityItem, type FacilityLegalDocumentItem } from '@/lib/api/facilities.api';
 import { FACILITY_GATE_REFRESH_EVENT } from '@/components/layout/facility-verification-gate';
 import { extractErrorMessage } from '@/lib/api';
 import { getTodayInVietnamYmd, isValidPastOrTodayVietnamDate } from '@/lib/date-vn';
@@ -78,6 +78,7 @@ export function FacilityLegalView() {
 
   // Form states
   const [facilityName, setFacilityName] = useState('');
+  const [representativeName, setRepresentativeName] = useState('');
   const [licenseNumber, setLicenseNumber] = useState('');
   const [taxCode, setTaxCode] = useState('');
   const [address, setAddress] = useState('');
@@ -90,10 +91,11 @@ export function FacilityLegalView() {
   const { banks, isLoading: isLoadingBanks } = useVietQrBanks();
   const [licenseIssuer, setLicenseIssuer] = useState('');
   const [licenseDate, setLicenseDate] = useState('');
-  const [operatingLicenseFile, setOperatingLicenseFile] = useState<File | null>(null);
-  const [businessLicenseFile, setBusinessLicenseFile] = useState<File | null>(null);
-  const [hasExistingOperatingDoc, setHasExistingOperatingDoc] = useState(false);
-  const [hasExistingBusinessDoc, setHasExistingBusinessDoc] = useState(false);
+  const [operatingDocs, setOperatingDocs] = useState<FacilityLegalDocumentItem[]>([]);
+  const [businessDocs, setBusinessDocs] = useState<FacilityLegalDocumentItem[]>([]);
+  const [newOperatingFiles, setNewOperatingFiles] = useState<File[]>([]);
+  const [newBusinessFiles, setNewBusinessFiles] = useState<File[]>([]);
+  const MAX_LEGAL_FILES_PER_TYPE = 5;
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -124,6 +126,7 @@ export function FacilityLegalView() {
         if (data) {
           setFacility(data);
           setFacilityName(data.facilityName || '');
+          setRepresentativeName(data.representativeName || '');
           setLicenseNumber(data.operatingLicense || '');
           setTaxCode(data.taxCode || '');
           setAddress(data.address && data.address !== 'Chưa cập nhật địa chỉ' ? data.address : '');
@@ -137,8 +140,6 @@ export function FacilityLegalView() {
             setLicenseDate(formatIsoDateToVnDisplay(data.licenseDate));
           }
           if (data.phone) setHotline(data.phone);
-          setHasExistingOperatingDoc(Boolean(data.hasOperatingLicense ?? data.hasLegalDocument));
-          setHasExistingBusinessDoc(Boolean(data.hasBusinessLicense));
         }
       })
       .catch((err) => {
@@ -146,6 +147,17 @@ export function FacilityLegalView() {
       })
       .finally(() => {
         if (isMounted) setLoading(false);
+      });
+
+    facilitiesApi
+      .getMyLegalDocuments()
+      .then((docs) => {
+        if (!isMounted) return;
+        setOperatingDocs(docs.operating);
+        setBusinessDocs(docs.business);
+      })
+      .catch(() => {
+        // Không chặn form nếu API danh sách tệp lỗi; người dùng vẫn thêm tệp mới được.
       });
 
     return () => {
@@ -160,44 +172,83 @@ export function FacilityLegalView() {
     docType: 'operating' | 'business',
     e: React.ChangeEvent<HTMLInputElement>,
   ) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    const file = files[0];
-    const lower = file.name.toLowerCase();
-    if (!ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
-      toast.error('Chỉ chấp nhận định dạng PDF, PNG hoặc JPG/JPEG.');
-      return;
-    }
-    if (file.size > MAX_FILE_SIZE_BYTES) {
-      toast.error(`Tệp "${file.name}" vượt quá giới hạn tối đa 10MB.`);
+    const selected = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (selected.length === 0) return;
+
+    const currentDocs = docType === 'operating' ? operatingDocs : businessDocs;
+    const currentNew =
+      docType === 'operating' ? newOperatingFiles : newBusinessFiles;
+    const remaining = Math.max(
+      0,
+      MAX_LEGAL_FILES_PER_TYPE - currentDocs.length - currentNew.length,
+    );
+    if (remaining === 0) {
+      toast.error(`Mỗi loại chỉ được tối đa ${MAX_LEGAL_FILES_PER_TYPE} tệp.`);
       return;
     }
 
-    if (docType === 'operating') {
-      setOperatingLicenseFile(file);
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next.operatingLicenseFile;
-        return next;
-      });
-    } else {
-      setBusinessLicenseFile(file);
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next.businessLicenseFile;
-        return next;
-      });
+    const accepted: File[] = [];
+    for (const file of selected) {
+      if (accepted.length >= remaining) {
+        toast.error(
+          `Chỉ còn ${remaining} vị trí trống cho loại tệp này (tối đa ${MAX_LEGAL_FILES_PER_TYPE}).`,
+        );
+        break;
+      }
+      const lower = file.name.toLowerCase();
+      if (!ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
+        toast.error(
+          `"${file.name}" không đúng định dạng PDF, PNG hoặc JPG/JPEG.`,
+        );
+        continue;
+      }
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        toast.error(`Tệp "${file.name}" vượt quá giới hạn tối đa 10MB.`);
+        continue;
+      }
+      accepted.push(file);
     }
-    toast.success(`Đã chọn tệp "${file.name}" (${Math.round(file.size / 1024)} KB).`);
+    if (accepted.length === 0) return;
+
+    if (docType === 'operating') {
+      setNewOperatingFiles((prev) => [...prev, ...accepted]);
+    } else {
+      setNewBusinessFiles((prev) => [...prev, ...accepted]);
+    }
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next[`${docType}LicenseFile`];
+      return next;
+    });
+    toast.success(`Đã thêm ${accepted.length} tệp.`);
   };
 
-  const handleRemoveFile = (docType: 'operating' | 'business') => {
+  const handleRemoveNewFile = (
+    docType: 'operating' | 'business',
+    index: number,
+  ) => {
     if (docType === 'operating') {
-      setOperatingLicenseFile(null);
-      setHasExistingOperatingDoc(false);
+      setNewOperatingFiles((prev) => prev.filter((_, i) => i !== index));
     } else {
-      setBusinessLicenseFile(null);
-      setHasExistingBusinessDoc(false);
+      setNewBusinessFiles((prev) => prev.filter((_, i) => i !== index));
+    }
+  };
+
+  const handleRemoveExistingDoc = async (
+    docType: 'operating' | 'business',
+    docId: string,
+  ) => {
+    try {
+      await facilitiesApi.deleteMyLegalDocument(docId);
+      if (docType === 'operating') {
+        setOperatingDocs((prev) => prev.filter((doc) => doc.id !== docId));
+      } else {
+        setBusinessDocs((prev) => prev.filter((doc) => doc.id !== docId));
+      }
+      toast.success('Đã xoá tệp scan.');
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'Không thể xoá tệp scan.'));
     }
   };
 
@@ -209,46 +260,44 @@ export function FacilityLegalView() {
     setPreviewDoc(null);
   };
 
-  const handlePreviewDoc = async (docType: 'operating' | 'business') => {
-    const localFile = docType === 'operating' ? operatingLicenseFile : businessLicenseFile;
-    const defaultTitle =
-      docType === 'operating'
-        ? 'Giấy phép hoạt động KBCB (GPHĐ)'
-        : 'Giấy phép kinh doanh';
-
-    if (localFile) {
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-      }
-      const url = URL.createObjectURL(localFile);
-      previewUrlRef.current = url;
-      const isImage =
-        localFile.type.startsWith('image/') || /\.(png|jpe?g)$/i.test(localFile.name);
-      setPreviewDoc({
-        title: defaultTitle,
-        fileName: localFile.name,
-        url,
-        isImage,
-      });
-      return;
+  const handlePreviewLocalFile = (
+    file: File,
+    title: string,
+  ) => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
     }
+    const url = URL.createObjectURL(file);
+    previewUrlRef.current = url;
+    const isImage =
+      file.type.startsWith('image/') || /\.(png|jpe?g)$/i.test(file.name);
+    setPreviewDoc({ title, fileName: file.name, url, isImage });
+  };
 
-    if (!facility?.id) return;
+  const handlePreviewExistingDoc = async (
+    doc: FacilityLegalDocumentItem,
+    fallbackName: string,
+    docType: 'operating' | 'business',
+  ) => {
     setIsLoadingPreview(docType);
     try {
-      const url = await facilitiesApi.fetchLegalDocumentBlobUrl(facility.id, docType);
+      const url = await facilitiesApi.fetchLegalDocumentBlobUrlFromPath(
+        doc.fileUrl,
+      );
       if (previewUrlRef.current) {
         URL.revokeObjectURL(previewUrlRef.current);
       }
       previewUrlRef.current = url;
       setPreviewDoc({
-        title: defaultTitle,
-        fileName: `${docType === 'operating' ? 'gphd-kbcb' : 'giay-phep-kinh-doanh'}`,
+        title: fallbackName,
+        fileName: doc.fileName,
         url,
-        isImage: false,
+        isImage: doc.mimeType.startsWith('image/'),
       });
     } catch (err) {
-      toast.error(extractErrorMessage(err, 'Không thể tải tài liệu pháp lý hiện có.'));
+      toast.error(
+        extractErrorMessage(err, 'Không thể tải tài liệu pháp lý hiện có.'),
+      );
     } finally {
       setIsLoadingPreview(null);
     }
@@ -267,15 +316,24 @@ export function FacilityLegalView() {
     e.preventDefault();
     const newErrors: Record<string, string> = {};
 
-    const cleanFacilityName = (isFacilityNameLocked ? facility?.facilityName || '' : facilityName).trim();
-    if (!isFacilityNameLocked) {
-      if (!cleanFacilityName) {
-        newErrors.facilityName = 'Tên pháp nhân cơ sở y tế không được để trống';
-      } else if (cleanFacilityName.length < 3) {
-        newErrors.facilityName = 'Tên pháp nhân cơ sở y tế tối thiểu 3 ký tự';
-      } else if (cleanFacilityName.length > 255) {
-        newErrors.facilityName = 'Tên pháp nhân cơ sở y tế tối đa 255 ký tự';
-      }
+    const cleanFacilityName = facilityName.trim();
+    if (!cleanFacilityName) {
+      newErrors.facilityName = 'Tên pháp nhân cơ sở y tế không được để trống';
+    } else if (cleanFacilityName.length < 3) {
+      newErrors.facilityName = 'Tên pháp nhân cơ sở y tế tối thiểu 3 ký tự';
+    } else if (cleanFacilityName.length > 255) {
+      newErrors.facilityName = 'Tên pháp nhân cơ sở y tế tối đa 255 ký tự';
+    }
+    const cleanRepresentativeName = representativeName.trim();
+    if (!cleanRepresentativeName) {
+      newErrors.representativeName = 'Tên người đại diện không được để trống';
+    } else if (cleanRepresentativeName.length < 5) {
+      newErrors.representativeName = 'Tên người đại diện tối thiểu 5 ký tự';
+    } else if (cleanRepresentativeName.length > 100) {
+      newErrors.representativeName = 'Tên người đại diện tối đa 100 ký tự';
+    } else if (!/^(?=.*\p{L})[\p{L}\p{M}\s'.-]+$/u.test(cleanRepresentativeName)) {
+      newErrors.representativeName =
+        "Tên người đại diện chỉ gồm chữ cái, khoảng trắng và dấu . ' -";
     }
     const cleanLicenseNumber = licenseNumber.trim();
     if (!cleanLicenseNumber) {
@@ -292,6 +350,8 @@ export function FacilityLegalView() {
       newErrors.licenseIssuer = 'Cơ quan cấp giấy phép tối thiểu 2 ký tự';
     } else if (cleanLicenseIssuer.length > 255) {
       newErrors.licenseIssuer = 'Cơ quan cấp giấy phép tối đa 255 ký tự';
+    } else if (!/\p{L}/u.test(cleanLicenseIssuer)) {
+      newErrors.licenseIssuer = 'Cơ quan cấp giấy phép phải chứa chữ cái';
     }
     const cleanLicenseDateRaw = licenseDate.trim();
     const parsedLicenseDateIso = parseVnDateInputToIso(cleanLicenseDateRaw);
@@ -316,13 +376,11 @@ export function FacilityLegalView() {
       newErrors.hotline =
         'Hotline phải là số điện thoại hoặc tổng đài Việt Nam hợp lệ (8–15 chữ số)';
     }
-    const cleanAddress = (isAddressLocked ? facility?.address || '' : address).trim();
-    if (!isAddressLocked) {
-      if (!cleanAddress || cleanAddress.length < 5) {
-        newErrors.address = 'Vui lòng nhập đầy đủ Địa chỉ trụ sở theo Giấy phép';
-      } else if (cleanAddress.length > 500) {
-        newErrors.address = 'Địa chỉ trụ sở tối đa 500 ký tự';
-      }
+    const cleanAddress = address.trim();
+    if (!cleanAddress || cleanAddress.length < 5) {
+      newErrors.address = 'Vui lòng nhập đầy đủ Địa chỉ trụ sở theo Giấy phép';
+    } else if (cleanAddress.length > 500) {
+      newErrors.address = 'Địa chỉ trụ sở tối đa 500 ký tự';
     }
     const cleanBankName = bankName.trim();
     if (!cleanBankName) {
@@ -343,11 +401,11 @@ export function FacilityLegalView() {
     } else if (cleanHolder.length > 100) {
       newErrors.bankAccountHolder = 'Tên chủ tài khoản tối đa 100 ký tự';
     }
-    if (!operatingLicenseFile && !hasExistingOperatingDoc) {
+    if (operatingDocs.length === 0 && newOperatingFiles.length === 0) {
       newErrors.operatingLicenseFile =
         'Vui lòng tải lên bản scan (PDF, PNG hoặc JPEG) Giấy phép hoạt động KBCB';
     }
-    if (!businessLicenseFile && !hasExistingBusinessDoc) {
+    if (businessDocs.length === 0 && newBusinessFiles.length === 0) {
       newErrors.businessLicenseFile =
         'Vui lòng tải lên bản scan (PDF, PNG hoặc JPEG) Giấy phép kinh doanh';
     }
@@ -370,6 +428,7 @@ export function FacilityLegalView() {
 
     const submittedData = {
       facilityName: cleanFacilityName,
+      representativeName: cleanRepresentativeName,
       licenseNumber: cleanLicenseNumber,
       taxCode: cleanTax,
       hotline: cleanHotline,
@@ -381,8 +440,8 @@ export function FacilityLegalView() {
       address: cleanAddress,
       licenseIssuer: cleanLicenseIssuer,
       licenseDate: cleanLicenseDate,
-      operatingLicenseFile,
-      businessLicenseFile,
+      operatingLicenseFiles: newOperatingFiles,
+      businessLicenseFiles: newBusinessFiles,
     };
 
     try {
@@ -427,10 +486,15 @@ export function FacilityLegalView() {
       setFacility(updatedFacility);
       setBankAccountNumber(cleanBankAccount);
       setBankAccountHolder(cleanHolder);
-      setHasExistingOperatingDoc(Boolean(updatedFacility.hasOperatingLicense ?? true));
-      setHasExistingBusinessDoc(Boolean(updatedFacility.hasBusinessLicense ?? true));
-      setOperatingLicenseFile(null);
-      setBusinessLicenseFile(null);
+      setNewOperatingFiles([]);
+      setNewBusinessFiles([]);
+      void facilitiesApi
+        .getMyLegalDocuments()
+        .then((docs) => {
+          setOperatingDocs(docs.operating);
+          setBusinessDocs(docs.business);
+        })
+        .catch(() => undefined);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event(FACILITY_GATE_REFRESH_EVENT));
       }
@@ -450,10 +514,6 @@ export function FacilityLegalView() {
   const isWaitingReview = facility?.onboardingStatus === 'LEGAL_SUBMITTED';
   const isRejected = facility?.onboardingStatus === 'REJECTED';
   const isFormLocked = isVerifiedActive || isWaitingReview;
-  const isFacilityNameLocked = Boolean(facility?.facilityName?.trim());
-  const isAddressLocked = Boolean(
-    facility?.address?.trim() && facility.address.trim() !== 'Chưa cập nhật địa chỉ',
-  );
 
   const selectedBank = useMemo(
     () =>
@@ -613,7 +673,7 @@ export function FacilityLegalView() {
                 </label>
                 <input
                   type="text"
-                  disabled={isFormLocked || isFacilityNameLocked}
+                  disabled={isFormLocked}
                   value={facilityName}
                   onChange={(e) => {
                     setFacilityName(e.target.value);
@@ -623,12 +683,33 @@ export function FacilityLegalView() {
                     }`}
                   placeholder="Ví dụ: Bệnh viện Đa khoa Quốc tế FamiCare"
                 />
-                {!isFormLocked && isFacilityNameLocked && (
-                  <p className="text-[11px] text-slate-500">
-                    Thông tin do Quản trị viên khởi tạo (không thể tự chỉnh sửa).
-                  </p>
-                )}
                 {errors.facilityName && <p className="text-xs text-rose-600 font-medium">{errors.facilityName}</p>}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Người Đại Diện Pháp Luật <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  disabled={isFormLocked}
+                  value={representativeName}
+                  onChange={(e) => {
+                    setRepresentativeName(
+                      e.target.value
+                        .replace(/[^\p{L}\p{M}\s'.-]/gu, '')
+                        .replace(/\s{2,}/g, ' '),
+                    );
+                    clearFieldError('representativeName');
+                  }}
+                  onBlur={() => setRepresentativeName((prev) => prev.trim())}
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.representativeName ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                    }`}
+                  placeholder="Ví dụ: Nguyễn Văn Tuấn"
+                />
+                {errors.representativeName && (
+                  <p className="text-xs text-rose-600 font-medium">{errors.representativeName}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -730,7 +811,7 @@ export function FacilityLegalView() {
                   disabled={isFormLocked}
                   value={hotline}
                   onChange={(e) => {
-                    setHotline(e.target.value);
+                    setHotline(e.target.value.replace(/[^\d+\s.-]/g, ''));
                     clearFieldError('hotline');
                   }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.hotline ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
@@ -746,7 +827,7 @@ export function FacilityLegalView() {
                 </label>
                 <input
                   type="text"
-                  disabled={isFormLocked || isAddressLocked}
+                  disabled={isFormLocked}
                   value={address}
                   onChange={(e) => {
                     setAddress(e.target.value);
@@ -756,11 +837,6 @@ export function FacilityLegalView() {
                     }`}
                   placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành phố"
                 />
-                {!isFormLocked && isAddressLocked && (
-                  <p className="text-[11px] text-slate-500">
-                    Thông tin do Quản trị viên khởi tạo (không thể tự chỉnh sửa).
-                  </p>
-                )}
                 {errors.address && <p className="text-xs text-rose-600 font-medium">{errors.address}</p>}
               </div>
             </div>
@@ -887,74 +963,127 @@ export function FacilityLegalView() {
                       1. Giấy phép hoạt động KBCB (GPHĐ) <span className="text-rose-500">*</span>
                     </h3>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      Bản scan GPHĐ do Bộ Y tế hoặc Sở Y tế cấp còn hiệu lực.
+                      Tối đa {MAX_LEGAL_FILES_PER_TYPE} tệp (PDF, PNG, JPG/JPEG), mỗi tệp ≤ 10MB.
                     </p>
                   </div>
-                  {(operatingLicenseFile || hasExistingOperatingDoc) && (
-                    <span className="shrink-0 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                      Đã đính kèm
-                    </span>
-                  )}
+                  <span className="shrink-0 rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                    {operatingDocs.length + newOperatingFiles.length}/{MAX_LEGAL_FILES_PER_TYPE}
+                  </span>
                 </div>
 
-                {!isFormLocked && (
-                  <div className="border-2 border-dashed border-slate-200 hover:border-blue-400 rounded-xl p-4 text-center bg-white transition-colors">
-                    <input
-                      type="file"
-                      id="operatingLicenseInput"
-                      data-testid="operating-license-input"
-                      accept=".pdf,.jpg,.jpeg,.png"
-                      onChange={(e) => handleSelectLegalFile('operating', e)}
-                      className="hidden"
-                    />
-                    <label htmlFor="operatingLicenseInput" className="cursor-pointer space-y-1.5 block">
-                      <span className="material-symbols-outlined text-2xl text-primary">cloud_upload</span>
-                      <div className="text-xs font-semibold text-slate-800">
-                        Chọn tệp scan GPHĐ KBCB
-                      </div>
-                      <p className="text-[11px] text-slate-400">PDF, PNG, JPG · Tối đa 10MB</p>
-                    </label>
-                  </div>
-                )}
+                {!isFormLocked &&
+                  operatingDocs.length + newOperatingFiles.length <
+                    MAX_LEGAL_FILES_PER_TYPE && (
+                    <div className="border-2 border-dashed border-slate-200 hover:border-blue-400 rounded-xl p-4 text-center bg-white transition-colors">
+                      <input
+                        type="file"
+                        id="operatingLicenseInput"
+                        data-testid="operating-license-input"
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        multiple
+                        onChange={(e) => handleSelectLegalFile('operating', e)}
+                        className="hidden"
+                      />
+                      <label htmlFor="operatingLicenseInput" className="cursor-pointer space-y-1.5 block">
+                        <span className="material-symbols-outlined text-2xl text-primary">cloud_upload</span>
+                        <div className="text-xs font-semibold text-slate-800">
+                          Thêm tệp scan GPHĐ KBCB
+                        </div>
+                        <p className="text-[11px] text-slate-400">Chọn một hoặc nhiều tệp</p>
+                      </label>
+                    </div>
+                  )}
 
                 {errors.operatingLicenseFile && (
                   <p className="text-xs text-rose-600 font-medium">{errors.operatingLicenseFile}</p>
                 )}
 
-                {(operatingLicenseFile || hasExistingOperatingDoc) && (
-                  <div className="flex items-center justify-between gap-2 p-2.5 bg-white border border-slate-200 rounded-xl text-xs">
-                    <div className="flex items-center gap-2 truncate">
-                      <span className="material-symbols-outlined text-red-500 text-base">picture_as_pdf</span>
-                      <span className="font-medium text-slate-800 truncate">
-                        {operatingLicenseFile
-                          ? operatingLicenseFile.name
-                          : 'Giấy phép hoạt động KBCB đã lưu trên hệ thống'}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {(operatingLicenseFile || (hasExistingOperatingDoc && facility?.id)) && (
+                <div className="space-y-2">
+                  {operatingDocs.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="flex items-center justify-between gap-2 p-2.5 bg-white border border-slate-200 rounded-xl text-xs"
+                    >
+                      <div className="flex items-center gap-2 truncate">
+                        <span className="material-symbols-outlined text-primary text-base">
+                          {doc.mimeType.startsWith('image/') ? 'image' : 'picture_as_pdf'}
+                        </span>
+                        <span className="font-medium text-slate-800 truncate">
+                          {doc.fileName}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          onClick={() => handlePreviewDoc('operating')}
+                          onClick={() =>
+                            void handlePreviewExistingDoc(
+                              doc,
+                              'Giấy phép hoạt động KBCB',
+                              'operating',
+                            )
+                          }
                           disabled={isLoadingPreview === 'operating'}
                           className="text-xs font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
                         >
-                          {isLoadingPreview === 'operating' ? 'Đang mở...' : 'Xem lại'}
+                          {isLoadingPreview === 'operating' ? 'Đang mở...' : 'Xem'}
                         </button>
-                      )}
-                      {!isFormLocked && (
+                        {!isFormLocked && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleRemoveExistingDoc('operating', doc.id)
+                            }
+                            className="text-slate-400 hover:text-rose-600 p-0.5 transition-colors"
+                            title="Xoá tệp GPHĐ"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+
+                  {newOperatingFiles.map((file, index) => (
+                    <div
+                      key={`${file.name}-${index}`}
+                      className="flex items-center justify-between gap-2 p-2.5 bg-white border border-dashed border-slate-300 rounded-xl text-xs"
+                    >
+                      <div className="flex items-center gap-2 truncate">
+                        <span className="material-symbols-outlined text-primary text-base">
+                          {file.type.startsWith('image/') ? 'image' : 'picture_as_pdf'}
+                        </span>
+                        <span className="font-medium text-slate-800 truncate">
+                          {file.name}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          onClick={() => handleRemoveFile('operating')}
-                          className="text-slate-400 hover:text-rose-600 p-0.5 transition-colors"
-                          title="Xóa tệp GPHĐ"
+                          onClick={() =>
+                            handlePreviewLocalFile(file, 'Giấy phép hoạt động KBCB')
+                          }
+                          className="text-xs font-semibold text-primary hover:underline cursor-pointer"
                         >
-                          ✕
+                          Xem
                         </button>
-                      )}
+                        {!isFormLocked && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveNewFile('operating', index)}
+                            className="text-slate-400 hover:text-rose-600 p-0.5 transition-colors"
+                            title="Bỏ tệp vừa chọn"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  ))}
+
+                  {operatingDocs.length === 0 && newOperatingFiles.length === 0 && (
+                    <p className="text-xs text-slate-400 italic">Chưa có tệp nào.</p>
+                  )}
+                </div>
               </div>
 
               {/* Slot 2: Giấy phép kinh doanh */}
@@ -965,74 +1094,127 @@ export function FacilityLegalView() {
                       2. Giấy phép kinh doanh <span className="text-rose-500">*</span>
                     </h3>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      Bản scan Giấy phép kinh doanh (hoặc Quyết định thành lập nếu là cơ sở công lập) có Mã số thuế
+                      Tối đa {MAX_LEGAL_FILES_PER_TYPE} tệp (PDF, PNG, JPG/JPEG), mỗi tệp ≤ 10MB.
                     </p>
                   </div>
-                  {(businessLicenseFile || hasExistingBusinessDoc) && (
-                    <span className="shrink-0 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                      Đã đính kèm
-                    </span>
-                  )}
+                  <span className="shrink-0 rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                    {businessDocs.length + newBusinessFiles.length}/{MAX_LEGAL_FILES_PER_TYPE}
+                  </span>
                 </div>
 
-                {!isFormLocked && (
-                  <div className="border-2 border-dashed border-slate-200 hover:border-blue-400 rounded-xl p-4 text-center bg-white transition-colors">
-                    <input
-                      type="file"
-                      id="businessLicenseInput"
-                      data-testid="business-license-input"
-                      accept=".pdf,.jpg,.jpeg,.png"
-                      onChange={(e) => handleSelectLegalFile('business', e)}
-                      className="hidden"
-                    />
-                    <label htmlFor="businessLicenseInput" className="cursor-pointer space-y-1.5 block">
-                      <span className="material-symbols-outlined text-2xl text-primary">cloud_upload</span>
-                      <div className="text-xs font-semibold text-slate-800">
-                        Chọn tệp scan Giấy phép kinh doanh
-                      </div>
-                      <p className="text-[11px] text-slate-400">PDF, PNG, JPG · Tối đa 10MB</p>
-                    </label>
-                  </div>
-                )}
+                {!isFormLocked &&
+                  businessDocs.length + newBusinessFiles.length <
+                    MAX_LEGAL_FILES_PER_TYPE && (
+                    <div className="border-2 border-dashed border-slate-200 hover:border-blue-400 rounded-xl p-4 text-center bg-white transition-colors">
+                      <input
+                        type="file"
+                        id="businessLicenseInput"
+                        data-testid="business-license-input"
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        multiple
+                        onChange={(e) => handleSelectLegalFile('business', e)}
+                        className="hidden"
+                      />
+                      <label htmlFor="businessLicenseInput" className="cursor-pointer space-y-1.5 block">
+                        <span className="material-symbols-outlined text-2xl text-primary">cloud_upload</span>
+                        <div className="text-xs font-semibold text-slate-800">
+                          Thêm tệp scan Giấy phép kinh doanh
+                        </div>
+                        <p className="text-[11px] text-slate-400">Chọn một hoặc nhiều tệp</p>
+                      </label>
+                    </div>
+                  )}
 
                 {errors.businessLicenseFile && (
                   <p className="text-xs text-rose-600 font-medium">{errors.businessLicenseFile}</p>
                 )}
 
-                {(businessLicenseFile || hasExistingBusinessDoc) && (
-                  <div className="flex items-center justify-between gap-2 p-2.5 bg-white border border-slate-200 rounded-xl text-xs">
-                    <div className="flex items-center gap-2 truncate">
-                      <span className="material-symbols-outlined text-red-500 text-base">picture_as_pdf</span>
-                      <span className="font-medium text-slate-800 truncate">
-                        {businessLicenseFile
-                          ? businessLicenseFile.name
-                          : 'Giấy phép kinh doanh đã lưu trên hệ thống'}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {(businessLicenseFile || (hasExistingBusinessDoc && facility?.id)) && (
+                <div className="space-y-2">
+                  {businessDocs.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="flex items-center justify-between gap-2 p-2.5 bg-white border border-slate-200 rounded-xl text-xs"
+                    >
+                      <div className="flex items-center gap-2 truncate">
+                        <span className="material-symbols-outlined text-primary text-base">
+                          {doc.mimeType.startsWith('image/') ? 'image' : 'picture_as_pdf'}
+                        </span>
+                        <span className="font-medium text-slate-800 truncate">
+                          {doc.fileName}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          onClick={() => handlePreviewDoc('business')}
+                          onClick={() =>
+                            void handlePreviewExistingDoc(
+                              doc,
+                              'Giấy phép kinh doanh',
+                              'business',
+                            )
+                          }
                           disabled={isLoadingPreview === 'business'}
                           className="text-xs font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
                         >
-                          {isLoadingPreview === 'business' ? 'Đang mở...' : 'Xem lại'}
+                          {isLoadingPreview === 'business' ? 'Đang mở...' : 'Xem'}
                         </button>
-                      )}
-                      {!isFormLocked && (
+                        {!isFormLocked && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleRemoveExistingDoc('business', doc.id)
+                            }
+                            className="text-slate-400 hover:text-rose-600 p-0.5 transition-colors"
+                            title="Xoá tệp Giấy phép kinh doanh"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+
+                  {newBusinessFiles.map((file, index) => (
+                    <div
+                      key={`${file.name}-${index}`}
+                      className="flex items-center justify-between gap-2 p-2.5 bg-white border border-dashed border-slate-300 rounded-xl text-xs"
+                    >
+                      <div className="flex items-center gap-2 truncate">
+                        <span className="material-symbols-outlined text-primary text-base">
+                          {file.type.startsWith('image/') ? 'image' : 'picture_as_pdf'}
+                        </span>
+                        <span className="font-medium text-slate-800 truncate">
+                          {file.name}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          onClick={() => handleRemoveFile('business')}
-                          className="text-slate-400 hover:text-rose-600 p-0.5 transition-colors"
-                          title="Xóa tệp Giấy phép kinh doanh"
+                          onClick={() =>
+                            handlePreviewLocalFile(file, 'Giấy phép kinh doanh')
+                          }
+                          className="text-xs font-semibold text-primary hover:underline cursor-pointer"
                         >
-                          ✕
+                          Xem
                         </button>
-                      )}
+                        {!isFormLocked && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveNewFile('business', index)}
+                            className="text-slate-400 hover:text-rose-600 p-0.5 transition-colors"
+                            title="Bỏ tệp vừa chọn"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  ))}
+
+                  {businessDocs.length === 0 && newBusinessFiles.length === 0 && (
+                    <p className="text-xs text-slate-400 italic">Chưa có tệp nào.</p>
+                  )}
+                </div>
               </div>
             </div>
           </div>

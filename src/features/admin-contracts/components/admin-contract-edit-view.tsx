@@ -324,8 +324,8 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
       return;
     }
 
-    if (stTerms.trim().length > 5000) {
-      setSaveError('Điều khoản bổ sung tối đa 5000 ký tự.');
+    if (stTerms.trim().length > 200) {
+      setSaveError('Điều khoản bổ sung tối đa 200 ký tự.');
       return;
     }
 
@@ -545,7 +545,7 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                   <Textarea
                     id="st-terms"
                     rows={5}
-                    maxLength={5000}
+                    maxLength={200}
                     disabled={!isStaffingEditable}
                     value={stTerms}
                     onChange={(e) => setStTerms(e.target.value)}

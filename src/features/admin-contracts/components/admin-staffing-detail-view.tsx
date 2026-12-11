@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FileText,
   Lock,
+  Pencil,
   RefreshCw,
 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -88,6 +89,18 @@ export function AdminStaffingDetailView({
   const isWaitingOther = Boolean(
     item && item.adminSigned && !item.facilitySigned && item.status !== 'TERMINATED'
   );
+  const isRevisionRequested = item?.rawStatus === 'REVISION_REQUESTED';
+  const canEditTerms = Boolean(
+    item &&
+      item.status === 'DRAFT' &&
+      !item.facilitySigned &&
+      (item.rawStatus === 'REVISION_REQUESTED' ||
+        item.rawStatus === 'PENDING_FACILITY_SIGNATURE' ||
+        !item.rawStatus),
+  );
+  const editTermsHref = item
+    ? `/admin/contracts/${item.id}/edit?type=staffing`
+    : '/admin/contracts';
 
   useEffect(() => {
     if (!item || !isAllSigned) {
@@ -193,6 +206,20 @@ export function AdminStaffingDetailView({
             Quay lại Quản lý Hợp đồng
           </Link>
 
+          {canEditTerms && (
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-8 rounded-lg bg-white text-xs font-semibold"
+            >
+              <Link href={editTermsHref}>
+                <Pencil className="mr-1.5 size-3.5" />
+                Chỉnh sửa điều khoản
+              </Link>
+            </Button>
+          )}
+
           {isWaitingOther && (
             <Button
               type="button"
@@ -250,8 +277,27 @@ export function AdminStaffingDetailView({
         {/* Phân hạng Cơ sở Y tế & Biểu phụ thu áp dụng */}
         <B2bPricingTierCard appliedPricing={item.appliedPricing} />
 
+        {isRevisionRequested && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-amber-950">
+            <p className="text-sm font-bold">
+              Cơ sở Y tế yêu cầu chỉnh sửa điều khoản hợp đồng
+            </p>
+            <p className="mt-1 text-xs text-amber-900">
+              {item.revisionReason || 'Cơ sở Y tế chưa cung cấp lý do chi tiết.'}
+            </p>
+            <div className="mt-3">
+              <Button asChild size="sm" className="h-8 rounded-lg text-xs font-semibold">
+                <Link href={editTermsHref}>
+                  <Pencil className="mr-1.5 size-3.5" />
+                  Chỉnh sửa và gửi lại dự thảo
+                </Link>
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* Trạng thái 1: Admin chưa ký -> Khung ký Documenso toàn trang */}
-        {!item.adminSigned && !isAllSigned && (
+        {!item.adminSigned && !isAllSigned && !isRevisionRequested && (
           <B2bDocumensoSignPanel
             contractId={item.id}
             onSyncCompleted={() => {

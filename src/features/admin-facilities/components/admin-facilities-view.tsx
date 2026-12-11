@@ -522,10 +522,18 @@ function AdminFacilitiesViewInner() {
   };
 
   const handleChangeField = (field: CreateFacilityField, value: string) => {
-    setCreateForm((prev) => ({ ...prev, [field]: value }));
+    const nextValue =
+      field === 'phone'
+        ? value.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '')
+        : field === 'representativeName'
+          ? value
+              .replace(/[^\p{L}\p{M}\s'.-]/gu, '')
+              .replace(/\s{2,}/g, ' ')
+          : value;
+    setCreateForm((prev) => ({ ...prev, [field]: nextValue }));
     // C3: chỉ validate lại ngay khi gõ nếu ô đó đã từng lỗi.
     if (createErrors[field]) {
-      const message = validateCreateFacilityField(field, value);
+      const message = validateCreateFacilityField(field, nextValue);
       setCreateErrors((prev) => {
         const next = { ...prev };
         if (message) next[field] = message;

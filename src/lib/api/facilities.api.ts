@@ -129,6 +129,20 @@ export interface AdminFacilityItem {
   licenseFiles?: string[];
 }
 
+export interface FacilityLegalDocumentItem {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  uploadedAt: string;
+  fileUrl: string;
+}
+
+export interface FacilityLegalDocumentsResponse {
+  operating: FacilityLegalDocumentItem[];
+  business: FacilityLegalDocumentItem[];
+}
+
 export interface AdminFacilitiesResponse {
   statusCode?: number;
   message?: string;
@@ -506,6 +520,44 @@ export const facilitiesApi = {
     return URL.createObjectURL(blob);
   },
 
+  fetchLegalDocumentBlobUrlFromPath: async (path: string): Promise<string> => {
+    const blob = await httpClient.getBlob(path);
+    return URL.createObjectURL(blob);
+  },
+
+  getMyLegalDocuments: async (): Promise<FacilityLegalDocumentsResponse> => {
+    const res = await httpClient.get<any>(
+      '/api/v1/facilities/me/legal-documents',
+    );
+    const data = res?.data ?? res;
+    return {
+      operating: Array.isArray(data?.operating) ? data.operating : [],
+      business: Array.isArray(data?.business) ? data.business : [],
+    };
+  },
+
+  getAdminLegalDocuments: async (
+    facilityId: string,
+  ): Promise<FacilityLegalDocumentsResponse> => {
+    const res = await httpClient.get<any>(
+      `/api/v1/admin/facilities/${facilityId}/legal-documents`,
+    );
+    const data = res?.data ?? res;
+    return {
+      operating: Array.isArray(data?.operating) ? data.operating : [],
+      business: Array.isArray(data?.business) ? data.business : [],
+    };
+  },
+
+  deleteMyLegalDocument: async (
+    documentId: string,
+  ): Promise<{ id: string; deleted: boolean }> => {
+    const res = await httpClient.delete<any>(
+      `/api/v1/facilities/me/legal-documents/${documentId}`,
+    );
+    return res?.data ?? res;
+  },
+
   // Cơ sở Y tế xem hồ sơ của chính mình
   getMyFacilityProfile: async (): Promise<AdminFacilityItem | null> => {
     const res = await httpClient.get<any>('/api/v1/facilities/me');
@@ -524,9 +576,10 @@ export const facilitiesApi = {
     return unwrapApiEnvelope<FacilityOverviewDto>(res);
   },
 
-  // Cơ sở Y tế nộp hồ sơ pháp lý kèm 2 tệp scan riêng (multipart FormData)
+  // Cơ sở Y tế nộp hồ sơ pháp lý kèm danh sách tệp scan (multipart FormData)
   updateLegalProfile: async (payload: {
     facilityName?: string;
+    representativeName?: string;
     licenseNumber: string;
     taxCode: string;
     hotline: string;
@@ -538,6 +591,8 @@ export const facilitiesApi = {
     address: string;
     licenseIssuer: string;
     licenseDate: string;
+    operatingLicenseFiles?: File[];
+    businessLicenseFiles?: File[];
     operatingLicenseFile?: File | null;
     businessLicenseFile?: File | null;
     file?: File | null;
@@ -562,13 +617,24 @@ export const facilitiesApi = {
     if (payload.facilityName?.trim()) {
       formData.append('facilityName', payload.facilityName.trim());
     }
-
-    const opFile = payload.operatingLicenseFile || payload.file;
-    if (opFile) {
-      formData.append('operatingLicenseFile', opFile);
+    if (payload.representativeName?.trim()) {
+      formData.append('representativeName', payload.representativeName.trim());
     }
-    if (payload.businessLicenseFile) {
-      formData.append('businessLicenseFile', payload.businessLicenseFile);
+
+    const opFiles = [
+      ...(payload.operatingLicenseFiles ?? []),
+      ...(payload.operatingLicenseFile ? [payload.operatingLicenseFile] : []),
+      ...(payload.file ? [payload.file] : []),
+    ];
+    for (const file of opFiles) {
+      formData.append('operatingLicenseFiles', file);
+    }
+    const bizFiles = [
+      ...(payload.businessLicenseFiles ?? []),
+      ...(payload.businessLicenseFile ? [payload.businessLicenseFile] : []),
+    ];
+    for (const file of bizFiles) {
+      formData.append('businessLicenseFiles', file);
     }
 
     const res = await httpClient.upload<any>('/api/v1/facilities/me/legal-profile', formData, 'PUT');
