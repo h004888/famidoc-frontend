@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { useOptionalCareChatUnread } from '@/features/care-chat/context/care-chat-unread-context';
 import { useFamilySubscriptionGateState } from './family-subscription-gate';
 
 export interface FamilyPackageSwitcherProps {
@@ -12,6 +13,7 @@ export interface FamilyPackageSwitcherProps {
 export function FamilyPackageSwitcher({ compact = false, className }: FamilyPackageSwitcherProps) {
   const { activeContracts, selectedContract, selectedContractId, setSelectedContractId } =
     useFamilySubscriptionGateState();
+  const { unreadByContractId } = useOptionalCareChatUnread();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -84,6 +86,7 @@ export function FamilyPackageSwitcher({ compact = false, className }: FamilyPack
             const docName = contract.doctor?.fullName?.trim() || 'Đang điều phối bác sĩ';
             const count = contract.enrolledMemberCount ?? contract.memberCount;
             const isSelected = contract.id === selectedContractId;
+            const unreadCount = unreadByContractId[contract.id] ?? 0;
 
             return (
               <li key={contract.id} role="option" aria-selected={isSelected}>
@@ -106,6 +109,11 @@ export function FamilyPackageSwitcher({ compact = false, className }: FamilyPack
                       <span className="inline-flex shrink-0 items-center rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
                         ACTIVE
                       </span>
+                      {unreadCount > 0 && (
+                        <span className="inline-flex shrink-0 items-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          {unreadCount > 99 ? '99+' : unreadCount}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-0.5 truncate text-[11px] text-slate-500">
                       {[docName, contract.contractNumber].filter(Boolean).join(' · ')} · {count} thành viên

@@ -19,6 +19,8 @@ describe('"Xem chi tiết" opens the exact record the notification refers to', (
     ['family', 'CONTRACT_CLINICAL_REVIEW_EXPIRED', '/booking/tracking?contractId=ref-1'],
     ['family', 'MATCHING_QUEUE_ASSIGNED', '/doctors/matching'],
     ['family', 'MATCHING_QUEUE_EXPIRED', '/doctors/matching'],
+    ['family', 'CARE_MESSAGE_RECEIVED', '/family/messages?contractId=ref-1'],
+    ['doctor', 'CARE_MESSAGE_RECEIVED', '/doctor/messages?contractId=ref-1'],
     ['doctor', 'CONTRACT', '/doctor/contracts/ref-1'],
     ['doctor', 'COMPLAINT', '/doctor/complaints?complaintId=ref-1'],
     ['doctor', 'COMPLAINT_DOCTOR_RESPONSE', '/doctor/complaints?complaintId=ref-1'],

@@ -23,6 +23,16 @@ export function getNotificationAction(item: FamilyNotification) {
   const supportQuery = item.referenceId
     ? '?supportCaseId=' + encodeURIComponent(item.referenceId)
     : '';
+  if (type === 'CARE_MESSAGE_RECEIVED') {
+    return {
+      href: item.referenceId
+        ? `/family/messages?contractId=${encodeURIComponent(item.referenceId)}`
+        : '/family/messages',
+      label: 'Mở tin nhắn',
+      icon: 'chat',
+      type: 'Tin nhắn mới',
+    };
+  }
   if (type === PRESCRIPTION_NOTIFICATION && item.referenceId) {
     return {
       href: `/family/prescriptions/${encodeURIComponent(item.referenceId)}`,

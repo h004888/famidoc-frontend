@@ -956,4 +956,53 @@ describe('FamilySubscriptionGateGuard & DashboardSidebar gate', () => {
     });
     window.history.replaceState({}, '', '/family');
   });
+
+  it('keeps /family/messages locked when hasHistoricalContracts=false', async () => {
+    mockPathname = '/family/messages';
+    vi.mocked(contractsApi.getFamilyGateStatus).mockResolvedValue({
+      hasActiveContract: false,
+      hasHistoricalContracts: false,
+      activeContract: null,
+      pendingContract: null,
+      patientCount: 0,
+    });
+
+    render(
+      <FamilySubscriptionGateProvider>
+        <FamilySubscriptionGateGuard>
+          <div data-testid="protected-content">Nhắn tin bác sĩ</div>
+        </FamilySubscriptionGateGuard>
+      </FamilySubscriptionGateProvider>,
+    );
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/doctors');
+    });
+    expect(screen.queryByTestId('protected-content')).toBeNull();
+  });
+
+  it('unlocks /family/messages in guard and sidebar when hasHistoricalContracts=true', async () => {
+    mockPathname = '/family/messages';
+    vi.mocked(contractsApi.getFamilyGateStatus).mockResolvedValue({
+      hasActiveContract: false,
+      hasHistoricalContracts: true,
+      activeContract: null,
+      pendingContract: null,
+      patientCount: 2,
+    });
+
+    render(
+      <FamilySubscriptionGateProvider>
+        <FamilySubscriptionGateGuard>
+          <div data-testid="protected-content">Lịch sử tin nhắn</div>
+        </FamilySubscriptionGateGuard>
+        <DashboardSidebar />
+      </FamilySubscriptionGateProvider>,
+    );
+
+    expect(await screen.findByTestId('protected-content')).toBeTruthy();
+    expect(mockReplace).not.toHaveBeenCalled();
+    const messagesNav = screen.getAllByRole('link', { name: /Nhắn tin bác sĩ/i })[0];
+    expect(messagesNav).not.toHaveAttribute('aria-disabled', 'true');
+  });
 });
