@@ -1,5 +1,6 @@
 'use client';
 
+import { needsRescheduleLabel } from '@/lib/utils/reschedule-notice';
 import React from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -62,7 +63,7 @@ export function AppointmentDetailDialog({
                   data-testid="appointment-detail-needs-reschedule"
                   className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950 space-y-1"
                 >
-                  <p className="font-bold">Cần dời lịch (trùng lịch BS thay thế)</p>
+                  <p className="font-bold">{needsRescheduleLabel(appointment.rescheduleNotice)}</p>
                   <p className="text-amber-900">
                     {appointment.rescheduleNotice ||
                       'Lịch hẹn bị trùng khung giờ với bác sĩ thay thế, vui lòng chọn lại khung giờ phù hợp.'}

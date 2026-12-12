@@ -210,15 +210,15 @@ export function DoctorContinuityPanel({
       });
       if (result.createdCount > 0) {
         toast.success(
-          `Đã ghi nhận sự cố và tạo ${result.createdCount} hồ sơ điều phối cho ${result.createdCount} hợp đồng ACTIVE, đồng thời tạm ngừng nhận hợp đồng mới.`,
+          `Đã ghi nhận sự cố và tạo ${result.createdCount} hồ sơ điều phối cho ${result.createdCount} hợp đồng đang hiệu lực, đồng thời tạm ngừng nhận hợp đồng mới.`,
         );
       } else if (result.skippedContractIds.length > 0) {
         toast.success(
-          `Đã cập nhật trạng thái tạm ngừng nhận hợp đồng mới. ${result.skippedContractIds.length} hợp đồng ACTIVE hiện tại đã có hồ sơ sự cố đang mở.`,
+          `Đã cập nhật trạng thái tạm ngừng nhận hợp đồng mới. ${result.skippedContractIds.length} hợp đồng đang hiệu lực hiện tại đã có hồ sơ sự cố đang mở.`,
         );
       } else {
         toast.success(
-          'Đã cập nhật trạng thái tạm ngừng nhận hợp đồng mới (hiện không có hợp đồng ACTIVE nào bị ảnh hưởng).',
+          'Đã cập nhật trạng thái tạm ngừng nhận hợp đồng mới (hiện không có hợp đồng đang hiệu lực nào bị ảnh hưởng).',
         );
       }
       if (result.ongoingEncounterWarnings.length > 0) {
@@ -523,7 +523,7 @@ export function DoctorContinuityPanel({
         </Card>
       )}
 
-      {/* Danh sách sự cố đã ghi nhận của bản thân bác sĩ (tách theo từng hợp đồng ACTIVE) */}
+      {/* Danh sách sự cố đã ghi nhận của bản thân bác sĩ (tách theo từng hợp đồng đang hiệu lực) */}
       {!loading && ownIncidents.length > 0 && (
         <Card
           className="rounded-2xl border-slate-200 bg-white p-4 space-y-2.5"
@@ -531,10 +531,10 @@ export function DoctorContinuityPanel({
         >
           <div className="space-y-0.5">
             <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">
-              Hồ sơ điều phối thay thế đang theo dõi ({ownIncidents.length} hợp đồng)
+              Hồ sơ điều phối thay thế của bạn ({ownIncidents.length} hợp đồng)
             </h3>
             <p className="text-[11px] text-slate-500">
-              Mỗi hợp đồng ACTIVE bị ảnh hưởng được tạo 1 hồ sơ điều phối riêng để CSYT bố trí bác sĩ thay thế và xin đồng thuận từng hộ gia đình.
+              Mỗi hợp đồng đang hiệu lực bị ảnh hưởng được tạo 1 hồ sơ điều phối riêng để CSYT bố trí bác sĩ thay thế và xin đồng thuận từng hộ gia đình.
             </p>
           </div>
           <div className="divide-y divide-slate-100">
@@ -568,7 +568,9 @@ export function DoctorContinuityPanel({
                           {' '}
                           → BS thay thế: {inc.replacementDoctor.doctorName}
                         </span>
-                      ) : inc.proposedDoctor?.doctorName ? (
+                      ) : inc.proposedDoctor?.doctorName &&
+                        (inc.status === 'PENDING_DOCTOR_ACCEPT' ||
+                          inc.status === 'PENDING_FAMILY_CONSENT') ? (
                         <span className="text-sky-700 font-medium">
                           {' '}
                           → Đề xuất: {inc.proposedDoctor.doctorName}
@@ -605,7 +607,7 @@ export function DoctorContinuityPanel({
           <DialogHeader>
             <DialogTitle>Báo sự cố bất khả kháng</DialogTitle>
             <DialogDescription>
-              Hệ thống sẽ tạm dừng nhận hợp đồng mới của bạn và tạo 1 hồ sơ điều phối thay thế riêng cho từng hợp đồng ACTIVE hiện tại.
+              Hệ thống sẽ tạm dừng nhận hợp đồng mới của bạn và tạo 1 hồ sơ điều phối thay thế riêng cho từng hợp đồng đang hiệu lực hiện tại.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
@@ -626,7 +628,7 @@ export function DoctorContinuityPanel({
                   <>
                     <p className="font-semibold text-amber-950">
                       Sẽ tạo {eligibleActiveContracts.length} hồ sơ điều phối cho{' '}
-                      {eligibleActiveContracts.length} hợp đồng ACTIVE bị ảnh hưởng:
+                      {eligibleActiveContracts.length} hợp đồng đang hiệu lực bị ảnh hưởng:
                     </p>
                     <ul className="space-y-1 text-[11px] text-amber-900 list-disc pl-4 max-h-28 overflow-y-auto">
                       {eligibleActiveContracts.map((contract) => (
@@ -641,17 +643,17 @@ export function DoctorContinuityPanel({
                     </ul>
                     {alreadyOpenActiveCount > 0 && (
                       <p className="text-[11px] text-amber-800">
-                        ({alreadyOpenActiveCount} hợp đồng ACTIVE khác đã có hồ sơ sự cố đang mở nên sẽ không tạo trùng.)
+                        ({alreadyOpenActiveCount} hợp đồng đang hiệu lực khác đã có hồ sơ sự cố đang mở nên sẽ không tạo trùng.)
                       </p>
                     )}
                   </>
                 ) : activeContracts.length > 0 ? (
                   <p className="text-amber-900">
-                    Tất cả {activeContracts.length} hợp đồng ACTIVE hiện tại của bạn đều đã có hồ sơ điều phối đang mở. Xác nhận sẽ giữ trạng thái tạm ngừng nhận hợp đồng mới và không tạo thêm hồ sơ trùng.
+                    Tất cả {activeContracts.length} hợp đồng đang hiệu lực hiện tại của bạn đều đã có hồ sơ điều phối đang mở. Xác nhận sẽ giữ trạng thái tạm ngừng nhận hợp đồng mới và không tạo thêm hồ sơ trùng.
                   </p>
                 ) : (
                   <p className="text-amber-900">
-                    Hiện bạn chưa có hợp đồng ACTIVE nào. Xác nhận sẽ tạm ngừng tiếp nhận hợp đồng mới.
+                    Hiện bạn chưa có hợp đồng đang hiệu lực nào. Xác nhận sẽ tạm ngừng tiếp nhận hợp đồng mới.
                   </p>
                 )}
               </div>

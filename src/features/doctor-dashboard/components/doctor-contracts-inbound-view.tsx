@@ -97,7 +97,11 @@ function resolveContractBadge(contract: FourPartyContract): {
   if (contract.status === 'CANCELLED') {
     const isExpired = contract.rawContractStatus === 'EXPIRED';
     return {
-      label: isExpired ? 'Đã hết hạn' : 'Đã hủy',
+      label: isExpired
+        ? 'Đã hết hạn'
+        : contract.rawContractStatus === 'TERMINATED'
+          ? 'Đã chấm dứt'
+          : 'Đã hủy',
       className: 'bg-rose-50 text-rose-700 border-rose-200',
       isPendingReview: false,
       isPendingClinicalReview: false,

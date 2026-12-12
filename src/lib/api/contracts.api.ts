@@ -1218,7 +1218,7 @@ export const contractsApi = {
   },
 
   /**
-   * Gia đình tự hủy ngay hợp đồng ACTIVE hoặc PENDING_ACTIVATION (1 bước, không hoàn tiền).
+   * Gia đình tự hủy ngay hợp đồng ACTIVE hoặc PENDING_ACTIVATION (1 bước).
    */
   cancelFamilyContract: async (
     contractId: string,

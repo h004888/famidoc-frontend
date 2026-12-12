@@ -1,5 +1,6 @@
 'use client';
 
+import { CLINICAL_TIER_LABELS } from '@/lib/api/catalogs.api';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -23,6 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { IncidentActionDialog } from '@/components/shared/incident-action-dialog';
 import {
   doctorContinuityApi,
   doctorsApi,
@@ -55,7 +57,8 @@ function formatSlaCountdown(iso: string | null | undefined, isOverdue: boolean):
   const deadlineMs = Date.parse(iso);
   if (!Number.isFinite(deadlineMs)) return '—';
   const diffMs = deadlineMs - Date.now();
-  if (diffMs <= 0) return 'Đã quá hạn SLA';
+  // Nhãn quá hạn chỉ theo isOverdue từ backend.
+  if (diffMs <= 0) return '—';
   const hours = Math.floor(diffMs / 3_600_000);
   const mins = Math.floor((diffMs % 3_600_000) / 60_000);
   return `Còn ${hours}h ${mins}p`;
@@ -104,6 +107,11 @@ export function FacilityDoctorIncidentsPanel({
   const [restoringDoctorId, setRestoringDoctorId] = useState<string | null>(
     null,
   );
+
+  const [incidentAction, setIncidentAction] = useState<{
+    type: 'WITHDRAW' | 'CLOSE';
+    incident: DoctorContinuityIncidentDto;
+  } | null>(null);
 
   const resetReportModal = () => {
     setReportDoctorId(assignedDoctorId ?? '');
@@ -263,7 +271,7 @@ export function FacilityDoctorIncidentsPanel({
         evidenceNote: trimmedEvidence || undefined,
       });
       toast.success(
-        `Đã ghi nhận sự cố thay bác sĩ cho ${res.createdCount} hợp đồng ACTIVE.`,
+        `Đã ghi nhận sự cố thay bác sĩ cho ${res.createdCount} hợp đồng đang hiệu lực.`,
       );
       setReportOpen(false);
       resetReportModal();
@@ -331,6 +339,23 @@ export function FacilityDoctorIncidentsPanel({
     } finally {
       setRestoringDoctorId(null);
     }
+  };
+
+  const handleIncidentAction = async (text: string) => {
+    if (!incidentAction) return;
+    const { type, incident } = incidentAction;
+    if (type === 'WITHDRAW') {
+      await doctorContinuityApi.withdrawProposal(
+        incident.id,
+        text ? { note: text } : {},
+      );
+      toast.success('Đã rút đề xuất bác sĩ thay thế.');
+    } else {
+      await doctorContinuityApi.closeDoctorResumed(incident.id, { note: text });
+      toast.success('Đã đóng hồ sơ, bác sĩ tiếp tục phụ trách hợp đồng.');
+    }
+    await loadData();
+    onUpdated?.();
   };
 
   return (
@@ -421,7 +446,7 @@ export function FacilityDoctorIncidentsPanel({
                 className="rounded-xl border border-slate-200 p-4 space-y-3 bg-slate-50/40"
                 data-testid={`facility-incident-card-${incident.id}`}
               >
-                <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+                <div className="flex flex-col gap-3">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-bold text-sm text-slate-900">
@@ -453,8 +478,8 @@ export function FacilityDoctorIncidentsPanel({
                       >
                         {DOCTOR_INCIDENT_STATUS_LABELS[incident.status]}
                       </Badge>
-                      {incident.status !== 'RESOLVED_REPLACED' &&
-                        incident.status !== 'CANCELLED' && (
+                      {(incident.status === 'OPEN' ||
+                        incident.status === 'PENDING_DOCTOR_ACCEPT') && (
                         <span
                           className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
                             incident.isOverdue ? 'text-rose-700' : 'text-slate-600'
@@ -495,7 +520,9 @@ export function FacilityDoctorIncidentsPanel({
                       {DOCTOR_INCIDENT_REASON_LABELS[incident.reasonCategory]}:{' '}
                       {incident.reasonDetail}
                     </p>
-                    {incident.proposedDoctor && (
+                    {incident.proposedDoctor &&
+                      (incident.status === 'PENDING_DOCTOR_ACCEPT' ||
+                        incident.status === 'PENDING_FAMILY_CONSENT') && (
                       <p className="text-xs text-sky-800">
                         Bác sĩ đang đề xuất:{' '}
                         <strong>{incident.proposedDoctor.doctorName}</strong> (
@@ -510,7 +537,7 @@ export function FacilityDoctorIncidentsPanel({
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3 empty:hidden">
                     {canPropose && (
                       <Button
                         type="button"
@@ -538,6 +565,32 @@ export function FacilityDoctorIncidentsPanel({
                         Không có BS thay thế
                       </Button>
                     )}
+                    {incident.status === 'PENDING_DOCTOR_ACCEPT' && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIncidentAction({ type: 'WITHDRAW', incident })}
+                        className="rounded-lg text-xs"
+                        data-testid={`btn-withdraw-proposal-${incident.id}`}
+                      >
+                        Rút đề xuất
+                      </Button>
+                    )}
+                    {['OPEN', 'PENDING_DOCTOR_ACCEPT', 'ESCALATED_NO_REPLACEMENT'].includes(
+                      incident.status,
+                    ) && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIncidentAction({ type: 'CLOSE', incident })}
+                        className="rounded-lg text-xs"
+                        data-testid={`btn-close-resumed-${incident.id}`}
+                      >
+                        Đóng hồ sơ (bác sĩ tiếp tục)
+                      </Button>
+                    )}
                     {originalPaused && incident.originalDoctorId && (
                       <Button
                         type="button"
@@ -560,6 +613,33 @@ export function FacilityDoctorIncidentsPanel({
             );
           })}
         </div>
+      )}
+
+      {incidentAction && (
+        <IncidentActionDialog
+          title={
+            incidentAction.type === 'WITHDRAW'
+              ? 'Rút đề xuất bác sĩ thay thế'
+              : 'Đóng hồ sơ do bác sĩ tiếp tục phụ trách'
+          }
+          description={
+            incidentAction.type === 'WITHDRAW'
+              ? 'Bác sĩ được đề xuất sẽ không còn xem được hồ sơ sức khỏe của hộ gia đình và hồ sơ quay lại bước chờ đề xuất.'
+              : 'Bác sĩ vẫn phụ trách hợp đồng; cờ cần dời lịch do sự cố sẽ được gỡ.'
+          }
+          inputLabel={
+            incidentAction.type === 'WITHDRAW'
+              ? 'Ghi chú (không bắt buộc)'
+              : 'Ghi chú đóng hồ sơ (5–1000 ký tự)'
+          }
+          confirmLabel={
+            incidentAction.type === 'WITHDRAW' ? 'Xác nhận rút đề xuất' : 'Đóng hồ sơ'
+          }
+          minLength={incidentAction.type === 'WITHDRAW' ? 0 : 5}
+          maxLength={1000}
+          onConfirm={handleIncidentAction}
+          onClose={() => setIncidentAction(null)}
+        />
       )}
 
       {/* Dialog báo sự cố thay bác sĩ */}
@@ -694,7 +774,7 @@ export function FacilityDoctorIncidentsPanel({
           <DialogHeader>
             <DialogTitle>Đề xuất bác sĩ thay thế tương đương cùng CSYT</DialogTitle>
             <DialogDescription>
-              Chỉ hiển thị bác sĩ thuộc cùng cơ sở y tế, đang ACTIVE, đang mở nhận hợp đồng mới và còn hạn mức hộ gia đình.
+              Chỉ hiển thị bác sĩ thuộc cùng cơ sở y tế, đang hoạt động, đang mở nhận hợp đồng mới và còn hạn mức hộ gia đình.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
@@ -744,7 +824,7 @@ export function FacilityDoctorIncidentsPanel({
                             {cand.doctorName}
                           </span>
                           <Badge variant="outline" className="text-[10px]">
-                            Tier: {cand.clinicalTier}
+                            Hạng: {CLINICAL_TIER_LABELS[cand.clinicalTier as keyof typeof CLINICAL_TIER_LABELS] ?? cand.clinicalTier}
                           </Badge>
                           {cand.isTierEquivalentOrHigher && (
                             <Badge className="bg-emerald-50 text-emerald-800 border-emerald-200 text-[10px]">
