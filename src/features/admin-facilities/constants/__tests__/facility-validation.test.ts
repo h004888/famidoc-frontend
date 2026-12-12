@@ -19,6 +19,8 @@ const VALID_FORM: CreateFacilityForm = {
   representativeName: 'TS.BS Nguyễn Văn A',
   email: 'contact@hospital.vn',
   phone: '0912345678',
+  provinceName: 'Hà Nội',
+  wardName: 'Phường Hai Bà Trưng',
   address: 'Số 10 Phố Huế, Hai Bà Trưng, Hà Nội',
 };
 
@@ -215,13 +217,15 @@ describe('validateCreateFacilityField – address', () => {
 });
 
 describe('validateCreateFacilityForm', () => {
-  it('trả đủ lỗi cho 6 trường khi form rỗng', () => {
+  it('trả đủ lỗi cho 8 trường khi form rỗng', () => {
     const errors = validateCreateFacilityForm({
       facilityName: '',
       facilityTierId: '',
       representativeName: '',
       email: '',
       phone: '',
+      provinceName: '',
+      wardName: '',
       address: '',
     });
     expect(Object.keys(errors).sort()).toEqual(
@@ -231,6 +235,8 @@ describe('validateCreateFacilityForm', () => {
         'facilityName',
         'facilityTierId',
         'phone',
+        'provinceName',
+        'wardName',
         'representativeName',
       ].sort(),
     );
