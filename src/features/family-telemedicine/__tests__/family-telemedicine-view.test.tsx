@@ -121,9 +121,21 @@ describe('FamilyTelemedicineView', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const now = new Date();
-      const pad = (n: number) => String(n).padStart(2, '0');
-      const todayIso = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-      const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      // Giờ hẹn của ca khám được hiểu theo múi giờ Việt Nam (+07:00), nên phải
+      // lấy ngày/giờ hiện tại theo Asia/Ho_Chi_Minh thay vì múi giờ máy chạy test.
+      const vnParts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).formatToParts(now);
+      const vnPart = (type: string) =>
+        vnParts.find((part) => part.type === type)?.value ?? '';
+      const todayIso = `${vnPart('year')}-${vnPart('month')}-${vnPart('day')}`;
+      const timeStr = `${vnPart('hour')}:${vnPart('minute')}`;
 
       (encountersApi.getFamilyTimetable as any).mockResolvedValue([
         {
