@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DoctorItem } from '@/features/doctors/schemas/doctor-catalog.schema';
 import { cn } from '@/lib/utils';
+import { imageFallback } from '@/lib/utils/image-fallback';
 
 interface DoctorCardProps {
   doctor: DoctorItem;
@@ -24,6 +25,7 @@ export function DoctorCard({ doctor }: DoctorCardProps) {
           <img
             alt={doctor.name}
             src={doctor.avatarUrl}
+            onError={imageFallback()}
             className="w-14 h-14 rounded-xl object-cover border-2 border-primary"
           />
         ) : (

@@ -39,6 +39,7 @@ import {
   DoctorCredentialsList,
   DoctorReviewsSection,
 } from '@/components/shared';
+import { ProfileAvatar } from '@/components/shared/profile-avatar';
 
 interface AdminDoctorDetailViewProps {
   doctorId: string;
@@ -423,6 +424,7 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
           </button>
 
           <div className="flex flex-wrap items-center gap-3">
+            <ProfileAvatar src={doctor.avatarUrl} name={doctor.doctorName} />
             <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               {doctor.doctorName}
             </h1>

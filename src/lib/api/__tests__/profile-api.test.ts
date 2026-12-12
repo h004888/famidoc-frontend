@@ -51,4 +51,16 @@ describe('profileApi', () => {
     vi.spyOn(httpClient, 'get').mockResolvedValue(ok({}));
     await expect(profileApi.listAdminRevisions()).resolves.toMatchObject({ items: [] });
   });
+
+  it('đọc đúng danh sách phân trang của backend (data là mảng, meta.pagination)', async () => {
+    vi.spyOn(httpClient, 'get').mockResolvedValue({
+      success: true,
+      data: [{ id: 'r1' }],
+      meta: { pagination: { page: 2, pageSize: 20, totalRecords: 21, totalPages: 2 } },
+    } as never);
+    await expect(profileApi.listDoctorRevisions({ page: 2 })).resolves.toEqual({
+      items: [{ id: 'r1' }],
+      meta: { total: 21, page: 2, limit: 20, totalPages: 2 },
+    });
+  });
 });

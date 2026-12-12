@@ -17,6 +17,7 @@ import {
 } from '@/components/shared';
 import { DoctorBasicProfilePanel } from '@/features/profile-revision/components/basic-profile-panels';
 import { DoctorRevisionSection } from '@/features/profile-revision/components/doctor-revision-section';
+import { ProfileAvatar } from '@/components/shared/profile-avatar';
 
 function formatDateVi(raw?: string | null): string {
   if (!raw) return '';
@@ -52,7 +53,9 @@ export function DoctorProfileView() {
     return () => {
       isMounted = false;
     };
-  }, [user]);
+    // Chỉ tải lại khi đổi người dùng: đổi ảnh cũng tạo object `user` mới, tải lại sẽ xóa
+    // nội dung đang nhập ở form thông tin cơ bản.
+  }, [user?.id]);
 
   const handleOpenCredentialFile = async (cred: DoctorCredentialDto) => {
     const key = cred.id || cred.credentialType;
@@ -167,11 +170,10 @@ export function DoctorProfileView() {
               <div className="relative">
                 <div className="w-24 h-24 rounded-full bg-gradient-to-br from-blue-50 via-indigo-50 to-blue-100 border-4 border-white shadow-sm flex items-center justify-center text-2xl font-bold text-primary">
                   {doctor.avatarUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <ProfileAvatar
                       src={doctor.avatarUrl}
-                      alt={`Ảnh đại diện ${doctor.doctorName}`}
-                      className="h-full w-full rounded-full object-cover"
+                      name={doctor.doctorName}
+                      className="size-full border-0"
                     />
                   ) : (
                     initials || 'BS'

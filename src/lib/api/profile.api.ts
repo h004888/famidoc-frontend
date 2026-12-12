@@ -69,13 +69,30 @@ const DOCTOR_REVIEW_PATH = '/api/v1/facilities/me/doctor-profile-revisions';
 const ADMIN_REVIEW_PATH = '/api/v1/admin/profile-revisions';
 const ownerPath = (owner: RevisionOwner) => `/api/v1/${owner}/me/profile-revisions`;
 
-/** Chuẩn hóa dữ liệu trang để màn hình không phải tự kiểm tra trường thiếu. */
+/**
+ * Backend trả danh sách phân trang dạng `{ data: [...], meta: { pagination } }`.
+ * Vẫn nhận dạng `{ items, meta }` để không phụ thuộc lớp bọc phản hồi.
+ */
 const toPage = (res: unknown): ProfileRevisionPage => {
-  const data = unwrapApiEnvelope<Partial<ProfileRevisionPage>>(res);
-  const items = data?.items ?? [];
+  const data = unwrapApiEnvelope<ProfileRevisionDto[] | Partial<ProfileRevisionPage>>(res);
+  const items = (Array.isArray(data) ? data : data?.items) ?? [];
+  const paging = (res as { meta?: { pagination?: Record<string, number> } } | null)?.meta
+    ?.pagination;
   return {
     items,
-    meta: data?.meta ?? { total: items.length, page: 1, limit: 20, totalPages: 1 },
+    meta: paging
+      ? {
+          total: paging.totalRecords ?? items.length,
+          page: paging.page ?? 1,
+          limit: paging.pageSize ?? 20,
+          totalPages: paging.totalPages || 1,
+        }
+      : ((!Array.isArray(data) && data?.meta) || {
+          total: items.length,
+          page: 1,
+          limit: 20,
+          totalPages: 1,
+        }),
   };
 };
 

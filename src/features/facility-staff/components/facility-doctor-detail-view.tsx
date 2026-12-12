@@ -8,6 +8,7 @@ import { doctorsApi, type DoctorProfileDto } from '@/lib/api/doctors.api';
 import { doctorGroupLabel } from '@/lib/api/pricing-policy.api';
 import { extractErrorMessage } from '@/lib/api';
 import { DoctorCredentialsList } from '@/components/shared';
+import { ProfileAvatar } from '@/components/shared/profile-avatar';
 import { DoctorActivityPanel } from '@/features/facility-oversight';
 
 interface FacilityDoctorDetailViewProps {
@@ -151,6 +152,7 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
             </span>
           </nav>
           <div className="flex flex-wrap items-center gap-3">
+            <ProfileAvatar src={doctor.avatarUrl} name={doctor.doctorName} />
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight break-words">
               {doctor.doctorName}
             </h1>

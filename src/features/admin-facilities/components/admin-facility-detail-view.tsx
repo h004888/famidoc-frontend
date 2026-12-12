@@ -21,6 +21,7 @@ import {
 } from '@/lib/vietqr';
 import { DashboardPageShell, VietQrPreviewCard } from '@/components/shared';
 import { FacilityTierAdminCard } from '@/features/pricing-tiers';
+import { ProfileAvatar } from '@/components/shared/profile-avatar';
 import {
   FACILITY_STATUS_META,
   formatFacilityDate,
@@ -447,6 +448,7 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
+            <ProfileAvatar src={facility.avatarUrl} name={facility.facilityName} />
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
               {facility.facilityName}
             </h1>

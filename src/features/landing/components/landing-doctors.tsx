@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import type { LandingDoctorItem } from '../types';
+import { imageFallback } from '@/lib/utils/image-fallback';
 
 export interface LandingDoctorsProps {
   doctors?: LandingDoctorItem[];
@@ -85,6 +86,7 @@ export function LandingDoctors({ doctors = [], totalDoctors }: LandingDoctorsPro
                     <img
                       src={avatarSrc}
                       alt={doc.doctorName}
+                      onError={imageFallback(FALLBACK_AVATARS[idx % FALLBACK_AVATARS.length])}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                     />
                     <div className="absolute top-3 left-3">
