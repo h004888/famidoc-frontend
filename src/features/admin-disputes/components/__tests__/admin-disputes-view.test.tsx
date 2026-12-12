@@ -638,31 +638,22 @@ describe('Admin complaint tabs', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens ComplaintDialog in facility mode when ?complaintId= is present on /facility/complaints', async () => {
+  it('link cũ /facility/complaints?complaintId= chuyển sang trang chi tiết riêng của CSYT', async () => {
     vi.mocked(adminApi.facilityComplaints).mockResolvedValue({
       items: [],
       total: 0,
       page: 1,
       limit: 20,
     });
-    const detail: AdminComplaintDetail = {
-      ...familyComplaint,
-      id: 'fac-deep-1',
-      complaintCode: 'CP-FAC-DEEP',
-      status: 'INVESTIGATING',
-      contract: { contractNumber: 'CTR-FAC-001', facility: { facilityName: 'BV Ánh Dương' } },
-    };
-    vi.mocked(adminApi.complaint).mockResolvedValue(detail);
     mockSearchParams.current = new URLSearchParams('complaintId=fac-deep-1');
     mockReplace.mockClear();
 
     try {
       render(<AdminDisputesView facility />);
-      const dialog = await screen.findByRole('dialog');
-      expect(dialog).toHaveTextContent('CP-FAC-DEEP');
-      expect(adminApi.complaint).toHaveBeenCalledWith('fac-deep-1');
-      // Ở chế độ CSYT, không hiện nút "Gửi kết quả giải quyết" của Admin mà hiện phần xác minh CSYT
-      expect(screen.queryByRole('button', { name: /Gửi kết quả giải quyết/i })).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(mockReplace).toHaveBeenCalledWith('/facility/complaints/fac-deep-1');
+      });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     } finally {
       mockSearchParams.current = new URLSearchParams();
     }

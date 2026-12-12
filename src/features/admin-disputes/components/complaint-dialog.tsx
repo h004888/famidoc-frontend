@@ -61,11 +61,14 @@ export function ComplaintDialog({
   facility,
   close,
   onChange,
+  layout = 'dialog',
 }: {
   item: AdminComplaint;
   facility: boolean;
   close: () => void;
   onChange: () => void;
+  /** 'page': hiển thị như một trang riêng (không popup) để có chỗ viết biên bản rõ ràng. */
+  layout?: 'dialog' | 'page';
 }) {
   const { data, error, loading, refresh } = useAdminQuery(
     useCallback(() => adminApi.complaint(item.id), [item.id])
@@ -251,36 +254,52 @@ export function ComplaintDialog({
   );
   const evidenceList = data?.evidenceAttachments ?? item.evidenceAttachments ?? [];
 
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !busy) close();
-      }}
-    >
-      <DialogContent className="flex max-h-[92dvh] w-[95vw] flex-col gap-0 overflow-hidden rounded-2xl border-slate-200 p-0 sm:max-w-4xl sm:rounded-3xl [&>[data-slot=dialog-close]]:top-4 [&>[data-slot=dialog-close]]:right-4 [&>[data-slot=dialog-close]]:rounded-full [&>[data-slot=dialog-close]]:bg-white/15 [&>[data-slot=dialog-close]]:p-1.5 [&>[data-slot=dialog-close]]:text-white [&>[data-slot=dialog-close]]:opacity-90 [&>[data-slot=dialog-close]]:hover:bg-white/25">
-        {/* Header gọn: chỉ hiển thị CSYT, loại lỗi, trạng thái */}
-        <DialogHeader className="shrink-0 bg-gradient-to-r from-[#09253b] to-[#0037c1] px-5 py-3.5 text-left text-white sm:px-6 sm:py-4">
-          <div className="flex flex-wrap items-center gap-2 pr-8 text-xs text-blue-100">
-            <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-              {complaintStatusLabel[data?.status ?? item.status]}
-            </span>
-            <span className="tabular-nums text-[11px] text-blue-200/90">
-              {item.complaintCode}
-            </span>
-          </div>
-          <DialogTitle className="mt-1 text-base font-semibold leading-snug text-white">
-            {categoryLabel}
-          </DialogTitle>
-          <DialogDescription className="mt-0.5 text-xs text-blue-100/90">
+  const isPage = layout === 'page';
+  const headerInner = (
+    <>
+      <div className="flex flex-wrap items-center gap-2 pr-8 text-xs text-blue-100">
+        <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+          {complaintStatusLabel[data?.status ?? item.status]}
+        </span>
+        <span className="tabular-nums text-[11px] text-blue-200/90">{item.complaintCode}</span>
+      </div>
+      {isPage ? (
+        <h1 className="mt-1 text-lg font-semibold leading-snug text-white sm:text-xl">
+          {categoryLabel}
+        </h1>
+      ) : (
+        <DialogTitle className="mt-1 text-base font-semibold leading-snug text-white">
+          {categoryLabel}
+        </DialogTitle>
+      )}
+      {(() => {
+        const subtitle = (
+          <>
             CSYT: <strong className="text-white">{facilityName}</strong>
             {!isFacilityB2b && !isPlatformComplaint && doctorName ? (
               <>
                 {' · '}Bác sĩ: <strong className="text-white">{doctorName}</strong>
               </>
             ) : null}
+          </>
+        );
+        return isPage ? (
+          <p className="mt-1 text-xs text-blue-100/90 sm:text-sm">{subtitle}</p>
+        ) : (
+          <DialogDescription className="mt-0.5 text-xs text-blue-100/90">
+            {subtitle}
           </DialogDescription>
-        </DialogHeader>
+        );
+      })()}
+    </>
+  );
+
+  const body = (
+    <>
+      {/* Header gọn: chỉ hiển thị CSYT, loại lỗi, trạng thái */}
+      <DialogHeader className="shrink-0 bg-gradient-to-r from-[#09253b] to-[#0037c1] px-5 py-3.5 text-left text-white sm:px-6 sm:py-4">
+        {headerInner}
+      </DialogHeader>
 
         {loading && (
           <div className="flex flex-col items-center justify-center gap-2 p-10 text-slate-500 text-sm">
@@ -296,8 +315,16 @@ export function ComplaintDialog({
         )}
 
         {data && (
-          <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-sm sm:p-6">
+          <form
+            onSubmit={submit}
+            className={cn('flex flex-col', !isPage && 'min-h-0 flex-1 overflow-hidden')}
+          >
+            <div
+              className={cn(
+                'space-y-4 p-5 text-sm sm:p-6',
+                !isPage && 'min-h-0 flex-1 overflow-y-auto',
+              )}
+            >
               {/* CSYT xác minh y khoa: mở thẳng ca khám liên quan */}
               {facility && data.encounterId && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/60 px-3.5 py-2.5 text-xs">
@@ -635,7 +662,7 @@ export function ComplaintDialog({
                           required
                           minLength={10}
                           maxLength={4000}
-                          rows={4}
+                          rows={isPage ? 10 : 4}
                           value={notes}
                           onChange={(event) => setNotes(event.target.value)}
                           placeholder="Ghi rõ căn cứ giải quyết, biện pháp chấn chỉnh, phân công bác sĩ thay thế hoặc bồi hoàn dịch vụ cho gia đình..."
@@ -662,7 +689,7 @@ export function ComplaintDialog({
                     required
                     minLength={10}
                     maxLength={4000}
-                    rows={4}
+                    rows={isPage ? 10 : 4}
                     value={notes}
                     onChange={(event) => setNotes(event.target.value)}
                     placeholder="Nhập chi tiết quá trình kiểm tra hồ sơ bệnh án, ý kiến giải trình của bác sĩ và phương án đề xuất của CSYT..."
@@ -692,7 +719,7 @@ export function ComplaintDialog({
                 disabled={busy}
                 className="rounded-xl bg-white text-xs font-semibold cursor-pointer"
               >
-                Đóng cửa sổ
+                {isPage ? 'Quay lại danh sách' : 'Đóng cửa sổ'}
               </Button>
 
               {(canInvestigate || canClose || canResolve || canRespond) && (
@@ -745,6 +772,28 @@ export function ComplaintDialog({
             </DialogFooter>
           </form>
         )}
+    </>
+  );
+
+  if (isPage) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          {body}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) close();
+      }}
+    >
+      <DialogContent className="flex max-h-[92dvh] w-[95vw] flex-col gap-0 overflow-hidden rounded-2xl border-slate-200 p-0 sm:max-w-4xl sm:rounded-3xl [&>[data-slot=dialog-close]]:top-4 [&>[data-slot=dialog-close]]:right-4 [&>[data-slot=dialog-close]]:rounded-full [&>[data-slot=dialog-close]]:bg-white/15 [&>[data-slot=dialog-close]]:p-1.5 [&>[data-slot=dialog-close]]:text-white [&>[data-slot=dialog-close]]:opacity-90 [&>[data-slot=dialog-close]]:hover:bg-white/25">
+        {body}
       </DialogContent>
     </Dialog>
   );

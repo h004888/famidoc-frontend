@@ -60,7 +60,7 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
         return `/family/messages?contractId=${ref}`;
       }
       if (type === 'COMPLAINT' || type.startsWith('COMPLAINT_')) {
-        return `/family/feedback?tab=disputes&complaintId=${ref}`;
+        return `/family/feedback/complaints/${ref}`;
       }
       if (type === 'ENCOUNTER_CADENCE_FINALIZED') {
         return `/family/appointments?contractId=${ref}`;
@@ -75,7 +75,7 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
         return `/doctor/messages?contractId=${ref}`;
       }
       if (type === 'COMPLAINT' || type.startsWith('COMPLAINT_')) {
-        return `/doctor/complaints?complaintId=${ref}`;
+        return `/doctor/complaints/${ref}`;
       }
       if (isCareContractType(type)) return `/doctor/contracts/${ref}`;
       if (type === 'ENCOUNTER_MANUAL_SCHEDULE_REQUIRED') {
@@ -92,7 +92,7 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
         return `/facility/contracts/${ref}`;
       }
       if (type === 'COMPLAINT' || type.startsWith('COMPLAINT_')) {
-        return `/facility/complaints?complaintId=${ref}`;
+        return `/facility/complaints/${ref}`;
       }
       if (type === 'RENEWAL_ACTIVATION_BLOCKED' || isCareContractType(type)) {
         return `/facility/coordination/${ref}`;

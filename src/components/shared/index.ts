@@ -13,6 +13,10 @@ export {
   type ComplaintEvidenceListProps,
 } from './complaint-evidence-list';
 export {
+  ComplaintPageShell,
+  type ComplaintPageShellProps,
+} from './complaint-page-shell';
+export {
   BankSelectorCombobox,
   type BankSelectorComboboxProps,
 } from './bank-selector-combobox';
