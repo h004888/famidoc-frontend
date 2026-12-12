@@ -8,15 +8,18 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EncounterItem, encountersApi } from '@/lib/api/encounters.api';
+import { reviewsApi } from '@/lib/api/reviews.api';
 import { telehealthApi, type ConsultNoteDto } from '@/lib/api/telehealth.api';
 import { useFamilySubscriptionGate } from '@/components/layout/family-subscription-gate';
 import {
   canEnterTelehealthRoom,
+  canFamilyReportVideoDoctorAbsent,
   formatEncounterTime,
   formatTelehealthOpenAtText,
   getTelehealthRoomOpenAt,
   isTelehealthJoinWindowExpired,
   isTelehealthRoomOpenYet,
+  isWaitingDoctorToOpenTelehealth,
 } from '@/lib/encounter-dual-lane';
 import {
   ConsultNoteCard,
@@ -44,6 +47,13 @@ export function FamilyTelemedicineView() {
   const [notes, setNotes] = useState<ConsultNoteDto[]>([]);
   const [activeTab, setActiveTab] = useState('chat');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [showAbsentForm, setShowAbsentForm] = useState(false);
+  const [absentReason, setAbsentReason] = useState(
+    'Đã hết thời hạn mở phòng Tư vấn Video nhưng bác sĩ không tham gia.',
+  );
+  const [absentSubmitting, setAbsentSubmitting] = useState(false);
+  const [absentError, setAbsentError] = useState<string | null>(null);
+  const [absentSubmitted, setAbsentSubmitted] = useState(false);
 
   useEffect(() => {
     if (!encounterIdParam && !contractIdParam && hasGateProvider && isLoadingGate) return;
@@ -99,12 +109,43 @@ export function FamilyTelemedicineView() {
     encounter?.encounterType === 'TELEHEALTH' &&
     !joinWindowClosed &&
     (encounter?.encounterStatus === 'CONFIRMED' || encounter?.encounterStatus === 'IN_PROGRESS');
+  const waitingDoctorToOpen = encounter
+    ? isWaitingDoctorToOpenTelehealth(encounter)
+    : false;
+  const canReportVideoAbsent = encounter
+    ? canFamilyReportVideoDoctorAbsent(encounter, now)
+    : false;
 
+  // Đồng hồ trạng thái chạy suốt thời gian mở trang để ca tự chuyển sang
+  // "đã đóng phòng / được báo bác sĩ vắng mặt" mà không cần tải lại.
   useEffect(() => {
-    if (!isBeforeOpenWindow) return;
     const timer = setInterval(() => setNowMs(Date.now()), 30_000);
     return () => clearInterval(timer);
-  }, [isBeforeOpenWindow]);
+  }, []);
+
+  // Tự động kiểm tra mỗi 5 giây khi gia đình đang chờ bác sĩ mở phòng Tư vấn Video.
+  useEffect(() => {
+    if (
+      !activeEncounterId ||
+      !isJoinable ||
+      isBeforeOpenWindow ||
+      !waitingDoctorToOpen ||
+      hasJoined
+    ) {
+      return;
+    }
+    const timer = setInterval(() => {
+      void (async () => {
+        try {
+          const fresh = await encountersApi.getEncounterDetail(activeEncounterId);
+          setEncounter(fresh);
+        } catch {
+          // Bỏ qua lỗi mạng tạm thời, chu kỳ polling kế tiếp sẽ thử lại.
+        }
+      })();
+    }, 5_000);
+    return () => clearInterval(timer);
+  }, [activeEncounterId, isJoinable, isBeforeOpenWindow, waitingDoctorToOpen, hasJoined]);
 
   const reloadNotes = useCallback(async () => {
     if (!activeEncounterId) return;
@@ -122,7 +163,9 @@ export function FamilyTelemedicineView() {
 
   const roomState = useLivekitTelehealthRoom({
     encounterId: activeEncounterId,
-    enabled: Boolean(activeEncounterId && isJoinable && !isBeforeOpenWindow && hasJoined),
+    enabled: Boolean(
+      activeEncounterId && isJoinable && !isBeforeOpenWindow && !waitingDoctorToOpen && hasJoined,
+    ),
     onConsultNoteShared: handleNoteShared,
   });
 
@@ -141,6 +184,31 @@ export function FamilyTelemedicineView() {
 
   const handleEndCall = async () => {
     setHasJoined(false);
+  };
+
+  const handleSubmitDoctorAbsent = async () => {
+    if (!encounter?.id || !encounter?.contractId || absentSubmitting) return;
+    setAbsentSubmitting(true);
+    setAbsentError(null);
+    try {
+      await reviewsApi.submitComplaint({
+        contractId: encounter.contractId,
+        encounterId: encounter.id,
+        category: 'DOCTOR_ABSENT',
+        description:
+          absentReason.trim() ||
+          'Đã hết thời hạn mở phòng Tư vấn Video nhưng bác sĩ không tham gia.',
+      });
+      setAbsentSubmitted(true);
+      setShowAbsentForm(false);
+      setReloadNonce((n) => n + 1);
+    } catch (err) {
+      setAbsentError(
+        err instanceof Error ? err.message : 'Không thể gửi báo cáo vắng mặt.',
+      );
+    } finally {
+      setAbsentSubmitting(false);
+    }
   };
 
   if (loading) {
@@ -210,7 +278,6 @@ export function FamilyTelemedicineView() {
               {encounter.contract?.careGroupName ? ` · ${encounter.contract.careGroupName}` : ''}
             </h1>
             <p className="text-xs text-muted-foreground">
-              <span className="hidden break-all sm:inline">Mã buổi khám: {encounter.id} • </span>
               {encounter.scheduledDate
                 ? new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
                     new Date(encounter.scheduledDate),
@@ -245,11 +312,67 @@ export function FamilyTelemedicineView() {
                   ? 'Đã quá thời gian vào phòng (cho phép trễ tối đa 120 phút sau giờ hẹn). Vui lòng đặt lại lịch tư vấn.'
                   : `Trạng thái hiện tại: ${encounter.encounterStatus}. Phòng chỉ mở khi bác sĩ đã xác nhận lịch.`}
             </p>
-            <Button asChild variant="outline" size="sm" className="w-fit">
-              <Link href={joinWindowClosed ? appointmentsHref : '/family/doctor-notes'}>
-                {joinWindowClosed ? 'Về Lịch hẹn Gia đình' : 'Xem tất cả lời dặn của bác sĩ'}
-              </Link>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild variant="outline" size="sm" className="w-fit">
+                <Link href={joinWindowClosed ? appointmentsHref : '/family/doctor-notes'}>
+                  {joinWindowClosed ? 'Về Lịch hẹn Gia đình' : 'Xem tất cả lời dặn của bác sĩ'}
+                </Link>
+              </Button>
+              {canReportVideoAbsent && !absentSubmitted && !showAbsentForm && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => setShowAbsentForm(true)}
+                >
+                  Báo bác sĩ không đến
+                </Button>
+              )}
+            </div>
+            {absentSubmitted && (
+              <p role="status" className="text-xs font-medium text-emerald-800">
+                Đã gửi khiếu nại bác sĩ vắng mặt lên Quản trị viên để xử lý &amp; bồi hoàn lượt khám.
+              </p>
+            )}
+            {canReportVideoAbsent && showAbsentForm && (
+              <div className="space-y-2.5 rounded-xl border border-rose-200 bg-rose-50/50 p-3">
+                <p className="text-xs font-semibold text-rose-900">
+                  Báo bác sĩ không tham gia buổi Tư vấn Video
+                </p>
+                <textarea
+                  rows={2}
+                  value={absentReason}
+                  onChange={(e) => setAbsentReason(e.target.value)}
+                  className="w-full rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                  placeholder="Mô tả thêm tình huống (tùy chọn)..."
+                />
+                {absentError && (
+                  <p role="alert" className="text-xs text-rose-700">
+                    {absentError}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={absentSubmitting}
+                    onClick={() => void handleSubmitDoctorAbsent()}
+                  >
+                    {absentSubmitting ? 'Đang gửi...' : 'Gửi báo cáo vắng mặt'}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={absentSubmitting}
+                    onClick={() => setShowAbsentForm(false)}
+                  >
+                    Hủy
+                  </Button>
+                </div>
+              </div>
+            )}
           </Card>
         ) : !hasJoined ? (
           <Card className="space-y-4 p-4 sm:p-6">
@@ -260,7 +383,7 @@ export function FamilyTelemedicineView() {
                 Nếu bạn rời phòng giữa chừng, phòng vẫn mở để quay lại.
               </p>
             </div>
-            {isBeforeOpenWindow && roomOpenAt && (
+            {isBeforeOpenWindow && roomOpenAt ? (
               <div
                 role="status"
                 className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
@@ -269,10 +392,22 @@ export function FamilyTelemedicineView() {
                 <strong>{formatTelehealthOpenAtText(roomOpenAt)}</strong> (trước giờ hẹn 30 phút).
                 Bạn vẫn có thể nhắn tin chuẩn bị trước ở thẻ Chat bên cạnh.
               </div>
-            )}
+            ) : waitingDoctorToOpen ? (
+              <div
+                role="status"
+                className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900"
+              >
+                Bác sĩ chưa vào phòng. Bạn có thể vào phòng chờ trước — khi bác sĩ tham gia, cuộc
+                gọi sẽ tự kết nối.
+              </div>
+            ) : null}
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-              <Button type="button" disabled={isBeforeOpenWindow} onClick={() => setHasJoined(true)}>
-                Tham gia phòng ngay
+              <Button
+                type="button"
+                disabled={isBeforeOpenWindow}
+                onClick={() => setHasJoined(true)}
+              >
+                {waitingDoctorToOpen ? 'Vào phòng chờ' : 'Tham gia phòng ngay'}
               </Button>
               <Button asChild variant="outline">
                 <Link href={appointmentsHref}>Quay lại Lịch hẹn</Link>

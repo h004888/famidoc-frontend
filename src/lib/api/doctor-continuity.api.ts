@@ -1,5 +1,6 @@
 import { httpClient } from './http-client';
 import { unwrapApiEnvelope } from './envelope';
+import type { SlotWindow } from '@/lib/slot-windows';
 
 export type DoctorIncidentReason =
   | 'ILLNESS'
@@ -55,7 +56,7 @@ export interface IncidentUpcomingEncounter {
   id: string;
   encounterType: string;
   scheduledDate: string;
-  slotWindow: 'MORNING' | 'AFTERNOON';
+  slotWindow: SlotWindow;
   encounterStatus: string;
   needsReschedule: boolean;
   rescheduleNotice?: string | null;

@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { formatSlotWindowShortLabel } from '@/lib/slot-windows';
 import {
   doctorContinuityApi,
   DOCTOR_INCIDENT_REASON_LABELS,
@@ -340,7 +341,7 @@ export function FamilyDoctorReplacementCard({
                     >
                       <span className="font-medium text-slate-800">
                         {formatVnDateDdMmYyyy(enc.scheduledDate)} ·{' '}
-                        {enc.slotWindow === 'MORNING' ? 'Buổi sáng' : 'Buổi chiều'}{' '}
+                        Buổi {formatSlotWindowShortLabel(enc.slotWindow).toLowerCase()}{' '}
                         ({isTelehealthEncounterType(enc.encounterType) ? 'Khám từ xa' : 'Khám tại nhà'})
                       </span>
                       {enc.willConflictWithProposedDoctor ? (

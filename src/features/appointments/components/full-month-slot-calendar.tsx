@@ -3,12 +3,13 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import type { MonthlyAvailabilityDay, MonthlySlotStatus } from '@/lib/api/encounters.api';
+import type { SlotWindow } from '@/lib/slot-windows';
 
 interface FullMonthSlotCalendarProps {
   month: string; // YYYY-MM
   days: MonthlyAvailabilityDay[];
   selectedDate: string | null;
-  selectedSlotWindow?: 'MORNING' | 'AFTERNOON' | null;
+  selectedSlotWindow?: SlotWindow | null;
   isLoading?: boolean;
   onMonthChange: (nextMonth: string) => void;
   onSelectSlot?: (day: MonthlyAvailabilityDay, slotWindow: 'MORNING' | 'AFTERNOON') => void;

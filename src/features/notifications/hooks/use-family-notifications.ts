@@ -87,6 +87,35 @@ export function getNotificationAction(item: FamilyNotification) {
       type: 'Lời dặn bác sĩ',
     };
   }
+  if (type === 'TELEHEALTH_ROOM_OPENED' || type === 'ENCOUNTER_VIDEO_DUE_NOW') {
+    return {
+      href: item.referenceId
+        ? `/family/telemedicine?encounterId=${encodeURIComponent(item.referenceId)}`
+        : '/family/telemedicine',
+      label:
+        type === 'TELEHEALTH_ROOM_OPENED'
+          ? 'Vào phòng gọi Video'
+          : 'Mở phòng chờ Video',
+      icon: 'video_call',
+      type:
+        type === 'TELEHEALTH_ROOM_OPENED'
+          ? 'Bác sĩ đã mở phòng'
+          : 'Đến giờ Video',
+    };
+  }
+  if (type === 'ENCOUNTER_START_OVERDUE_30M') {
+    const isVideoHint = /tư vấn video|telehealth|video/i.test(
+      `${item.title} ${item.content}`,
+    );
+    return {
+      href: isVideoHint && item.referenceId
+        ? `/family/telemedicine?encounterId=${encodeURIComponent(item.referenceId)}`
+        : '/family/appointments',
+      label: isVideoHint ? 'Mở phòng chờ Video' : 'Xem lịch hẹn',
+      icon: isVideoHint ? 'video_call' : 'calendar_month',
+      type: 'Nhắc quá giờ hẹn',
+    };
+  }
   if (type === 'REFERRAL_ORDER_ISSUED') {
     return {
       href: item.referenceId

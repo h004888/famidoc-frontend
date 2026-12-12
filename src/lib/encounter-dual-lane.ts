@@ -1,4 +1,24 @@
 import type { EncounterItem } from '@/lib/api/encounters.api';
+import {
+  SLOT_WINDOWS,
+  mapTimeToSlotWindow,
+  type SlotWindow,
+} from '@/lib/slot-windows';
+
+function resolveSlotWindow(
+  slotWindow?: string | null,
+  time?: string | null,
+): SlotWindow {
+  const normalized = String(slotWindow ?? '').trim().toUpperCase();
+  if (
+    normalized === 'MORNING' ||
+    normalized === 'AFTERNOON' ||
+    normalized === 'EVENING'
+  ) {
+    return normalized;
+  }
+  return mapTimeToSlotWindow(time ?? '08:00');
+}
 
 export type ReconciledEncounterStatus =
   | 'UPCOMING'
@@ -167,6 +187,50 @@ export function canEnterTelehealthRoom(
   return !isTelehealthJoinWindowExpired(encounter, now);
 }
 
+/**
+ * Gia đình đang chờ bác sĩ mở phòng Tư vấn Video:
+ * chỉ áp dụng cho ca TELEHEALTH đang CONFIRMED và chưa ghi nhận doctorJoinedAt.
+ */
+export function isWaitingDoctorToOpenTelehealth(
+  encounter: Pick<EncounterItem, 'encounterType' | 'encounterStatus' | 'telehealthSession'>,
+): boolean {
+  const type = String(encounter.encounterType || '').toUpperCase();
+  if (type !== 'TELEHEALTH' && type !== 'TELEMEDICINE') return false;
+  const status = String(encounter.encounterStatus || '').toUpperCase();
+  if (status !== 'CONFIRMED') return false;
+  return !encounter.telehealthSession?.doctorJoinedAt;
+}
+
+export function getVideoSessionWindowEndMs(
+  encounter: Pick<EncounterItem, 'scheduledDate' | 'scheduledTime' | 'slotWindow'>,
+): number | null {
+  const start = parseVnEncounterStart(encounter.scheduledDate, encounter.scheduledTime);
+  const slotEndMs = getHomeVisitSessionEndMs(encounter);
+  if (!start) return slotEndMs;
+  const joinEndMs = start.getTime() + TELEHEALTH_JOIN_LATE_MINUTES * 60 * 1000;
+  return slotEndMs !== null ? Math.max(slotEndMs, joinEndMs) : joinEndMs;
+}
+
+/**
+ * Gia đình chỉ được báo bác sĩ không đến Tư vấn Video khi đã quá cửa sổ mở phòng
+ * mà ca vẫn CONFIRMED và chưa ghi nhận doctorJoinedAt.
+ */
+export function canFamilyReportVideoDoctorAbsent(
+  encounter: Pick<
+    EncounterItem,
+    'encounterType' | 'encounterStatus' | 'scheduledDate' | 'scheduledTime' | 'slotWindow' | 'telehealthSession'
+  >,
+  now: Date = new Date(),
+): boolean {
+  const type = String(encounter.encounterType || '').toUpperCase();
+  if (type !== 'TELEHEALTH' && type !== 'TELEMEDICINE') return false;
+  if (String(encounter.encounterStatus || '').toUpperCase() !== 'CONFIRMED') return false;
+  if (encounter.telehealthSession?.doctorJoinedAt) return false;
+  const windowEndMs = getVideoSessionWindowEndMs(encounter);
+  if (windowEndMs === null) return false;
+  return now.getTime() > windowEndMs;
+}
+
 export function isEncounterActiveToday(
   encounter: Pick<EncounterItem, 'scheduledDate' | 'encounterStatus'>,
   now: Date = new Date(),
@@ -219,38 +283,57 @@ export function getHomeVisitSessionEndMs(
   }
   const dateKey = normalizeDateKey(encounter.scheduledDate);
   if (!dateKey) return null;
-  const timeMatch = String(encounter.scheduledTime ?? '08:00').match(/(\d{1,2}):(\d{2})/);
-  const startHour = timeMatch ? Number(timeMatch[1]) : 8;
-  const normalizedSlot = encounter.slotWindow?.trim().toUpperCase();
-  const sessionWindow =
-    normalizedSlot === 'AFTERNOON'
-      ? 'AFTERNOON'
-      : normalizedSlot === 'MORNING'
-        ? 'MORNING'
-        : startHour >= 12
-          ? 'AFTERNOON'
-          : 'MORNING';
+  const sessionWindow = resolveSlotWindow(
+    encounter.slotWindow,
+    String(encounter.scheduledTime ?? '08:00'),
+  );
   return new Date(
-    `${dateKey}T${sessionWindow === 'MORNING' ? '11:30:00' : '17:30:00'}+07:00`,
+    `${dateKey}T${SLOT_WINDOWS[sessionWindow].endTime}:00+07:00`,
   ).getTime();
 }
 
 export function canFamilyReportDoctorAbsent(
   encounter: Pick<
     EncounterItem,
-    'scheduledDate' | 'scheduledTime' | 'slotWindow' | 'sessionDeadlines' | 'encounterStatus' | 'familyConfirmedArrivalAt'
+    | 'scheduledDate'
+    | 'scheduledTime'
+    | 'slotWindow'
+    | 'sessionDeadlines'
+    | 'encounterStatus'
+    | 'familyConfirmedArrivalAt'
+    | 'telehealthSession'
   > & { encounterType?: string | null },
   now: Date = new Date(),
 ): boolean {
+  const type = String(encounter.encounterType || '').toUpperCase();
+  if (type === 'TELEHEALTH' || type === 'TELEMEDICINE') {
+    return canFamilyReportVideoDoctorAbsent(
+      {
+        ...encounter,
+        encounterType: type,
+      },
+      now,
+    );
+  }
   if (!canFamilyConfirmAttendance(encounter, now)) return false;
   const sessionEndMs = getHomeVisitSessionEndMs(encounter);
   if (sessionEndMs === null) return false;
   return now.getTime() > sessionEndMs;
 }
 
+export interface DeriveDualLaneOptions {
+  /**
+   * Góc nhìn gia đình: ca Video đang WRAP_UP nhưng EMR đã chốt (bác sĩ đã gửi
+   * lời dặn) được coi là hoàn tất. Mặc định false để bác sĩ/admin vẫn thấy ca
+   * cần chốt.
+   */
+  treatWrapUpWithRecordAsCompleted?: boolean;
+}
+
 export function deriveDualLaneState(
   encounter: EncounterItem & { hasNoShowDispute?: boolean },
   now: Date = new Date(),
+  options: DeriveDualLaneOptions = {},
 ): DualLaneState {
   const status = String(encounter.encounterStatus || '').toUpperCase();
   const isHomeVisit =
@@ -259,6 +342,10 @@ export function deriveDualLaneState(
   const clinicalEmrs = Array.isArray(encounter.clinicalEmrs) ? encounter.clinicalEmrs : [];
   const doctorFinalizedCount = clinicalEmrs.filter((e) => e.isFinalized).length;
   const doctorDraftCount = clinicalEmrs.filter((e) => !e.isFinalized).length;
+  const sharedConsultNotes = Array.isArray(encounter.consultNotes)
+    ? encounter.consultNotes
+    : [];
+  const hasSharedConsultNote = sharedConsultNotes.some((note) => note.sharedAt);
   const hasFinalizedRecord = isHomeVisit
     ? Boolean(encounter.doctorCompletedAt) || status === 'COMPLETED'
     : doctorFinalizedCount > 0 || status === 'COMPLETED';
@@ -269,22 +356,15 @@ export function deriveDualLaneState(
   const familyReportedNoShow = isResolvedNoShow || isActiveDispute;
 
   const dateKey = normalizeDateKey(encounter.scheduledDate);
-  const timeMatch = String(encounter.scheduledTime ?? '08:00').match(/(\d{1,2}):(\d{2})/);
-  const startHour = timeMatch ? Number(timeMatch[1]) : 8;
-  const normalizedSlot = encounter.slotWindow?.trim().toUpperCase();
-  const sessionWindow =
-    normalizedSlot === 'AFTERNOON'
-      ? 'AFTERNOON'
-      : normalizedSlot === 'MORNING'
-        ? 'MORNING'
-        : startHour >= 12
-          ? 'AFTERNOON'
-          : 'MORNING';
+  const sessionWindow = resolveSlotWindow(
+    encounter.slotWindow,
+    String(encounter.scheduledTime ?? '08:00'),
+  );
 
   const sessionEndMs = encounter.sessionDeadlines?.sessionEndAt
     ? new Date(encounter.sessionDeadlines.sessionEndAt).getTime()
     : dateKey
-      ? new Date(`${dateKey}T${sessionWindow === 'MORNING' ? '11:30:00' : '17:30:00'}+07:00`).getTime()
+      ? new Date(`${dateKey}T${SLOT_WINDOWS[sessionWindow].endTime}:00+07:00`).getTime()
       : null;
 
   const recordDeadlineMs = encounter.sessionDeadlines?.recordDeadlineAt
@@ -359,7 +439,19 @@ export function deriveDualLaneState(
     };
   }
 
-  if (status === 'COMPLETED' || (familyConfirmed && hasFinalizedRecord)) {
+  // Video đã chốt hồ sơ (EMR finalized) hoặc đã chia sẻ lời dặn nhưng bác sĩ
+  // chưa bấm "Hoàn tất ca": phía gia đình vẫn phải thấy "đã gửi lời dặn".
+  const videoWrapUpWithRecord =
+    options.treatWrapUpWithRecordAsCompleted === true &&
+    !isHomeVisit &&
+    status === 'WRAP_UP' &&
+    (hasFinalizedRecord || hasSharedConsultNote);
+
+  if (
+    status === 'COMPLETED' ||
+    (familyConfirmed && hasFinalizedRecord) ||
+    videoWrapUpWithRecord
+  ) {
     return {
       reconciledStatus: 'COMPLETED',
       familyConfirmed,
@@ -471,7 +563,9 @@ export function getFamilyVisitStepper(
   encounter: EncounterItem & { hasNoShowDispute?: boolean },
   now: Date = new Date(),
 ): FamilyStepperStep[] {
-  const state = deriveDualLaneState(encounter, now);
+  const state = deriveDualLaneState(encounter, now, {
+    treatWrapUpWithRecordAsCompleted: true,
+  });
   if (state.reconciledStatus === 'COMPLETED') {
     return [
       { key: 'scheduled', label: 'Đã chốt lịch', status: 'done' },

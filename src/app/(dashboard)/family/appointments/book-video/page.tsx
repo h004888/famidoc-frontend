@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
   contractsApi,
@@ -17,15 +18,39 @@ import {
   useFamilySubscriptionGate,
 } from '@/components/layout/family-subscription-gate';
 import { getMonthGridDays } from '@/lib/calendar-dates';
+import {
+  SLOT_WINDOWS,
+  VIDEO_SLOT_WINDOWS,
+  formatSlotWindowLabel,
+  getLastStartMinutes,
+  type SlotWindow,
+} from '@/lib/slot-windows';
 
-type SlotWindow = 'MORNING' | 'AFTERNOON';
+interface VideoSlotAvailability {
+  available: boolean;
+  candidateTimes: string[];
+  reason?: string;
+}
 
 interface VideoDayAvailability {
   date: string;
   isDayOff: boolean;
   outOfRange: boolean;
-  morning: { available: boolean; candidateTimes: string[]; reason?: string };
-  afternoon: { available: boolean; candidateTimes: string[]; reason?: string };
+  morning: VideoSlotAvailability;
+  afternoon: VideoSlotAvailability;
+  evening: VideoSlotAvailability;
+}
+
+function slotOf(day: VideoDayAvailability | undefined, win: SlotWindow): VideoSlotAvailability | undefined {
+  if (!day) return undefined;
+  if (win === 'MORNING') return day.morning;
+  if (win === 'AFTERNOON') return day.afternoon;
+  return day.evening;
+}
+
+function firstAvailableWindow(day: VideoDayAvailability | undefined): SlotWindow | null {
+  if (!day) return null;
+  return VIDEO_SLOT_WINDOWS.find((win) => slotOf(day, win)?.available) ?? null;
 }
 
 const QUICK_TAGS = [
@@ -59,8 +84,8 @@ function computeFreshTodayCandidateTime(
   const vnNow = new Date(nowMs + 7 * 60 * 60 * 1000);
   const nowMinutes = vnNow.getUTCHours() * 60 + vnNow.getUTCMinutes();
   const earliest = Math.ceil((nowMinutes + 15) / 15) * 15;
-  const start = slotWindow === 'MORNING' ? 8 * 60 : 13 * 60 + 30;
-  const lastStart = slotWindow === 'MORNING' ? 11 * 60 + 30 : 17 * 60;
+  const start = SLOT_WINDOWS[slotWindow].startMinutes;
+  const lastStart = getLastStartMinutes(slotWindow);
   const minute = Math.max(start, earliest);
   if (minute > lastStart) {
     return { time: null, expired: true };
@@ -113,6 +138,7 @@ export default function BookVideoConsultationPage() {
   }, [selectedDate, selectedWindow]);
 
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [customTagDraft, setCustomTagDraft] = useState('');
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -249,16 +275,11 @@ export default function BookVideoConsultationPage() {
       const curWin = selectedWindowRef.current;
       const curDayInfo = nextDays.find((d) => d.date === curDate);
 
-      if (curDayInfo && (curDayInfo.morning.available || curDayInfo.afternoon.available)) {
-        // Nếu khung buổi đang chọn đã qua/kín nhưng buổi còn lại trong ngày vẫn trống -> tự chọn buổi còn trống
-        if (curWin === 'MORNING' && !curDayInfo.morning.available && curDayInfo.afternoon.available) {
-          setSelectedWindow('AFTERNOON');
-        } else if (
-          curWin === 'AFTERNOON' &&
-          !curDayInfo.afternoon.available &&
-          curDayInfo.morning.available
-        ) {
-          setSelectedWindow('MORNING');
+      if (curDayInfo && firstAvailableWindow(curDayInfo)) {
+        // Nếu khung buổi đang chọn đã qua/kín nhưng buổi khác trong ngày vẫn trống -> tự chọn buổi còn trống
+        if (!slotOf(curDayInfo, curWin)?.available) {
+          const nextWin = firstAvailableWindow(curDayInfo);
+          if (nextWin) setSelectedWindow(nextWin);
         }
       } else if (nextNearest) {
         // Ngày đang chọn đã hết slot -> tự động nhảy sang ngày & khung trống gần nhất
@@ -291,10 +312,9 @@ export default function BookVideoConsultationPage() {
     setSelectedDate(iso);
     const info = dayMap.get(iso);
     if (!info) return;
-    if (selectedWindow === 'MORNING' && !info.morning.available && info.afternoon.available) {
-      setSelectedWindow('AFTERNOON');
-    } else if (selectedWindow === 'AFTERNOON' && !info.afternoon.available && info.morning.available) {
-      setSelectedWindow('MORNING');
+    if (!slotOf(info, selectedWindow)?.available) {
+      const nextWin = firstAvailableWindow(info);
+      if (nextWin) setSelectedWindow(nextWin);
     }
   };
 
@@ -304,9 +324,23 @@ export default function BookVideoConsultationPage() {
     );
   };
 
-  const selectedSlot =
-    selectedWindow === 'MORNING' ? selectedDayInfo?.morning : selectedDayInfo?.afternoon;
-  const backendSelectedTime = selectedSlot?.candidateTimes?.[0];
+  const addCustomTag = () => {
+    const tag = customTagDraft.trim().replace(/\s+/g, ' ').slice(0, 60);
+    if (!tag) return;
+    setSelectedTags((prev) => (prev.includes(tag) ? prev : [...prev, tag]));
+    setCustomTagDraft('');
+  };
+
+  const visibleTags = useMemo(
+    () => [...QUICK_TAGS, ...selectedTags.filter((t) => !QUICK_TAGS.includes(t))],
+    [selectedTags],
+  );
+
+  const selectedSlot = slotOf(selectedDayInfo, selectedWindow);
+  const backendSelectedTime = useMemo(
+    () => slotOf(selectedDayInfo, selectedWindow)?.candidateTimes?.[0] ?? null,
+    [selectedDayInfo, selectedWindow],
+  );
 
   const liveTodayIso = vnTodayIso(nowMs);
   const liveTodayCandidate = useMemo(() => {
@@ -500,9 +534,7 @@ export default function BookVideoConsultationPage() {
                 <span>
                   ⚡ Buổi trống gần nhất: <strong>{nearestSlot.date}</strong> ·{' '}
                   <strong>
-                    {nearestSlot.slotWindow === 'MORNING'
-                      ? 'Khung Sáng (08:00–11:30)'
-                      : 'Khung Chiều (13:30–17:30)'}
+                    {formatSlotWindowLabel(nearestSlot.slotWindow)}
                   </strong>
                 </span>
                 <Button
@@ -558,7 +590,9 @@ export default function BookVideoConsultationPage() {
                 <div className="grid grid-cols-7 gap-1.5">
                   {gridCells.map((cell) => {
                     const info = dayMap.get(cell.iso);
-                    const hasSlot = Boolean(info?.morning.available || info?.afternoon.available);
+                    const hasSlot = VIDEO_SLOT_WINDOWS.some(
+                      (win) => slotOf(info, win)?.available,
+                    );
                     const isSelected = cell.iso === selectedDate;
                     return (
                       <button
@@ -592,8 +626,8 @@ export default function BookVideoConsultationPage() {
                   </p>
                 </div>
 
-                {(['MORNING', 'AFTERNOON'] as SlotWindow[]).map((win) => {
-                  const slot = win === 'MORNING' ? selectedDayInfo?.morning : selectedDayInfo?.afternoon;
+                {VIDEO_SLOT_WINDOWS.map((win) => {
+                  const slot = slotOf(selectedDayInfo, win);
                   const available = Boolean(slot?.available);
                   const active = selectedWindow === win && available;
                   return (
@@ -612,7 +646,7 @@ export default function BookVideoConsultationPage() {
                     >
                       <div className="flex items-center justify-between font-bold text-xs">
                         <span>
-                          {win === 'MORNING' ? '☀ Khung Sáng (08:00 – 11:30)' : '🌤 Khung Chiều (13:30 – 17:30)'}
+                          {SLOT_WINDOWS[win].emoji} {SLOT_WINDOWS[win].label}
                         </span>
                         <span>{available ? '● Còn chỗ' : '○ Kín'}</span>
                       </div>
@@ -626,12 +660,7 @@ export default function BookVideoConsultationPage() {
                 <div className="pt-2 flex justify-end">
                   <Button
                     type="button"
-                    disabled={
-                      !(
-                        (selectedWindow === 'MORNING' && selectedDayInfo?.morning.available) ||
-                        (selectedWindow === 'AFTERNOON' && selectedDayInfo?.afternoon.available)
-                      )
-                    }
+                    disabled={!selectedSlot?.available}
                     onClick={() => setStep(2)}
                   >
                     Tiếp tục ►
@@ -652,7 +681,9 @@ export default function BookVideoConsultationPage() {
                 <strong>
                   {selectedWindow === 'MORNING'
                     ? 'Khung Sáng (08:00 – 11:30)'
-                    : 'Khung Chiều (13:30 – 17:30)'}
+                    : selectedWindow === 'EVENING'
+                      ? 'Khung Tối (19:00 – 22:00)'
+                      : 'Khung Chiều (13:30 – 17:30)'}
                 </strong>
                 {selectedDate === liveTodayIso && selectedTime && (
                   <> · gọi sớm nhất lúc <strong>{selectedTime}</strong> hôm nay</>
@@ -675,7 +706,7 @@ export default function BookVideoConsultationPage() {
             <div className="space-y-2">
               <div className="text-xs font-semibold">Chủ đề hỏi nhanh (tùy chọn):</div>
               <div className="flex flex-wrap gap-1.5">
-                {QUICK_TAGS.map((tag) => {
+                {visibleTags.map((tag) => {
                   const active = selectedTags.includes(tag);
                   return (
                     <button
@@ -692,6 +723,33 @@ export default function BookVideoConsultationPage() {
                     </button>
                   );
                 })}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  id="video-custom-tag"
+                  value={customTagDraft}
+                  maxLength={60}
+                  onChange={(e) => setCustomTagDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addCustomTag();
+                    }
+                  }}
+                  placeholder="Hoặc tự nhập chủ đề khác..."
+                  aria-label="Chủ đề hỏi khác"
+                  className="h-8 flex-1 text-xs"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addCustomTag}
+                  disabled={!customTagDraft.trim()}
+                  className="h-8 text-xs"
+                >
+                  Thêm
+                </Button>
               </div>
             </div>
 

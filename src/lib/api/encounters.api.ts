@@ -1,5 +1,6 @@
 import { httpClient } from './http-client';
 import { unwrapApiEnvelope } from './envelope';
+import type { SlotWindow } from '@/lib/slot-windows';
 
 export type EncounterType = 'HOME_VISIT' | 'TELEHEALTH' | 'TELEMEDICINE';
 export type EncounterCategory = 'PERIODIC_ROUTINE' | 'AD_HOC_ON_DEMAND';
@@ -180,7 +181,7 @@ export interface EncounterItem {
   recordOverdueAt?: string | null;
   lateCompletionReason?: string | null;
   sessionDeadlines?: {
-    sessionWindow: 'MORNING' | 'AFTERNOON';
+    sessionWindow: SlotWindow;
     sessionStartAt?: string;
     sessionEndAt: string;
     reminder21hAt: string;
@@ -211,10 +212,14 @@ export interface EncounterItem {
     isFinalized: boolean;
     prescriptions?: Array<{ id: string }>;
   }>;
+  /** Chỉ có ở API phía gia đình: các lời dặn đã chia sẻ. */
+  consultNotes?: Array<{ patientId: string; sharedAt: string | null }>;
   telehealthSession?: {
     id: string;
     encounterId: string;
     roomSid: string;
+    doctorJoinedAt?: string | null;
+    familyJoinedAt?: string | null;
     startedAt?: string | null;
     endedAt?: string | null;
     durationSeconds: number;
@@ -350,6 +355,8 @@ export interface MonthlyAvailabilityDay {
   familyHasVisit: boolean;
   morning: MonthlySlotStatus;
   afternoon: MonthlySlotStatus;
+  /** Chỉ có ở lịch Tư vấn Video (khung Tối). */
+  evening?: MonthlySlotStatus;
 }
 
 export interface DoctorMonthlyAvailabilityResponse {
@@ -414,16 +421,19 @@ export const encountersApi = {
 
   confirmEncounter: async (
     id: string,
-    payload: { confirmed?: boolean; confirmedTime?: string } | boolean = true,
+    payload: { confirmed?: boolean; confirmedTime?: string; reason?: string } | boolean = true,
     confirmedTime?: string,
   ): Promise<any> => {
-    const body: { confirmed: boolean; confirmedTime?: string } =
+    const body: { confirmed: boolean; confirmedTime?: string; reason?: string } =
       typeof payload === 'boolean'
         ? { confirmed: payload }
         : { confirmed: payload.confirmed ?? true };
     // Giờ gọi bác sĩ chốt (HH:mm) phải được gửi lên, nếu không backend giữ 08:00/13:30.
     const time = typeof payload === 'boolean' ? confirmedTime : (payload.confirmedTime ?? confirmedTime);
     if (body.confirmed && time) body.confirmedTime = time;
+    if (!body.confirmed && typeof payload === 'object' && payload.reason?.trim()) {
+      body.reason = payload.reason.trim();
+    }
     const raw = await httpClient.patch(`/api/v1/encounters/${id}/confirm`, body);
     return unwrapApiEnvelope(raw);
   },
@@ -586,7 +596,7 @@ export const encountersApi = {
 
   doctorManualSchedule: async (
     encounterId: string,
-    payload: { proposedDate: string; slotWindow: 'MORNING' | 'AFTERNOON' }
+    payload: { proposedDate: string; slotWindow: SlotWindow }
   ): Promise<EncounterItem> => {
     const raw = await httpClient.patch<EncounterItem>(
       `/api/v1/encounters/${encounterId}/doctor-manual-schedule`,
@@ -645,6 +655,28 @@ export const encountersApi = {
     const raw = await httpClient.post<{ ok: boolean }>(
       `/api/v1/encounters/${encounterId}/remind-wrap-up`,
       {}
+    );
+    return unwrapApiEnvelope(raw);
+  },
+
+  recoverVideoEncounter: async (
+    encounterId: string,
+    payload: {
+      mode: 'REFUND_ONLY' | 'RESCHEDULE_MAKEUP';
+      reason: string;
+      targetDate?: string;
+      slotWindow?: SlotWindow;
+      scheduledTime?: string;
+    }
+  ): Promise<{
+    mode: 'REFUND_ONLY' | 'RESCHEDULE_MAKEUP';
+    recoveredEncounterId: string;
+    refunded: boolean;
+    makeupEncounter: EncounterItem | null;
+  }> => {
+    const raw = await httpClient.post<any>(
+      `/api/v1/encounters/${encodeURIComponent(encounterId)}/recover`,
+      payload
     );
     return unwrapApiEnvelope(raw);
   },

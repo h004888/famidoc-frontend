@@ -149,7 +149,7 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     expect(screen.getAllByText(/Phía Bác sĩ:/i).length).toBeGreaterThan(0);
     expect(screen.queryByText(/1970-/)).not.toBeInTheDocument();
     expect(screen.getByText(/00:01 • Khám tại nhà/i)).toBeInTheDocument();
-    expect(screen.getByText(/23:59 • Khám trực tuyến/i)).toBeInTheDocument();
+    expect(screen.getByText(/23:59 • Tư vấn trực tuyến/i)).toBeInTheDocument();
     expect(screen.queryByText(/Đang di chuyển/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Đã đến nơi/i)).not.toBeInTheDocument();
 
@@ -541,6 +541,12 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     await screen.findAllByText(/BS\. Quá Giờ Video/i);
     expect(screen.getByText(/Đã đóng phòng \(quá giờ hẹn\)/i)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Vào phòng khám Video/i })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Xem ca Tư vấn Video/i }),
+    ).toHaveAttribute(
+      'href',
+      '/family/telemedicine?encounterId=enc-expired-video',
+    );
   });
 
   it('ca TELEHEALTH đã COMPLETED vào tab Đã hoàn tất, hiện nút Xem lời dặn của bác sĩ và Đánh giá bác sĩ', async () => {
@@ -639,5 +645,75 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     expect(screen.queryByRole('link', { name: 'Đề xuất đổi lịch' })).not.toBeInTheDocument();
     const lockNotice = screen.getByTestId('pending-activation-lock-notice');
     expect(lockNotice).toHaveTextContent('01/07/2099');
+  });
+
+  it('ẩn lịch CANCELLED (gia đình hủy / bác sĩ từ chối) khỏi bảng lịch và bắt buộc nhập lý do khi Hủy lịch', async () => {
+    const user = userEvent.setup();
+    vi.mocked(encountersApi.cancelEncounter).mockResolvedValue({
+      id: 'enc-req-today',
+      encounterStatus: 'CANCELLED',
+    } as any);
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValue({
+      data: [
+        {
+          id: 'enc-req-today',
+          contractId: 'c-1',
+          doctorId: 'd-1',
+          scheduledDate: todayIso(),
+          scheduledTime: '09:00',
+          encounterType: 'TELEHEALTH',
+          category: 'AD_HOC_ON_DEMAND',
+          encounterStatus: 'REQUESTED',
+          clinicalEmrs: [],
+          doctor: { id: 'd-1', doctorName: 'BS. Đang Chờ' },
+        },
+        {
+          id: 'enc-cancelled-cal',
+          contractId: 'c-1',
+          doctorId: 'd-1',
+          scheduledDate: todayIso(),
+          scheduledTime: '14:30',
+          encounterType: 'TELEHEALTH',
+          category: 'AD_HOC_ON_DEMAND',
+          encounterStatus: 'CANCELLED',
+          cancelReason: 'Bác sĩ có lịch phẫu thuật đột xuất',
+          clinicalEmrs: [],
+          doctor: { id: 'd-1', doctorName: 'BS. Đã Từ Chối' },
+        },
+      ] as any,
+      pagination: { page: 1, pageSize: 50, totalItems: 2, totalPages: 1 },
+    });
+
+    render(<FamilyAppointmentsView />);
+
+    await screen.findAllByText(/BS\. Đang Chờ/i);
+    // Lịch đã hủy/từ chối KHÔNG xuất hiện trên bảng lịch khám
+    expect(screen.queryByTitle(/14:30.*BS\. Đã Từ Chối/i)).not.toBeInTheDocument();
+    expect(screen.getByTitle(/09:00.*BS\. Đang Chờ/i)).toBeInTheDocument();
+
+    // Bấm Hủy lịch -> bắt buộc nhập lý do
+    await user.click(screen.getByRole('button', { name: 'Hủy lịch' }));
+    const confirmCancelBtn = screen.getByRole('button', { name: 'Xác nhận hủy lịch' });
+    expect(confirmCancelBtn).toBeDisabled();
+
+    await user.type(
+      screen.getByLabelText(/Lý do hủy lịch/i),
+      'Gia đình đổi sang tuần sau',
+    );
+    expect(confirmCancelBtn).not.toBeDisabled();
+    await user.click(confirmCancelBtn);
+
+    await waitFor(() => {
+      expect(encountersApi.cancelEncounter).toHaveBeenCalledWith(
+        'enc-req-today',
+        'Gia đình đổi sang tuần sau',
+      );
+    });
+
+    // Tab Đã hoàn tất vẫn hiển thị lý do hủy / từ chối
+    await user.click(screen.getByRole('tab', { name: /Đã hoàn tất \(1\)/i }));
+    expect(
+      screen.getByText(/Bác sĩ có lịch phẫu thuật đột xuất/i),
+    ).toBeInTheDocument();
   });
 });

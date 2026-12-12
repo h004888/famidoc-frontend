@@ -12,6 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import {
   encountersApi,
   type EncounterItem,
@@ -27,7 +29,6 @@ import {
   formatMonthYearLabel,
   formatVnDate,
   getMonthGridDays,
-  getSessionBucket,
   getSundayWeekDays,
   shiftIsoDate,
 } from '@/lib/calendar-dates';
@@ -35,6 +36,17 @@ import {
   formatRescheduleScheduleText,
   isVideoType,
 } from '@/features/appointments/components/family-appointments.utils';
+import {
+  formatSlotWindowLabel,
+  formatSlotWindowShortLabel,
+  mapTimeToSlotWindow,
+} from '@/lib/slot-windows';
+
+/** Khóa dòng buổi cho bảng tuần: Sáng/Chiều/Tối. */
+function sessionKeyOf(time: string): 'morning' | 'afternoon' | 'evening' {
+  const win = mapTimeToSlotWindow(time);
+  return win === 'EVENING' ? 'evening' : win === 'MORNING' ? 'morning' : 'afternoon';
+}
 
 function getTodayVnIsoDate(): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -198,6 +210,13 @@ export function DoctorTimetableView() {
   const [actionId, setActionId] = useState<string | null>(null);
   const [selectedTelehealthTimes, setSelectedTelehealthTimes] = useState<Record<string, string>>({});
   const [selectedWeeklyEnc, setSelectedWeeklyEnc] = useState<EncounterItem | null>(null);
+  const [reasonModalTarget, setReasonModalTarget] = useState<
+    | { kind: 'DECLINE_VIDEO'; encounter: EncounterItem }
+    | { kind: 'REJECT_RESCHEDULE'; req: EncounterRescheduleRequestItem }
+    | { kind: 'CANCEL_ENCOUNTER'; encounter: EncounterItem }
+    | null
+  >(null);
+  const [actionReason, setActionReason] = useState('');
 
   const loadTimetableAndRequests = useCallback(async () => {
     setLoadError(null);
@@ -303,16 +322,23 @@ export function DoctorTimetableView() {
   const handleConfirmTelehealth = async (
     encounterId: string,
     confirmed: boolean,
-    confirmedTime?: string
+    confirmedTime?: string,
+    reason?: string,
   ) => {
     setActionId(encounterId);
     try {
-      await encountersApi.confirmEncounter(encounterId, { confirmed, confirmedTime });
+      await encountersApi.confirmEncounter(encounterId, {
+        confirmed,
+        confirmedTime,
+        ...(reason?.trim() ? { reason: reason.trim() } : {}),
+      });
       toast.success(
         confirmed
           ? `Đã nhận lịch Tư vấn Video${confirmedTime ? ` lúc ${confirmedTime}` : ''}. Hệ thống đã đồng bộ với gia đình.`
           : 'Đã từ chối yêu cầu Tư vấn Video.'
       );
+      setReasonModalTarget(null);
+      setActionReason('');
       await loadTimetableAndRequests();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể xử lý lịch Tư vấn Video.');
@@ -324,19 +350,41 @@ export function DoctorTimetableView() {
   const handleDecideReschedule = async (
     encounterId: string,
     requestId: string,
-    decision: 'APPROVE' | 'REJECT'
+    decision: 'APPROVE' | 'REJECT',
+    note?: string,
   ) => {
     setActionId(requestId);
     try {
-      await encountersApi.decideRescheduleRequest(encounterId, requestId, { decision });
+      await encountersApi.decideRescheduleRequest(encounterId, requestId, {
+        decision,
+        ...(note?.trim() ? { note: note.trim() } : {}),
+      });
       toast.success(
         decision === 'APPROVE'
           ? 'Bác sĩ đã đồng ý đổi lịch khám.'
           : 'Bác sĩ đã từ chối yêu cầu đổi lịch. Lịch cũ được giữ nguyên.'
       );
+      setReasonModalTarget(null);
+      setActionReason('');
       await loadTimetableAndRequests();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể xử lý yêu cầu đổi lịch.');
+    } finally {
+      setActionId(null);
+    }
+  };
+
+  const handleCancelEncounter = async (encounterId: string, reason: string) => {
+    setActionId(encounterId);
+    try {
+      await encountersApi.cancelEncounter(encounterId, reason);
+      toast.success('Đã hủy lịch khám và cập nhật lại bảng lịch.');
+      setReasonModalTarget(null);
+      setActionReason('');
+      setSelectedWeeklyEnc(null);
+      await loadTimetableAndRequests();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể hủy lịch khám.');
     } finally {
       setActionId(null);
     }
@@ -434,11 +482,9 @@ export function DoctorTimetableView() {
             <p className="text-xs text-slate-500">
               Hôm nay chưa có lịch đi khám nào.
               {nextUpcomingEncounter
-                ? ` Lịch gần nhất tiếp theo: ${formatVnDate(getEncounterDate(nextUpcomingEncounter))} (${
-                    getSessionBucket(getEncounterTime(nextUpcomingEncounter)) === 'morning'
-                      ? 'Khung Sáng'
-                      : 'Khung Chiều'
-                  }) — ${getPatientLabel(nextUpcomingEncounter)}.`
+                ? ` Lịch gần nhất tiếp theo: ${formatVnDate(getEncounterDate(nextUpcomingEncounter))} (Khung ${formatSlotWindowShortLabel(
+                    getEncounterTime(nextUpcomingEncounter),
+                  )}) — ${getPatientLabel(nextUpcomingEncounter)}.`
                 : ''}
             </p>
           ) : (
@@ -446,10 +492,9 @@ export function DoctorTimetableView() {
               {todayEncounters.map((enc) => {
                 const isHome = enc.encounterType === 'HOME_VISIT';
                 const timeStr = getEncounterTime(enc);
-                const slotLabel =
-                  getSessionBucket(timeStr) === 'morning'
-                    ? 'Khung Sáng (08:00 - 11:30)'
-                    : 'Khung Chiều (13:30 - 17:30)';
+                const slotLabel = formatSlotWindowLabel(
+                  mapTimeToSlotWindow(timeStr),
+                );
                 const addr =
                   enc.contract?.homeVisitAddress ||
                   enc.contract?.familyUnit?.homeAddress ||
@@ -667,10 +712,13 @@ export function DoctorTimetableView() {
 
             <div className="space-y-2.5">
               {pendingTelehealthRequests.map((enc) => {
-                const isMorning = getSessionBucket(getEncounterTime(enc)) === 'morning';
-                const candidateTimes = isMorning
-                  ? ['08:30', '09:00', '09:30', '10:00', '10:30', '11:00']
-                  : ['14:00', '14:30', '15:00', '15:30', '16:00', '16:30'];
+                const requestWindow = mapTimeToSlotWindow(getEncounterTime(enc));
+                const candidateTimes =
+                  requestWindow === 'MORNING'
+                    ? ['08:30', '09:00', '09:30', '10:00', '10:30', '11:00']
+                    : requestWindow === 'EVENING'
+                      ? ['19:00', '19:30', '20:00', '20:30', '21:00', '21:30']
+                      : ['14:00', '14:30', '15:00', '15:30', '16:00', '16:30'];
                 const chosenTime = selectedTelehealthTimes[enc.id] ?? candidateTimes[1];
                 return (
                 <div
@@ -687,7 +735,7 @@ export function DoctorTimetableView() {
                         <span>Yêu cầu Tư vấn Video · 2 bên</span>
                       </Badge>
                       <span className="font-bold text-slate-900 tabular-nums">
-                        {isMorning ? 'Khung Sáng (08:00–11:30)' : 'Khung Chiều (13:30–17:30)'} ·{' '}
+                        {formatSlotWindowLabel(mapTimeToSlotWindow(getEncounterTime(enc)))} ·{' '}
                         {formatVnDate(getEncounterDate(enc))}
                       </span>
                       <span className="font-semibold text-slate-800">
@@ -735,7 +783,10 @@ export function DoctorTimetableView() {
                       variant="outline"
                       size="sm"
                       disabled={actionId === enc.id}
-                      onClick={() => void handleConfirmTelehealth(enc.id, false)}
+                      onClick={() => {
+                        setReasonModalTarget({ kind: 'DECLINE_VIDEO', encounter: enc });
+                        setActionReason('');
+                      }}
                       className="h-8 rounded-lg border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold"
                     >
                       Từ chối
@@ -806,7 +857,10 @@ export function DoctorTimetableView() {
                         variant="outline"
                         size="sm"
                         disabled={actionId === req.id}
-                        onClick={() => void handleDecideReschedule(req.encounterId, req.id, 'REJECT')}
+                        onClick={() => {
+                          setReasonModalTarget({ kind: 'REJECT_RESCHEDULE', req });
+                          setActionReason('');
+                        }}
                         className="h-8 rounded-lg border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold"
                       >
                         Từ chối
@@ -1080,8 +1134,7 @@ export function DoctorTimetableView() {
                               {dayItems.map((enc) => {
                                 const isHome = enc.encounterType === 'HOME_VISIT';
                                 const timeStr = getEncounterTime(enc);
-                                const bucketLabel =
-                                  getSessionBucket(timeStr) === 'morning' ? 'Sáng' : 'Chiều';
+                                const bucketLabel = formatSlotWindowShortLabel(timeStr);
                                 const showNeedsReschedule = isActionableNeedsReschedule(enc);
                                 return (
                                   <button
@@ -1140,8 +1193,18 @@ export function DoctorTimetableView() {
                     [
                       { key: 'morning', label: 'Sáng', range: '08:00 – 11:30' },
                       { key: 'afternoon', label: 'Chiều', range: '13:30 – 17:30' },
+                      { key: 'evening', label: 'Tối', range: '19:00 – 22:00' },
                     ] as const
-                  ).map((sess) => (
+                  )
+                    .filter(
+                      (sess) =>
+                        sess.key !== 'evening' ||
+                        filteredEncounters.some(
+                          (enc) =>
+                            sessionKeyOf(getEncounterTime(enc)) === 'evening',
+                        ),
+                    )
+                    .map((sess) => (
                     <tr key={sess.key} className="border-b border-slate-100 last:border-b-0">
                       <td className="px-3 py-3 align-top bg-slate-50/30">
                         <div className="font-bold text-slate-800">{sess.label}</div>
@@ -1151,7 +1214,7 @@ export function DoctorTimetableView() {
                         const cellItems = filteredEncounters.filter(
                           (enc) =>
                             getEncounterDate(enc) === day.iso &&
-                            getSessionBucket(getEncounterTime(enc)) === sess.key
+                            sessionKeyOf(getEncounterTime(enc)) === sess.key
                         );
                         return (
                           <td
@@ -1337,6 +1400,128 @@ export function DoctorTimetableView() {
                       }
                       return null;
                     })()}
+                  {!isEncounterFinished(selectedWeeklyEnc) &&
+                    !['CANCELLED', 'DISPUTED', 'NO_SHOW'].includes(
+                      String(selectedWeeklyEnc.encounterStatus || '').toUpperCase(),
+                    ) && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="border-rose-200 text-rose-700 hover:bg-rose-50"
+                        onClick={() => {
+                          setReasonModalTarget({
+                            kind: 'CANCEL_ENCOUNTER',
+                            encounter: selectedWeeklyEnc,
+                          });
+                          setActionReason('');
+                        }}
+                      >
+                        Hủy lịch
+                      </Button>
+                    )}
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* DIALOG: NHẬP LÝ DO TỪ CHỐI / HỦY LỊCH */}
+      <Dialog
+        open={Boolean(reasonModalTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setReasonModalTarget(null);
+            setActionReason('');
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          {reasonModalTarget && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-base font-bold text-slate-900">
+                  {reasonModalTarget.kind === 'DECLINE_VIDEO'
+                    ? 'Từ chối lịch Tư vấn Video'
+                    : reasonModalTarget.kind === 'REJECT_RESCHEDULE'
+                      ? 'Từ chối đề xuất đổi lịch'
+                      : 'Hủy lịch khám'}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-slate-500">
+                  {reasonModalTarget.kind === 'REJECT_RESCHEDULE'
+                    ? 'Lịch khám cũ sẽ được giữ nguyên. Vui lòng nhập lý do để gia đình biết.'
+                    : 'Vui lòng nhập lý do rõ ràng để hệ thống thông báo cho gia đình và cập nhật lại bảng lịch.'}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 text-xs">
+                <div className="space-y-1.5">
+                  <Label htmlFor="doctor-action-reason" className="text-xs font-semibold text-slate-800">
+                    {reasonModalTarget.kind === 'CANCEL_ENCOUNTER'
+                      ? 'Lý do hủy lịch *'
+                      : 'Lý do từ chối *'}
+                  </Label>
+                  <Textarea
+                    id="doctor-action-reason"
+                    rows={3}
+                    value={actionReason}
+                    onChange={(e) => setActionReason(e.target.value)}
+                    placeholder="Nhập lý do (tối thiểu 3 ký tự)..."
+                    className="text-xs"
+                  />
+                </div>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={Boolean(actionId)}
+                    onClick={() => {
+                      setReasonModalTarget(null);
+                      setActionReason('');
+                    }}
+                  >
+                    Quay lại
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={Boolean(actionId) || actionReason.trim().length < 3}
+                    onClick={() => {
+                      const trimmed = actionReason.trim();
+                      if (trimmed.length < 3) {
+                        toast.error('Vui lòng nhập lý do (tối thiểu 3 ký tự).');
+                        return;
+                      }
+                      if (reasonModalTarget.kind === 'DECLINE_VIDEO') {
+                        void handleConfirmTelehealth(
+                          reasonModalTarget.encounter.id,
+                          false,
+                          undefined,
+                          trimmed,
+                        );
+                      } else if (reasonModalTarget.kind === 'REJECT_RESCHEDULE') {
+                        void handleDecideReschedule(
+                          reasonModalTarget.req.encounterId,
+                          reasonModalTarget.req.id,
+                          'REJECT',
+                          trimmed,
+                        );
+                      } else {
+                        void handleCancelEncounter(
+                          reasonModalTarget.encounter.id,
+                          trimmed,
+                        );
+                      }
+                    }}
+                  >
+                    {actionId
+                      ? 'Đang xử lý...'
+                      : reasonModalTarget.kind === 'CANCEL_ENCOUNTER'
+                        ? 'Xác nhận hủy lịch'
+                        : 'Xác nhận từ chối'}
+                  </Button>
                 </div>
               </div>
             </>

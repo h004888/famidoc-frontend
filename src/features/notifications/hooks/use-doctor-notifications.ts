@@ -100,6 +100,22 @@ export function getDoctorNotificationAction(item: DoctorNotification) {
       type: 'Telehealth tự đóng',
     };
   }
+  if (type === 'ENCOUNTER_VIDEO_DUE_NOW' || type === 'TELEHEALTH_FAMILY_WAITING') {
+    return {
+      href: item.referenceId
+        ? `/doctor/telemedicine?encounterId=${encodeURIComponent(item.referenceId)}`
+        : '/doctor/telemedicine',
+      label:
+        type === 'TELEHEALTH_FAMILY_WAITING'
+          ? 'Vào phòng (gia đình đang chờ)'
+          : 'Mở cuộc gọi Video',
+      icon: 'video_call',
+      type:
+        type === 'TELEHEALTH_FAMILY_WAITING'
+          ? 'Gia đình đang chờ'
+          : 'Đến giờ khám Video',
+    };
+  }
   // Gia đình xin tư vấn/khám đột xuất → cần bác sĩ duyệt ở mục "Cần Bác sĩ phản hồi ngay".
   if (type === 'ENCOUNTER_ADHOC_REQUESTED') {
     return {

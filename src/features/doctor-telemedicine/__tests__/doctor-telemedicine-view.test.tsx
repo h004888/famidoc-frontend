@@ -90,10 +90,10 @@ describe('DoctorTelemedicineView', () => {
 
     expect(screen.queryByText(/Bệnh nhân:/i)).toBeNull();
     expect(screen.getAllByText(/Hộ gia đình: Gia đình Trần Minh Tuấn/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole('link', { name: /Hoàn tất hồ sơ/i })).toHaveAttribute(
-      'href',
-      '/doctor/encounters/enc-doc-1/wrap-up',
-    );
+    expect(screen.getByRole('tab', { name: 'Đơn thuốc' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Hoàn tất hồ sơ/i }),
+    ).toBeTruthy();
 
     expect(screen.queryByText('REC')).toBeNull();
     expect(screen.queryByText('00:14:32')).toBeNull();
@@ -166,7 +166,7 @@ describe('DoctorTelemedicineView', () => {
     render(<DoctorTelemedicineView />);
 
     await waitFor(() => {
-      expect(screen.getByText('Khám qua Video (Telehealth)')).toBeTruthy();
+      expect(screen.getByText('Tư vấn qua Video (Telehealth)')).toBeTruthy();
     });
 
     expect(encountersApi.getEncounterDetail).not.toHaveBeenCalled();
@@ -199,7 +199,7 @@ describe('DoctorTelemedicineView', () => {
     expect(screen.queryByRole('button', { name: 'Tham gia phòng ngay' })).toBeNull();
   });
 
-  it('khóa nút Tham gia phòng ngay và báo giờ mở phòng khi chưa tới mốc -30 phút trước giờ hẹn', async () => {
+  it('khóa nút Mở cuộc gọi Video và báo giờ mở phòng khi chưa tới mốc -30 phút trước giờ hẹn', async () => {
     mockSearchQuery = 'encounterId=enc-future';
     (encountersApi.getEncounterDetail as any).mockResolvedValue({
       id: 'enc-future',
@@ -216,6 +216,6 @@ describe('DoctorTelemedicineView', () => {
       expect(screen.getByText(/Phòng gọi Video chưa mở/i)).toBeTruthy();
     });
     expect(screen.getByText(/13:30 ngày 09\/12\/2099/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Tham gia phòng ngay' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Mở cuộc gọi Video' })).toBeDisabled();
   });
 });
