@@ -99,7 +99,7 @@ export function FamilyFeedbackView() {
     };
   }, [hasGateProvider, isLoadingGate, selectedContractId]);
 
-  // Dữ liệu thật cho Hợp đồng & Khiếu nại của gia đình
+  // Dữ liệu thật cho Hợp đồng & Phản ánh của gia đình
   const [contracts, setContracts] = useState<FourPartyContract[]>([]);
   const [complaints, setComplaints] = useState<ComplaintItem[]>([]);
   const [complaintsTotal, setComplaintsTotal] = useState(0);
@@ -110,12 +110,12 @@ export function FamilyFeedbackView() {
   const [complaintsLoading, setComplaintsLoading] = useState(true);
   const [complaintsError, setComplaintsError] = useState('');
 
-  // Hồ sơ xem xét lại / câu hỏi gắn theo khiếu nại
+  // Hồ sơ xem xét lại / câu hỏi gắn theo phản ánh
   const [complaintSupportCases, setComplaintSupportCases] = useState<
     SupportCaseSummary[]
   >([]);
 
-  // Modal chi tiết khiếu nại & phán quyết Admin
+  // Modal chi tiết phản ánh & phán quyết Admin
   const [selectedComplaintId, setSelectedComplaintId] = useState<string | null>(
     null,
   );
@@ -125,7 +125,7 @@ export function FamilyFeedbackView() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
 
-  // Luồng Xem xét lại & Câu hỏi ngay trong modal chi tiết khiếu nại
+  // Luồng Xem xét lại & Câu hỏi ngay trong modal chi tiết phản ánh
   const [detailCases, setDetailCases] = useState<SupportCaseSummary[]>([]);
   const [activeCaseDetail, setActiveCaseDetail] =
     useState<SupportCaseDetail | null>(null);
@@ -155,7 +155,7 @@ export function FamilyFeedbackView() {
   const [reviewSubmitting, setReviewSubmitting] = useState<boolean>(false);
   const [reviewSubmitError, setReviewSubmitError] = useState<string>('');
 
-  // Modal Gửi khiếu nại (khớp 100% SubmitIncidentComplaintDto)
+  // Modal Gửi phản ánh (khớp 100% SubmitIncidentComplaintDto)
   const [showCreateDisputeModal, setShowCreateDisputeModal] =
     useState<boolean>(false);
   const [disputeContractId, setDisputeContractId] = useState<string>('');
@@ -170,7 +170,7 @@ export function FamilyFeedbackView() {
     Boolean(item.doctorId || item.assignedDoctorId),
   );
 
-  // Đổi hợp đồng ở gate: đồng bộ hợp đồng khiếu nại và quay về trang 1 để không giữ trang của hợp đồng cũ.
+  // Đổi hợp đồng ở gate: đồng bộ hợp đồng phản ánh và quay về trang 1 để không giữ trang của hợp đồng cũ.
   useEffect(() => {
     if (!selectedContractId) return;
     setDisputeContractId(selectedContractId);
@@ -190,7 +190,7 @@ export function FamilyFeedbackView() {
           : items,
       );
     } catch {
-      // Không chặn hiển thị danh sách khiếu nại chính nếu phần hồ sơ bổ sung chưa tải được
+      // Không chặn hiển thị danh sách phản ánh chính nếu phần hồ sơ bổ sung chưa tải được
     }
   }, [selectedContractId]);
 
@@ -214,7 +214,7 @@ export function FamilyFeedbackView() {
         setComplaintsError(
           extractErrorMessage(
             cause,
-            'Không thể tải danh sách khiếu nại của hộ gia đình.',
+            'Không thể tải danh sách phản ánh của hộ gia đình.',
           ),
         );
       } finally {
@@ -243,7 +243,7 @@ export function FamilyFeedbackView() {
         }
       })
       .catch(() => {
-        // Không chặn tải danh sách khiếu nại nếu chưa có hợp đồng
+        // Không chặn tải danh sách phản ánh nếu chưa có hợp đồng
       });
     return () => {
       active = false;
@@ -305,7 +305,7 @@ export function FamilyFeedbackView() {
         }
       } catch (cause) {
         setDetailError(
-          extractErrorMessage(cause, 'Không tải được chi tiết khiếu nại.'),
+          extractErrorMessage(cause, 'Không tải được chi tiết phản ánh.'),
         );
       } finally {
         setDetailLoading(false);
@@ -352,7 +352,7 @@ export function FamilyFeedbackView() {
         toast.error(
           extractErrorMessage(
             cause,
-            'Không tìm thấy hồ sơ khiếu nại tương ứng. Vui lòng xem trong danh sách bên dưới.',
+            'Không tìm thấy hồ sơ phản ánh tương ứng. Vui lòng xem trong danh sách bên dưới.',
           ),
         );
         clearComplaintIdRef.current();
@@ -370,7 +370,7 @@ export function FamilyFeedbackView() {
       .then((detail) => {
         if (!active) return;
         if (detail.caseType === 'PAYMENT_ISSUE' || !detail.complaintId) {
-          toast.error('Không tìm thấy hồ sơ hỗ trợ khiếu nại.');
+          toast.error('Không tìm thấy hồ sơ hỗ trợ phản ánh.');
           return;
         }
         void openComplaintDetail(detail.complaintId, null, detail);
@@ -516,12 +516,12 @@ export function FamilyFeedbackView() {
       setFamilyExplainFiles([]);
       setFamilyExplainError('');
       await loadComplaints(complaintsPage, complaintsStatus);
-      toast.success('Gia đình đã xác nhận đồng ý kết quả và đóng hồ sơ khiếu nại.');
+      toast.success('Gia đình đã xác nhận đồng ý kết quả và đóng hồ sơ phản ánh.');
     } catch (cause) {
       toast.error(
         extractErrorMessage(
           cause,
-          'Không thể đóng hồ sơ khiếu nại lúc này. Vui lòng thử lại.',
+          'Không thể đóng hồ sơ phản ánh lúc này. Vui lòng thử lại.',
         ),
       );
     } finally {
@@ -633,7 +633,7 @@ export function FamilyFeedbackView() {
 
     if (!disputeContractId) {
       setDisputeSubmitError(
-        'Vui lòng chọn hợp đồng dịch vụ y tế có bác sĩ phụ trách để gửi khiếu nại.',
+        'Vui lòng chọn hợp đồng dịch vụ y tế có bác sĩ phụ trách để gửi phản ánh.',
       );
       return;
     }
@@ -670,13 +670,13 @@ export function FamilyFeedbackView() {
       setComplaintsPage(1);
       await loadComplaints(1, '');
       toast.success(
-        `Đã gửi khiếu nại ${created.complaintCode} đến Admin FamiDoc để xác nhận và xử lý.`,
+        `Đã gửi phản ánh ${created.complaintCode} đến Admin FamiDoc để xác nhận và xử lý.`,
       );
     } catch (cause) {
       setDisputeSubmitError(
         extractErrorMessage(
           cause,
-          'Không gửi được khiếu nại. Vui lòng kiểm tra lại thông tin.',
+          'Không gửi được phản ánh. Vui lòng kiểm tra lại thông tin.',
         ),
       );
     } finally {
@@ -704,7 +704,7 @@ export function FamilyFeedbackView() {
             </Link>
             <span>/</span>
             <span className="text-slate-800 font-semibold">
-              Đánh Giá &amp; Khiếu Nại
+              Đánh Giá &amp; Phản Ánh
             </span>
           </nav>
 
@@ -718,7 +718,7 @@ export function FamilyFeedbackView() {
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight text-balance">
-                Đánh Giá Bác Sĩ &amp; Trung Tâm Khiếu Nại Dịch Vụ
+                Đánh Giá Bác Sĩ &amp; Trung Tâm Phản Ánh Dịch Vụ
               </h1>
 
               <p className="text-sm text-slate-600 max-w-3xl leading-relaxed">
@@ -757,7 +757,7 @@ export function FamilyFeedbackView() {
               <span className="material-symbols-outlined text-[19px]">
                 gavel
               </span>
-              <span>Khiếu Nại &amp; Sự Cố Dịch Vụ ({complaintsTotal})</span>
+              <span>Phản Ánh &amp; Sự Cố Dịch Vụ ({complaintsTotal})</span>
             </button>
 
             <button

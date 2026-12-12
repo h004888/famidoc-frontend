@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, FileCheck2, Paperclip, RefreshCw, Scale } from 'lucide-react';
+import { CheckCircle2, FileCheck2, Paperclip, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import {
   COMPLAINT_OUTCOME_DESCRIPTIONS,
   COMPLAINT_STATUS_LABELS,
   getComplaintCategoryLabel,
+  getComplaintStatusVisual,
 } from '@/lib/complaint-labels';
 import { cn } from '@/lib/utils';
 import {
@@ -22,40 +23,6 @@ import {
   evidenceFileNameFromKey,
   formatComplaintDate,
 } from './family-feedback.utils';
-
-const COMPLAINT_WORKFLOW_STEPS = [
-  {
-    title: '1. Gửi phản ánh',
-    desc: 'Gia đình chọn hợp đồng, loại sự cố cụ thể, mô tả chi tiết và đính kèm tối đa 5 ảnh/tài liệu bằng chứng.',
-  },
-  {
-    title: '2. Admin xác nhận khiếu nại',
-    desc: 'Admin tiếp nhận, phân luồng: chuyển CSYT & Bác sĩ (sự cố dịch vụ) hoặc xử lý trực tiếp (lỗi hệ thống).',
-  },
-  {
-    title: '3. CSYT & Bác sĩ xác minh',
-    desc: 'Bác sĩ gửi giải trình và CSYT nộp biên bản xác minh chuyên môn (áp dụng cho sự cố khám chữa/dịch vụ).',
-  },
-  {
-    title: '4. Giải quyết & Xác nhận đóng',
-    desc: 'Admin gửi kết quả giải quyết; gia đình bấm Đồng ý & Đóng hồ sơ hoặc Yêu cầu xem xét lại trong 7 ngày.',
-  },
-];
-
-const DOCTOR_REPORT_WORKFLOW_STEPS = [
-  {
-    title: '1. Bác sĩ gửi phản ánh',
-    desc: 'Bác sĩ phản ánh sự cố phối hợp trực tiếp lên Admin (Cơ sở y tế chỉ nắm bắt thông tin để theo dõi).',
-  },
-  {
-    title: '2. Admin xác nhận & Gia đình giải trình',
-    desc: 'Khi Admin xác nhận khiếu nại, gia đình bấm Gửi giải trình để trình bày tình huống thực tế kèm tối đa 5 ảnh bằng chứng.',
-  },
-  {
-    title: '3. Admin giải quyết & Đóng hồ sơ',
-    desc: 'Admin xem xét đầy đủ nội dung 2 phía, gửi kết quả giải quyết công bằng và hoàn tất đóng hồ sơ.',
-  },
-];
 
 interface FamilyComplaintsTabProps {
   complaints: ComplaintItem[];
@@ -90,9 +57,6 @@ export function FamilyComplaintsTab({
 }: FamilyComplaintsTabProps) {
   const totalPages = Math.max(1, Math.ceil(complaintsTotal / 20));
   const isDoctorReportsMode = mode === 'doctor_reports';
-  const workflowSteps = isDoctorReportsMode
-    ? DOCTOR_REPORT_WORKFLOW_STEPS
-    : COMPLAINT_WORKFLOW_STEPS;
   const firstPendingExplanation = complaints.find(
     (item) =>
       item.complainantUser?.role === 'DOCTOR' &&
@@ -101,61 +65,24 @@ export function FamilyComplaintsTab({
   );
 
   return (
-    <div className="space-y-6">
-      {/* Quy trình xử lý khiếu nại 4 bước (tab Gia đình) / 3 bước (tab Phản ánh từ Bác sĩ) */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-blue-50/80 to-indigo-50/60 border border-blue-200/80 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold text-[#2E37A4]">
-          <Scale className="size-4 shrink-0" aria-hidden="true" />
-          <span>
-            {isDoctorReportsMode
-              ? 'Quy trình tiếp nhận phản ánh từ Bác sĩ & Gia đình giải trình (3 bước)'
-              : 'Quy trình tiếp nhận & giải quyết khiếu nại (4 bước)'}
-          </span>
-        </div>
-        <div
-          className={cn(
-            'grid grid-cols-1 gap-3 text-xs',
-            isDoctorReportsMode
-              ? 'sm:grid-cols-3'
-              : 'sm:grid-cols-2 lg:grid-cols-4',
-          )}
+    <div className="space-y-4">
+      {/* Thanh lọc trạng thái + Làm mới gọn 1 hàng */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-2xs">
+        <select
+          aria-label="Lọc trạng thái phản ánh"
+          className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 sm:w-52"
+          value={complaintsStatus}
+          onChange={(event) => {
+            onPageChange(1);
+            onStatusChange(event.target.value as ComplaintStatus | '');
+          }}
         >
-          {workflowSteps.map((step) => (
-            <div
-              key={step.title}
-              className="p-3 bg-white rounded-xl border border-blue-100 space-y-1"
-            >
-              <div className="font-bold text-slate-900">{step.title}</div>
-              <p className="text-slate-600 leading-relaxed">{step.desc}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Thanh lọc trạng thái + Làm mới */}
-      <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <label className="grid min-w-0 flex-1 gap-1.5 text-xs font-semibold text-slate-700 sm:flex-none">
-          <span>
-            {isDoctorReportsMode
-              ? 'Lọc theo trạng thái phản ánh từ bác sĩ'
-              : 'Lọc theo trạng thái khiếu nại'}
-          </span>
-          <select
-            aria-label="Lọc trạng thái khiếu nại"
-            className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 sm:w-56"
-            value={complaintsStatus}
-            onChange={(event) => {
-              onPageChange(1);
-              onStatusChange(event.target.value as ComplaintStatus | '');
-            }}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="SUBMITTED">Chờ Admin xác nhận</option>
-            <option value="INVESTIGATING">Đang xác minh</option>
-            <option value="RESOLVED">Đã giải quyết</option>
-            <option value="CLOSED">Đã đóng</option>
-          </select>
-        </label>
+          <option value="">Tất cả trạng thái</option>
+          <option value="SUBMITTED">Chờ Admin xác nhận</option>
+          <option value="INVESTIGATING">Đang xác minh</option>
+          <option value="RESOLVED">Đã giải quyết</option>
+          <option value="CLOSED">Đã đóng</option>
+        </select>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -200,7 +127,7 @@ export function FamilyComplaintsTab({
               className="bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
               onClick={onOpenCreateModal}
             >
-              Gửi khiếu nại mới
+              Gửi phản ánh mới
             </Button>
           )}
         </div>
@@ -224,7 +151,7 @@ export function FamilyComplaintsTab({
             className="size-4 animate-spin text-primary"
             aria-hidden="true"
           />
-          <span>Đang tải danh sách khiếu nại…</span>
+          <span>Đang tải danh sách phản ánh…</span>
         </div>
       ) : complaints.length === 0 ? (
         <div className="p-10 text-center bg-white rounded-2xl border border-slate-200/80 space-y-2">
@@ -235,8 +162,8 @@ export function FamilyComplaintsTab({
             {mode === 'doctor_reports'
               ? 'Hiện chưa có phản ánh nào từ Bác sĩ gửi liên quan đến hộ gia đình.'
               : complaintsStatus
-                ? 'Không có khiếu nại ở trạng thái đã chọn.'
-                : 'Gia đình chưa gửi khiếu nại nào.'}
+                ? 'Không có phản ánh ở trạng thái đã chọn.'
+                : 'Gia đình chưa gửi phản ánh nào.'}
           </div>
           <p className="text-xs text-slate-500">
             {mode === 'doctor_reports'
@@ -263,14 +190,14 @@ export function FamilyComplaintsTab({
               ticket.status === 'INVESTIGATING' &&
               !ticket.familyRespondedAt;
 
+            const visual = getComplaintStatusVisual(ticket.status);
+
             return (
               <article
                 key={ticket.id}
                 className={cn(
                   'p-4 sm:p-5 rounded-2xl border shadow-xs space-y-3',
-                  needsFamilyExplanation
-                    ? 'border-rose-200 border-l-4 border-l-rose-500 bg-rose-50/35'
-                    : 'bg-white border-slate-200/80',
+                  visual.cardClass,
                 )}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-slate-100">

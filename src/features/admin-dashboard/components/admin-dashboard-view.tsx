@@ -55,18 +55,18 @@ export function AdminDashboardView() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <KpiStatCard title="Hợp đồng hiệu lực" value={number.format(data.activeContracts)} icon="family_restroom" />
           <KpiStatCard title="Bác sĩ / CSYT đang hoạt động" value={`${data.doctors} / ${data.facilities}`} icon="medical_services" />
-          <KpiStatCard title="Khiếu nại đang mở" value={number.format(data.openComplaints)} icon="gavel" />
+          <KpiStatCard title="Phản ánh đang mở" value={number.format(data.openComplaints)} icon="gavel" />
         </div>
       )}
       <AdminFinanceReportCard year={year} currentYear={currentYear} onYearChange={setYear} report={finance.data} loading={finance.loading} error={finance.error} />
       {data && (
         <Card>
           <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2">
-            <CardTitle>Khiếu nại đang mở gần đây</CardTitle>
+            <CardTitle>Phản ánh đang mở gần đây</CardTitle>
             <Button asChild size="sm" variant="outline"><Link href="/admin/disputes">Xem danh sách</Link></Button>
           </CardHeader>
           <CardContent className="divide-y">
-            {data.queue.length === 0 && <p className="text-sm text-muted-foreground">Không có khiếu nại đang mở.</p>}
+            {data.queue.length === 0 && <p className="text-sm text-muted-foreground">Không có phản ánh đang mở.</p>}
             {data.queue.map((item) => {
               const desc = item.description?.trim() ?? '';
               const isLongDesc = desc.length > LONG_TEXT_THRESHOLD;
@@ -100,7 +100,7 @@ export function AdminDashboardView() {
                     )}
                     {isLongDesc && (
                       <p className="text-xs text-slate-500 italic">
-                        Nội dung khiếu nại dài ({desc.length} ký tự) — bấm &ldquo;Xem chi tiết&rdquo; để đọc đầy đủ.
+                        Nội dung phản ánh dài ({desc.length} ký tự) — bấm &ldquo;Xem chi tiết&rdquo; để đọc đầy đủ.
                       </p>
                     )}
                   </div>
@@ -125,7 +125,7 @@ export function AdminDashboardView() {
       <Dialog open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
         <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Khiếu nại {selected?.complaintCode}</DialogTitle>
+            <DialogTitle>Phản ánh {selected?.complaintCode}</DialogTitle>
             <DialogDescription>
               {selected && complaintStatusLabel[selected.status]}
               {selected?.createdAt ? ` · Gửi lúc ${formatDateTimeVi(selected.createdAt)}` : ''}
@@ -136,7 +136,7 @@ export function AdminDashboardView() {
               <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs sm:grid-cols-2">
                 {selected.complainantUser?.fullName && (
                   <div className="break-words">
-                    <span className="block text-slate-500">Người gửi khiếu nại</span>
+                    <span className="block text-slate-500">Người gửi phản ánh</span>
                     <span className="font-semibold text-slate-900">{selected.complainantUser.fullName}</span>
                   </div>
                 )}
@@ -172,7 +172,7 @@ export function AdminDashboardView() {
               </div>
 
               <div className="space-y-1">
-                <span className="block text-xs font-semibold text-slate-600">Nội dung khiếu nại đầy đủ</span>
+                <span className="block text-xs font-semibold text-slate-600">Nội dung phản ánh đầy đủ</span>
                 <p className="rounded-xl border border-slate-200 bg-white p-3 whitespace-pre-wrap break-words text-sm text-slate-800 leading-relaxed">
                   {selected.description}
                 </p>
@@ -197,7 +197,7 @@ export function AdminDashboardView() {
               )}
 
               <div className="flex justify-end pt-1">
-                <Button asChild><Link href="/admin/disputes">Mở mục Xử lý khiếu nại</Link></Button>
+                <Button asChild><Link href="/admin/disputes">Mở mục Xử lý phản ánh</Link></Button>
               </div>
             </div>
           )}

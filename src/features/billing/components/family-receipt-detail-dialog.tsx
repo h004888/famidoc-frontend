@@ -310,7 +310,7 @@ export function FamilyReceiptDetailDialog({
             className="text-xs text-slate-600 hover:text-amber-800 cursor-pointer"
           >
             <ShieldAlert className="mr-1.5 size-3.5" aria-hidden="true" />
-            Báo lỗi / Khiếu nại
+            Báo lỗi / Phản ánh
           </Button>
 
           <div className="flex flex-wrap items-center gap-2">

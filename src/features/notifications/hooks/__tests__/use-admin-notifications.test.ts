@@ -91,7 +91,7 @@ describe('getAdminNotificationAction', () => {
     expect(getAdminNotificationAction(makeNotification('DISPUTE_OPENED'))).toEqual(
       expect.objectContaining({
         href: '/admin/disputes',
-        label: 'Thụ lý khiếu nại',
+        label: 'Thụ lý phản ánh',
       }),
     );
     expect(getAdminNotificationAction(makeNotification('SUPPORT_CASE_COMPLAINT'))).toEqual(

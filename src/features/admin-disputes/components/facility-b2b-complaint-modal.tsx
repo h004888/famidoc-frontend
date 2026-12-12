@@ -57,7 +57,7 @@ export function FacilityB2bComplaintModal({
   const [contracts, setContracts] = useState<StaffingContractItem[]>([]);
   const [loadingContracts, setLoadingContracts] = useState(false);
   const [b2bContractId, setB2bContractId] = useState(defaultB2bContractId || '');
-  const [category, setCategory] = useState<ComplaintCategory>('B2B_PRICING_DISPUTE');
+  const [category, setCategory] = useState<ComplaintCategory>('FACILITY_TIER_DISPUTE');
   const [description, setDescription] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -128,7 +128,7 @@ export function FacilityB2bComplaintModal({
     setErrorMsg('');
 
     if (!b2bContractId) {
-      setErrorMsg('Vui lòng chọn hợp đồng 2 bên (B2B) cần khiếu nại hoặc thương lượng.');
+      setErrorMsg('Vui lòng chọn hợp đồng 2 bên (B2B) cần phản ánh hoặc thương lượng.');
       return;
     }
     const cleanDescription = description.trim();
@@ -152,14 +152,14 @@ export function FacilityB2bComplaintModal({
         ...(uploadedKeys.length > 0 ? { evidenceKeys: uploadedKeys } : {}),
       });
 
-      toast.success('Đã gửi khiếu nại & đề nghị thương lượng hợp đồng 2 bên tới Admin FamiDoc.');
+      toast.success('Đã gửi phản ánh & đề nghị thương lượng hợp đồng 2 bên tới Admin FamiDoc.');
       setDescription('');
       setFiles([]);
       onOpenChange(false);
       onSubmitted();
     } catch (err) {
       setErrorMsg(
-        extractErrorMessage(err, 'Không thể gửi khiếu nại lúc này. Vui lòng thử lại.'),
+        extractErrorMessage(err, 'Không thể gửi phản ánh lúc này. Vui lòng thử lại.'),
       );
     } finally {
       setSubmitting(false);
@@ -174,13 +174,13 @@ export function FacilityB2bComplaintModal({
             <div className="flex items-center gap-2 text-primary">
               <Building2 className="h-5 w-5" aria-hidden="true" />
               <DialogTitle className="text-base font-bold text-slate-900">
-                Gửi khiếu nại &amp; Thương lượng Hợp đồng 2 bên
+                Gửi phản ánh &amp; Thương lượng Hợp đồng 2 bên
               </DialogTitle>
             </div>
-            <DialogDescription className="text-xs text-slate-600">
+            {/* <DialogDescription className="text-xs text-slate-600">
               Trao đổi trực tiếp với Ban quản trị FamiDoc khi có yêu cầu sửa đổi hợp đồng 2 bên,
               cần điều chỉnh phân hạng CSYT hoặc thống nhất lại mức giá &amp; phụ thu gói dịch vụ.
-            </DialogDescription>
+            </DialogDescription> */}
           </DialogHeader>
 
           <div className="space-y-4 px-6 py-5">
@@ -194,7 +194,7 @@ export function FacilityB2bComplaintModal({
                 </div>
               ) : contracts.length === 0 ? (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
-                  Cơ sở của bạn chưa có hợp đồng hợp tác 2 bên (B2B) nào để gửi khiếu nại.
+                  Cơ sở của bạn chưa có hợp đồng hợp tác 2 bên (B2B) nào để gửi phản ánh.
                 </div>
               ) : (
                 <select
@@ -220,7 +220,7 @@ export function FacilityB2bComplaintModal({
 
             <div className="space-y-1.5">
               <Label htmlFor="b2b-category-select" className="text-xs font-bold text-slate-800">
-                Loại khiếu nại / nội dung cần thương lượng <span className="text-rose-500">*</span>
+                Loại phản ánh <span className="text-rose-500">*</span>
               </Label>
               <select
                 id="b2b-category-select"
@@ -234,15 +234,11 @@ export function FacilityB2bComplaintModal({
                   </option>
                 ))}
               </select>
-              <p className="text-[11px] text-slate-500">
-                Sau khi gửi, CSYT và Admin có thể nhắn tin trao đổi nhiều lượt trực tiếp trong hồ sơ
-                cho tới khi 2 bên thống nhất phương án giá / hạng CSYT chung.
-              </p>
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="b2b-complaint-desc" className="text-xs font-bold text-slate-800">
-                Nội dung đề xuất / khiếu nại chi tiết <span className="text-rose-500">*</span>
+                Nội dung đề xuất / phản ánh chi tiết <span className="text-rose-500">*</span>
               </Label>
               <Textarea
                 id="b2b-complaint-desc"
@@ -331,7 +327,7 @@ export function FacilityB2bComplaintModal({
               className="rounded-xl font-bold"
             >
               <Send className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              {submitting ? 'Đang gửi...' : 'Gửi khiếu nại tới Nền tảng'}
+              {submitting ? 'Đang gửi...' : 'Gửi phản ánh tới Nền tảng'}
             </Button>
           </DialogFooter>
         </form>

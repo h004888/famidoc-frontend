@@ -207,7 +207,7 @@ export function PaymentIssueDialog({
           </DialogTitle>
           <DialogDescription className="text-xs text-blue-100/90">
             Hệ thống tự động gắn mã giao dịch, hợp đồng và số tiền cần thu để Admin
-            kiểm tra nhanh mà không cần soạn đơn khiếu nại.
+            kiểm tra nhanh mà không cần soạn đơn phản ánh.
           </DialogDescription>
         </DialogHeader>
 

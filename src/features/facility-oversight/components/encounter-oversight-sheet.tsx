@@ -87,7 +87,7 @@ function ClinicalAccess({
           <p className="text-slate-600">
             {requiresReason
               ? `Đây là dữ liệu sức khỏe nhạy cảm. Chỉ mở để kiểm tra chất lượng, cần nêu lý do (tối thiểu ${minReasonLength} ký tự). Mỗi lần mở được ghi nhật ký.`
-              : 'Ca này đang có khiếu nại cần xác minh nên có thể mở ngay. Lần mở vẫn được ghi nhật ký.'}
+              : 'Ca này đang có phản ánh cần xác minh nên có thể mở ngay. Lần mở vẫn được ghi nhật ký.'}
           </p>
         </div>
       </div>
@@ -179,7 +179,7 @@ function SheetBody({ encounterId }: { encounterId: string }) {
         )}
         {data.hasOpenComplaint && (
           <Badge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700">
-            Có khiếu nại đang mở
+            Có phản ánh đang mở
           </Badge>
         )}
       </div>
@@ -220,7 +220,7 @@ function SheetBody({ encounterId }: { encounterId: string }) {
           )}
         </InfoRow>
         {data.complaints.length > 0 && (
-          <InfoRow label="Khiếu nại">
+          <InfoRow label="Phản ánh">
             <ul className="space-y-1">
               {data.complaints.map((c) => (
                 <li key={c.id}>

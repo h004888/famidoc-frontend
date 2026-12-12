@@ -110,10 +110,10 @@ export default function TermsPage() {
               <span className="w-6 h-6 rounded-lg bg-blue-50 text-[#0037c1] flex items-center justify-center text-xs font-bold tabular-nums">
                 4
               </span>
-              <span>Thanh Toán VietQR &amp; Giải Quyết Khiếu Nại</span>
+              <span>Thanh Toán VietQR &amp; Giải Quyết Phản Ánh</span>
             </h2>
             <p>
-              Hóa đơn dịch vụ được thanh toán qua mã động VietQR với thời gian chờ hiệu lực trong <strong className="text-slate-900 tabular-nums">15 phút</strong> (CFG-05). Trong trường hợp phát sinh tranh chấp hoặc khiếu nại về thái độ/chất lượng phục vụ:
+              Hóa đơn dịch vụ được thanh toán qua mã động VietQR với thời gian chờ hiệu lực trong <strong className="text-slate-900 tabular-nums">15 phút</strong> (CFG-05). Trong trường hợp phát sinh tranh chấp hoặc phản ánh về thái độ/chất lượng phục vụ:
             </p>
             <ul className="list-disc pl-6 space-y-1.5 text-slate-600">
               <li>Hội đồng trọng tài FamiDoc và Cơ sở y tế sẽ thẩm tra nhật ký EMR, tọa độ GPS và băng ghi hình WebRTC.</li>
