@@ -37,7 +37,25 @@ function isDoctorProfileType(type: string) {
   );
 }
 
+/** Thông báo của luồng bản chỉnh sửa hồ sơ; `referenceId` là mã bản chỉnh sửa. */
+function profileRevisionHref(role: NotificationRole, type: string): string | null {
+  if (type === 'DOCTOR_REVISION_SUBMITTED') {
+    if (role === 'facility') return '/facility/doctors?tab=revisions';
+    if (role === 'admin') return '/admin/doctors?tab=revisions';
+  }
+  if (type === 'FACILITY_REVISION_SUBMITTED' && role === 'admin') {
+    return '/admin/facilities?tab=revisions';
+  }
+  if (type === 'PROFILE_REVISION_APPROVED' || type === 'PROFILE_REVISION_REJECTED') {
+    if (role === 'doctor') return '/doctor/profile';
+    if (role === 'facility') return '/facility/legal-profile';
+  }
+  return null;
+}
+
 function detailFor(role: NotificationRole, type: string, ref: string | null): string | null {
+  const revisionHref = profileRevisionHref(role, type);
+  if (revisionHref) return revisionHref;
   if (role === 'family' && type.startsWith('MATCHING_QUEUE_')) {
     return '/doctors/matching';
   }
@@ -68,7 +86,9 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
       if (FAMILY_PRE_ACTIVATION_CONTRACT_TYPES.has(type)) {
         return `/booking/tracking?contractId=${ref}`;
       }
-      if (isCareContractType(type)) return `/family/subscription/${ref}`;
+      if (isCareContractType(type) || type === 'CARE_DOCTOR_PROFILE_UPDATED') {
+        return `/family/subscription/${ref}`;
+      }
       return null;
     case 'doctor':
       if (type === 'CARE_MESSAGE_RECEIVED') {

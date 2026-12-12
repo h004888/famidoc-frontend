@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { DoctorDirectoryView } from '../components/doctor-directory-view';
 import { catalogsApi } from '@/lib/api/catalogs.api';
+import { matchingApi } from '@/lib/api/matching.api';
 import { publicApi } from '@/lib/api';
 import { formatDoctorSpecialties } from '@/lib/utils/doctor-display';
 
@@ -15,6 +16,9 @@ vi.mock('next/navigation', () => ({
 describe('Task 6: DoctorDirectoryView & formatDoctorSpecialties Catalog Sync', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    if (!Element.prototype.scrollIntoView) {
+      Element.prototype.scrollIntoView = vi.fn();
+    }
   });
 
   it('formatDoctorSpecialties safely formats specialties[] array, legacy string, and null/undefined', () => {
@@ -70,5 +74,59 @@ describe('Task 6: DoctorDirectoryView & formatDoctorSpecialties Catalog Sync', (
     const searchInput = screen.getByPlaceholderText(/Nhập tên bác sĩ/i);
     fireEvent.change(searchInput, { target: { value: 'ung bướu' } });
     expect(screen.getByText('BS. Lê Minh')).toBeInTheDocument();
+  });
+
+  it('loads Academic Titles/Degrees and Vietnam Provinces from real APIs instead of hardcoded lists', async () => {
+    vi.spyOn(catalogsApi, 'getCatalogs').mockResolvedValue({
+      facilityTiers: [],
+      doctorClinicalTiers: [],
+      doctorAcademicTitles: [
+        { id: 'at-1', code: 'GS', nameVi: 'Giáo sư', sortOrder: 1 },
+        { id: 'at-2', code: 'PGS', nameVi: 'Phó Giáo sư', sortOrder: 2 },
+      ],
+      doctorDegrees: [
+        { id: 'dg-1', code: 'TS', nameVi: 'Tiến sĩ Y khoa', sortOrder: 1 },
+        { id: 'dg-2', code: 'CKII', nameVi: 'Bác sĩ Chuyên khoa II', sortOrder: 2 },
+      ],
+      medicalSpecialties: [
+        { id: 'spec-1', code: 'FAMILY_MEDICINE', nameVi: 'Y học gia đình', sortOrder: 1 },
+      ],
+    });
+
+    vi.spyOn(matchingApi, 'getMatchingOptions').mockResolvedValue({
+      areas: [
+        { city: 'Thành phố Hà Nội', districts: ['Phường Bạch Mai'] },
+        { city: 'Tỉnh Bắc Ninh', districts: ['Phường Kinh Bắc'] },
+      ],
+      ageGroups: [],
+      careCategories: [],
+      academicTitles: [],
+    });
+
+    const getDoctorsSpy = vi.spyOn(publicApi, 'getDoctors').mockResolvedValue({
+      items: [],
+    });
+
+    render(<DoctorDirectoryView />);
+
+    const titleSelect = await screen.findByLabelText(/Học hàm, học vị/i);
+    const citySelect = await screen.findByLabelText(/Khu vực, tỉnh thành/i);
+
+    fireEvent.click(titleSelect);
+    const gsOption = await screen.findByRole('option', { name: 'Giáo sư' });
+    fireEvent.click(gsOption);
+
+    fireEvent.click(citySelect);
+    const bacNinhOption = await screen.findByRole('option', { name: 'Tỉnh Bắc Ninh' });
+    fireEvent.click(bacNinhOption);
+
+    await waitFor(() => {
+      expect(getDoctorsSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          academicTitle: 'GS',
+          city: 'Tỉnh Bắc Ninh',
+        }),
+      );
+    });
   });
 });

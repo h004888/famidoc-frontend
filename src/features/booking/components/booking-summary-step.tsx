@@ -81,9 +81,7 @@ export function BookingSummaryStep({
       matchSessionId={matchSessionId}
       queueId={queueId}
       contractId={contractId}
-      requestedMembers={
-        typeof requestedMembers === 'number' ? requestedMembers : 1
-      }
+      requestedMembers={requestedMembers}
       trackingPath={trackingPath}
     />
   );

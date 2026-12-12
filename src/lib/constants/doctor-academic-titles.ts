@@ -46,3 +46,38 @@ export const DOCTOR_ACADEMIC_TITLE_OPTIONS: DoctorAcademicTitleOption[] = [
     desc: 'Học hàm Giáo sư',
   },
 ];
+
+/**
+ * Học hàm / học vị chuẩn → mã danh mục học vị (DoctorDegreeCatalog.code)
+ * và học hàm (DoctorAcademicTitleCatalog.code). Đồng bộ với backend parseDoctorTitle.
+ */
+export const DOCTOR_TITLE_CODE_MAP: Record<string, { degreeCode: string; academicCode?: string }> = {
+  BS: { degreeCode: 'BS' },
+  BSNT: { degreeCode: 'BSNT' },
+  'ThS.BS': { degreeCode: 'THS' },
+  'BS.CKI': { degreeCode: 'CKI' },
+  'BS.CKII': { degreeCode: 'CKII' },
+  'TS.BS': { degreeCode: 'TS' },
+  'PGS.TS.BS': { degreeCode: 'TS', academicCode: 'PGS' },
+  'GS.TS.BS': { degreeCode: 'TS', academicCode: 'GS' },
+};
+
+/** Bậc trình độ (enum DoctorDegree trong CSDL) → học hàm / học vị chuẩn. */
+export const DOCTOR_DEGREE_TO_TITLE: Record<string, string> = {
+  BS: 'BS',
+  BSNT: 'BSNT',
+  THS: 'ThS.BS',
+  CKI: 'BS.CKI',
+  CKII: 'BS.CKII',
+  TS: 'TS.BS',
+  PGS: 'PGS.TS.BS',
+  GS: 'GS.TS.BS',
+};
+
+const CATALOG_UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Chỉ gửi ID danh mục thật từ CSDL (bỏ qua ID giả của dữ liệu dự phòng khi API danh mục lỗi). */
+export function isCatalogUuid(id: string | undefined | null): id is string {
+  return typeof id === 'string' && CATALOG_UUID_REGEX.test(id);
+}

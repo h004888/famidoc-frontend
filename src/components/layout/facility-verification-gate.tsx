@@ -116,7 +116,7 @@ export function getFacilityPathLockInfo(
     return {
       locked: true,
       stage: 'B2B',
-      redirectTo: '/facility/contracts',
+      redirectTo: '/facility/contracts?type=B2B',
     };
   }
 

@@ -358,10 +358,8 @@ test.describe.serial(
       });
       await expect(cancelDialog).toBeVisible();
 
-      // Verify no-refund and benefit-loss warnings
-      await expect(
-        cancelDialog.getByText('Gói đã hủy sẽ không được hoàn tiền theo chính sách dịch vụ.'),
-      ).toBeVisible();
+      // Verify benefit-loss warnings (không nhắc hoàn tiền)
+      await expect(cancelDialog.getByText(/hoàn tiền/i)).toHaveCount(0);
       await expect(
         cancelDialog.getByText(
           'Toàn bộ quyền lợi khám tại nhà và tư vấn video còn lại sẽ bị mất ngay lập tức.',
@@ -446,9 +444,7 @@ test.describe.serial(
         name: 'Xác nhận hủy gói dịch vụ',
       });
       await expect(cancelDialog).toBeVisible();
-      await expect(
-        cancelDialog.getByText('Gói đã hủy sẽ không được hoàn tiền theo chính sách dịch vụ.'),
-      ).toBeVisible();
+      await expect(cancelDialog.getByText(/hoàn tiền/i)).toHaveCount(0);
 
       await cancelDialog
         .locator('#cancel-contract-reason')

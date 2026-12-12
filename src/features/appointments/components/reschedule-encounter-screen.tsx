@@ -1,5 +1,6 @@
 'use client';
 
+import { isIncidentInterimNotice } from '@/lib/utils/reschedule-notice';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -152,7 +153,7 @@ export function RescheduleEncounterScreen({ role }: { role: 'FAMILY' | 'DOCTOR' 
           ? `Ca khám này đã hết lượt đổi lịch từ phía bác sĩ (tối đa ${rescheduleLimit} lần).`
           : `Buổi khám này đã hết lượt đổi lịch từ phía gia đình (tối đa ${rescheduleLimit} lần).`
         : !isEligibleStatus
-          ? 'Chỉ có thể đề xuất đổi lịch cho ca khám đã xác nhận hoặc ca khám cần dời lịch do trùng lịch.'
+          ? 'Chỉ có thể đề xuất đổi lịch cho ca khám đã xác nhận hoặc ca khám đang được đánh dấu cần dời lịch.'
           : isPastDeadline
             ? 'Đã quá hạn đổi lịch (yêu cầu đổi lịch phải gửi trước 20:00 tối hôm trước ngày khám).'
             : null
@@ -338,7 +339,11 @@ export function RescheduleEncounterScreen({ role }: { role: 'FAMILY' | 'DOCTOR' 
                 }`}
               >
                 Lượt đổi lịch: {usedReschedules}/{rescheduleLimit}
-                {encounter.needsReschedule ? ' (miễn giới hạn do trùng lịch)' : ''}
+                {encounter.needsReschedule
+                  ? isIncidentInterimNotice(encounter.rescheduleNotice)
+                    ? ' (miễn giới hạn do bác sĩ gặp sự cố)'
+                    : ' (miễn giới hạn do trùng lịch)'
+                  : ''}
               </span>
             </p>
           )}

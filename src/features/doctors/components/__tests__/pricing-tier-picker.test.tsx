@@ -58,4 +58,42 @@ describe('PricingTierPicker', () => {
     expect(estimate).toHaveTextContent('900.000đ');
     expect(estimate).not.toHaveTextContent(/lượt video/);
   });
+
+  it('hiển thị số bác sĩ sẵn sàng và disable hạng có 0 bác sĩ khi truyền tierAvailability', () => {
+    renderPicker({
+      facilityTier: 'STANDARD_CLINIC',
+      doctorGroup: 'BASIC',
+      tierAvailability: {
+        facilityTiers: {
+          STANDARD_CLINIC: 129,
+          PREMIUM_PRIVATE: 0,
+          PROVINCIAL: 1,
+          CENTRAL: 4,
+        },
+        doctorGroups: {
+          BASIC: 100,
+          GROUP_1: 20,
+          GROUP_2: 14,
+          GROUP_3: 0,
+        },
+      },
+    });
+
+    expect(screen.getByText('129 bác sĩ sẵn sàng')).toBeInTheDocument();
+    expect(screen.getAllByText('Tạm hết bác sĩ nhận mới')).toHaveLength(2);
+
+    const premiumRadio = screen.getByDisplayValue('PREMIUM_PRIVATE') as HTMLInputElement;
+    const group3Radio = screen.getByDisplayValue('GROUP_3') as HTMLInputElement;
+    expect(premiumRadio.disabled).toBe(true);
+    expect(group3Radio.disabled).toBe(true);
+  });
+
+  it('hiển thị tổng chi phí dự kiến khi truyền packageTotalBaseVnd', () => {
+    renderPicker({ packageTotalBaseVnd: 6000000 });
+
+    const estimate = screen.getByTestId('pricing-tier-estimate');
+    // 6.000.000 + 2.900.000 = 8.900.000đ
+    expect(estimate).toHaveTextContent('8.900.000đ');
+    expect(estimate).toHaveTextContent('2.900.000đ');
+  });
 });

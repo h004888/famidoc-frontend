@@ -3,12 +3,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { DoctorDirectoryView } from '../doctor-directory-view';
 import { publicApi } from '@/lib/api';
+import { matchingApi } from '@/lib/api/matching.api';
 
 vi.mock('@/lib/api', () => ({
   publicApi: {
     getDoctors: vi.fn(),
     getFacilities: vi.fn(),
     getPackageDetail: vi.fn(),
+  },
+}));
+
+vi.mock('@/lib/api/matching.api', () => ({
+  matchingApi: {
+    getMatchingOptions: vi.fn(),
   },
 }));
 
@@ -20,7 +27,19 @@ vi.mock('@/features/landing', () => ({
 describe('DoctorDirectoryView Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    if (!Element.prototype.scrollIntoView) {
+      Element.prototype.scrollIntoView = vi.fn();
+    }
     vi.mocked(publicApi.getFacilities).mockResolvedValue([]);
+    vi.mocked(matchingApi.getMatchingOptions).mockResolvedValue({
+      areas: [
+        { city: 'Hà Nội', districts: [] },
+        { city: 'TP. Hồ Chí Minh', districts: [] },
+      ],
+      ageGroups: [],
+      careCategories: [],
+      academicTitles: [],
+    });
   });
 
   it('renders doctors from API and does not depend on cchnNumber', async () => {
@@ -69,17 +88,16 @@ describe('DoctorDirectoryView Component', () => {
 
     render(<DoctorDirectoryView />);
 
-    const citySelect = screen.getAllByRole('combobox').find((el) => el.innerHTML.includes('Hà Nội'));
-    expect(citySelect).toBeDefined();
+    const citySelect = await screen.findByLabelText(/Khu vực, tỉnh thành/i);
+    fireEvent.click(citySelect);
+    const hanoiOption = await screen.findByRole('option', { name: 'Hà Nội' });
+    fireEvent.click(hanoiOption);
 
-    if (citySelect) {
-      fireEvent.change(citySelect, { target: { value: 'Hà Nội' } });
-      await waitFor(() => {
-        expect(publicApi.getDoctors).toHaveBeenCalledWith(
-          expect.objectContaining({ city: 'Hà Nội' })
-        );
-      });
-    }
+    await waitFor(() => {
+      expect(publicApi.getDoctors).toHaveBeenCalledWith(
+        expect.objectContaining({ city: 'Hà Nội' })
+      );
+    });
   });
 
   it('renders skeleton cards while loading and does not render mock doctors initially', async () => {
@@ -152,9 +170,9 @@ describe('DoctorDirectoryView Component', () => {
       // Verify 4 search/filter fields are present and integrated into form
       expect(screen.getByPlaceholderText(/Nhập tên bác sĩ hoặc bệnh viện/i)).toBeInTheDocument();
       expect(screen.getAllByRole('combobox').length).toBe(3);
-      expect(screen.getByText('Tất cả học hàm, học vị')).toBeInTheDocument();
-      expect(screen.getByText('Tất cả chuyên khoa')).toBeInTheDocument();
-      expect(screen.getByText('Tất cả tỉnh thành')).toBeInTheDocument();
+      expect(screen.getAllByText('Tất cả học hàm, học vị').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('Tất cả chuyên khoa').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('Tất cả tỉnh thành').length).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -263,5 +281,21 @@ describe('DoctorDirectoryView Component', () => {
     await waitFor(() => {
       expect(screen.getByTestId('selected-package-banner')).toHaveTextContent('Gói Gia Đình Vàng');
     });
+  });
+
+  it('không tự sinh câu giới thiệu khi bác sĩ chưa có bio', async () => {
+    vi.mocked(publicApi.getDoctors).mockResolvedValue({
+      items: [
+        { id: 'doc-no-bio', doctorName: 'Lê Không Bio', specialty: 'Y học gia đình' },
+      ],
+      total: 1,
+    } as never);
+
+    render(<DoctorDirectoryView />);
+
+    expect((await screen.findAllByText(/Lê Không Bio/)).length).toBeGreaterThan(0);
+    expect(
+      screen.queryByText(/chăm sóc sức khỏe ban đầu\./),
+    ).not.toBeInTheDocument();
   });
 });

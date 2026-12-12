@@ -664,12 +664,6 @@ export function FacilityContractDetailView({
                         <h2 className="text-base font-semibold text-foreground">
                           Xác nhận chấp thuận điều khoản &amp; Ký số tuần tự (Bước 1)
                         </h2>
-                        <p className="text-sm text-muted-foreground tabular-nums">
-                          Cơ sở y tế xác nhận tỷ lệ phân chia{' '}
-                          {contract.facilitySharePercent}% CSYT /{' '}
-                          {contract.platformSharePercent}% FamiDoc trước khi
-                          Admin ký kích hoạt bước 2.
-                        </p>
                       </div>
 
                       <Button

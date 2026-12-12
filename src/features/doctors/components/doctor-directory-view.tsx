@@ -9,6 +9,7 @@ import {
   FALLBACK_PUBLIC_CATALOGS,
   type CatalogItemDto,
 } from '@/lib/api/catalogs.api';
+import { matchingApi } from '@/lib/api/matching.api';
 import { formatDoctorSpecialties } from '@/lib/utils/doctor-display';
 import {
   pricingPolicyApi,
@@ -17,6 +18,13 @@ import {
   type PublicPricingPolicy,
 } from '@/lib/api/pricing-policy.api';
 import { Pagination } from '@/components/ui/pagination';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { DoctorDetailView } from './doctor-detail-view';
 import { DoctorTierBadges } from './doctor-tier-badges';
 
@@ -373,37 +381,21 @@ function getFallbackDoctorAvatar(id: string, index: number): string {
   return LOCAL_DOCTOR_AVATARS[hash % LOCAL_DOCTOR_AVATARS.length];
 }
 
-const SPECIALTY_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: 'all', label: 'Tất cả chuyên khoa' },
-  { value: 'Nội Tổng Quát', label: 'Bác sĩ Gia đình & Nội Tổng Quát' },
-  { value: 'Y học gia đình', label: 'Y học gia đình' },
-  { value: 'Nhi khoa', label: 'Nhi khoa Gia đình' },
-  { value: 'Lão khoa', label: 'Lão khoa & Bệnh Mạn tính' },
-  { value: 'Tim mạch', label: 'Tim mạch & Chuyển hóa' },
-  { value: 'Sản Phụ khoa', label: 'Sản Phụ khoa Gia đình' },
-  { value: 'Cơ Xương Khớp', label: 'Cơ Xương Khớp & Phục hồi chức năng' },
-  { value: 'Tai Mũi Họng', label: 'Tai Mũi Họng & Hô hấp' },
-  { value: 'Y học Cổ truyền', label: 'Y học Cổ truyền & Dưỡng sinh' },
-];
-
-const ACADEMIC_TITLE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: 'all', label: 'Tất cả học hàm, học vị' },
-  { value: 'PGS', label: 'Phó Giáo sư - Tiến sĩ - Bác sĩ' },
-  { value: 'TS', label: 'Tiến sĩ - Bác sĩ' },
-  { value: 'CKII', label: 'Bác sĩ Chuyên khoa II' },
-  { value: 'ThS', label: 'Thạc sĩ - Bác sĩ' },
-  { value: 'CKI', label: 'Bác sĩ Chuyên khoa I' },
-  { value: 'BSNT', label: 'Bác sĩ Nội trú' },
-  { value: 'BS', label: 'Bác sĩ Đa khoa' },
-];
-
-const CITY_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: 'all', label: 'Tất cả tỉnh thành' },
-  { value: 'Hà Nội', label: 'Hà Nội' },
-  { value: 'TP. Hồ Chí Minh', label: 'TP. Hồ Chí Minh' },
-  { value: 'Đà Nẵng', label: 'Đà Nẵng' },
-  { value: 'Cà Mau', label: 'Cà Mau' },
-];
+function mergeAcademicTitleAndDegreeOptions(
+  academicTitles: CatalogItemDto[],
+  degrees: CatalogItemDto[],
+): Array<{ value: string; label: string }> {
+  const seen = new Set<string>();
+  const merged: Array<{ value: string; label: string }> = [];
+  for (const item of [...academicTitles, ...degrees]) {
+    const code = item.code?.trim();
+    const label = item.nameVi?.trim();
+    if (!code || !label || seen.has(code)) continue;
+    seen.add(code);
+    merged.push({ value: code, label });
+  }
+  return merged;
+}
 
 function resolveCityFromAddress(address?: string | null): Doctor['location'] {
   if (!address) return 'TP. Hồ Chí Minh';
@@ -440,6 +432,15 @@ export function DoctorDirectoryView({
   const [specialtyCatalog, setSpecialtyCatalog] = useState<CatalogItemDto[]>(
     FALLBACK_PUBLIC_CATALOGS.medicalSpecialties,
   );
+  const [academicTitleOptions, setAcademicTitleOptions] = useState<
+    Array<{ value: string; label: string }>
+  >(() =>
+    mergeAcademicTitleAndDegreeOptions(
+      FALLBACK_PUBLIC_CATALOGS.doctorAcademicTitles,
+      FALLBACK_PUBLIC_CATALOGS.doctorDegrees,
+    ),
+  );
+  const [cityOptions, setCityOptions] = useState<string[]>([]);
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -475,8 +476,24 @@ export function DoctorDirectoryView({
     catalogsApi
       .getCatalogs()
       .then((cat) => {
-        if (!cancelled && Array.isArray(cat?.medicalSpecialties) && cat.medicalSpecialties.length > 0) {
+        if (cancelled) return;
+        if (Array.isArray(cat?.medicalSpecialties) && cat.medicalSpecialties.length > 0) {
           setSpecialtyCatalog(cat.medicalSpecialties);
+        }
+        const dynamicTitles = mergeAcademicTitleAndDegreeOptions(
+          Array.isArray(cat?.doctorAcademicTitles) ? cat.doctorAcademicTitles : [],
+          Array.isArray(cat?.doctorDegrees) ? cat.doctorDegrees : [],
+        );
+        if (dynamicTitles.length > 0) {
+          setAcademicTitleOptions(dynamicTitles);
+        }
+      })
+      .catch(() => undefined);
+    matchingApi
+      .getMatchingOptions()
+      .then((res) => {
+        if (!cancelled && Array.isArray(res?.areas)) {
+          setCityOptions(res.areas.map((a) => a.city).filter(Boolean));
         }
       })
       .catch(() => undefined);
@@ -540,7 +557,7 @@ export function DoctorDirectoryView({
             avatarUrl: d.avatarUrl || d.avatar || getFallbackDoctorAvatar(d.id, idx),
             services: ['home', 'telehealth', 'clinic'],
             fee: '350.000đ',
-            bio: d.bio || 'Bác sĩ chuyên khoa y học gia đình và chăm sóc sức khỏe ban đầu.',
+            bio: d.bio || '',
             clinicalTier: d.clinicalTier,
             facilityTier: d.facilityTier,
             doctorGroup: d.doctorGroup,
@@ -746,21 +763,40 @@ export function DoctorDirectoryView({
                 <label className="block text-xs font-semibold text-slate-500 mb-1">
                   Học Hàm / Học Vị
                 </label>
-                <select
-                  aria-label="Học hàm, học vị"
+                <Select
                   value={selectedAcademicTitle}
-                  onChange={(e) => {
-                    setSelectedAcademicTitle(e.target.value);
+                  onValueChange={(value) => {
+                    setSelectedAcademicTitle(value);
                     setDoctorPage(1);
                   }}
-                  className="w-full pb-2 pt-0.5 text-sm sm:text-base font-semibold text-slate-800 border-b border-[#ccd9f2] focus:border-[#0046c0] focus:outline-none transition-colors bg-transparent cursor-pointer"
                 >
-                  {ACADEMIC_TITLE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    aria-label="Học hàm, học vị"
+                    className="!h-auto w-full justify-between !rounded-none !border-0 !border-b !border-[#ccd9f2] !bg-transparent px-0 pb-2 pt-0.5 text-sm sm:text-base font-semibold text-slate-800 !shadow-none !ring-0 hover:!border-[#0046c0]/70 focus-visible:!border-[#0046c0] focus-visible:!ring-0 transition-colors cursor-pointer"
+                  >
+                    <SelectValue placeholder="Tất cả học hàm, học vị" />
+                  </SelectTrigger>
+                  <SelectContent
+                    position="popper"
+                    side="bottom"
+                    align="start"
+                    avoidCollisions={false}
+                    className="max-h-72 overflow-y-auto rounded-xl border border-slate-200/90 bg-white shadow-lg"
+                  >
+                    <SelectItem value="all" className="cursor-pointer rounded-lg text-sm">
+                      Tất cả học hàm, học vị
+                    </SelectItem>
+                    {academicTitleOptions.map((opt) => (
+                      <SelectItem
+                        key={opt.value}
+                        value={opt.value}
+                        className="cursor-pointer rounded-lg text-sm"
+                      >
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               {/* Field 3: Category Specialty */}
@@ -771,25 +807,40 @@ export function DoctorDirectoryView({
                 <label className="block text-xs font-semibold text-slate-500 mb-1">
                   Chuyên Khoa Y Tế
                 </label>
-                <select
+                <Select
                   value={selectedSpecialty}
-                  onChange={(e) => {
-                    setSelectedSpecialty(e.target.value);
+                  onValueChange={(value) => {
+                    setSelectedSpecialty(value);
                     setDoctorPage(1);
                   }}
-                  className="w-full pb-2 pt-0.5 text-sm sm:text-base font-semibold text-slate-800 border-b border-[#ccd9f2] focus:border-[#0046c0] focus:outline-none transition-colors bg-transparent cursor-pointer"
                 >
-                  {SPECIALTY_OPTIONS.slice(0, 1).map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                  {specialtyCatalog.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.nameVi}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    aria-label="Chuyên khoa y tế"
+                    className="!h-auto w-full justify-between !rounded-none !border-0 !border-b !border-[#ccd9f2] !bg-transparent px-0 pb-2 pt-0.5 text-sm sm:text-base font-semibold text-slate-800 !shadow-none !ring-0 hover:!border-[#0046c0]/70 focus-visible:!border-[#0046c0] focus-visible:!ring-0 transition-colors cursor-pointer"
+                  >
+                    <SelectValue placeholder="Tất cả chuyên khoa" />
+                  </SelectTrigger>
+                  <SelectContent
+                    position="popper"
+                    side="bottom"
+                    align="start"
+                    avoidCollisions={false}
+                    className="max-h-72 overflow-y-auto rounded-xl border border-slate-200/90 bg-white shadow-lg"
+                  >
+                    <SelectItem value="all" className="cursor-pointer rounded-lg text-sm">
+                      Tất cả chuyên khoa
+                    </SelectItem>
+                    {specialtyCatalog.map((item) => (
+                      <SelectItem
+                        key={item.id}
+                        value={item.id}
+                        className="cursor-pointer rounded-lg text-sm"
+                      >
+                        {item.nameVi}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               {/* Field 4: City / Location */}
@@ -800,20 +851,40 @@ export function DoctorDirectoryView({
                 <label className="block text-xs font-semibold text-slate-500 mb-1">
                   Khu Vực / Tỉnh Thành
                 </label>
-                <select
+                <Select
                   value={selectedCity}
-                  onChange={(e) => {
-                    setSelectedCity(e.target.value);
+                  onValueChange={(value) => {
+                    setSelectedCity(value);
                     setDoctorPage(1);
                   }}
-                  className="w-full pb-2 pt-0.5 text-sm sm:text-base font-semibold text-slate-800 border-b border-[#ccd9f2] focus:border-[#0046c0] focus:outline-none transition-colors bg-transparent cursor-pointer"
                 >
-                  {CITY_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    aria-label="Khu vực, tỉnh thành"
+                    className="!h-auto w-full justify-between !rounded-none !border-0 !border-b !border-[#ccd9f2] !bg-transparent px-0 pb-2 pt-0.5 text-sm sm:text-base font-semibold text-slate-800 !shadow-none !ring-0 hover:!border-[#0046c0]/70 focus-visible:!border-[#0046c0] focus-visible:!ring-0 transition-colors cursor-pointer"
+                  >
+                    <SelectValue placeholder="Tất cả tỉnh thành" />
+                  </SelectTrigger>
+                  <SelectContent
+                    position="popper"
+                    side="bottom"
+                    align="start"
+                    avoidCollisions={false}
+                    className="max-h-72 overflow-y-auto rounded-xl border border-slate-200/90 bg-white shadow-lg"
+                  >
+                    <SelectItem value="all" className="cursor-pointer rounded-lg text-sm">
+                      Tất cả tỉnh thành
+                    </SelectItem>
+                    {cityOptions.map((city) => (
+                      <SelectItem
+                        key={city}
+                        value={city}
+                        className="cursor-pointer rounded-lg text-sm"
+                      >
+                        {city}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </form>
 

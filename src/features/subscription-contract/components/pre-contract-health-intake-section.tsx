@@ -268,17 +268,11 @@ function validateMemberField(
       });
     case 'gender':
       return draft.gender ? null : 'Vui lòng chọn giới tính.';
-    case 'bloodType': {
-      if (!draft.isCustomBloodType) return null;
-      const customBlood = draft.bloodType.trim();
-      if (!customBlood) {
-        return 'Vui lòng nhập nhóm máu hoặc chọn "Chưa rõ".';
-      }
-      if (customBlood.length > 30) {
-        return 'Nhóm máu không được vượt quá 30 ký tự.';
-      }
-      return null;
-    }
+    case 'bloodType':
+      // Máy chủ chỉ chấp nhận 8 nhóm máu ABO/Rh chuẩn hoặc để trống ("Chưa rõ").
+      return BLOOD_TYPES.includes(draft.bloodType.trim())
+        ? null
+        : 'Nhóm máu không hợp lệ, vui lòng chọn trong danh sách hoặc "Chưa rõ".';
     case 'heightCm': {
       const rawHeight = draft.heightCm.trim();
       if (!rawHeight) return null;
@@ -502,8 +496,10 @@ function draftFromMember(
     dateOfBirth: toInputDate(member.dateOfBirth),
     gender: member.gender ?? '',
     relationshipToHead: member.relationshipToHead || 'OTHER',
-    bloodType: member.bloodType || '',
-    isCustomBloodType: Boolean(member.bloodType && !BLOOD_TYPES.includes(member.bloodType)),
+    // Giá trị cũ ngoài danh sách chuẩn máy chủ không còn chấp nhận: đưa về "Chưa rõ" để chọn lại.
+    bloodType:
+      member.bloodType && BLOOD_TYPES.includes(member.bloodType) ? member.bloodType : '',
+    isCustomBloodType: false,
     heightCm: member.heightCm != null ? String(member.heightCm) : '',
     weightKg: member.weightKg != null ? String(member.weightKg) : '',
     chronicDiseases:
@@ -573,6 +569,7 @@ export function PreContractHealthIntakeSection({
 
   // Quick member delete
   const [deletingMemberId, setDeletingMemberId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Household screening
@@ -780,15 +777,41 @@ export function PreContractHealthIntakeSection({
     requiredMemberCount,
   ]);
 
+  const availableSelfId = useMemo(
+    () =>
+      availableMembers.find(
+        (m) => (m.relationshipToHead || '').trim().toUpperCase() === 'SELF'
+      )?.id ?? null,
+    [availableMembers]
+  );
+
+  // "Trực tiếp tham gia" bắt buộc gồm hồ sơ Chủ hộ: tự thêm Chủ hộ vào danh sách chọn.
+  useEffect(() => {
+    if (registrationMode !== 'SELF_INCLUDED' || !availableSelfId) return;
+    setSelectedIds((prev) => {
+      if (prev.includes(availableSelfId)) return prev;
+      const others = prev.filter((id) => id !== availableSelfId);
+      return [availableSelfId, ...others].slice(0, Math.max(1, requiredMemberCount));
+    });
+  }, [availableSelfId, registrationMode, requiredMemberCount, selectedIds]);
+
   const toggleSelectMember = (memberId: string) => {
     const target = availableMembers.find((m) => m.id === memberId);
     if (!target) return;
+    const isSelfLocked = registrationMode === 'SELF_INCLUDED' && memberId === availableSelfId;
     setSelectedIds((prev) => {
       if (prev.includes(memberId)) {
+        // Không cho bỏ chọn Chủ hộ khi đang ở hình thức "Trực tiếp tham gia".
+        if (isSelfLocked) return prev;
         return prev.filter((id) => id !== memberId);
       }
       if (prev.length >= requiredMemberCount) {
-        return [...prev.slice(0, requiredMemberCount - 1), memberId];
+        // Đủ suất: thay thành viên chọn sau cùng, nhưng giữ nguyên Chủ hộ nếu đang bắt buộc.
+        const replaceable = [...prev]
+          .reverse()
+          .find((id) => !(registrationMode === 'SELF_INCLUDED' && id === availableSelfId));
+        if (!replaceable) return prev;
+        return [...prev.filter((id) => id !== replaceable), memberId];
       }
       return [...prev, memberId];
     });
@@ -1011,6 +1034,7 @@ export function PreContractHealthIntakeSection({
         return next;
       });
       setEditorDraft((prev) => (prev?.memberId === member.id ? null : prev));
+      setConfirmDeleteId(null);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event(FAMILY_GATE_REFRESH_EVENT));
       }
@@ -1036,8 +1060,19 @@ export function PreContractHealthIntakeSection({
       }
     }
 
+    const includesSelf = selectedMembers.some(
+      (m) => (m.relationshipToHead || '').trim().toUpperCase() === 'SELF'
+    );
+
     let blockingMessage: string | null = null;
-    if (selectedMembers.length < requiredMemberCount) {
+    if (registrationMode === 'SELF_INCLUDED' && !includesSelf) {
+      blockingMessage = availableSelfId
+        ? 'Hình thức "Trực tiếp tham gia" bắt buộc chọn hồ sơ Chủ hộ trong danh sách thành viên.'
+        : 'Chưa có hồ sơ Chủ hộ khả dụng. Vui lòng chuyển sang hình thức "Đăng ký hộ cho người thân" hoặc tạo hồ sơ Chủ hộ trước.';
+    } else if (registrationMode === 'PROXY' && includesSelf) {
+      blockingMessage =
+        'Hình thức "Đăng ký hộ cho người thân" không được bao gồm hồ sơ Chủ hộ.';
+    } else if (selectedMembers.length < requiredMemberCount) {
       blockingMessage = `Vui lòng khai báo và chọn đủ ${requiredMemberCount} thành viên tham gia gói (hiện có ${selectedMembers.length}/${requiredMemberCount}).`;
     } else if (incompleteDetails.length > 0) {
       blockingMessage = `Hồ sơ sức khỏe ban đầu chưa hoàn tất: ${incompleteDetails.join('; ')}.`;
@@ -1078,10 +1113,12 @@ export function PreContractHealthIntakeSection({
   }, [
     additionalNotes,
     availableMembers,
+    availableSelfId,
     careGoals,
     declarations,
     initialScreeningPrefill?.ageGroups,
     initialScreeningPrefill?.careCategories,
+    registrationMode,
     requiredMemberCount,
     selectedIds,
     selfLockedByOtherContract,
@@ -1097,6 +1134,420 @@ export function PreContractHealthIntakeSection({
       return m ? missingFieldsOfMember(m, declarations[id]).length === 0 : false;
     }).length;
   }, [availableMembers, declarations, selectedIds]);
+
+  // Biểu mẫu tạo / cập nhật hồ sơ thành viên: chế độ sửa hiển thị ngay trong thẻ
+  // của thành viên đó, chế độ thêm mới hiển thị như một thẻ mới cuối danh sách.
+  const memberEditorPanel = editorDraft ? (
+      <div
+        data-testid="intake-member-editor"
+        className={
+          editorDraft.mode === 'edit'
+            ? 'space-y-3 border-t border-slate-200 pt-3'
+            : 'space-y-3 rounded-xl border border-primary/30 bg-blue-50/30 p-4'
+        }
+      >
+        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+          <h3 className="text-sm font-bold text-slate-900">
+            {editorDraft.mode === 'edit'
+              ? 'Cập nhật hồ sơ sức khỏe'
+              : 'Thêm thành viên gia đình mới'}
+          </h3>
+          <button
+            type="button"
+            onClick={() => {
+              setEditorDraft(null);
+              setEditorError(null);
+              setFieldErrors({});
+            }}
+            className="text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
+          >
+            Đóng
+          </button>
+        </div>
+
+        {editorError && (
+          <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            {editorError}
+          </p>
+        )}
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-slate-700">
+              Họ và tên <span className="text-rose-600">*</span>
+            </label>
+            <input
+              type="text"
+              maxLength={100}
+              value={editorDraft.fullName}
+              onChange={(e) => {
+                clearFieldError('fullName');
+                setEditorDraft({ ...editorDraft, fullName: e.target.value });
+              }}
+              onBlur={() => handleBlurField('fullName')}
+              placeholder="VD: Nguyễn Thị B"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+            />
+            {fieldErrors.fullName && (
+              <p className="text-[11px] font-medium text-rose-600">{fieldErrors.fullName}</p>
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-slate-700">
+              Quan hệ với chủ hộ
+            </label>
+            <select
+              value={editorDraft.relationshipToHead}
+              disabled={editorDraft.relationshipToHead === 'SELF'}
+              onChange={(e) => {
+                clearFieldError('relationshipToHead');
+                const nextDraft = { ...editorDraft, relationshipToHead: e.target.value };
+                setEditorDraft(nextDraft);
+                if (nextDraft.dateOfBirth) {
+                  handleBlurField('dateOfBirth', nextDraft);
+                }
+              }}
+              onBlur={() => handleBlurField('relationshipToHead')}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 disabled:bg-slate-100"
+            >
+              {editorDraft.relationshipToHead === 'SELF' && (
+                <option value="SELF">Chủ hộ (Bản thân)</option>
+              )}
+              {RELATIONSHIP_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            {fieldErrors.relationshipToHead && (
+              <p className="text-[11px] font-medium text-rose-600">
+                {fieldErrors.relationshipToHead}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-slate-700">
+              Ngày sinh <span className="text-rose-600">*</span>
+            </label>
+            <div className="relative">
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={10}
+                placeholder="dd/mm/yyyy"
+                value={editorDraft.dateOfBirth}
+                onChange={(e) => {
+                  clearFieldError('dateOfBirth');
+                  setEditorDraft({
+                    ...editorDraft,
+                    dateOfBirth: formatVnDateMask(e.target.value),
+                  });
+                }}
+                onBlur={() => handleBlurField('dateOfBirth')}
+                className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-10 text-xs text-slate-900 tabular-nums"
+              />
+              <VnDateCalendarPicker
+                valueIso={parseVnDateToIso(editorDraft.dateOfBirth)}
+                maxIso={getVnTodayIso()}
+                minYear={Number(getVnTodayIso().slice(0, 4)) - 120}
+                ariaLabel="Chọn ngày sinh trên lịch"
+                onSelectDate={(dmy) => {
+                  clearFieldError('dateOfBirth');
+                  setEditorDraft({
+                    ...editorDraft,
+                    dateOfBirth: dmy,
+                  });
+                }}
+              />
+            </div>
+            {fieldErrors.dateOfBirth && (
+              <p className="text-[11px] font-medium text-rose-600">{fieldErrors.dateOfBirth}</p>
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-slate-700">
+              Giới tính <span className="text-rose-600">*</span>
+            </label>
+            <select
+              value={editorDraft.gender}
+              onChange={(e) => {
+                clearFieldError('gender');
+                setEditorDraft({
+                  ...editorDraft,
+                  gender: e.target.value as PatientGender | '',
+                });
+              }}
+              onBlur={() => handleBlurField('gender')}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+            >
+              <option value="">-- Chọn giới tính --</option>
+              <option value="MALE">Nam</option>
+              <option value="FEMALE">Nữ</option>
+              <option value="OTHER">Khác</option>
+            </select>
+            {fieldErrors.gender && (
+              <p className="text-[11px] font-medium text-rose-600">{fieldErrors.gender}</p>
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-slate-700">Nhóm máu (tùy chọn)</label>
+            <select
+              value={editorDraft.bloodType}
+              onChange={(e) => {
+                clearFieldError('bloodType');
+                setEditorDraft({ ...editorDraft, bloodType: e.target.value });
+              }}
+              onBlur={() => handleBlurField('bloodType')}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+            >
+              {BLOOD_TYPES.map((bt) => (
+                <option key={bt || 'none'} value={bt}>
+                  {bt || 'Chưa rõ'}
+                </option>
+              ))}
+            </select>
+            {fieldErrors.bloodType && (
+              <p className="text-[11px] font-medium text-rose-600">{fieldErrors.bloodType}</p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-slate-700">Chiều cao (cm)</label>
+              <input
+                type="number"
+                min={30}
+                max={250}
+                step="0.5"
+                value={editorDraft.heightCm}
+                onChange={(e) => {
+                  clearFieldError('heightCm');
+                  setEditorDraft({ ...editorDraft, heightCm: e.target.value });
+                }}
+                onBlur={() => handleBlurField('heightCm')}
+                placeholder="165"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+              />
+              {fieldErrors.heightCm && (
+                <p className="text-[11px] font-medium text-rose-600">{fieldErrors.heightCm}</p>
+              )}
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-slate-700">Cân nặng (kg)</label>
+              <input
+                type="number"
+                min={1}
+                max={300}
+                step="0.5"
+                value={editorDraft.weightKg}
+                onChange={(e) => {
+                  clearFieldError('weightKg');
+                  setEditorDraft({ ...editorDraft, weightKg: e.target.value });
+                }}
+                onBlur={() => handleBlurField('weightKg')}
+                placeholder="60"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+              />
+              {fieldErrors.weightKg && (
+                <p className="text-[11px] font-medium text-rose-600">{fieldErrors.weightKg}</p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Bệnh nền */}
+        <div className="space-y-1">
+          <label className="block text-xs font-semibold text-slate-700">
+            Bệnh nền / Bệnh mạn tính
+          </label>
+          <input
+            type="text"
+            maxLength={1000}
+            value={editorDraft.chronicDiseases}
+            onChange={(e) => {
+              clearFieldError('chronicDiseases');
+              setEditorDraft({
+                ...editorDraft,
+                chronicDiseases: e.target.value,
+                noKnownChronicConditions: e.target.value.trim()
+                  ? false
+                  : editorDraft.noKnownChronicConditions,
+              });
+            }}
+            onBlur={() => handleBlurField('chronicDiseases')}
+            placeholder="VD: Tăng huyết áp, Tiểu đường type 2 (để trống nếu không có)"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+          />
+          {fieldErrors.chronicDiseases && (
+            <p className="text-[11px] font-medium text-rose-600">{fieldErrors.chronicDiseases}</p>
+          )}
+          <ChronicQuickChips
+            value={editorDraft.chronicDiseases}
+            onChange={(nextVal) =>
+              setEditorDraft({
+                ...editorDraft,
+                chronicDiseases: nextVal,
+                noKnownChronicConditions: nextVal.trim()
+                  ? false
+                  : editorDraft.noKnownChronicConditions,
+              })
+            }
+          />
+          {!editorDraft.chronicDiseases.trim() && (
+            <label className="inline-flex items-center gap-2 pt-1 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={editorDraft.noKnownChronicConditions}
+                onChange={(e) =>
+                  setEditorDraft({
+                    ...editorDraft,
+                    noKnownChronicConditions: e.target.checked,
+                  })
+                }
+                className="h-3.5 w-3.5 rounded border-slate-300"
+              />
+              <span>Xác nhận thành viên hiện không có bệnh nền / bệnh mạn tính</span>
+            </label>
+          )}
+        </div>
+
+        {/* Dị ứng */}
+        <div className="space-y-1.5">
+          <AllergyEditorBlock
+            rows={editorDraft.allergies}
+            optionalHint={false}
+            onAdd={() =>
+              setEditorDraft({
+                ...editorDraft,
+                noKnownAllergies: false,
+                allergies: [
+                  ...editorDraft.allergies,
+                  {
+                    id: createDraftAllergyId(),
+                    allergenType: 'DRUG',
+                    allergenName: '',
+                    severity: 'MODERATE',
+                    clinicalManifestation: '',
+                  },
+                ],
+              })
+            }
+            onUpdate={(rowId, patch) =>
+              setEditorDraft({
+                ...editorDraft,
+                allergies: editorDraft.allergies.map((r) =>
+                  r.id === rowId ? { ...r, ...patch } : r
+                ),
+              })
+            }
+            onRemove={(rowId) => {
+              const target = editorDraft.allergies.find((r) => r.id === rowId);
+              setEditorDraft({
+                ...editorDraft,
+                allergies: editorDraft.allergies.filter((r) => r.id !== rowId),
+                removedAllergyIds: target?.persistedId
+                  ? [...editorDraft.removedAllergyIds, target.persistedId]
+                  : editorDraft.removedAllergyIds,
+              });
+            }}
+          />
+          {editorDraft.allergies.length === 0 && (
+            <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={editorDraft.noKnownAllergies}
+                onChange={(e) =>
+                  setEditorDraft({
+                    ...editorDraft,
+                    noKnownAllergies: e.target.checked,
+                  })
+                }
+                className="h-3.5 w-3.5 rounded border-slate-300"
+              />
+              <span>Xác nhận thành viên chưa ghi nhận dị ứng thuốc / thực phẩm / môi trường</span>
+            </label>
+          )}
+        </div>
+
+        {/* Thuốc đang dùng & Tiền sử phẫu thuật */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-slate-700">
+              Thuốc đang sử dụng thường xuyên (tùy chọn)
+            </label>
+            <textarea
+              rows={2}
+              maxLength={2000}
+              value={editorDraft.currentMedications}
+              onChange={(e) => {
+                clearFieldError('currentMedications');
+                setEditorDraft({ ...editorDraft, currentMedications: e.target.value });
+              }}
+              onBlur={() => handleBlurField('currentMedications')}
+              placeholder="VD: Amlodipine 5mg mỗi sáng..."
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+            />
+            {fieldErrors.currentMedications && (
+              <p className="text-[11px] font-medium text-rose-600">
+                {fieldErrors.currentMedications}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-slate-700">
+              Tiền sử phẫu thuật / nhập viện gần đây (tùy chọn)
+            </label>
+            <textarea
+              rows={2}
+              maxLength={2000}
+              value={editorDraft.surgicalAndHospitalHistory}
+              onChange={(e) => {
+                clearFieldError('surgicalAndHospitalHistory');
+                setEditorDraft({
+                  ...editorDraft,
+                  surgicalAndHospitalHistory: e.target.value,
+                });
+              }}
+              onBlur={() => handleBlurField('surgicalAndHospitalHistory')}
+              placeholder="VD: Phẫu thuật ruột thừa năm 2022..."
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+            />
+            {fieldErrors.surgicalAndHospitalHistory && (
+              <p className="text-[11px] font-medium text-rose-600">
+                {fieldErrors.surgicalAndHospitalHistory}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              setEditorDraft(null);
+              setEditorError(null);
+              setFieldErrors({});
+            }}
+            className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer"
+          >
+            Hủy
+          </button>
+          <button
+            type="button"
+            disabled={isSavingMember}
+            onClick={() => void handleSaveMemberDraft()}
+            className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+          >
+            {isSavingMember ? 'Đang lưu...' : 'Lưu hồ sơ thành viên'}
+          </button>
+        </div>
+      </div>
+  ) : null;
 
   return (
     <section
@@ -1179,6 +1630,10 @@ export function PreContractHealthIntakeSection({
             const isHouseholdHead =
               (member.relationshipToHead || '').trim().toUpperCase() === 'SELF';
             const isDeletingThis = deletingMemberId === member.id;
+            const isEditingThis =
+              editorDraft?.mode === 'edit' && editorDraft.memberId === member.id;
+            const isSelfRequired = registrationMode === 'SELF_INCLUDED' && isHouseholdHead;
+            const isConfirmingDelete = confirmDeleteId === member.id;
 
             return (
               <div
@@ -1201,7 +1656,10 @@ export function PreContractHealthIntakeSection({
                     aria-label={`Xóa hồ sơ ${member.fullName}`}
                     title={`Xóa hồ sơ ${member.fullName}`}
                     disabled={Boolean(deletingMemberId)}
-                    onClick={() => void handleDeleteMember(member)}
+                    onClick={() => {
+                      setDeleteError(null);
+                      setConfirmDeleteId(member.id);
+                    }}
                     className="absolute top-3 right-3 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-slate-400 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 cursor-pointer"
                   >
                     {isDeletingThis ? (
@@ -1219,22 +1677,63 @@ export function PreContractHealthIntakeSection({
                   </button>
                 )}
 
+                {isConfirmingDelete && (
+                  <div
+                    role="alertdialog"
+                    aria-label={`Xác nhận xóa hồ sơ ${member.fullName}`}
+                    data-testid={`confirm-remove-intake-member-${member.id}`}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 pr-9 text-xs text-rose-900"
+                  >
+                    <span>
+                      Xóa hồ sơ <strong>{member.fullName}</strong> khỏi gia đình? Thao tác này không thể hoàn tác.
+                    </span>
+                    <span className="flex gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isDeletingThis}
+                        onClick={() => void handleDeleteMember(member)}
+                        className="rounded-md bg-rose-600 px-2.5 py-1 font-semibold text-white hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+                      >
+                        {isDeletingThis ? 'Đang xóa...' : 'Xóa'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isDeletingThis}
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="rounded-md border border-rose-200 bg-white px-2.5 py-1 font-semibold text-rose-800 hover:bg-rose-100 cursor-pointer"
+                      >
+                        Hủy
+                      </button>
+                    </span>
+                  </div>
+                )}
+
                 <div
                   className={`flex flex-wrap items-start justify-between gap-2 ${
                     !isHouseholdHead ? 'pr-9' : ''
                   }`}
                 >
                   <label
+                    title={
+                      isSelfRequired
+                        ? 'Hình thức "Trực tiếp tham gia" luôn bao gồm hồ sơ Chủ hộ'
+                        : undefined
+                    }
                     className={`flex items-start gap-2.5 ${
                       registrationMode === 'PROXY' && isHouseholdHead
                         ? 'cursor-not-allowed opacity-60'
-                        : 'cursor-pointer'
+                        : isSelfRequired
+                          ? 'cursor-default'
+                          : 'cursor-pointer'
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={isSelected}
-                      disabled={registrationMode === 'PROXY' && isHouseholdHead}
+                      disabled={
+                        (registrationMode === 'PROXY' && isHouseholdHead) ||
+                        (isSelfRequired && isSelected)
+                      }
                       onChange={() => toggleSelectMember(member.id)}
                       aria-label={`Chọn ${member.fullName} tham gia gói`}
                       className="mt-1 h-4 w-4 rounded border-slate-300 text-primary disabled:cursor-not-allowed"
@@ -1276,13 +1775,19 @@ export function PreContractHealthIntakeSection({
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
+                      aria-expanded={isEditingThis}
                       onClick={() => {
                         setEditorError(null);
-                        setEditorDraft(draftFromMember(member, decl));
+                        setFieldErrors({});
+                        setEditorDraft(isEditingThis ? null : draftFromMember(member, decl));
                       }}
-                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      className={`rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                        isEditingThis
+                          ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
                     >
-                      Cập nhật hồ sơ
+                      {isEditingThis ? 'Thu gọn' : 'Cập nhật hồ sơ'}
                     </button>
                     <label className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-primary hover:bg-slate-50 cursor-pointer">
                       {uploadingForId === member.id ? 'Đang tải...' : 'Đính kèm tài liệu'}
@@ -1391,9 +1896,13 @@ export function PreContractHealthIntakeSection({
                     </div>
                   )}
                 </div>
+
+                {isEditingThis && memberEditorPanel}
               </div>
             );
           })}
+
+          {editorDraft?.mode === 'create' && memberEditorPanel}
 
           {availableMembers.length < requiredMemberCount && (
             <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50/50 p-3.5 text-xs text-amber-900">
@@ -1484,452 +1993,11 @@ export function PreContractHealthIntakeSection({
         </div>
       )}
 
-      {/* Biểu mẫu tạo / cập nhật hồ sơ thành viên inline */}
-      {editorDraft && (
-        <div
-          data-testid="intake-member-editor"
-          className="space-y-3 rounded-xl border border-primary/30 bg-blue-50/30 p-4"
-        >
-          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-            <h3 className="text-sm font-bold text-slate-900">
-              {editorDraft.mode === 'edit'
-                ? `Cập nhật hồ sơ sức khỏe: ${editorDraft.fullName}`
-                : 'Thêm thành viên gia đình mới'}
-            </h3>
-            <button
-              type="button"
-              onClick={() => {
-                setEditorDraft(null);
-                setEditorError(null);
-                setFieldErrors({});
-              }}
-              className="text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
-            >
-              Đóng
-            </button>
-          </div>
-
-          {editorError && (
-            <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
-              {editorError}
-            </p>
-          )}
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <label className="block text-xs font-semibold text-slate-700">
-                Họ và tên <span className="text-rose-600">*</span>
-              </label>
-              <input
-                type="text"
-                maxLength={100}
-                value={editorDraft.fullName}
-                onChange={(e) => {
-                  clearFieldError('fullName');
-                  setEditorDraft({ ...editorDraft, fullName: e.target.value });
-                }}
-                onBlur={() => handleBlurField('fullName')}
-                placeholder="VD: Nguyễn Thị B"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-              />
-              {fieldErrors.fullName && (
-                <p className="text-[11px] font-medium text-rose-600">{fieldErrors.fullName}</p>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-xs font-semibold text-slate-700">
-                Quan hệ với chủ hộ
-              </label>
-              <select
-                value={editorDraft.relationshipToHead}
-                disabled={editorDraft.relationshipToHead === 'SELF'}
-                onChange={(e) => {
-                  clearFieldError('relationshipToHead');
-                  const nextDraft = { ...editorDraft, relationshipToHead: e.target.value };
-                  setEditorDraft(nextDraft);
-                  if (nextDraft.dateOfBirth) {
-                    handleBlurField('dateOfBirth', nextDraft);
-                  }
-                }}
-                onBlur={() => handleBlurField('relationshipToHead')}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 disabled:bg-slate-100"
-              >
-                {editorDraft.relationshipToHead === 'SELF' && (
-                  <option value="SELF">Chủ hộ (Bản thân)</option>
-                )}
-                {RELATIONSHIP_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              {fieldErrors.relationshipToHead && (
-                <p className="text-[11px] font-medium text-rose-600">
-                  {fieldErrors.relationshipToHead}
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-xs font-semibold text-slate-700">
-                Ngày sinh <span className="text-rose-600">*</span>
-              </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={10}
-                  placeholder="dd/mm/yyyy"
-                  value={editorDraft.dateOfBirth}
-                  onChange={(e) => {
-                    clearFieldError('dateOfBirth');
-                    setEditorDraft({
-                      ...editorDraft,
-                      dateOfBirth: formatVnDateMask(e.target.value),
-                    });
-                  }}
-                  onBlur={() => handleBlurField('dateOfBirth')}
-                  className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-10 text-xs text-slate-900 tabular-nums"
-                />
-                <VnDateCalendarPicker
-                  valueIso={parseVnDateToIso(editorDraft.dateOfBirth)}
-                  maxIso={getVnTodayIso()}
-                  minYear={Number(getVnTodayIso().slice(0, 4)) - 120}
-                  ariaLabel="Chọn ngày sinh trên lịch"
-                  onSelectDate={(dmy) => {
-                    clearFieldError('dateOfBirth');
-                    setEditorDraft({
-                      ...editorDraft,
-                      dateOfBirth: dmy,
-                    });
-                  }}
-                />
-              </div>
-              {fieldErrors.dateOfBirth && (
-                <p className="text-[11px] font-medium text-rose-600">{fieldErrors.dateOfBirth}</p>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-xs font-semibold text-slate-700">
-                Giới tính <span className="text-rose-600">*</span>
-              </label>
-              <select
-                value={editorDraft.gender}
-                onChange={(e) => {
-                  clearFieldError('gender');
-                  setEditorDraft({
-                    ...editorDraft,
-                    gender: e.target.value as PatientGender | '',
-                  });
-                }}
-                onBlur={() => handleBlurField('gender')}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-              >
-                <option value="">-- Chọn giới tính --</option>
-                <option value="MALE">Nam</option>
-                <option value="FEMALE">Nữ</option>
-                <option value="OTHER">Khác</option>
-              </select>
-              {fieldErrors.gender && (
-                <p className="text-[11px] font-medium text-rose-600">{fieldErrors.gender}</p>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-xs font-semibold text-slate-700">Nhóm máu (tùy chọn)</label>
-              <select
-                value={editorDraft.isCustomBloodType ? '__OTHER__' : editorDraft.bloodType}
-                onChange={(e) => {
-                  clearFieldError('bloodType');
-                  if (e.target.value === '__OTHER__') {
-                    setEditorDraft({
-                      ...editorDraft,
-                      isCustomBloodType: true,
-                      bloodType: BLOOD_TYPES.includes(editorDraft.bloodType)
-                        ? ''
-                        : editorDraft.bloodType,
-                    });
-                  } else {
-                    setEditorDraft({
-                      ...editorDraft,
-                      isCustomBloodType: false,
-                      bloodType: e.target.value,
-                    });
-                  }
-                }}
-                onBlur={() => handleBlurField('bloodType')}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-              >
-                {BLOOD_TYPES.map((bt) => (
-                  <option key={bt || 'none'} value={bt}>
-                    {bt || 'Chưa rõ'}
-                  </option>
-                ))}
-                <option value="__OTHER__">Khác (tự nhập)</option>
-              </select>
-              {editorDraft.isCustomBloodType && (
-                <input
-                  type="text"
-                  maxLength={30}
-                  value={editorDraft.bloodType}
-                  onChange={(e) => {
-                    clearFieldError('bloodType');
-                    setEditorDraft({ ...editorDraft, bloodType: e.target.value });
-                  }}
-                  onBlur={() => handleBlurField('bloodType')}
-                  placeholder="Nhập nhóm máu (VD: Rh-null, O Rh-...)"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-                />
-              )}
-              {fieldErrors.bloodType && (
-                <p className="text-[11px] font-medium text-rose-600">{fieldErrors.bloodType}</p>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-slate-700">Chiều cao (cm)</label>
-                <input
-                  type="number"
-                  min={30}
-                  max={250}
-                  step="0.5"
-                  value={editorDraft.heightCm}
-                  onChange={(e) => {
-                    clearFieldError('heightCm');
-                    setEditorDraft({ ...editorDraft, heightCm: e.target.value });
-                  }}
-                  onBlur={() => handleBlurField('heightCm')}
-                  placeholder="165"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-                />
-                {fieldErrors.heightCm && (
-                  <p className="text-[11px] font-medium text-rose-600">{fieldErrors.heightCm}</p>
-                )}
-              </div>
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-slate-700">Cân nặng (kg)</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={300}
-                  step="0.5"
-                  value={editorDraft.weightKg}
-                  onChange={(e) => {
-                    clearFieldError('weightKg');
-                    setEditorDraft({ ...editorDraft, weightKg: e.target.value });
-                  }}
-                  onBlur={() => handleBlurField('weightKg')}
-                  placeholder="60"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-                />
-                {fieldErrors.weightKg && (
-                  <p className="text-[11px] font-medium text-rose-600">{fieldErrors.weightKg}</p>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Bệnh nền */}
-          <div className="space-y-1">
-            <label className="block text-xs font-semibold text-slate-700">
-              Bệnh nền / Bệnh mạn tính
-            </label>
-            <input
-              type="text"
-              maxLength={1000}
-              value={editorDraft.chronicDiseases}
-              onChange={(e) => {
-                clearFieldError('chronicDiseases');
-                setEditorDraft({
-                  ...editorDraft,
-                  chronicDiseases: e.target.value,
-                  noKnownChronicConditions: e.target.value.trim()
-                    ? false
-                    : editorDraft.noKnownChronicConditions,
-                });
-              }}
-              onBlur={() => handleBlurField('chronicDiseases')}
-              placeholder="VD: Tăng huyết áp, Tiểu đường type 2 (để trống nếu không có)"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-            />
-            {fieldErrors.chronicDiseases && (
-              <p className="text-[11px] font-medium text-rose-600">{fieldErrors.chronicDiseases}</p>
-            )}
-            <ChronicQuickChips
-              value={editorDraft.chronicDiseases}
-              onChange={(nextVal) =>
-                setEditorDraft({
-                  ...editorDraft,
-                  chronicDiseases: nextVal,
-                  noKnownChronicConditions: nextVal.trim()
-                    ? false
-                    : editorDraft.noKnownChronicConditions,
-                })
-              }
-            />
-            {!editorDraft.chronicDiseases.trim() && (
-              <label className="inline-flex items-center gap-2 pt-1 text-xs text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={editorDraft.noKnownChronicConditions}
-                  onChange={(e) =>
-                    setEditorDraft({
-                      ...editorDraft,
-                      noKnownChronicConditions: e.target.checked,
-                    })
-                  }
-                  className="h-3.5 w-3.5 rounded border-slate-300"
-                />
-                <span>Xác nhận thành viên hiện không có bệnh nền / bệnh mạn tính</span>
-              </label>
-            )}
-          </div>
-
-          {/* Dị ứng */}
-          <div className="space-y-1.5">
-            <AllergyEditorBlock
-              rows={editorDraft.allergies}
-              optionalHint={false}
-              onAdd={() =>
-                setEditorDraft({
-                  ...editorDraft,
-                  noKnownAllergies: false,
-                  allergies: [
-                    ...editorDraft.allergies,
-                    {
-                      id: createDraftAllergyId(),
-                      allergenType: 'DRUG',
-                      allergenName: '',
-                      severity: 'MODERATE',
-                      clinicalManifestation: '',
-                    },
-                  ],
-                })
-              }
-              onUpdate={(rowId, patch) =>
-                setEditorDraft({
-                  ...editorDraft,
-                  allergies: editorDraft.allergies.map((r) =>
-                    r.id === rowId ? { ...r, ...patch } : r
-                  ),
-                })
-              }
-              onRemove={(rowId) => {
-                const target = editorDraft.allergies.find((r) => r.id === rowId);
-                setEditorDraft({
-                  ...editorDraft,
-                  allergies: editorDraft.allergies.filter((r) => r.id !== rowId),
-                  removedAllergyIds: target?.persistedId
-                    ? [...editorDraft.removedAllergyIds, target.persistedId]
-                    : editorDraft.removedAllergyIds,
-                });
-              }}
-            />
-            {editorDraft.allergies.length === 0 && (
-              <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={editorDraft.noKnownAllergies}
-                  onChange={(e) =>
-                    setEditorDraft({
-                      ...editorDraft,
-                      noKnownAllergies: e.target.checked,
-                    })
-                  }
-                  className="h-3.5 w-3.5 rounded border-slate-300"
-                />
-                <span>Xác nhận thành viên chưa ghi nhận dị ứng thuốc / thực phẩm / môi trường</span>
-              </label>
-            )}
-          </div>
-
-          {/* Thuốc đang dùng & Tiền sử phẫu thuật */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <label className="block text-xs font-semibold text-slate-700">
-                Thuốc đang sử dụng thường xuyên (tùy chọn)
-              </label>
-              <textarea
-                rows={2}
-                maxLength={2000}
-                value={editorDraft.currentMedications}
-                onChange={(e) => {
-                  clearFieldError('currentMedications');
-                  setEditorDraft({ ...editorDraft, currentMedications: e.target.value });
-                }}
-                onBlur={() => handleBlurField('currentMedications')}
-                placeholder="VD: Amlodipine 5mg mỗi sáng..."
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-              />
-              {fieldErrors.currentMedications && (
-                <p className="text-[11px] font-medium text-rose-600">
-                  {fieldErrors.currentMedications}
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-xs font-semibold text-slate-700">
-                Tiền sử phẫu thuật / nhập viện gần đây (tùy chọn)
-              </label>
-              <textarea
-                rows={2}
-                maxLength={2000}
-                value={editorDraft.surgicalAndHospitalHistory}
-                onChange={(e) => {
-                  clearFieldError('surgicalAndHospitalHistory');
-                  setEditorDraft({
-                    ...editorDraft,
-                    surgicalAndHospitalHistory: e.target.value,
-                  });
-                }}
-                onBlur={() => handleBlurField('surgicalAndHospitalHistory')}
-                placeholder="VD: Phẫu thuật ruột thừa năm 2022..."
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-              />
-              {fieldErrors.surgicalAndHospitalHistory && (
-                <p className="text-[11px] font-medium text-rose-600">
-                  {fieldErrors.surgicalAndHospitalHistory}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                setEditorDraft(null);
-                setEditorError(null);
-                setFieldErrors({});
-              }}
-              className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer"
-            >
-              Hủy
-            </button>
-            <button
-              type="button"
-              disabled={isSavingMember}
-              onClick={() => void handleSaveMemberDraft()}
-              className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
-            >
-              {isSavingMember ? 'Đang lưu...' : 'Lưu hồ sơ thành viên'}
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Khối mục tiêu chăm sóc & lưu ý lâm sàng cấp hộ */}
       <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
         <div className="space-y-0.5">
           <p className="text-sm font-semibold text-slate-900">
             Mục tiêu chăm sóc &amp; Lưu ý lâm sàng của hộ gia đình
-          </p>
-          <p className="text-xs text-slate-600">
-            Giúp bác sĩ gia đình nắm nhanh nhu cầu chăm sóc và các lưu ý quan trọng trước khi tiếp nhận.
           </p>
         </div>
 
