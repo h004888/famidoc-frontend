@@ -2,7 +2,7 @@ import React, { Suspense } from 'react';
 import { AdminMatchingConfigView } from '@/features/admin-matching-config';
 
 export const metadata = {
-  title: 'Cấu hình Model Decision System One | FamiDoc Admin',
+  title: 'Cấu hình AI Matching | FamiDoc Admin',
   description:
     'Quản trị endpoint, model decision chuẩn /v1/systemone và trọng số ghép nối Track B tại runtime',
 };

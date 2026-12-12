@@ -132,6 +132,8 @@ export type CreateFacilityField =
   | 'representativeName'
   | 'email'
   | 'phone'
+  | 'provinceName'
+  | 'wardName'
   | 'address';
 
 export interface CreateFacilityForm {
@@ -140,6 +142,8 @@ export interface CreateFacilityForm {
   representativeName: string;
   email: string;
   phone: string;
+  provinceName: string;
+  wardName: string;
   address: string;
 }
 
@@ -166,6 +170,8 @@ export function cleanCreateFacilityForm(
     ),
     email: cleanFacilityField('email', form.email),
     phone: cleanFacilityField('phone', form.phone),
+    provinceName: cleanFacilityField('provinceName', form.provinceName),
+    wardName: cleanFacilityField('wardName', form.wardName),
     address: cleanFacilityField('address', form.address),
   };
 }
@@ -232,6 +238,14 @@ export function validateCreateFacilityField(
       }
       return null;
     }
+    case 'provinceName': {
+      if (!value) return 'Vui lòng chọn Tỉnh/Thành phố';
+      return null;
+    }
+    case 'wardName': {
+      if (!value) return 'Vui lòng chọn Phường/Xã';
+      return null;
+    }
     case 'address': {
       if (!value) return 'Địa chỉ trụ sở không được để trống';
       if ([...value].length > ADDRESS_MAX_LENGTH) {
@@ -262,6 +276,8 @@ export function validateCreateFacilityForm(
     'representativeName',
     'email',
     'phone',
+    'provinceName',
+    'wardName',
     'address',
   ];
   for (const field of fields) {
@@ -282,6 +298,8 @@ const CREATE_FIELDS: CreateFacilityField[] = [
   'representativeName',
   'email',
   'phone',
+  'provinceName',
+  'wardName',
   'address',
 ];
 

@@ -66,7 +66,9 @@ test.describe('Live E2E (FE 3000 + BE 4000): Tạo CSYT -> Menu thao tác ⋮ ->
       await expect(dialog.getByRole('combobox')).toBeEnabled();
 
       await dialog.getByLabel(/^Tên Cơ sở Y tế/i).fill(facilityName);
-      await dialog.getByLabel(/^Địa chỉ trụ sở/i).fill('10 Phố Huế, Hai Bà Trưng, Hà Nội');
+      await dialog.getByLabel(/^Tỉnh \/ Thành phố/i).selectOption('Thành phố Hà Nội');
+      await dialog.getByLabel(/^Phường \/ Xã/i).selectOption('Phường Bạch Mai');
+      await dialog.getByLabel(/^Địa chỉ cụ thể/i).fill('10 Phố Huế');
       await dialog.getByLabel(/^Người đại diện/i).fill('TS.BS Nguyễn Văn Live');
       await dialog.getByLabel(/^Email liên hệ/i).fill(email);
       await dialog.getByLabel(/^Số di động người đại diện/i).fill(phone);

@@ -37,13 +37,17 @@ const STATUS_LABELS: Record<
   },
 };
 
-export function FamilyMatchingQueuePanel() {
+export function FamilyMatchingQueuePanel({
+  enabled = true,
+}: {
+  enabled?: boolean;
+} = {}) {
   const [items, setItems] = useState<MatchingQueueItemDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   const loadQueue = async () => {
-    if (typeof matchingApi.getMyQueueRequests !== 'function') {
+    if (!enabled || typeof matchingApi.getMyQueueRequests !== 'function') {
       setIsLoading(false);
       return;
     }
@@ -60,7 +64,8 @@ export function FamilyMatchingQueuePanel() {
 
   useEffect(() => {
     void loadQueue();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled]);
 
   const handleCancel = async (id: string) => {
     setCancellingId(id);

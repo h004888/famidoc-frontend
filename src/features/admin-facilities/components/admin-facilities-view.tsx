@@ -102,6 +102,8 @@ const EMPTY_FORM: CreateFacilityFormState = {
   representativeName: '',
   email: '',
   phone: '',
+  provinceName: '',
+  wardName: '',
   address: '',
 };
 
@@ -345,6 +347,8 @@ function AdminFacilitiesViewInner() {
       createForm.representativeName !== '' ||
       createForm.email !== '' ||
       createForm.phone !== '' ||
+      createForm.provinceName !== '' ||
+      createForm.wardName !== '' ||
       createForm.address !== '' ||
       (defaultTierId !== '' &&
         createForm.facilityTierId !== '' &&
@@ -572,6 +576,8 @@ function AdminFacilitiesViewInner() {
           ),
           email: cleanFacilityField('email', createForm.email),
           phone: cleanFacilityField('phone', createForm.phone),
+          provinceName: cleanFacilityField('provinceName', createForm.provinceName),
+          wardName: cleanFacilityField('wardName', createForm.wardName),
           address: cleanFacilityField('address', createForm.address),
         },
         { idempotencyKey: idempotencyKeyRef.current ?? undefined },

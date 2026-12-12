@@ -1,7 +1,8 @@
 'use client';
 
 import React, { FormEvent, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, FileText, Lock, Paperclip, Send } from 'lucide-react';
+import { ArrowLeft, Lock, Paperclip, Send } from 'lucide-react';
+import { ChatAttachmentPreview } from '@/components/shared/chat-image-attachment';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -247,14 +248,13 @@ export function CareChatThread({
                 >
                   {msg.content && <p className="whitespace-pre-wrap break-words">{msg.content}</p>}
                   {msg.attachmentName && (
-                    <button
-                      type="button"
-                      onClick={() => void handleOpenAttachment(msg)}
-                      className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-current/20 px-2.5 py-1 text-xs underline-offset-2 hover:underline"
-                    >
-                      <FileText className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{msg.attachmentName}</span>
-                    </button>
+                    <ChatAttachmentPreview
+                      cacheKey={msg.id}
+                      fileName={msg.attachmentName}
+                      mimeType={msg.attachmentMimeType}
+                      fetchBlob={() => careChatApi.fetchAttachmentBlob(contractId, msg.id)}
+                      onOpenFallback={() => void handleOpenAttachment(msg)}
+                    />
                   )}
                 </div>
               </div>
