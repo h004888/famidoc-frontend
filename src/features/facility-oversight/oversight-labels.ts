@@ -51,7 +51,7 @@ export const complaintStatusText: Record<string, string> = {
 };
 
 export const accessBasisLabel: Record<string, string> = {
-  OPEN_COMPLAINT: 'Xác minh khiếu nại',
+  OPEN_COMPLAINT: 'Xác minh phản ánh',
   QUALITY_AUDIT: 'Kiểm tra chất lượng',
   AUTO_FACILITY_OVERSIGHT: 'Giám sát chuyên môn CSYT',
 };

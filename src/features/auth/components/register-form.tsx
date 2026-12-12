@@ -362,7 +362,7 @@ export function RegisterForm() {
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label="Toggle password"
+                      aria-label="Hiện/ẩn mật khẩu"
                       className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:text-primary cursor-pointer"
                     >
                       {showPassword ? (
@@ -416,7 +416,7 @@ export function RegisterForm() {
                     <button
                       type="button"
                       onClick={() => setShowConfirmPassword((prev) => !prev)}
-                      aria-label="Toggle confirm password"
+                      aria-label="Hiện/ẩn mật khẩu xác nhận"
                       className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:text-primary cursor-pointer"
                     >
                       {showConfirmPassword ? (

@@ -51,7 +51,7 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
   const adminItems = [
     {
       id: 'adm-n1',
-      title: 'Khiếu nại mới từ gia đình',
+      title: 'Phản ánh mới từ gia đình',
       content: 'Hộ gia đình phản ánh buổi khám.',
       type: 'COMPLAINT_CREATED',
       referenceId: 'c-1',
@@ -104,12 +104,12 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
     const { container } = render(<NotificationsView />);
 
     expect(screen.getByRole('heading', { level: 1, name: /Thông báo Quản trị viên/i })).toBeInTheDocument();
-    expect(await screen.findByText('Khiếu nại mới từ gia đình')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Xem chi tiết: Khiếu nại mới từ gia đình' })).toHaveAttribute(
+    expect(await screen.findByText('Phản ánh mới từ gia đình')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Xem chi tiết: Phản ánh mới từ gia đình' })).toHaveAttribute(
       'href',
       '/admin/disputes?complaintId=c-1',
     );
-    expect(screen.getByRole('link', { name: /Thụ lý khiếu nại/i })).toHaveAttribute('href', '/admin/disputes');
+    expect(screen.getByRole('link', { name: /Thụ lý phản ánh/i })).toHaveAttribute('href', '/admin/disputes');
     expect(screen.getByRole('link', { name: 'Xem chi tiết: Thanh toán cần đối soát' })).toHaveAttribute(
       'href',
       '/admin/reconciliation',
@@ -147,7 +147,7 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
 
     vi.mocked(httpClient.get).mockResolvedValueOnce({ items: adminItems, total: 3, unreadCount: 2 });
     fireEvent.click(retryBtn);
-    expect(await screen.findByText('Khiếu nại mới từ gia đình')).toBeInTheDocument();
+    expect(await screen.findByText('Phản ánh mới từ gia đình')).toBeInTheDocument();
   });
 
 

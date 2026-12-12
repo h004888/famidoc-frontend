@@ -206,7 +206,7 @@ describe('DualLaneReconciliationTable (O1) & AdminDisputesView integration', () 
     });
   });
 
-  it('AdminDisputesView: bấm Xử lý đối soát ở tab Đối soát ca khám sẽ chuyển sang xử lý khiếu nại', async () => {
+  it('AdminDisputesView: bấm Xử lý đối soát ở tab Đối soát ca khám sẽ chuyển sang xử lý phản ánh', async () => {
     const user = userEvent.setup();
     render(<AdminDisputesView />);
 

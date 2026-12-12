@@ -4,7 +4,7 @@ import { DoctorComplaintsView } from '@/features/doctor-complaints/components/do
 export const instant = false;
 
 export const metadata = {
-  title: 'Khiếu nại & Giải trình | FamiDoc Bác sĩ',
+  title: 'Phản ánh & Giải trình | FamiDoc Bác sĩ',
 };
 
 export default function DoctorComplaintsPage() {

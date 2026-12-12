@@ -97,6 +97,16 @@ export interface PublishPricingPolicyPayload {
 export interface FacilityTierView {
   facilityId: string;
   facilityName: string;
+  facilityTierId?: string | null;
+  technicalLevel?: string | null;
+  facilityTierCatalog?: {
+    id: string;
+    code: string;
+    nameVi: string;
+    hospitalGrade: string | null;
+    technicalLevel: string;
+    pricingTier: FacilityTier;
+  } | null;
   declaredTier: FacilityTier;
   declaredTierLabel: string;
   verifiedAt: string | null;
@@ -172,7 +182,11 @@ export const pricingPolicyApi = {
 
   setFacilityTier: async (
     facilityId: string,
-    payload: { facilityTier: FacilityTier; verified: boolean },
+    payload: {
+      facilityTier?: FacilityTier;
+      facilityTierId?: string;
+      verified: boolean;
+    },
   ): Promise<FacilityTierView> => {
     const res = await httpClient.patch<unknown>(
       `/api/v1/admin/facility-tiers/${encodeURIComponent(facilityId)}`,

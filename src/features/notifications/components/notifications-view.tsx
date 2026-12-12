@@ -100,7 +100,7 @@ function AdminNotificationsView({ userId }: { userId: string }) {
     <RoleNotificationsCenter
       role="admin"
       title="Thông báo Quản trị viên"
-      description="Sự cố bác sĩ, hợp đồng 4 bên & B2B, hồ sơ CSYT/bác sĩ, đối soát quyết toán, khiếu nại và cảnh báo ca khám."
+      description="Sự cố bác sĩ, hợp đồng 4 bên & B2B, hồ sơ CSYT/bác sĩ, đối soát quyết toán, phản ánh và cảnh báo ca khám."
       emptyDescription="Các yêu cầu cần quản trị viên xử lý sẽ hiển thị tại đây."
       headerClassName="border-blue-200/70 bg-gradient-to-br from-white to-blue-50/60"
       unreadRowClassName="bg-blue-50/40"

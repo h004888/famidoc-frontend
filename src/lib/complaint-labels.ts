@@ -29,7 +29,7 @@ export const COMPLAINT_CATEGORY_LABELS: Record<string, string> = {
   FAMILY_INAPPROPRIATE_BEHAVIOR: 'Thái độ ứng xử thiếu tôn trọng với bác sĩ',
   // Danh mục phía Cơ sở y tế gửi lên Nền tảng (Hợp đồng 2 bên B2B)
   B2B_CONTRACT_REVISION: 'Đề nghị sửa đổi điều khoản hợp đồng 2 bên',
-  FACILITY_TIER_DISPUTE: 'Khiếu nại phân hạng cơ sở y tế chưa chính xác',
+  FACILITY_TIER_DISPUTE: 'Phản ánh phân hạng cơ sở y tế chưa chính xác',
   B2B_PRICING_DISPUTE: 'Thương lượng mức giá & phụ thu gói dịch vụ',
   OTHER: 'Sự cố khác',
   // Dự phòng hiển thị tiếng Việt cho dữ liệu cũ nếu có trong lịch sử
@@ -51,25 +51,14 @@ export function isFacilityB2bComplaint(item?: {
   );
 }
 
+// Lỗi nền tảng (gọi video, chat, lưu hồ sơ) không còn là khiếu nại: dùng nút "Báo lỗi kỹ thuật" (technical-issues).
 export const FACILITY_B2B_COMPLAINT_CATEGORIES: Array<{
   value: ComplaintCategory;
   label: string;
 }> = [
   {
-    value: 'B2B_PRICING_DISPUTE',
-    label: COMPLAINT_CATEGORY_LABELS.B2B_PRICING_DISPUTE,
-  },
-  {
     value: 'FACILITY_TIER_DISPUTE',
     label: COMPLAINT_CATEGORY_LABELS.FACILITY_TIER_DISPUTE,
-  },
-  {
-    value: 'B2B_CONTRACT_REVISION',
-    label: COMPLAINT_CATEGORY_LABELS.B2B_CONTRACT_REVISION,
-  },
-  {
-    value: 'PLATFORM_SYSTEM_ERROR',
-    label: COMPLAINT_CATEGORY_LABELS.PLATFORM_SYSTEM_ERROR,
   },
   { value: 'OTHER', label: COMPLAINT_CATEGORY_LABELS.OTHER },
 ];
@@ -89,10 +78,6 @@ export const FAMILY_COMPLAINT_CATEGORIES: Array<{
     value: 'UNAUTHORIZED_FEE',
     label: COMPLAINT_CATEGORY_LABELS.UNAUTHORIZED_FEE,
   },
-  {
-    value: 'PLATFORM_SYSTEM_ERROR',
-    label: COMPLAINT_CATEGORY_LABELS.PLATFORM_SYSTEM_ERROR,
-  },
   { value: 'OTHER', label: COMPLAINT_CATEGORY_LABELS.OTHER },
 ];
 
@@ -111,10 +96,6 @@ export const DOCTOR_COMPLAINT_CATEGORIES: Array<{
   {
     value: 'FAMILY_INAPPROPRIATE_BEHAVIOR',
     label: COMPLAINT_CATEGORY_LABELS.FAMILY_INAPPROPRIATE_BEHAVIOR,
-  },
-  {
-    value: 'PLATFORM_SYSTEM_ERROR',
-    label: COMPLAINT_CATEGORY_LABELS.PLATFORM_SYSTEM_ERROR,
   },
   { value: 'OTHER', label: COMPLAINT_CATEGORY_LABELS.OTHER },
 ];
@@ -146,10 +127,14 @@ export const COMPLAINT_OUTCOME_DESCRIPTIONS: Record<
     label: 'Chuyển Cơ sở y tế xử lý nội bộ',
     desc: 'Chuyển hồ sơ về Cơ sở y tế quản lý bác sĩ để xem xét và xử lý theo quy định nội bộ.',
   },
+  ACCEPTED_REASON: {
+    label: 'Lý do chính đáng được hai bên chấp thuận',
+    desc: 'Bác sĩ vắng vì lý do chính đáng (ví dụ phẫu thuật đột xuất) và gia đình đồng ý: hoàn lại lượt khám, tự động xếp lịch khám bù, không nhắc nhở hay ghi nhận lỗi. Ghi rõ lý do và sự đồng ý của hai bên trong nội dung giải quyết.',
+  },
 };
 
 export function getComplaintCategoryLabel(category?: string | null): string {
-  if (!category) return 'Khiếu nại sự cố';
+  if (!category) return 'Phản ánh sự cố';
   return COMPLAINT_CATEGORY_LABELS[category] ?? category;
 }
 
@@ -242,4 +227,67 @@ export function resolveComplaintParties(
     facilityName,
     doctorWithFacility: `${doctorName} (thuộc ${facilityName})`,
   };
+}
+
+/**
+ * Hệ thống 4 màu trạng thái phản ánh đồng bộ toàn hệ thống (Admin, CSYT, Bác sĩ, Gia đình):
+ * - SUBMITTED (Đang chờ): Vàng hổ phách (amber)
+ * - INVESTIGATING (Đang xử lý): Xanh dương (blue)
+ * - RESOLVED (Hoàn thành / Đã giải quyết): Xanh lá (emerald)
+ * - CLOSED (Đã đóng / Xong rồi): Xám (slate)
+ */
+export interface ComplaintStatusVisual {
+  cardClass: string;
+  rowClass: string;
+  badgeClass: string;
+  titleClass: string;
+  descClass: string;
+}
+
+export function getComplaintStatusVisual(
+  status: ComplaintStatus | string,
+): ComplaintStatusVisual {
+  switch (status) {
+    case 'SUBMITTED':
+      return {
+        cardClass:
+          'border-amber-200 border-l-4 border-l-amber-500 bg-amber-50/40 hover:border-amber-300',
+        rowClass:
+          'border-l-4 border-l-amber-500 bg-amber-50/35 hover:bg-amber-50/65',
+        badgeClass: 'border-amber-300 bg-amber-100 text-amber-900',
+        titleClass: 'text-slate-900',
+        descClass: 'text-slate-800',
+      };
+    case 'INVESTIGATING':
+      return {
+        cardClass:
+          'border-blue-200 border-l-4 border-l-blue-500 bg-blue-50/40 hover:border-blue-300',
+        rowClass:
+          'border-l-4 border-l-blue-500 bg-blue-50/35 hover:bg-blue-50/65',
+        badgeClass: 'border-blue-300 bg-blue-100 text-blue-900',
+        titleClass: 'text-slate-900',
+        descClass: 'text-slate-800',
+      };
+    case 'RESOLVED':
+      return {
+        cardClass:
+          'border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50/40 hover:border-emerald-300',
+        rowClass:
+          'border-l-4 border-l-emerald-500 bg-emerald-50/35 hover:bg-emerald-50/65',
+        badgeClass: 'border-emerald-300 bg-emerald-100 text-emerald-900',
+        titleClass: 'text-slate-900',
+        descClass: 'text-slate-800',
+      };
+    case 'CLOSED':
+    default:
+      return {
+        cardClass:
+          'border-slate-200 border-l-4 border-l-slate-400 bg-slate-50/85 hover:border-slate-300',
+        rowClass:
+          'border-l-4 border-l-slate-400 bg-slate-50/80 hover:bg-slate-100/75',
+        badgeClass: 'border-slate-300 bg-slate-200/80 text-slate-700',
+        titleClass: 'text-slate-600',
+        descClass: 'text-slate-500',
+      };
+  }
 }

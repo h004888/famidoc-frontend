@@ -6,7 +6,6 @@ import {
   Archive,
   Building2,
   CheckCircle2,
-  FileCheck2,
   FileText,
   Gavel,
   Info,
@@ -39,7 +38,6 @@ import {
   complaintStatusLabel,
   type AdminComplaint,
   type ComplaintOutcome,
-  type ComplaintStatus,
 } from '@/lib/api/admin.api';
 import {
   COMPLAINT_OUTCOME_DESCRIPTIONS,
@@ -52,33 +50,11 @@ import { extractErrorMessage } from '@/lib/api/error-handler';
 import { useAdminQuery } from '@/hooks/use-admin-query';
 import { cn } from '@/lib/utils';
 
-function getDialogStatusBadgeStyle(
-  status: ComplaintStatus,
-  facilityReviewedAt?: string | null,
-  isDoctorFiled = false,
-): string {
-  if (status === 'RESOLVED' || status === 'CLOSED') {
-    return 'border-slate-300 bg-slate-200/80 text-slate-700';
-  }
-  if (status === 'INVESTIGATING' && (isDoctorFiled || Boolean(facilityReviewedAt))) {
-    return 'border-emerald-300 bg-emerald-100 text-emerald-800';
-  }
-  return 'border-rose-300 bg-rose-100 text-rose-800';
-}
-
 const dateFormat = new Intl.DateTimeFormat('vi-VN', {
   dateStyle: 'medium',
   timeStyle: 'short',
   timeZone: 'Asia/Ho_Chi_Minh',
 });
-
-function senderRoleLabel(role?: string | null): string {
-  if (role === 'FAMILY_REP') return 'Đại diện Hộ gia đình';
-  if (role === 'DOCTOR') return 'Bác sĩ phụ trách';
-  if (role === 'HEALTHCARE_FACILITY') return 'Cơ sở y tế';
-  if (role === 'ADMIN') return 'Quản trị viên';
-  return '';
-}
 
 export function ComplaintDialog({
   item,
@@ -96,6 +72,7 @@ export function ComplaintDialog({
   );
   const [outcome, setOutcome] = useState<ComplaintOutcome>('NO_VIOLATION');
   const [notes, setNotes] = useState('');
+  const [makeupGraceDays, setMakeupGraceDays] = useState(0);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [messageBody, setMessageBody] = useState('');
@@ -116,10 +93,35 @@ export function ComplaintDialog({
     !isPlatformComplaint &&
     data?.status === 'INVESTIGATING' &&
     !data.facilityReviewedAt;
+  const needsFacilityReview =
+    !facility &&
+    data?.status === 'INVESTIGATING' &&
+    !isDoctorFiled &&
+    !isFacilityB2b &&
+    !isPlatformComplaint &&
+    !data.facilityReviewedAt;
+  const facilityReviewDueMs = data?.facilityReviewDueAt
+    ? Date.parse(data.facilityReviewDueAt)
+    : null;
+  // Quá 24 giờ mà CSYT chưa gửi biên bản: Admin được giải quyết theo hồ sơ hiện có.
+  const facilityOverdue =
+    needsFacilityReview &&
+    facilityReviewDueMs !== null &&
+    Date.now() >= facilityReviewDueMs;
   const canResolve =
     !facility &&
     data?.status === 'INVESTIGATING' &&
-    (isDoctorFiled || isFacilityB2b || isPlatformComplaint || Boolean(data.facilityReviewedAt));
+    (isDoctorFiled ||
+      isFacilityB2b ||
+      isPlatformComplaint ||
+      Boolean(data.facilityReviewedAt) ||
+      facilityOverdue);
+  const canGrantMakeupGrace =
+    canResolve &&
+    data?.complaintCategory === 'DOCTOR_ABSENT' &&
+    (outcome === 'SERVICE_CORRECTION' ||
+      outcome === 'WARNING' ||
+      outcome === 'ACCEPTED_REASON');
   const canInvestigate = !facility && data?.status === 'SUBMITTED';
   const canClose =
     data?.status === 'RESOLVED' && (!facility || isFacilityB2b);
@@ -197,7 +199,13 @@ export function ComplaintDialog({
       await adminApi.updateComplaint(
         item.id,
         action === 'RESOLVE'
-          ? { action, outcome, notes: notes.trim() }
+          ? {
+              action,
+              outcome,
+              notes: notes.trim(),
+              ...(facilityOverdue ? { skipFacilityReview: true } : {}),
+              ...(canGrantMakeupGrace && makeupGraceDays > 0 ? { makeupGraceDays } : {}),
+            }
           : action === 'FACILITY_RESPONSE'
             ? { action, notes: notes.trim() }
             : { action }
@@ -205,52 +213,39 @@ export function ComplaintDialog({
       toast.success(
         action === 'INVESTIGATE'
           ? isFacilityB2b
-            ? 'Admin đã xác nhận khiếu nại HĐ 2 bên và mở trao đổi 2 chiều với CSYT.'
+            ? 'Admin đã xác nhận phản ánh HĐ 2 bên và mở trao đổi 2 chiều với CSYT.'
             : isPlatformComplaint
-              ? 'Admin đã xác nhận khiếu nại lỗi hệ thống. Bạn có thể gửi kết quả giải quyết trực tiếp cho gia đình.'
+              ? 'Admin đã xác nhận phản ánh lỗi hệ thống. Bạn có thể gửi kết quả giải quyết trực tiếp cho gia đình.'
               : isDoctorFiled
                 ? 'Admin đã xác nhận phản ánh từ bác sĩ và chuyển sang bước xem xét.'
-                : 'Admin đã xác nhận khiếu nại và chuyển tiếp cho CSYT & Bác sĩ xác minh.'
+                : 'Admin đã xác nhận phản ánh và chuyển tiếp cho CSYT & Bác sĩ xác minh.'
           : action === 'RESOLVE'
-            ? (outcome === 'SERVICE_CORRECTION' || outcome === 'WARNING') &&
+            ? (outcome === 'SERVICE_CORRECTION' ||
+              outcome === 'WARNING' ||
+              outcome === 'ACCEPTED_REASON') &&
               (data.complaintCategory ?? item.complaintCategory) === 'DOCTOR_ABSENT'
-              ? 'Đã giải quyết khiếu nại: hệ thống đã hoàn lượt / tự động xếp lịch khám bù (nếu áp dụng) và gửi thông báo cho Gia đình & Bác sĩ.'
-              : 'Đã gửi kết quả giải quyết khiếu nại thành công.'
+              ? 'Đã giải quyết phản ánh: hệ thống đã hoàn lượt / tự động xếp lịch khám bù (nếu áp dụng) và gửi thông báo cho Gia đình & Bác sĩ.'
+              : 'Đã gửi kết quả giải quyết phản ánh thành công.'
             : action === 'CLOSE'
               ? facility && isFacilityB2b
                 ? 'CSYT đã xác nhận đồng ý phương án thống nhất và đóng hồ sơ.'
-                : 'Đã đóng hồ sơ khiếu nại và lưu trữ kiểm toán.'
+                : 'Đã đóng hồ sơ phản ánh và lưu trữ kiểm toán.'
               : 'Đã gửi biên bản xác minh chuyên môn thành công.'
       );
       setNotes('');
       onChange();
       refresh();
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Không cập nhật được khiếu nại.');
+      setSubmitError(err instanceof Error ? err.message : 'Không cập nhật được phản ánh.');
     } finally {
       setBusy(false);
     }
   }
 
-  const { familyName, doctorName, facilityName } = resolveComplaintParties(
+  const { doctorName, facilityName } = resolveComplaintParties(
     data,
     item,
   );
-  const complainantName =
-    data?.complainantUser?.fullName || item.complainantUser?.fullName || 'Người gửi phản ánh';
-  const complainantRoleText = senderRoleLabel(
-    data?.complainantUser?.role || item.complainantUser?.role,
-  );
-  const b2bContract = data?.b2bContract ?? item.b2bContract ?? null;
-  const contractLabel = isFacilityB2b
-    ? b2bContract?.contractCode
-      ? `HĐ 2 bên #${b2bContract.contractCode}`
-      : 'Hợp đồng hợp tác 2 bên B2B'
-    : data?.contract?.careGroupName ||
-      item.contract?.careGroupName ||
-      data?.contract?.contractNumber ||
-      item.contract?.contractNumber ||
-      'Hợp đồng chăm sóc gia đình';
   const categoryLabel = getComplaintCategoryLabel(
     data?.complaintCategory || item.complaintCategory,
   );
@@ -264,38 +259,26 @@ export function ComplaintDialog({
       }}
     >
       <DialogContent className="flex max-h-[92dvh] w-[95vw] flex-col gap-0 overflow-hidden rounded-2xl border-slate-200 p-0 sm:max-w-4xl sm:rounded-3xl [&>[data-slot=dialog-close]]:top-4 [&>[data-slot=dialog-close]]:right-4 [&>[data-slot=dialog-close]]:rounded-full [&>[data-slot=dialog-close]]:bg-white/15 [&>[data-slot=dialog-close]]:p-1.5 [&>[data-slot=dialog-close]]:text-white [&>[data-slot=dialog-close]]:opacity-90 [&>[data-slot=dialog-close]]:hover:bg-white/25">
-        {/* Header Gradient */}
-        <DialogHeader className="shrink-0 bg-gradient-to-r from-[#09253b] to-[#0037c1] p-5 text-left text-white sm:px-7 sm:py-6">
-          <div className="flex flex-wrap items-center gap-2 pr-8 text-xs font-medium text-blue-100">
-            <span>{facility ? 'Hồ sơ xác minh khiếu nại (Cơ sở y tế)' : 'Hồ sơ xử lý khiếu nại'}</span>
-            <span aria-hidden="true">•</span>
+        {/* Header gọn: chỉ hiển thị CSYT, loại lỗi, trạng thái */}
+        <DialogHeader className="shrink-0 bg-gradient-to-r from-[#09253b] to-[#0037c1] px-5 py-3.5 text-left text-white sm:px-6 sm:py-4">
+          <div className="flex flex-wrap items-center gap-2 pr-8 text-xs text-blue-100">
             <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
               {complaintStatusLabel[data?.status ?? item.status]}
             </span>
-            <span className="text-[11px] text-blue-200/80">({item.complaintCode})</span>
+            <span className="font-mono text-[11px] text-blue-200/90">
+              {item.complaintCode}
+            </span>
           </div>
-          <DialogTitle className="mt-1.5 text-lg font-bold leading-snug text-white sm:text-2xl">
+          <DialogTitle className="mt-1 text-base font-semibold leading-snug text-white">
             {categoryLabel}
           </DialogTitle>
-          <DialogDescription className="mt-1 text-xs sm:text-sm text-blue-100/95">
-            {isFacilityB2b ? (
+          <DialogDescription className="mt-0.5 text-xs text-blue-100/90">
+            CSYT: <strong className="text-white">{facilityName}</strong>
+            {!isFacilityB2b && !isPlatformComplaint && doctorName ? (
               <>
-                Cơ sở y tế: <strong className="text-white">{facilityName}</strong>
-                {' • '}Đối tác: <strong className="text-white">Nền tảng FamiDoc</strong>
-                {b2bContract?.contractCode && (
-                  <>
-                    {' • '}HĐ 2 bên: <strong className="text-white">#{b2bContract.contractCode}</strong>
-                  </>
-                )}
+                {' · '}Bác sĩ: <strong className="text-white">{doctorName}</strong>
               </>
-            ) : (
-              <>
-                {isDoctorFiled ? 'Gia đình bị phản ánh' : 'Gia đình khiếu nại'}:{' '}
-                <strong className="text-white">{familyName}</strong>
-                {' • '}Bác sĩ: <strong className="text-white">{doctorName}</strong>{' '}
-                <span>(thuộc <strong className="text-white">{facilityName}</strong>)</span>
-              </>
-            )}
+            ) : null}
           </DialogDescription>
         </DialogHeader>
 
@@ -314,218 +297,39 @@ export function ComplaintDialog({
 
         {data && (
           <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 text-xs sm:p-7 sm:text-sm">
-              {/* Stepper Timeline Visualizer */}
-              <div className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2.5">
-                  Tiến trình giải quyết
-                </div>
-                <div className="grid grid-cols-1 gap-2.5 text-center text-xs sm:grid-cols-3">
-                  {/* Step 1: SUBMITTED */}
-                  <div
-                    className={cn(
-                      'rounded-xl p-2.5 border transition-all',
-                      data.status === 'SUBMITTED'
-                        ? 'border-amber-300 bg-amber-50 text-amber-900 font-bold shadow-2xs'
-                        : 'border-emerald-200 bg-emerald-50/70 text-emerald-800'
-                    )}
-                  >
-                    <div className="text-[10px] font-semibold text-slate-500">Bước 1</div>
-                    <div>Admin xác nhận khiếu nại</div>
-                  </div>
-
-                  {/* Step 2: INVESTIGATING */}
-                  <div
-                    className={cn(
-                      'rounded-xl p-2.5 border transition-all',
-                      data.status === 'INVESTIGATING'
-                        ? 'border-blue-300 bg-blue-50 text-blue-900 font-bold shadow-2xs'
-                        : data.status === 'RESOLVED' || data.status === 'CLOSED'
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                          : 'border-slate-200 bg-white text-slate-500'
-                    )}
-                  >
-                    <div className="text-[10px] font-semibold text-slate-500">Bước 2</div>
-                    <div>
-                      {isFacilityB2b
-                        ? 'Trao đổi & Thống nhất giá / HĐ 2 bên'
-                        : isPlatformComplaint
-                          ? 'Admin kiểm tra lỗi hệ thống'
-                          : isDoctorFiled
-                            ? 'Gia đình giải trình & Admin xem xét'
-                            : 'CSYT & Bác sĩ xác minh'}
-                    </div>
-                  </div>
-
-                  {/* Step 3: RESOLVED / CLOSED */}
-                  <div
-                    className={cn(
-                      'rounded-xl p-2.5 border transition-all',
-                      data.status === 'RESOLVED' || data.status === 'CLOSED'
-                        ? 'border-emerald-300 bg-emerald-50 text-emerald-900 font-bold shadow-2xs'
-                        : 'border-slate-200 bg-white text-slate-500'
-                    )}
-                  >
-                    <div className="text-[10px] font-semibold text-slate-500">Bước 3</div>
-                    <div>Admin giải quyết</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Tóm tắt thông tin bằng chữ dễ đọc */}
-              <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 sm:grid-cols-2 lg:grid-cols-3">
-                {isFacilityB2b ? (
-                  <>
-                    <div>
-                      <div className="text-[11px] font-medium text-slate-500">Cơ sở y tế khiếu nại</div>
-                      <div className="mt-0.5 font-semibold text-slate-900">{facilityName}</div>
-                      {b2bContract?.facility?.facilityTier && (
-                        <div className="text-[11px] text-slate-500">
-                          Hạng hiện tại: {b2bContract.facility.facilityTier}
-                          {b2bContract.facility.hospitalGrade ? ` · ${b2bContract.facility.hospitalGrade}` : ''}
-                        </div>
-                      )}
-                    </div>
-                    <div>
-                      <div className="text-[11px] font-medium text-slate-500">Hợp đồng 2 bên (B2B)</div>
-                      <div className="mt-0.5 font-semibold text-slate-900">{contractLabel}</div>
-                      {b2bContract?.platformCommissionRate != null && (
-                        <div className="text-[11px] text-slate-600 tabular-nums">
-                          Phí nền tảng {Number(b2bContract.platformCommissionRate)}% / CSYT{' '}
-                          {Number(b2bContract.facilityRevenueRate ?? 85)}%
-                        </div>
-                      )}
-                    </div>
-                    <div>
-                      <div className="text-[11px] font-medium text-slate-500">Người gửi hồ sơ</div>
-                      <div className="mt-0.5 font-semibold text-slate-900">{complainantName}</div>
-                      {complainantRoleText && (
-                        <div className="text-[11px] text-slate-500">{complainantRoleText}</div>
-                      )}
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div>
-                      <div className="text-[11px] font-medium text-slate-500">
-                        {isDoctorFiled ? 'Gia đình bị phản ánh' : 'Gia đình khiếu nại'}
-                      </div>
-                      <div className="mt-0.5 font-semibold text-slate-900">{familyName}</div>
-                      {!isDoctorFiled && complainantRoleText && (
-                        <div className="text-[11px] text-slate-500">{complainantRoleText}</div>
-                      )}
-                    </div>
-                    <div>
-                      <div className="text-[11px] font-medium text-slate-500">
-                        Bác sĩ phụ trách (thuộc CSYT)
-                      </div>
-                      <div className="mt-0.5 font-semibold text-slate-900">{doctorName}</div>
-                      <div className="text-[11px] text-slate-600">Thuộc: {facilityName}</div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] font-medium text-slate-500">Người gửi hồ sơ</div>
-                      <div className="mt-0.5 font-semibold text-slate-900">{complainantName}</div>
-                      {complainantRoleText && (
-                        <div className="text-[11px] text-slate-500">{complainantRoleText}</div>
-                      )}
-                    </div>
-                  </>
-                )}
-                <div>
-                  <div className="text-[11px] font-medium text-slate-500">Loại sự cố</div>
-                  <div className="mt-0.5 font-semibold text-slate-900">{categoryLabel}</div>
-                </div>
-                {!isFacilityB2b && (
-                  <div>
-                    <div className="text-[11px] font-medium text-slate-500">Hợp đồng dịch vụ</div>
-                    <div className="mt-0.5 font-semibold text-slate-900">{contractLabel}</div>
-                  </div>
-                )}
-                <div>
-                  <div className="text-[11px] font-medium text-slate-500">Thời điểm gửi</div>
-                  <div className="mt-0.5 font-semibold text-slate-900">
-                    {dateFormat.format(new Date(data.createdAt))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Liên kết nhanh mở Hợp đồng 2 bên B2B để xem điều khoản & chỉnh sửa */}
-              {isFacilityB2b && b2bContract?.id && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-3.5 text-xs sm:text-sm">
-                  <div className="text-slate-700 space-y-0.5">
-                    <p className="font-semibold text-indigo-950">
-                      Hợp đồng 2 bên #{b2bContract.contractCode}
-                    </p>
-                    {b2bContract.revisionReason && (
-                      <p className="text-xs text-slate-600">
-                        Ghi chú yêu cầu sửa đổi: {b2bContract.revisionReason}
-                      </p>
-                    )}
-                  </div>
-                  <Button asChild size="sm" variant="outline" className="bg-white rounded-xl">
-                    <Link
-                      href={
-                        facility
-                          ? `/facility/contracts/${encodeURIComponent(b2bContract.id)}`
-                          : `/admin/contracts/staffing/${encodeURIComponent(b2bContract.id)}`
-                      }
-                    >
-                      Mở Hợp đồng 2 bên
-                    </Link>
-                  </Button>
-                </div>
-              )}
-
-              {/* CSYT xác minh y khoa: mở thẳng ca khám liên quan (hồ sơ chuyên môn mở không cần lý do khi khiếu nại đang mở). */}
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-sm sm:p-6">
+              {/* CSYT xác minh y khoa: mở thẳng ca khám liên quan */}
               {facility && data.encounterId && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-100 bg-blue-50/60 p-3.5 text-xs sm:text-sm">
-                  <p className="text-slate-700">
-                    Khiếu nại gắn với một ca khám cụ thể. Mở bệnh án và đơn thuốc của ca để đối chiếu chuyên môn.
-                  </p>
-                  <Button asChild size="sm" variant="outline" className="bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/60 px-3.5 py-2.5 text-xs">
+                  <span className="text-slate-700">Ca khám liên quan</span>
+                  <Button asChild size="sm" variant="outline" className="h-8 bg-white text-xs">
                     <Link href={`/facility/encounters/${encodeURIComponent(data.encounterId)}`}>
-                      Xem ca khám liên quan
+                      Xem ca khám
                     </Link>
                   </Button>
                 </div>
               )}
 
-              {/* KHỐI 1: NỘI DUNG KHIẾU NẠI TỪ NGƯỜI GỬI */}
-              <section className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-                  <h4 className="flex items-center gap-1.5 font-bold text-slate-900 text-sm">
+              {/* KHỐI 1: NỘI DUNG LỖI */}
+              <section className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
                     <AlertCircle className="h-4 w-4 text-amber-600" aria-hidden="true" />
-                    <span>Nội dung phản ánh từ {complainantName}</span>
+                    <span>Nội dung lỗi</span>
                   </h4>
-                  <Badge
-                    variant="outline"
-                    className={cn(
-                      'text-xs font-semibold',
-                      getDialogStatusBadgeStyle(
-                        data.status,
-                        data.facilityReviewedAt,
-                        isDoctorFiled,
-                      ),
-                    )}
-                  >
-                    {complaintStatusLabel[data.status]}
-                  </Badge>
+                  <span className="text-xs text-slate-500">
+                    {dateFormat.format(new Date(data.createdAt))}
+                  </span>
                 </div>
-                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-5 text-xs sm:text-sm space-y-3.5">
-                  <div className="rounded-xl border border-slate-200/70 bg-white p-4">
-                    <p className="whitespace-pre-wrap leading-relaxed text-slate-900 break-words text-sm">
-                      {data.description || item.description}
-                    </p>
-                  </div>
-                  {evidenceList.length > 0 ? (
+                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-900">
+                    {data.description || item.description}
+                  </p>
+                  {evidenceList.length > 0 && (
                     <ComplaintEvidenceList
                       complaintId={data.id}
                       attachments={evidenceList}
                     />
-                  ) : (
-                    <p className="text-xs italic text-slate-500">
-                      Người gửi không đính kèm ảnh hoặc tài liệu bằng chứng.
-                    </p>
                   )}
                 </div>
               </section>
@@ -678,151 +482,69 @@ export function ComplaintDialog({
                   )}
                 </section>
               ) : isDoctorFiled ? (
-                <>
-                  {/* Chiều Bác sĩ -> Gia đình: Gia đình giải trình trực tiếp + CSYT chỉ theo dõi nắm bắt */}
-                  <section className="space-y-2.5">
-                    <h4 className="flex items-center gap-1.5 font-bold text-slate-900 text-sm border-b border-slate-100 pb-2">
+                data.familyResponse ? (
+                  <section className="space-y-2">
+                    <h4 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
                       <UsersRound className="h-4 w-4 text-primary" aria-hidden="true" />
-                      <span>Giải trình &amp; Bằng chứng từ Hộ gia đình</span>
+                      <span>Giải trình từ Hộ gia đình</span>
                     </h4>
-                    {data.familyResponse ? (
-                      <div className="rounded-2xl border border-blue-200 bg-blue-50/45 p-4 space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-blue-950">
-                          <span className="font-bold">Đại diện hộ gia đình đã phản hồi</span>
-                          {data.familyRespondedAt && (
-                            <span className="text-[11px] text-blue-700 tabular-nums">
-                              {dateFormat.format(new Date(data.familyRespondedAt))}
-                            </span>
-                          )}
-                        </div>
-                        <div className="rounded-xl border border-blue-100 bg-white p-4">
-                          <p className="whitespace-pre-wrap leading-relaxed text-slate-900 text-sm break-words">
-                            {data.familyResponse}
-                          </p>
-                        </div>
+                    <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/40 p-4">
+                      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-900">
+                        {data.familyResponse}
+                      </p>
+                      <ComplaintEvidenceList
+                        complaintId={data.id}
+                        attachments={data.familyEvidenceAttachments}
+                        label="Tài liệu giải trình"
+                      />
+                    </div>
+                  </section>
+                ) : null
+              ) : isPlatformComplaint ? null : (
+                <>
+                  {/* Giải trình từ Bác sĩ (nếu có) */}
+                  {data.doctorResponse && (
+                    <section className="space-y-2">
+                      <h4 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                        <Stethoscope className="h-4 w-4 text-primary" aria-hidden="true" />
+                        <span>Giải trình từ Bác sĩ</span>
+                      </h4>
+                      <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/40 p-4">
+                        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-900">
+                          {data.doctorResponse}
+                        </p>
                         <ComplaintEvidenceList
                           complaintId={data.id}
-                          attachments={data.familyEvidenceAttachments}
-                          label="Ảnh & tài liệu giải trình từ hộ gia đình"
+                          attachments={data.doctorEvidenceAttachments}
+                          label="Tài liệu giải trình"
                         />
                       </div>
-                    ) : (
-                      <div className="flex items-start gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
-                        <Info className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>
-                          Hộ gia đình chưa gửi giải trình bổ sung. Admin có thể làm việc trực tiếp và gửi kết quả giải quyết mà không cần chờ xác minh từ Cơ sở y tế.
-                        </span>
-                      </div>
-                    )}
-                  </section>
-
-                  <div className="flex items-start gap-2.5 rounded-2xl border border-sky-200 bg-sky-50/70 p-3.5 text-xs text-sky-950 leading-relaxed">
-                    <Building2 className="h-4 w-4 text-sky-600 shrink-0 mt-0.5" aria-hidden="true" />
-                    <div>
-                      <strong>Vai trò của Cơ sở y tế (Chỉ nắm bắt thông tin):</strong> Hồ sơ này do Bác sĩ phản ánh sự cố từ phía hộ gia đình, được Ban quản trị FamiDoc xử lý trực tiếp. Cơ sở y tế theo dõi để nắm tình hình và hỗ trợ bác sĩ, không cần nộp biên bản xác minh chuyên môn.
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <>
-                  {/* KHỐI 1B: GIẢI TRÌNH & BẰNG CHỨNG TỪ BÁC SĨ */}
-                  {(data.doctorResponse || data.status === 'INVESTIGATING') && (
-                    <section className="space-y-2.5">
-                      <h4 className="flex items-center gap-1.5 font-bold text-slate-900 text-sm border-b border-slate-100 pb-2">
-                        <Stethoscope className="h-4 w-4 text-primary" aria-hidden="true" />
-                        <span>Giải trình &amp; Bằng chứng từ Bác sĩ phụ trách</span>
-                      </h4>
-
-                      {data.doctorResponse ? (
-                        <div className="rounded-2xl border border-blue-200 bg-blue-50/45 p-4 space-y-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-blue-950">
-                            <span className="font-bold">{doctorName}</span>
-                            {data.doctorRespondedAt && (
-                              <span className="text-[11px] text-blue-700 tabular-nums">
-                                {dateFormat.format(new Date(data.doctorRespondedAt))}
-                              </span>
-                            )}
-                          </div>
-                          <div className="rounded-xl border border-blue-100 bg-white p-4">
-                            <p className="whitespace-pre-wrap leading-relaxed text-slate-900 text-sm break-words">
-                              {data.doctorResponse}
-                            </p>
-                          </div>
-                          <ComplaintEvidenceList
-                            complaintId={data.id}
-                            attachments={data.doctorEvidenceAttachments}
-                            label="Ảnh & tài liệu giải trình từ bác sĩ"
-                          />
-                        </div>
-                      ) : (
-                        <div className="flex items-start gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
-                          <Info className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
-                          <span>
-                            Bác sĩ chưa gửi giải trình bổ sung. Cơ sở y tế vẫn có thể kiểm tra hồ sơ bệnh án và nộp biên bản xác minh chuyên môn độc lập.
-                          </span>
-                        </div>
-                      )}
                     </section>
                   )}
 
-                  {/* KHỐI 2: BIÊN BẢN XÁC MINH CỦA CƠ SỞ Y TẾ */}
-                  <section className="space-y-2">
-                    <h4 className="flex items-center gap-1.5 font-bold text-slate-900 text-xs sm:text-sm border-b border-slate-100 pb-1.5">
-                      <Building2 className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-                      <span>Biên bản xác minh chuyên môn từ Cơ sở Y tế</span>
-                    </h4>
-
-                    {data.facilityResponse ? (
-                      <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2">
-                        <div className="flex items-center justify-between text-xs text-indigo-900">
-                          <span className="font-bold flex items-center gap-1">
-                            <FileCheck2 className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-                            Giải trình chuyên môn từ {data.contract?.facility?.facilityName || 'CSYT'}:
-                          </span>
-                          {data.facilityReviewedAt && (
-                            <span className="text-[11px] text-indigo-700 tabular-nums">
-                              {dateFormat.format(new Date(data.facilityReviewedAt))}
-                            </span>
-                          )}
-                        </div>
-                        <p className="whitespace-pre-wrap leading-relaxed text-slate-800 text-xs sm:text-sm break-words bg-white/80 p-3 rounded-xl border border-indigo-100">
+                  {/* Xác minh của CSYT (chỉ hiện khi đã có nội dung xác minh) */}
+                  {data.facilityResponse && (
+                    <section className="space-y-2">
+                      <h4 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                        <Building2 className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                        <span>Xác minh từ Cơ sở Y tế</span>
+                      </h4>
+                      <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
+                        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">
                           {data.facilityResponse}
                         </p>
                       </div>
-                    ) : (
-                      <div className="flex items-start gap-2.5 rounded-2xl border border-blue-200 bg-blue-50/70 p-3.5 text-xs text-blue-900 leading-relaxed">
-                        <Info className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" aria-hidden="true" />
-                        <div>
-                          {data.status === 'SUBMITTED' ? (
-                            <span>
-                              Hồ sơ đang ở trạng thái <strong>Chờ Admin xác nhận</strong>. Quản trị viên vui lòng bấm nút{' '}
-                              <em>&ldquo;Admin xác nhận khiếu nại&rdquo;</em> phía dưới để{' '}
-                              {isPlatformComplaint
-                                ? 'tiếp nhận và gửi kết quả giải quyết trực tiếp cho gia đình.'
-                                : 'chuyển tiếp cho CSYT và Bác sĩ xác minh, giải trình.'}
-                            </span>
-                          ) : isPlatformComplaint ? (
-                            <span>
-                              Đây là khiếu nại <strong>lỗi hệ thống / nền tảng</strong> — Admin xử lý và gửi kết quả giải quyết trực tiếp cho gia đình (không cần CSYT xác minh).
-                            </span>
-                          ) : (
-                            <span>
-                              Đang chờ Cơ sở Y tế <strong>{data.contract?.facility?.facilityName || 'bảo trợ'}</strong> kiểm tra bệnh án lâm sàng và gửi biên bản xác minh. Admin sẽ gửi kết quả giải quyết ngay khi CSYT hoàn tất phản hồi.
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </section>
+                    </section>
+                  )}
                 </>
               )}
 
-              {/* KHỐI 3: KẾT QUẢ GIẢI QUYẾT CỦA ADMIN */}
-              {(data.resolutionNotes || canResolve) && (
-                <section className="space-y-3">
-                  <h4 className="flex items-center gap-1.5 font-bold text-slate-900 text-xs sm:text-sm border-b border-slate-100 pb-1.5">
+              {/* KHỐI 3: PHƯƠNG ÁN & NỘI DUNG GIẢI QUYẾT CỦA ADMIN */}
+              {(data.resolutionNotes || canResolve || needsFacilityReview) && (
+                <section className="space-y-2.5">
+                  <h4 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
                     <Gavel className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-                    <span>Kết quả giải quyết của Quản trị viên (Admin)</span>
+                    <span>Phương án &amp; nội dung giải quyết của Admin</span>
                   </h4>
 
                   {/* Đã có kết luận */}
@@ -838,6 +560,22 @@ export function ComplaintDialog({
                         {data.resolutionNotes}
                       </p>
                     </div>
+                  )}
+
+                  {needsFacilityReview && !facilityOverdue && (
+                    <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                      Đang chờ Cơ sở y tế gửi biên bản xác minh
+                      {facilityReviewDueMs !== null
+                        ? ` (hạn ${new Date(facilityReviewDueMs).toLocaleString('vi-VN')})`
+                        : ''}
+                      . Quá hạn mà chưa có biên bản, Admin có thể giải quyết theo hồ sơ hiện có.
+                    </p>
+                  )}
+                  {facilityOverdue && (
+                    <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                      Cơ sở y tế chưa gửi biên bản xác minh sau 24 giờ. Bạn có thể giải quyết theo
+                      hồ sơ hiện có; kết luận sẽ ghi rõ lý do này.
+                    </p>
                   )}
 
                   {/* Admin đang gửi kết quả giải quyết */}
@@ -863,6 +601,30 @@ export function ComplaintDialog({
                           {COMPLAINT_OUTCOME_DESCRIPTIONS[outcome]?.desc}
                         </p>
                       </div>
+
+                      {canGrantMakeupGrace && (
+                        <div className="space-y-1.5">
+                          <Label htmlFor="complaint-makeup-grace" className="text-xs font-bold text-slate-800">
+                            Gia hạn thời gian khám bù (tùy chọn)
+                          </Label>
+                          <select
+                            id="complaint-makeup-grace"
+                            className="block h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm font-semibold text-slate-800 shadow-2xs cursor-pointer focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                            value={makeupGraceDays}
+                            onChange={(event) => setMakeupGraceDays(Number(event.target.value))}
+                          >
+                            <option value={0}>Không gia hạn</option>
+                            {[1, 2, 3, 4, 5, 6, 7].map((days) => (
+                              <option key={days} value={days}>
+                                Cho phép khám bù thêm {days} ngày sau khi hợp đồng kết thúc
+                              </option>
+                            ))}
+                          </select>
+                          <p className="text-[11px] text-slate-500 italic">
+                            Chỉ áp dụng cho buổi khám bù của khiếu nại này; ngày kết thúc hợp đồng và các quyền lợi khác không thay đổi.
+                          </p>
+                        </div>
+                      )}
 
                       <div className="space-y-1.5">
                         <Label htmlFor="complaint-notes" className="text-xs font-bold text-slate-800">
@@ -957,7 +719,7 @@ export function ComplaintDialog({
                         {isFacilityB2b
                           ? 'Admin xác nhận & mở trao đổi'
                           : isPlatformComplaint
-                            ? 'Admin xác nhận khiếu nại'
+                            ? 'Admin xác nhận phản ánh'
                             : isDoctorFiled
                               ? 'Admin xác nhận phản ánh'
                               : 'Admin xác nhận & chuyển CSYT / BS'}

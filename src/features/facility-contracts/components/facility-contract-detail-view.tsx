@@ -431,7 +431,7 @@ export function FacilityContractDetailView({
                 href={`/facility/complaints?tab=B2B&b2bContractId=${encodeURIComponent(contract.id)}`}
               >
                 <MessageSquare className="size-4" strokeWidth={2} />
-                <span>Khiếu nại / Thương lượng giá &amp; HĐ</span>
+                <span>Phản ánh / Thương lượng giá &amp; HĐ</span>
               </Link>
             </Button>
             <Button

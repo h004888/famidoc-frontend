@@ -125,7 +125,7 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     render(<FamilyFeedbackView />);
 
     fireEvent.click(
-      await screen.findByRole('button', { name: /Khiếu Nại & Sự Cố Dịch Vụ/ }),
+      await screen.findByRole('button', { name: /Phản Ánh & Sự Cố Dịch Vụ/ }),
     );
 
     expect(await screen.findByText('CP20260001')).toBeInTheDocument();
@@ -173,10 +173,10 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     });
 
     fireEvent.click(
-      await screen.findByRole('button', { name: /Khiếu Nại & Sự Cố Dịch Vụ/ }),
+      await screen.findByRole('button', { name: /Phản Ánh & Sự Cố Dịch Vụ/ }),
     );
     fireEvent.click(
-      await screen.findByRole('button', { name: /Gửi khiếu nại mới/ }),
+      await screen.findByRole('button', { name: /Gửi phản ánh mới/ }),
     );
     const dialog = within(await screen.findByRole('dialog'));
 
@@ -184,14 +184,14 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     fireEvent.change(dialog.getByLabelText(/Mô tả chi tiết sự việc/), {
       target: { value: 'Quá ngắn' },
     });
-    fireEvent.click(dialog.getByRole('button', { name: 'Gửi khiếu nại' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Gửi phản ánh' }));
     expect(dialog.getByRole('alert')).toHaveTextContent(
       'Mô tả chi tiết sự việc phải từ 10 đến 4000 ký tự.',
     );
     expect(reviewsApi.submitComplaint).not.toHaveBeenCalled();
 
     // Chọn đúng danh mục backend và nhập mô tả hợp lệ -> gửi API thật
-    fireEvent.change(dialog.getByLabelText(/Loại sự cố \/ khiếu nại/), {
+    fireEvent.change(dialog.getByLabelText(/Loại sự cố \/ phản ánh/), {
       target: { value: 'DOCTOR_ABSENT' },
     });
     fireEvent.change(dialog.getByLabelText(/Mô tả chi tiết sự việc/), {
@@ -199,7 +199,7 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
         value: 'Bác sĩ không đến khám theo đúng lịch hẹn sáng ngày 22/11/2026.',
       },
     });
-    fireEvent.click(dialog.getByRole('button', { name: 'Gửi khiếu nại' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Gửi phản ánh' }));
 
     await waitFor(() => {
       expect(reviewsApi.submitComplaint).toHaveBeenCalledWith({
@@ -271,7 +271,7 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     }
     if (mode === 'duplicate') {
       vi.mocked(supportCasesApi.createComplaintCase).mockRejectedValueOnce(
-        new ApiError('Khiếu nại đã có hồ sơ xem xét lại', 409, {
+        new ApiError('Phản ánh đã có hồ sơ xem xét lại', 409, {
           error: { existingCaseId: createdAppeal.id },
         }),
       );
@@ -282,7 +282,7 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     render(<FamilyFeedbackView />);
 
     fireEvent.click(
-      await screen.findByRole('button', { name: /Khiếu Nại & Sự Cố Dịch Vụ/ }),
+      await screen.findByRole('button', { name: /Phản Ánh & Sự Cố Dịch Vụ/ }),
     );
     fireEvent.click(
       await screen.findByRole('button', { name: 'Xem chi tiết & kết quả' }),
@@ -336,7 +336,7 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     render(<FamilyFeedbackView />);
 
     fireEvent.click(
-      await screen.findByRole('button', { name: /Khiếu Nại & Sự Cố Dịch Vụ/ }),
+      await screen.findByRole('button', { name: /Phản Ánh & Sự Cố Dịch Vụ/ }),
     );
     fireEvent.click(
       await screen.findByRole('button', { name: 'Xem chi tiết & kết quả' }),
@@ -518,7 +518,7 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     render(<FamilyFeedbackView />);
 
     fireEvent.click(
-      await screen.findByRole('button', { name: /Khiếu Nại & Sự Cố Dịch Vụ/ }),
+      await screen.findByRole('button', { name: /Phản Ánh & Sự Cố Dịch Vụ/ }),
     );
     fireEvent.click(
       await screen.findByRole('button', { name: 'Xem chi tiết & kết quả' }),
@@ -570,7 +570,7 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     });
   });
 
-  it('cho phép chọn tối đa 5 ảnh bằng chứng khi tạo khiếu nại mới và chặn nếu chọn quá 5 tệp', async () => {
+  it('cho phép chọn tối đa 5 ảnh bằng chứng khi tạo phản ánh mới và chặn nếu chọn quá 5 tệp', async () => {
     vi.mocked(reviewsApi.uploadComplaintEvidence)
       .mockResolvedValueOnce({ evidenceKey: 'fam-1/complaints/a1.png' })
       .mockResolvedValueOnce({ evidenceKey: 'fam-1/complaints/a2.png' });
@@ -583,10 +583,10 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     render(<FamilyFeedbackView />);
 
     fireEvent.click(
-      await screen.findByRole('button', { name: /Khiếu Nại & Sự Cố Dịch Vụ/ }),
+      await screen.findByRole('button', { name: /Phản Ánh & Sự Cố Dịch Vụ/ }),
     );
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Gửi khiếu nại mới' }),
+      await screen.findByRole('button', { name: 'Gửi phản ánh mới' }),
     );
 
     const dialog = within(await screen.findByRole('dialog'));
@@ -612,7 +612,7 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
         value: 'Bác sĩ không đến đúng hẹn và gia đình có 2 ảnh chụp màn hình.',
       },
     });
-    fireEvent.click(dialog.getByRole('button', { name: 'Gửi khiếu nại' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Gửi phản ánh' }));
 
     await waitFor(() => {
       expect(reviewsApi.uploadComplaintEvidence).toHaveBeenCalledTimes(2);
@@ -635,7 +635,7 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     render(<FamilyFeedbackView />);
 
     fireEvent.click(
-      await screen.findByRole('button', { name: /Khiếu Nại & Sự Cố Dịch Vụ/ }),
+      await screen.findByRole('button', { name: /Phản Ánh & Sự Cố Dịch Vụ/ }),
     );
     fireEvent.click(
       await screen.findByRole('button', { name: 'Xem chi tiết & kết quả' }),
@@ -717,7 +717,7 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     });
   });
 
-  it('tự động mở chi tiết khiếu nại từ ?tab=disputes&complaintId= và xử lý an toàn khi 404', async () => {
+  it('tự động mở chi tiết phản ánh từ ?tab=disputes&complaintId= và xử lý an toàn khi 404', async () => {
     query = new URLSearchParams(`tab=disputes&complaintId=${resolvedComplaint.id}`);
     vi.mocked(reviewsApi.listComplaints).mockResolvedValue({
       items: [resolvedComplaint],

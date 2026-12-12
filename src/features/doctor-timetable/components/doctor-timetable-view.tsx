@@ -148,7 +148,7 @@ function getStatusInfo(rawStatus: string) {
       };
     case 'DISPUTED':
       return {
-        label: 'Đang khiếu nại / Tranh chấp',
+        label: 'Đang phản ánh / Tranh chấp',
         className: 'bg-rose-50 text-rose-700 border-rose-200',
         stepIndex: -1,
       };

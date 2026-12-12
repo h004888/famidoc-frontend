@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useRef, useState } from 'react';
+import { ReportIssueButton } from '@/features/technical-issues/components/report-issue-button';
 import { FileText, Paperclip, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -118,7 +119,18 @@ export function TelehealthChatPanel({
         )}
       </div>
 
-      {error && <p className="px-4 py-1 text-xs text-destructive">{error}</p>}
+      {error && (
+        <div className="flex items-center justify-between gap-2 px-4 py-1 text-xs text-destructive">
+          <p>{error}</p>
+          <ReportIssueButton
+            area="CHAT"
+            encounterId={encounterId}
+            defaultIssueType="MESSAGE_NOT_SENT"
+            defaultDescription={error}
+            compact
+          />
+        </div>
+      )}
 
       <form onSubmit={(e) => void handleSubmit(e)} className="flex items-center gap-2 border-t p-3">
         <input

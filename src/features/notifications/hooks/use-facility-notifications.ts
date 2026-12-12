@@ -20,6 +20,15 @@ export function getFacilityNotificationTime(item: FacilityNotification) {
 export function getFacilityNotificationAction(item: FacilityNotification) {
   const type = (item.type || '').toUpperCase();
 
+  if (type === 'SUPPORT_CASE_FACILITY') {
+    return {
+      href: '/facility/support',
+      label: 'Xem trao đổi Nền tảng',
+      icon: 'forum',
+      type: 'Yêu cầu gửi Nền tảng',
+    };
+  }
+
   // Xếp lịch tự động sau thanh toán thất bại / thiếu dữ liệu: referenceId là mã hợp đồng.
   if (
     type === 'ENCOUNTER_AUTO_SCHEDULE_FAILED' ||
@@ -127,9 +136,9 @@ export function getFacilityNotificationAction(item: FacilityNotification) {
   if (type.startsWith('COMPLAINT') || type.startsWith('DISPUTE')) {
     return {
       href: '/facility/complaints',
-      label: 'Xử lý khiếu nại',
+      label: 'Xử lý phản ánh',
       icon: 'support_agent',
-      type: 'Khiếu nại',
+      type: 'Phản ánh',
     };
   }
   if (

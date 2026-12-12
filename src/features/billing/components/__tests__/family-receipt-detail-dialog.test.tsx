@@ -107,7 +107,7 @@ describe('FamilyReceiptDetailDialog', () => {
     expect(printSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('calls onReportIssue with current item when clicking Báo lỗi / Khiếu nại', () => {
+  it('calls onReportIssue with current item when clicking Báo lỗi / Phản ánh', () => {
     const item = makePaidItem();
     const onReportIssue = vi.fn();
     render(
@@ -120,7 +120,7 @@ describe('FamilyReceiptDetailDialog', () => {
     );
 
     fireEvent.click(
-      screen.getByRole('button', { name: /Báo lỗi \/ Khiếu nại/i }),
+      screen.getByRole('button', { name: /Báo lỗi \/ Phản ánh/i }),
     );
     expect(onReportIssue).toHaveBeenCalledWith(item);
   });

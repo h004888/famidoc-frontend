@@ -12,7 +12,6 @@ import {
   Paperclip,
   Plus,
   RefreshCw,
-  Scale,
   Stethoscope,
   Upload,
   UsersRound,
@@ -46,6 +45,7 @@ import {
   COMPLAINT_STATUS_LABELS,
   DOCTOR_COMPLAINT_CATEGORIES,
   getComplaintCategoryLabel,
+  getComplaintStatusVisual,
   resolveComplaintParties,
   type ComplaintCategory,
 } from '@/lib/complaint-labels';
@@ -75,67 +75,8 @@ function isAllowedEvidenceFile(file: File): boolean {
 }
 
 function getDoctorComplaintTone(item: ComplaintItem) {
-  const isDoctorFiled = item.complainantUser?.role === 'DOCTOR';
-  if (item.status === 'RESOLVED' || item.status === 'CLOSED') {
-    return {
-      cardClass:
-        'border-slate-200 border-l-4 border-l-slate-400 bg-slate-50/85 hover:border-slate-300',
-      badgeClass: 'border-slate-300 bg-slate-200/80 text-slate-700',
-      titleClass: 'text-slate-600',
-      descClass: 'text-slate-500',
-    };
-  }
-  if (
-    item.status === 'INVESTIGATING' &&
-    ((isDoctorFiled && Boolean(item.familyRespondedAt)) ||
-      (!isDoctorFiled && Boolean(item.doctorRespondedAt)))
-  ) {
-    return {
-      cardClass:
-        'border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50/45 hover:border-emerald-300',
-      badgeClass: 'border-emerald-300 bg-emerald-100 text-emerald-800',
-      titleClass: 'text-slate-900',
-      descClass: 'text-slate-800',
-    };
-  }
-  return {
-    cardClass:
-      'border-rose-200 border-l-4 border-l-rose-500 bg-rose-50/45 hover:border-rose-300',
-    badgeClass: 'border-rose-300 bg-rose-100 text-rose-800',
-    titleClass: 'text-slate-900',
-    descClass: 'text-slate-800',
-  };
+  return getComplaintStatusVisual(item.status);
 }
-
-const DOCTOR_EXPLAIN_WORKFLOW_STEPS = [
-  {
-    title: '1. Gia đình gửi phản ánh',
-    desc: 'Hộ gia đình gửi khiếu nại sự cố dịch vụ và Admin xác nhận, chuyển tiếp sang CSYT & Bác sĩ.',
-  },
-  {
-    title: '2. Bác sĩ giải trình & CSYT xác minh',
-    desc: 'Bác sĩ bấm Gửi giải trình để trình bày tình huống thực tế kèm tối đa 5 ảnh bằng chứng song song với xác minh của CSYT.',
-  },
-  {
-    title: '3. Admin giải quyết & Đóng hồ sơ',
-    desc: 'Admin đối chiếu đầy đủ thông tin hai phía, gửi kết quả giải quyết công bằng và hoàn tất đóng hồ sơ.',
-  },
-] as const;
-
-const DOCTOR_FILED_WORKFLOW_STEPS = [
-  {
-    title: '1. Bác sĩ gửi phản ánh',
-    desc: 'Bác sĩ chọn hộ gia đình đang quản lý, mô tả sự cố và đính kèm tối đa 5 bằng chứng gửi thẳng lên Admin (CSYT chỉ nắm bắt thông tin).',
-  },
-  {
-    title: '2. Admin xác nhận & Gia đình giải trình',
-    desc: 'Sau khi Admin xác nhận khiếu nại, hộ gia đình xem phản ánh và gửi giải trình đối chất kèm bằng chứng.',
-  },
-  {
-    title: '3. Giải quyết & Xác nhận đóng',
-    desc: 'Admin gửi kết quả giải quyết; bác sĩ xác nhận đồng ý kết quả để hoàn tất đóng hồ sơ.',
-  },
-] as const;
 
 export function DoctorComplaintsView() {
   const searchParams = useSearchParams();
@@ -189,7 +130,7 @@ export function DoctorComplaintsView() {
       setError(
         extractErrorMessage(
           cause,
-          'Không tải được danh sách khiếu nại liên quan đến bác sĩ.',
+          'Không tải được danh sách phản ánh liên quan đến bác sĩ.',
         ),
       );
     } finally {
@@ -272,7 +213,7 @@ export function DoctorComplaintsView() {
         toast.error(
           extractErrorMessage(
             cause,
-            'Không tìm thấy hồ sơ khiếu nại tương ứng. Vui lòng chọn trong danh sách bên dưới.',
+            'Không tìm thấy hồ sơ phản ánh tương ứng. Vui lòng chọn trong danh sách bên dưới.',
           ),
         );
         clearComplaintIdRef.current();
@@ -297,7 +238,7 @@ export function DoctorComplaintsView() {
       setDetail(fresh);
     } catch (cause) {
       toast.error(
-        extractErrorMessage(cause, 'Không tải được chi tiết hồ sơ khiếu nại.'),
+        extractErrorMessage(cause, 'Không tải được chi tiết hồ sơ phản ánh.'),
       );
     } finally {
       setDetailLoading(false);
@@ -446,16 +387,13 @@ export function DoctorComplaintsView() {
   const firstPendingExplanation = pendingExplanationItems[0] ?? null;
   const isFamilyReportsTab = activeTab === 'family_reports';
   const visibleItems = isFamilyReportsTab ? familyReports : doctorFiledItems;
-  const workflowSteps = isFamilyReportsTab
-    ? DOCTOR_EXPLAIN_WORKFLOW_STEPS
-    : DOCTOR_FILED_WORKFLOW_STEPS;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 font-sans antialiased text-slate-900">
       <div className="space-y-4">
         <PageHeader
-          title="Khiếu nại & Giải trình chuyên môn"
-          description="Theo dõi phản ánh từ hộ gia đình để gửi giải trình kèm bằng chứng, hoặc gửi phản ánh hộ gia đình thẳng lên Ban quản trị."
+          title="Phản ánh & Giải trình chuyên môn"
+          // description="Theo dõi phản ánh từ hộ gia đình để gửi giải trình kèm bằng chứng, hoặc gửi phản ánh hộ gia đình thẳng lên Ban quản trị."
         />
 
         {/* Thanh chuyển tab đối xứng với trang Gia đình */}
@@ -500,131 +438,82 @@ export function DoctorComplaintsView() {
         </div>
       </div>
 
-      {/* Quy trình 3 bước tương ứng từng tab */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-blue-50/80 to-indigo-50/60 border border-blue-200/80 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold text-[#2E37A4]">
-          <Scale className="size-4 shrink-0" aria-hidden="true" />
-          <span>
-            {isFamilyReportsTab
-              ? 'Quy trình tiếp nhận phản ánh từ Gia đình & Bác sĩ giải trình (3 bước)'
-              : 'Quy trình Bác sĩ phản ánh hộ gia đình lên Ban quản trị (3 bước)'}
-          </span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          {workflowSteps.map((step) => (
-            <div
-              key={step.title}
-              className="p-3 bg-white rounded-xl border border-blue-100 space-y-1"
+      {/* Thanh lọc trạng thái + Làm mới + Nút thao tác gọn 1 hàng */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-2xs">
+        <select
+          aria-label="Lọc trạng thái phản ánh"
+          value={statusFilter}
+          onChange={(e) =>
+            setStatusFilter(e.target.value as ComplaintStatus | '')
+          }
+          className="h-9 w-full sm:w-52 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 cursor-pointer"
+        >
+          <option value="">Tất cả trạng thái</option>
+          <option value="SUBMITTED">Chờ Admin xác nhận</option>
+          <option value="INVESTIGATING">Đang xác minh</option>
+          <option value="RESOLVED">Đã giải quyết</option>
+          <option value="CLOSED">Đã đóng</option>
+        </select>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loading}
+            onClick={() => void loadList()}
+            className="rounded-xl bg-white text-xs font-semibold cursor-pointer"
+          >
+            <RefreshCw
+              className={cn(
+                'h-3.5 w-3.5 text-slate-500',
+                loading && 'animate-spin',
+              )}
+              aria-hidden="true"
+            />
+            <span>Làm mới</span>
+          </Button>
+
+          {isFamilyReportsTab ? (
+            <Button
+              type="button"
+              size="sm"
+              className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer"
+              onClick={() => {
+                if (firstPendingExplanation) {
+                  void handleOpenDetail(firstPendingExplanation);
+                } else if (familyReports.length > 0) {
+                  void handleOpenDetail(familyReports[0]);
+                } else {
+                  toast.info(
+                    'Hiện chưa có phản ánh nào từ Gia đình đang chờ bác sĩ gửi giải trình.',
+                  );
+                }
+              }}
             >
-              <div className="font-bold text-slate-900">{step.title}</div>
-              <p className="text-slate-600 leading-relaxed">{step.desc}</p>
-            </div>
-          ))}
+              Gửi giải trình
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setCreateError('');
+                setShowCreateModal(true);
+              }}
+              className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
+              <span>Gửi phản ánh</span>
+            </Button>
+          )}
         </div>
       </div>
-
-      {/* Thanh lọc trạng thái + Làm mới + Nút thao tác chính bên dưới */}
-      <Card className="rounded-2xl border-slate-200/80 py-4 shadow-xs">
-        <CardContent className="space-y-3 px-5">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-            <label className="grid min-w-0 flex-1 gap-1.5 text-xs font-semibold text-slate-700 sm:flex-none">
-              <span>
-                {isFamilyReportsTab
-                  ? 'Lọc theo trạng thái phản ánh từ gia đình'
-                  : 'Lọc theo trạng thái phản ánh đã gửi'}
-              </span>
-              <select
-                aria-label="Lọc trạng thái khiếu nại"
-                value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(e.target.value as ComplaintStatus | '')
-                }
-                className="h-9 w-full sm:w-56 rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer shadow-2xs"
-              >
-                <option value="">Tất cả trạng thái</option>
-                <option value="SUBMITTED">Chờ Admin xác nhận</option>
-                <option value="INVESTIGATING">Đang xác minh</option>
-                <option value="RESOLVED">Đã giải quyết</option>
-                <option value="CLOSED">Đã đóng</option>
-              </select>
-            </label>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={loading}
-                onClick={() => void loadList()}
-                className="rounded-xl bg-white text-xs font-semibold cursor-pointer"
-              >
-                <RefreshCw
-                  className={cn(
-                    'h-3.5 w-3.5 text-slate-500',
-                    loading && 'animate-spin',
-                  )}
-                  aria-hidden="true"
-                />
-                <span>Làm mới</span>
-              </Button>
-
-              {isFamilyReportsTab ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer"
-                  onClick={() => {
-                    if (firstPendingExplanation) {
-                      void handleOpenDetail(firstPendingExplanation);
-                    } else if (familyReports.length > 0) {
-                      void handleOpenDetail(familyReports[0]);
-                    } else {
-                      toast.info(
-                        'Hiện chưa có phản ánh nào từ Gia đình đang chờ bác sĩ gửi giải trình.',
-                      );
-                    }
-                  }}
-                >
-                  Gửi giải trình
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    setCreateError('');
-                    setShowCreateModal(true);
-                  }}
-                  className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
-                  <span>Gửi phản ánh hộ gia đình</span>
-                </Button>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-slate-100 pt-2.5 text-[11px] font-medium text-slate-600">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-rose-500" aria-hidden="true" />
-              <span>Chưa giải trình / Đang chờ xử lý</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true" />
-              <span>Đã có giải trình đối chất</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-slate-400" aria-hidden="true" />
-              <span>Đã xử lý xong (Đã giải quyết / Đã đóng)</span>
-            </span>
-          </div>
-        </CardContent>
-      </Card>
 
       {loading && (
         <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
           <RefreshCw className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
-          <span>Đang tải danh sách khiếu nại…</span>
+          <span>Đang tải danh sách phản ánh…</span>
         </div>
       )}
 
@@ -647,7 +536,7 @@ export function DoctorComplaintsView() {
           </p>
           <p className="max-w-xl text-xs text-slate-500">
             {isFamilyReportsTab
-              ? 'Khi hộ gia đình gửi khiếu nại và Admin xác nhận chuyển tiếp, hồ sơ sẽ hiển thị ngay tại đây để bác sĩ xem và bấm Gửi giải trình kèm ảnh bằng chứng.'
+              ? 'Khi hộ gia đình gửi phản ánh và Admin xác nhận chuyển tiếp, hồ sơ sẽ hiển thị ngay tại đây để bác sĩ xem và bấm Gửi giải trình kèm ảnh bằng chứng.'
               : 'Khi hộ gia đình chưa phối hợp theo lịch hẹn hoặc có sự cố phát sinh, bấm Gửi phản ánh hộ gia đình ở thanh phía trên để báo trực tiếp tới Ban quản trị.'}
           </p>
         </div>
@@ -748,7 +637,7 @@ export function DoctorComplaintsView() {
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                       <span className="font-medium text-slate-700">
-                        {isDoctorFiled ? 'Gia đình bị phản ánh' : 'Gia đình khiếu nại'}:{' '}
+                        {isDoctorFiled ? 'Gia đình bị phản ánh' : 'Gia đình phản ánh'}:{' '}
                         {itemParties.familyName}
                       </span>
                       <span>
@@ -808,96 +697,51 @@ export function DoctorComplaintsView() {
             const activeParties = resolveComplaintParties(detail, selected);
             return (
             <>
-              <DialogHeader className="shrink-0 bg-gradient-to-r from-[#09253b] to-[#0037c1] p-5 text-left text-white sm:px-7 sm:py-6">
-                <div className="flex flex-wrap items-center gap-2 pr-8 text-xs font-medium text-blue-100">
-                  <span>
-                    {activeIsDoctorFiled
-                      ? 'Phản ánh hộ gia đình bạn đã gửi (Xử lý trực tiếp bởi Ban quản trị)'
-                      : 'Hồ sơ phản ánh & Giải trình bác sĩ'}
-                  </span>
-                  <span aria-hidden="true">•</span>
+              <DialogHeader className="shrink-0 bg-gradient-to-r from-[#09253b] to-[#0037c1] px-5 py-3.5 text-left text-white sm:px-6 sm:py-4">
+                <div className="flex flex-wrap items-center gap-2 pr-8 text-xs text-blue-100">
                   <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                     {COMPLAINT_STATUS_LABELS[active.status]}
                   </span>
+                  <span className="font-mono text-[11px] text-blue-200/90">
+                    {active.complaintCode}
+                  </span>
                 </div>
-                <DialogTitle className="mt-1.5 text-lg font-bold text-white sm:text-2xl">
+                <DialogTitle className="mt-1 text-base font-semibold text-white">
                   {getComplaintCategoryLabel(active.complaintCategory)}
                 </DialogTitle>
-                <DialogDescription className="mt-1 text-xs sm:text-sm text-blue-100/95">
-                  {activeIsDoctorFiled ? 'Gia đình bị phản ánh' : 'Gia đình khiếu nại'}:{' '}
-                  <strong className="text-white">{activeParties.familyName}</strong>
-                  {' • '}Bác sĩ:{' '}
-                  <strong className="text-white">{activeParties.doctorName}</strong>{' '}
-                  (thuộc <strong className="text-white">{activeParties.facilityName}</strong>)
+                <DialogDescription className="mt-0.5 text-xs text-blue-100/90">
+                  Gia đình: <strong className="text-white">{activeParties.familyName}</strong>
+                  {' · '}CSYT: <strong className="text-white">{activeParties.facilityName}</strong>
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 text-xs sm:p-7 sm:text-sm">
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-sm sm:p-6">
                 {detailLoading && (
                   <div className="flex items-center gap-2 text-xs text-slate-500">
                     <RefreshCw className="h-3.5 w-3.5 animate-spin text-primary" />
-                    <span>Đang cập nhật thông tin mới nhất…</span>
+                    <span>Đang cập nhật thông tin…</span>
                   </div>
                 )}
 
-                {/* Thông tin các bên liên quan */}
-                <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 sm:grid-cols-3">
-                  <div>
-                    <div className="text-[11px] font-medium text-slate-500">
-                      {activeIsDoctorFiled ? 'Gia đình bị phản ánh' : 'Gia đình khiếu nại'}
-                    </div>
-                    <div className="mt-0.5 font-semibold text-slate-900">
-                      {activeParties.familyName}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-medium text-slate-500">
-                      Bác sĩ phụ trách (thuộc CSYT)
-                    </div>
-                    <div className="mt-0.5 font-semibold text-slate-900">
-                      {activeParties.doctorName}
-                    </div>
-                    <div className="text-[11px] text-slate-600">
-                      Thuộc: {activeParties.facilityName}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-medium text-slate-500">
-                      Hợp đồng dịch vụ
-                    </div>
-                    <div className="mt-0.5 font-semibold text-slate-900">
-                      {active.contract?.contractNumber || 'Hợp đồng chăm sóc'}
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      Gửi lúc: {dateFormat.format(new Date(active.createdAt))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* 1. Nội dung phản ánh gốc */}
-                <section className="space-y-2.5">
-                  <h4 className="flex items-center gap-1.5 border-b border-slate-100 pb-2 font-bold text-slate-900 text-sm">
-                    <AlertCircle className="h-4 w-4 text-amber-600" aria-hidden="true" />
-                    <span>
-                      {activeIsDoctorFiled
-                        ? 'Nội dung phản ánh bác sĩ đã gửi lên Ban quản trị'
-                        : 'Nội dung phản ánh từ gia đình'}
+                {/* 1. Nội dung phản ánh */}
+                <section className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                      <AlertCircle className="h-4 w-4 text-amber-600" aria-hidden="true" />
+                      <span>Nội dung phản ánh</span>
+                    </h4>
+                    <span className="text-xs text-slate-500">
+                      {dateFormat.format(new Date(active.createdAt))}
                     </span>
-                  </h4>
-                  <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-3">
-                    <div className="rounded-xl border border-slate-200/70 bg-white p-4">
-                      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-900">
-                        {active.description}
-                      </p>
-                    </div>
+                  </div>
+                  <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                    <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-900">
+                      {active.description}
+                    </p>
                     <ComplaintEvidenceList
                       complaintId={active.id}
                       attachments={active.evidenceAttachments}
-                      label={
-                        activeIsDoctorFiled
-                          ? 'Ảnh & tài liệu bằng chứng bác sĩ đã đính kèm'
-                          : 'Ảnh & tài liệu bằng chứng gia đình gửi kèm'
-                      }
+                      label="Tài liệu đính kèm"
                     />
                   </div>
                 </section>
@@ -1128,7 +972,7 @@ export function DoctorComplaintsView() {
                         <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                         <span>
                           {active.status === 'SUBMITTED'
-                            ? 'Hồ sơ đang chờ Admin xác nhận khiếu nại. Khi chuyển sang bước xác minh, bạn có thể gửi giải trình trực tiếp tại đây.'
+                            ? 'Hồ sơ đang chờ Admin xác nhận phản ánh. Khi chuyển sang bước xác minh, bạn có thể gửi giải trình trực tiếp tại đây.'
                             : 'Hồ sơ đã hoàn tất giai đoạn xác minh.'}
                         </span>
                       </div>
@@ -1136,7 +980,7 @@ export function DoctorComplaintsView() {
                   </section>
                 )}
 
-                {/* 3. Biên bản CSYT (chỉ hiển thị với khiếu nại từ gia đình nếu đã có) */}
+                {/* 3. Biên bản CSYT (chỉ hiển thị với phản ánh từ gia đình nếu đã có) */}
                 {!activeIsDoctorFiled && active.facilityResponse && (
                   <section className="space-y-2">
                     <h4 className="flex items-center gap-1.5 border-b border-slate-100 pb-2 font-bold text-slate-900 text-sm">
