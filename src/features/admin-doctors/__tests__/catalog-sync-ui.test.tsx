@@ -49,15 +49,15 @@ describe('Task 5: Catalog Sync UI (Admin Doctors & Doctor Verification)', () => 
         { id: 'ct-3', code: 'SENIOR', nameVi: 'Chuyên gia', sortOrder: 3 },
       ],
       doctorDegrees: [
-        { id: 'deg-cki', code: 'CKI', nameVi: 'Bác sĩ Chuyên khoa I', shortName: 'BS.CKI', sortOrder: 1 },
-        { id: 'deg-ts', code: 'TS', nameVi: 'Tiến sĩ Y học', shortName: 'TS.BS', sortOrder: 2 },
+        { id: 'd0000000-0000-4000-8000-0000000000c1', code: 'CKI', nameVi: 'Bác sĩ Chuyên khoa I', shortName: 'BS.CKI', sortOrder: 1 },
+        { id: 'd0000000-0000-4000-8000-0000000000f5', code: 'TS', nameVi: 'Tiến sĩ Y học', shortName: 'TS.BS', sortOrder: 2 },
       ],
       doctorAcademicTitles: [
-        { id: 'at-pgs', code: 'PGS', nameVi: 'Phó Giáo sư', shortName: 'PGS', sortOrder: 1 },
+        { id: 'a0000000-0000-4000-8000-00000000009a', code: 'PGS', nameVi: 'Phó Giáo sư', shortName: 'PGS', sortOrder: 1 },
       ],
       medicalSpecialties: [
-        { id: 'spec-fm', code: 'FAMILY_MEDICINE', nameVi: 'Y học gia đình', sortOrder: 1 },
-        { id: 'spec-cardio', code: 'CARDIOLOGY', nameVi: 'Tim mạch', sortOrder: 2 },
+        { id: '11111111-1111-4111-8111-111111111111', code: 'FAMILY_MEDICINE', nameVi: 'Y học gia đình', sortOrder: 1 },
+        { id: '22222222-2222-4222-8222-222222222222', code: 'CARDIOLOGY', nameVi: 'Tim mạch', sortOrder: 2 },
       ],
     });
 
@@ -66,6 +66,7 @@ describe('Task 5: Catalog Sync UI (Admin Doctors & Doctor Verification)', () => 
       doctorName: 'BS. Nguyễn Văn A',
       specialty: 'Y học gia đình',
       experienceYears: 5,
+      avatarUrl: 'https://media.example/avatar.webp',
       onboardingStatus: 'PENDING_SUBMISSION',
       facilityId: 'fac-1',
       facilityName: 'BV Đa khoa',
@@ -112,11 +113,9 @@ describe('Task 5: Catalog Sync UI (Admin Doctors & Doctor Verification)', () => 
       expect(getCatalogsSpy).toHaveBeenCalled();
     });
 
-    const degreeSelect = await screen.findByLabelText(/Học vị chuyên môn/i);
-    fireEvent.change(degreeSelect, { target: { value: 'deg-ts' } });
-
-    const academicTitleSelect = await screen.findByLabelText(/Học hàm \(nếu có\)/i);
-    fireEvent.change(academicTitleSelect, { target: { value: 'at-pgs' } });
+    // Một ô "Học hàm / Học vị" chuẩn → hệ thống tự suy ra mã học vị (TS) + học hàm (PGS) từ danh mục.
+    const titleSelect = await screen.findByLabelText(/Học hàm \/ Học vị/i);
+    fireEvent.change(titleSelect, { target: { value: 'PGS.TS.BS' } });
 
     const cardioCheckbox = await screen.findByLabelText(/Tim mạch/i);
     fireEvent.click(cardioCheckbox);
@@ -127,9 +126,14 @@ describe('Task 5: Catalog Sync UI (Admin Doctors & Doctor Verification)', () => 
     await waitFor(() => {
       expect(doctorsApi.submitMyCredentials).toHaveBeenCalledWith(
         expect.objectContaining({
-          degreeId: 'deg-ts',
-          academicTitleId: 'at-pgs',
-          specialtyIds: expect.arrayContaining(['spec-cardio']),
+          academicTitle: 'PGS.TS.BS',
+          degreeId: 'd0000000-0000-4000-8000-0000000000f5',
+          academicTitleId: 'a0000000-0000-4000-8000-00000000009a',
+          specialty: 'Y học gia đình',
+          specialtyIds: [
+            '11111111-1111-4111-8111-111111111111',
+            '22222222-2222-4222-8222-222222222222',
+          ],
         }),
       );
     });

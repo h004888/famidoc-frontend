@@ -130,18 +130,14 @@ export function LandingFooter() {
         </div>
 
         {/* Bottom Copyright & Policy Strip */}
-        <div className="pt-8 border-t border-[#c4c5d7]/50 flex flex-col lg:flex-row justify-between items-center gap-4 text-xs sm:text-sm">
-          <div className="text-slate-600 text-center lg:text-left">
-            FamiDoc — Nền tảng Quản lý Bác sĩ Gia đình
+        <div className="pt-8 border-t border-[#c4c5d7]/50 flex flex-col lg:flex-row justify-between items-center gap-4 text-xs">
+          <div className="text-slate-600 text-center lg:text-left lg:whitespace-nowrap lg:shrink-0">
+            FamiDoc — Nền tảng quản lý bác sĩ gia đình và chăm sóc sức khỏe
           </div>
 
-          <div className="flex flex-wrap items-center justify-center lg:justify-end gap-x-3 gap-y-2">
+          <div className="flex flex-wrap items-center justify-center lg:justify-end gap-x-2.5 gap-y-2">
             <Link href="/contact" className="hover:text-[#0037c1] hover:underline whitespace-nowrap">
               Chính sách bảo mật
-            </Link>
-            <span className="text-[#c4c5d7]" aria-hidden="true">•</span>
-            <Link href="/contact" className="hover:text-[#0037c1] hover:underline whitespace-nowrap">
-              Tiêu chuẩn HIPAA/HL7
             </Link>
             <span className="text-[#c4c5d7]" aria-hidden="true">•</span>
             <Link href="/contact" className="hover:text-[#0037c1] hover:underline whitespace-nowrap">

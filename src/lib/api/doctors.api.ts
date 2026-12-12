@@ -54,9 +54,20 @@ export interface DoctorCredentialDto {
   issueDate: string;
   issuingAuthority: string;
   fileUrl: string;
+  /** Danh sách tệp scan của giấy tờ (tối đa 5) */
+  files?: DoctorCredentialFileDto[];
   facilityVerified?: boolean;
   platformApproved?: boolean;
   rejectionReason?: string | null;
+}
+
+export interface DoctorCredentialFileDto {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  uploadedAt: string;
+  fileUrl: string;
 }
 
 export interface DoctorSpecialtyItemDto {
@@ -67,6 +78,7 @@ export interface DoctorSpecialtyItemDto {
 }
 
 export interface DoctorProfileDto {
+  avatarUrl?: string | null;
   id: string;
   userId?: string;
   doctorName: string;
@@ -117,6 +129,8 @@ export interface SubmitDoctorCredentialItemPayload {
   certificateNumber: string;
   issueDate: string;
   issuingAuthority: string;
+  /** ID các tệp đã nộp muốn giữ lại */
+  keepFileIds?: string[];
 }
 
 export interface SubmitCredentialsPayload {
@@ -128,6 +142,13 @@ export interface SubmitCredentialsPayload {
   experienceYears?: number;
   bio?: string;
   credentials?: SubmitDoctorCredentialItemPayload[];
+  /** Tối đa 5 tệp mới / giấy tờ */
+  cchnFiles?: File[];
+  degreeFiles?: File[];
+  familyMedicineFiles?: File[];
+  /** Ảnh đại diện; bắt buộc khi hồ sơ chưa có ảnh */
+  avatarFile?: File | null;
+  /** @deprecated dùng cchnFiles/degreeFiles/familyMedicineFiles */
   cchnFile?: File | null;
   degreeFile?: File | null;
   familyMedicineFile?: File | null;
@@ -367,6 +388,49 @@ export interface DoctorFamilyDetailDto
   members: DoctorFamilyMemberDto[];
 }
 
+/** Multipart dùng chung cho nộp hồ sơ lần đầu và bản chỉnh sửa. */
+export function buildCredentialsFormData(payload: SubmitCredentialsPayload): FormData {
+  const formData = new FormData();
+  if (payload.academicTitle !== undefined && payload.academicTitle.trim()) {
+    formData.append('academicTitle', payload.academicTitle.trim());
+  }
+  if (payload.degreeId?.trim()) {
+    formData.append('degreeId', payload.degreeId.trim());
+  }
+  if (payload.academicTitleId?.trim()) {
+    formData.append('academicTitleId', payload.academicTitleId.trim());
+  }
+  if (payload.specialty !== undefined && payload.specialty.trim()) {
+    formData.append('specialty', payload.specialty.trim());
+  }
+  if (Array.isArray(payload.specialtyIds) && payload.specialtyIds.length > 0) {
+    payload.specialtyIds.forEach((id) => {
+      if (id.trim()) formData.append('specialtyIds', id.trim());
+    });
+  }
+  if (payload.experienceYears !== undefined && !Number.isNaN(Number(payload.experienceYears))) {
+    formData.append('experienceYears', String(Math.max(0, Number(payload.experienceYears))));
+  }
+  // Gửi cả chuỗi rỗng để bác sĩ có thể xoá tiểu sử đã nhập trước đó.
+  if (payload.bio !== undefined) {
+    formData.append('bio', payload.bio.trim());
+  }
+
+  const credentialsArray = Array.isArray(payload.credentials) ? payload.credentials : [];
+  formData.append('credentials', JSON.stringify(credentialsArray));
+
+  const appendFiles = (field: string, files?: File[], legacy?: File | null) => {
+    const list = [...(files ?? []), ...(legacy ? [legacy] : [])];
+    list.forEach((file) => formData.append(field, file));
+  };
+  if (payload.avatarFile) formData.append('avatar', payload.avatarFile);
+  appendFiles('cchnFiles', payload.cchnFiles, payload.cchnFile);
+  appendFiles('degreeFiles', payload.degreeFiles, payload.degreeFile);
+  appendFiles('familyMedicineFiles', payload.familyMedicineFiles, payload.familyMedicineFile);
+
+  return formData;
+}
+
 export const doctorsApi = {
   getMyFamilies: async (): Promise<DoctorFamilyItemDto[]> =>
     unwrapApiEnvelope<DoctorFamilyItemDto[]>(
@@ -407,43 +471,7 @@ export const doctorsApi = {
   },
 
   submitMyCredentials: async (payload: SubmitCredentialsPayload): Promise<any> => {
-    const formData = new FormData();
-    if (payload.academicTitle !== undefined && payload.academicTitle.trim()) {
-      formData.append('academicTitle', payload.academicTitle.trim());
-    }
-    if (payload.degreeId?.trim()) {
-      formData.append('degreeId', payload.degreeId.trim());
-    }
-    if (payload.academicTitleId?.trim()) {
-      formData.append('academicTitleId', payload.academicTitleId.trim());
-    }
-    if (payload.specialty !== undefined && payload.specialty.trim()) {
-      formData.append('specialty', payload.specialty.trim());
-    }
-    if (Array.isArray(payload.specialtyIds) && payload.specialtyIds.length > 0) {
-      payload.specialtyIds.forEach((id) => {
-        if (id.trim()) formData.append('specialtyIds', id.trim());
-      });
-    }
-    if (payload.experienceYears !== undefined && !Number.isNaN(Number(payload.experienceYears))) {
-      formData.append('experienceYears', String(Math.max(0, Number(payload.experienceYears))));
-    }
-    if (payload.bio !== undefined && payload.bio.trim()) {
-      formData.append('bio', payload.bio.trim());
-    }
-
-    const credentialsArray = Array.isArray(payload.credentials) ? payload.credentials : [];
-    formData.append('credentials', JSON.stringify(credentialsArray));
-
-    if (payload.cchnFile) {
-      formData.append('cchnFile', payload.cchnFile);
-    }
-    if (payload.degreeFile) {
-      formData.append('degreeFile', payload.degreeFile);
-    }
-    if (payload.familyMedicineFile) {
-      formData.append('familyMedicineFile', payload.familyMedicineFile);
-    }
+    const formData = buildCredentialsFormData(payload);
 
     const res: any = await httpClient.upload('/api/v1/doctors/me/credentials', formData, 'PUT');
     if (res && typeof res === 'object' && res.data && typeof res.data === 'object' && !Array.isArray(res.data)) {
@@ -452,11 +480,17 @@ export const doctorsApi = {
     return res;
   },
 
-  fetchCredentialFileBlobUrl: async (doctorId: string | 'me', credentialId: string): Promise<string> => {
-    const endpoint =
+  fetchCredentialFileBlobUrl: async (
+    doctorId: string | 'me',
+    credentialId: string,
+    fileId?: string,
+  ): Promise<string> => {
+    const base =
       doctorId === 'me'
-        ? `/api/v1/doctors/me/credentials/${credentialId}/file`
-        : `/api/v1/doctors/${doctorId}/credentials/${credentialId}/file`;
+        ? `/api/v1/doctors/me/credentials/${credentialId}`
+        : `/api/v1/doctors/${doctorId}/credentials/${credentialId}`;
+    const endpoint =
+      fileId && fileId !== 'legacy' ? `${base}/files/${encodeURIComponent(fileId)}` : `${base}/file`;
     const blob = await httpClient.getBlob(endpoint);
     return URL.createObjectURL(blob);
   },

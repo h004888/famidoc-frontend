@@ -170,7 +170,7 @@ describe('Admin complaint tabs', () => {
     await user.click(screen.getByRole('tab', { name: 'Bác sĩ' }));
     expect(await screen.findByText('CP-DOCTOR')).toBeInTheDocument();
     expect(screen.queryByText('CP-FAMILY')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Trạng thái khiếu nại'), { target: { value: 'INVESTIGATING' } });
+    fireEvent.change(screen.getByLabelText('Trạng thái phản ánh'), { target: { value: 'INVESTIGATING' } });
     await waitFor(() =>
       expect(adminApi.complaints).toHaveBeenLastCalledWith({
         page: 1,
@@ -185,9 +185,9 @@ describe('Admin complaint tabs', () => {
     vi.mocked(adminApi.facilityComplaints).mockResolvedValue({ items: [], total: 0, page: 1, limit: 20 });
     render(<AdminDisputesView facility />);
 
-    expect(await screen.findByText('Chưa có khiếu nại.')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Thương lượng HĐ 2 bên với Nền tảng/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Xác minh phản ánh từ Gia đình & Bác sĩ/i })).toBeInTheDocument();
+    expect(await screen.findByText('Chưa có phản ánh.')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Phản ánh với nền tảng/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Phản ánh của gia đình về bác sĩ/i })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /^Gia đình$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /^Bác sĩ$/i })).not.toBeInTheDocument();
     expect(adminApi.facilityComplaints).toHaveBeenLastCalledWith({ page: 1, limit: 10, status: undefined });
@@ -214,7 +214,7 @@ describe('Admin complaint tabs', () => {
     fireEvent.click(actionBtn);
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText(/Quy trình Xác nhận & Giải quyết Khiếu nại/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Quy trình Xác nhận & Giải quyết Phản ánh/i)).not.toBeInTheDocument();
 
     const investigateBtn = screen.getByRole('button', { name: /Admin xác nhận/i });
     fireEvent.click(investigateBtn);
@@ -256,7 +256,7 @@ describe('Admin complaint tabs', () => {
     fireEvent.click(actionBtn);
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText(/Giải trình chuyên môn từ BV Bạch Mai/i)).toBeInTheDocument();
+    expect(screen.getByText(/Xác minh từ Cơ sở Y tế/i)).toBeInTheDocument();
 
     // Fill notes & submit resolution
     const notesInput = screen.getByLabelText(/Nội dung giải quyết & Hướng khắc phục/i);
@@ -272,6 +272,116 @@ describe('Admin complaint tabs', () => {
         notes: 'Đổi bác sĩ và bù 1 ca khám cho gia đình.',
       });
     });
+  });
+
+  it('CSYT chưa gửi biên bản: chỉ cho Admin giải quyết sau hạn 24 giờ và gửi cờ skipFacilityReview', async () => {
+    const investigating: AdminComplaint = {
+      ...familyComplaint,
+      status: 'INVESTIGATING',
+      facilityReviewedAt: null,
+    };
+    vi.mocked(adminApi.complaints).mockResolvedValue({
+      items: [investigating],
+      total: 1,
+      page: 1,
+      limit: 20,
+    });
+    const overdue: AdminComplaintDetail = {
+      ...investigating,
+      facilityReviewDueAt: '2020-01-02T00:00:00Z',
+      contract: { contractNumber: 'CTR-2026-002', facility: { facilityName: 'BV Bạch Mai' } },
+    };
+    vi.mocked(adminApi.complaint).mockResolvedValue(overdue);
+    vi.mocked(adminApi.updateComplaint).mockResolvedValue({ ...overdue, status: 'RESOLVED' });
+
+    render(<AdminDisputesView />);
+    fireEvent.click(await screen.findByRole('button', { name: /Giải quyết|Xem chi tiết CP-FAMILY/i }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByText(/chưa gửi biên bản xác minh sau 24 giờ/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Nội dung giải quyết & Hướng khắc phục/i), {
+      target: { value: 'Giải quyết theo hồ sơ hiện có của gia đình.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Gửi kết quả giải quyết/i }));
+
+    await waitFor(() => {
+      expect(adminApi.updateComplaint).toHaveBeenCalledWith('family-complaint', {
+        action: 'RESOLVE',
+        outcome: 'NO_VIOLATION',
+        notes: 'Giải quyết theo hồ sơ hiện có của gia đình.',
+        skipFacilityReview: true,
+      });
+    });
+  });
+
+  it('DOCTOR_ABSENT + Cảnh cáo/Khắc phục: Admin chọn gia hạn khám bù và gửi makeupGraceDays', async () => {
+    const investigating: AdminComplaint = {
+      ...familyComplaint,
+      status: 'INVESTIGATING',
+      complaintCategory: 'DOCTOR_ABSENT',
+      facilityReviewedAt: '2026-12-01T00:00:00Z',
+    };
+    vi.mocked(adminApi.complaints).mockResolvedValue({
+      items: [investigating],
+      total: 1,
+      page: 1,
+      limit: 20,
+    });
+    const detail: AdminComplaintDetail = {
+      ...investigating,
+      contract: { contractNumber: 'CTR-2026-003', facility: { facilityName: 'BV Bạch Mai' } },
+    };
+    vi.mocked(adminApi.complaint).mockResolvedValue(detail);
+    vi.mocked(adminApi.updateComplaint).mockResolvedValue({ ...detail, status: 'RESOLVED' });
+
+    render(<AdminDisputesView />);
+    fireEvent.click(await screen.findByRole('button', { name: /Giải quyết|Xem chi tiết CP-FAMILY/i }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    expect(screen.queryByLabelText(/Gia hạn thời gian khám bù/i)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Kết quả giải quyết/i), {
+      target: { value: 'SERVICE_CORRECTION' },
+    });
+    fireEvent.change(await screen.findByLabelText(/Gia hạn thời gian khám bù/i), {
+      target: { value: '7' },
+    });
+    fireEvent.change(screen.getByLabelText(/Nội dung giải quyết & Hướng khắc phục/i), {
+      target: { value: 'Bác sĩ phẫu thuật đột xuất, bù lượt khám.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Gửi kết quả giải quyết/i }));
+
+    await waitFor(() => {
+      expect(adminApi.updateComplaint).toHaveBeenCalledWith('family-complaint', {
+        action: 'RESOLVE',
+        outcome: 'SERVICE_CORRECTION',
+        notes: 'Bác sĩ phẫu thuật đột xuất, bù lượt khám.',
+        makeupGraceDays: 7,
+      });
+    });
+  });
+
+  it('CSYT còn trong hạn 24 giờ: Admin chưa được giải quyết, chỉ thấy thông báo chờ', async () => {
+    const investigating: AdminComplaint = {
+      ...familyComplaint,
+      status: 'INVESTIGATING',
+      facilityReviewedAt: null,
+    };
+    vi.mocked(adminApi.complaints).mockResolvedValue({
+      items: [investigating],
+      total: 1,
+      page: 1,
+      limit: 20,
+    });
+    vi.mocked(adminApi.complaint).mockResolvedValue({
+      ...investigating,
+      facilityReviewDueAt: '2099-01-02T00:00:00Z',
+      contract: { contractNumber: 'CTR-2026-003', facility: { facilityName: 'BV Bạch Mai' } },
+    });
+
+    render(<AdminDisputesView />);
+    fireEvent.click(await screen.findByRole('button', { name: /Giải quyết|Xem chi tiết CP-FAMILY/i }));
+    expect(await screen.findByText(/Đang chờ Cơ sở y tế gửi biên bản xác minh/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Gửi kết quả giải quyết/i })).not.toBeInTheDocument();
   });
 
   it('renders Vietnamese labels for all backend complaint categories (DOCTOR_ABSENT, UNAUTHORIZED_FEE, OTHER)', async () => {
@@ -367,7 +477,7 @@ describe('Admin complaint tabs', () => {
 
     expect(await screen.findByText('CP-FAMILY')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Sắp xếp khiếu nại'), {
+    fireEvent.change(screen.getByLabelText('Sắp xếp phản ánh'), {
       target: { value: 'code_asc' },
     });
     await waitFor(() =>
@@ -380,7 +490,7 @@ describe('Admin complaint tabs', () => {
       }),
     );
 
-    const searchInput = screen.getByLabelText('Tìm theo mã khiếu nại hoặc tên gia đình');
+    const searchInput = screen.getByLabelText('Tìm theo mã phản ánh hoặc tên gia đình');
     await user.type(searchInput, 'NGUYENVANA{enter}');
     await waitFor(() =>
       expect(adminApi.complaints).toHaveBeenLastCalledWith({

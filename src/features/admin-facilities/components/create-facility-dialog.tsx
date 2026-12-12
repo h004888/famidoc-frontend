@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import {
   AlertDialog,
@@ -36,6 +36,7 @@ import type {
   AdminFacilityItem,
   FacilityTierCatalogItem,
 } from '@/lib/api/facilities.api';
+import { matchingApi } from '@/lib/api/matching.api';
 import { cn } from '@/lib/utils';
 import {
   ADDRESS_MAX_LENGTH,
@@ -51,6 +52,8 @@ export interface CreateFacilityFormState {
   representativeName: string;
   email: string;
   phone: string;
+  provinceName: string;
+  wardName: string;
   address: string;
 }
 
@@ -133,6 +136,34 @@ export function CreateFacilityDialog({
   onCloseAfterFailedEmail,
 }: CreateFacilityDialogProps) {
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
+  const [areas, setAreas] = useState<Array<{ city: string; districts: string[] }>>([]);
+  const [isLoadingAreas, setIsLoadingAreas] = useState(false);
+
+  useEffect(() => {
+    if (!open || areas.length > 0) return;
+    let cancelled = false;
+    setIsLoadingAreas(true);
+    matchingApi
+      .getMatchingOptions()
+      .then((res) => {
+        if (!cancelled && Array.isArray(res?.areas)) {
+          setAreas(res.areas);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setIsLoadingAreas(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, areas.length]);
+
+  const wardOptions = useMemo(() => {
+    if (!form.provinceName) return [];
+    const found = areas.find((a) => a.city === form.provinceName);
+    return found?.districts ?? [];
+  }, [areas, form.provinceName]);
 
   const firstNameRef = useRef<HTMLInputElement>(null);
   const tierTriggerRef = useRef<HTMLButtonElement>(null);
@@ -337,9 +368,6 @@ export function CreateFacilityDialog({
                 <DialogTitle className="text-base font-bold text-slate-900">
                   Tạo tài khoản Cơ sở Y tế mới
                 </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500">
-                  Hệ thống sẽ sinh mật khẩu ngẫu nhiên an toàn và tự động gửi thông tin đăng nhập qua email liên hệ của cơ sở y tế.
-                </DialogDescription>
               </DialogHeader>
               <form onSubmit={handleFormSubmit} noValidate className="space-y-4">
                 {globalError && (
@@ -424,7 +452,7 @@ export function CreateFacilityDialog({
                             'h-9 w-full rounded-xl text-xs',
                             errors.facilityTierId && 'border-rose-400',
                           )}
-                          {...fieldErrorProps('facilityTierId', true)}
+                          {...fieldErrorProps('facilityTierId')}
                         >
                           <SelectValue
                             placeholder={
@@ -454,10 +482,74 @@ export function CreateFacilityDialog({
                         </SelectContent>
                       </Select>
                     )}
-                    <p id="hint-facilityTierId" className="text-[11px] text-slate-500">
-                      Phân loại theo Luật KBCB 2023 &amp; xếp hạng BV; dùng tính phụ thu gói.
-                    </p>
                     {renderError('facilityTierId')}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label
+                        htmlFor="create-facility-provinceName"
+                        className="text-xs font-semibold"
+                      >
+                        Tỉnh / Thành phố <span className="text-rose-500">*</span>
+                      </Label>
+                      <select
+                        required
+                        disabled={isLoadingAreas && areas.length === 0}
+                        value={form.provinceName}
+                        onChange={(e) => {
+                          onChangeField('provinceName', e.target.value);
+                          onChangeField('wardName', '');
+                        }}
+                        onBlur={() => onBlurField('provinceName')}
+                        className={cn(
+                          'border-input bg-background h-9 w-full rounded-xl border px-3 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0046c0]/20',
+                          errors.provinceName && 'border-rose-400',
+                        )}
+                        {...fieldErrorProps('provinceName')}
+                      >
+                        <option value="">
+                          {isLoadingAreas ? 'Đang tải tỉnh/thành...' : '-- Chọn Tỉnh / Thành phố --'}
+                        </option>
+                        {areas.map((area) => (
+                          <option key={area.city} value={area.city}>
+                            {area.city}
+                          </option>
+                        ))}
+                      </select>
+                      {renderError('provinceName')}
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label
+                        htmlFor="create-facility-wardName"
+                        className="text-xs font-semibold"
+                      >
+                        Phường / Xã <span className="text-rose-500">*</span>
+                      </Label>
+                      <select
+                        required
+                        disabled={!form.provinceName}
+                        value={form.wardName}
+                        onChange={(e) => onChangeField('wardName', e.target.value)}
+                        onBlur={() => onBlurField('wardName')}
+                        className={cn(
+                          'border-input bg-background h-9 w-full rounded-xl border px-3 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0046c0]/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400',
+                          errors.wardName && 'border-rose-400',
+                        )}
+                        {...fieldErrorProps('wardName')}
+                      >
+                        <option value="">
+                          {form.provinceName ? '-- Chọn Phường / Xã --' : 'Chọn Tỉnh/Thành trước'}
+                        </option>
+                        {wardOptions.map((ward) => (
+                          <option key={ward} value={ward}>
+                            {ward}
+                          </option>
+                        ))}
+                      </select>
+                      {renderError('wardName')}
+                    </div>
                   </div>
 
                   <div className="space-y-1">
@@ -465,7 +557,7 @@ export function CreateFacilityDialog({
                       htmlFor="create-facility-address"
                       className="text-xs font-semibold"
                     >
-                      Địa chỉ trụ sở <span className="text-rose-500">*</span>
+                      Địa chỉ cụ thể (Số nhà, tên đường) <span className="text-rose-500">*</span>
                     </Label>
                     <Input
                       ref={addressRef}
@@ -476,7 +568,7 @@ export function CreateFacilityDialog({
                       value={form.address}
                       onChange={(e) => onChangeField('address', e.target.value)}
                       onBlur={() => onBlurField('address')}
-                      placeholder="Số 10 Phố Huế, Hai Bà Trưng, Hà Nội"
+                      placeholder="Số 10 Phố Huế"
                       className={cn(
                         'rounded-xl text-xs',
                         errors.address && 'border-rose-400',
@@ -484,7 +576,9 @@ export function CreateFacilityDialog({
                       {...fieldErrorProps('address', true)}
                     />
                     <p id="hint-address" className="text-[11px] text-slate-500">
-                      Địa chỉ cơ sở chính — dùng phân biệt nếu cùng hệ thống có nhiều chi nhánh.
+                      {form.address.trim() && form.wardName && form.provinceName
+                        ? `Địa chỉ đầy đủ: ${form.address.trim()}, ${form.wardName}, ${form.provinceName}`
+                        : 'Nhập số nhà, tên đường — hệ thống sẽ tự ghép với Phường/Xã và Tỉnh/Thành phố đã chọn.'}
                     </p>
                     {renderError('address')}
                   </div>
@@ -513,7 +607,7 @@ export function CreateFacilityDialog({
                         onChangeField('representativeName', e.target.value)
                       }
                       onBlur={() => onBlurField('representativeName')}
-                      placeholder="TS.BS Nguyễn Văn A"
+                      placeholder="Nguyễn Văn A"
                       className={cn(
                         'rounded-xl text-xs',
                         errors.representativeName && 'border-rose-400',
@@ -546,11 +640,8 @@ export function CreateFacilityDialog({
                           'rounded-xl text-xs',
                           errors.email && 'border-rose-400',
                         )}
-                        {...fieldErrorProps('email', true)}
+                        {...fieldErrorProps('email')}
                       />
-                      <p id="hint-email" className="text-[11px] text-slate-500">
-                        Dùng đăng nhập &amp; nhận mật khẩu.
-                      </p>
                       {renderError('email')}
                     </div>
                     <div className="space-y-1">
@@ -576,11 +667,8 @@ export function CreateFacilityDialog({
                           'rounded-xl text-xs',
                           errors.phone && 'border-rose-400',
                         )}
-                        {...fieldErrorProps('phone', true)}
+                        {...fieldErrorProps('phone')}
                       />
-                      <p id="hint-phone" className="text-[11px] text-slate-500">
-                        SĐT cá nhân (03/05/07/08/09); hotline cơ sở bổ sung sau.
-                      </p>
                       {renderError('phone')}
                     </div>
                   </div>

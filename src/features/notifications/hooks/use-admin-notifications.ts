@@ -34,6 +34,26 @@ export function getAdminNotificationAction(item: AdminNotification) {
     };
   }
 
+  if (type === 'TECHNICAL_ISSUE') {
+    return {
+      href: '/admin/disputes?tab=TECHNICAL_ISSUES',
+      label: 'Xử lý lỗi kỹ thuật',
+      icon: 'build',
+      type: 'Báo lỗi kỹ thuật',
+      badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+    };
+  }
+
+  if (type === 'SUPPORT_CASE_FACILITY') {
+    return {
+      href: '/admin/facility-requests',
+      label: 'Xem yêu cầu CSYT',
+      icon: 'forum',
+      type: 'Yêu cầu từ CSYT',
+      badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+    };
+  }
+
   if (
     type.startsWith('COMPLAINT') ||
     type.startsWith('DISPUTE') ||
@@ -41,9 +61,9 @@ export function getAdminNotificationAction(item: AdminNotification) {
   ) {
     return {
       href: '/admin/disputes',
-      label: 'Thụ lý khiếu nại',
+      label: 'Thụ lý phản ánh',
       icon: 'gavel',
-      type: 'Khiếu nại tranh chấp',
+      type: 'Phản ánh tranh chấp',
       badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
     };
   }

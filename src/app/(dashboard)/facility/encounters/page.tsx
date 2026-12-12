@@ -6,7 +6,7 @@ export const instant = false;
 export const metadata = {
   title: 'Lịch sử khám & Kê đơn | Cơ sở Y tế FamiDoc',
   description:
-    'Cơ sở y tế theo dõi lịch sử khám, tiến độ hồ sơ, đơn thuốc, đánh giá và khiếu nại của bác sĩ thuộc cơ sở.',
+    'Cơ sở y tế theo dõi lịch sử khám, tiến độ hồ sơ, đơn thuốc, đánh giá và phản ánh của bác sĩ thuộc cơ sở.',
 };
 
 export default function FacilityEncountersPage() {

@@ -3,10 +3,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { FacilitiesDirectoryView } from '../facilities-directory-view';
 import { publicApi } from '@/lib/api';
+import { matchingApi } from '@/lib/api/matching.api';
 
 vi.mock('@/lib/api', () => ({
   publicApi: {
     getFacilitiesPage: vi.fn(),
+  },
+}));
+
+vi.mock('@/lib/api/matching.api', () => ({
+  matchingApi: {
+    getMatchingOptions: vi.fn(),
   },
 }));
 
@@ -45,6 +52,12 @@ const MOCK_PAGE_1_ITEMS = [
 describe('FacilitiesDirectoryView Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(matchingApi.getMatchingOptions).mockResolvedValue({
+      areas: [
+        { city: 'Hà Nội', wards: [] },
+        { city: 'TP. Hồ Chí Minh', wards: [] },
+      ],
+    } as never);
   });
 
   it('renders facilities with real tier, doctor count, and clean Hero/card content without fake data', async () => {
@@ -103,6 +116,7 @@ describe('FacilitiesDirectoryView Component', () => {
       });
     });
 
+    await screen.findByRole('option', { name: 'Hà Nội' });
     const citySelect = screen.getByLabelText('Lọc theo tỉnh thành');
     fireEvent.change(citySelect, { target: { value: 'Hà Nội' } });
 

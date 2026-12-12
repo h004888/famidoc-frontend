@@ -16,6 +16,22 @@ export interface MatchDoctorsIntakePayload {
   careCategories?: string[];
   districtArea?: string;
   careDescription?: string;
+  includeNearbyAreas?: boolean;
+  useFamilyHealthProfile?: boolean;
+}
+
+export interface TierAvailabilityDto {
+  facilityTiers: Record<FacilityTier, number>;
+  doctorGroups: Record<DoctorPriceGroup, number>;
+}
+
+export interface FamilyMatchingContextDto {
+  hasFamilyProfile: boolean;
+  memberCount: number;
+  ageGroups: string[];
+  suggestedCareCategories: string[];
+  chronicConditionLabels: string[];
+  districtArea: string | null;
 }
 
 export interface MatchingOptionsDto {
@@ -27,6 +43,11 @@ export interface MatchingOptionsDto {
     specialtyKeywords: string[];
   }>;
   academicTitles: Array<{ value: string; label: string; desc: string }>;
+  tierAvailability?: TierAvailabilityDto;
+  matchingPolicy?: {
+    defaultIncludeNearbyAreas: boolean;
+    allowFamilyProfilePrefill: boolean;
+  };
 }
 
 export interface MatchedDoctorSummaryDto {
@@ -194,6 +215,8 @@ export interface MatchingQueueItemDto {
   facility?: MatchedDoctorPreviewDto['facility'] | null;
 }
 
+export type MatchingTieBreakerMode = 'FIT_AND_AREA_FIRST' | 'LOAD_BALANCE';
+
 export interface AdminMatchingConfigDto {
   enabled: boolean;
   endpointUrl: string;
@@ -208,6 +231,15 @@ export interface AdminMatchingConfigDto {
   minFitThreshold: number;
   fitWeight: number;
   vacancyWeight: number;
+  tieBreakerMode?: MatchingTieBreakerMode;
+  defaultIncludeNearbyAreas?: boolean;
+  fallbackAreaWeight?: number;
+  maxAlternatives?: number;
+  sessionTtlHours?: number;
+  minCandidatesBeforeRelax?: number;
+  allowFamilyProfilePrefill?: boolean;
+  promptInstruction?: string;
+  scoreCriteriaDescriptions?: string[];
   updatedAt: string | null;
 }
 
@@ -223,6 +255,15 @@ export interface UpdateAdminMatchingConfigPayload {
   minFitThreshold?: number;
   fitWeight?: number;
   vacancyWeight?: number;
+  tieBreakerMode?: MatchingTieBreakerMode;
+  defaultIncludeNearbyAreas?: boolean;
+  fallbackAreaWeight?: number;
+  maxAlternatives?: number;
+  sessionTtlHours?: number;
+  minCandidatesBeforeRelax?: number;
+  allowFamilyProfilePrefill?: boolean;
+  promptInstruction?: string;
+  scoreCriteriaDescriptions?: string[];
 }
 
 export interface TestAdminMatchingConfigPayload {
@@ -263,6 +304,11 @@ export const matchingApi = {
   getMatchingOptions: async (): Promise<MatchingOptionsDto> => {
     const res = await httpClient.get<unknown>('/api/v1/matching/options');
     return unwrapApiEnvelope<MatchingOptionsDto>(res);
+  },
+
+  getFamilyContext: async (): Promise<FamilyMatchingContextDto> => {
+    const res = await httpClient.get<unknown>('/api/v1/matching/family-context');
+    return unwrapApiEnvelope<FamilyMatchingContextDto>(res);
   },
 
   matchDoctors: async (

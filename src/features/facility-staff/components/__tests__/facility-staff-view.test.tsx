@@ -107,7 +107,7 @@ describe('FacilityStaffView - Quản lý Đội ngũ Bác sĩ Trực thuộc (Fl
     expect(screen.getByText('Khởi tạo Tài khoản Bác sĩ Trực thuộc')).toBeInTheDocument();
 
     // Fill form
-    fireEvent.change(screen.getByPlaceholderText(/ThS.BS Phan Văn Minh/i), {
+    fireEvent.change(screen.getByPlaceholderText(/VD: Phan Văn Minh/i), {
       target: { value: 'BS. Phan Văn Minh' },
     });
     fireEvent.change(screen.getByPlaceholderText(/minh.phan@ansinhhospital.vn/i), {
@@ -253,7 +253,7 @@ describe('FacilityStaffView - Quản lý Đội ngũ Bác sĩ Trực thuộc (Fl
 
     // Mở modal tạo bác sĩ -> nhập SĐT sai -> báo lỗi client -> đóng và mở lại -> createError đã được reset
     fireEvent.click(screen.getByRole('button', { name: /Thêm Bác Sĩ Mới/i }));
-    fireEvent.change(screen.getByPlaceholderText(/ThS.BS Phan Văn Minh/i), {
+    fireEvent.change(screen.getByPlaceholderText(/VD: Phan Văn Minh/i), {
       target: { value: 'BS. Lê Văn Test' },
     });
     fireEvent.change(screen.getByPlaceholderText(/minh.phan@ansinhhospital.vn/i), {
@@ -265,14 +265,14 @@ describe('FacilityStaffView - Quản lý Đội ngũ Bác sĩ Trực thuộc (Fl
     fireEvent.click(screen.getByRole('button', { name: 'Khởi tạo Bác sĩ' }));
 
     expect(
-      await screen.findByText(/Số điện thoại không đúng định dạng di động Việt Nam/i)
+      await screen.findByText(/Số điện thoại di động Việt Nam gồm 10 số/i)
     ).toBeInTheDocument();
     expect(doctorsApi.createFacilityDoctor).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Hủy bỏ' }));
     fireEvent.click(screen.getByRole('button', { name: /Thêm Bác Sĩ Mới/i }));
     expect(
-      screen.queryByText(/Số điện thoại không đúng định dạng di động Việt Nam/i)
+      screen.queryByText(/Số điện thoại di động Việt Nam gồm 10 số/i)
     ).not.toBeInTheDocument();
 
     // Nhập hợp lệ với +84 -> server trả mailSent=false -> hiện cảnh báo email thất bại
@@ -287,7 +287,7 @@ describe('FacilityStaffView - Quản lý Đội ngũ Bác sĩ Trực thuộc (Fl
       },
     });
 
-    fireEvent.change(screen.getByPlaceholderText(/ThS.BS Phan Văn Minh/i), {
+    fireEvent.change(screen.getByPlaceholderText(/VD: Phan Văn Minh/i), {
       target: { value: 'BS. Lê Văn Test' },
     });
     fireEvent.change(screen.getByPlaceholderText(/minh.phan@ansinhhospital.vn/i), {
@@ -339,14 +339,14 @@ describe('FacilityStaffView - Quản lý Đội ngũ Bác sĩ Trực thuộc (Fl
     expect(screen.queryByText('BS. Trần Nội Tiết')).not.toBeInTheDocument();
   });
 
-  it('allows selecting dynamic or custom specialty in create doctor modal', async () => {
+  it('chỉ cho chọn khoa phòng theo danh mục hệ thống (không còn ô nhập tự do)', async () => {
     vi.mocked(doctorsApi.createFacilityDoctor).mockResolvedValueOnce({
       data: {
-        id: 'DOC-CUSTOM',
-        doctorName: 'BS. Phạm Tim Mạch',
-        email: 'timmach@hospital.vn',
+        id: 'DOC-NHI-NEW',
+        doctorName: 'Phạm Thị Nhi',
+        email: 'nhi@hospital.vn',
         phone: '0911222333',
-        specialty: 'Tim mạch can thiệp',
+        specialty: 'Nhi khoa',
         mailSent: true,
       },
     });
@@ -355,28 +355,107 @@ describe('FacilityStaffView - Quản lý Đội ngũ Bác sĩ Trực thuộc (Fl
     await screen.findAllByText('BS.CKII Trần Thanh Mai');
 
     fireEvent.click(screen.getByRole('button', { name: /Thêm Bác Sĩ Mới/i }));
-    fireEvent.change(screen.getByPlaceholderText(/ThS.BS Phan Văn Minh/i), {
-      target: { value: 'BS. Phạm Tim Mạch' },
+    const deptSelect = screen.getByLabelText(/Khoa phòng chuyên môn/i) as HTMLSelectElement;
+    const optionValues = Array.from(deptSelect.querySelectorAll('option')).map((o) => o.value);
+    expect(optionValues).toContain('Y học gia đình');
+    expect(optionValues).toContain('Nhi khoa');
+    expect(optionValues).not.toContain('__CUSTOM__');
+    expect(optionValues).not.toContain('Khoa Nội tiết');
+    expect(deptSelect.value).toBe('Y học gia đình');
+
+    fireEvent.change(screen.getByPlaceholderText(/VD: Phan Văn Minh/i), {
+      target: { value: 'Phạm Thị Nhi' },
     });
     fireEvent.change(screen.getByPlaceholderText(/minh.phan@ansinhhospital.vn/i), {
-      target: { value: 'timmach@hospital.vn' },
+      target: { value: 'nhi@hospital.vn' },
     });
     fireEvent.change(screen.getByPlaceholderText(/0988123456/i), {
       target: { value: '0911222333' },
     });
-
-    const deptSelect = screen.getByLabelText('Khoa phòng chuyên môn');
-    fireEvent.change(deptSelect, { target: { value: '__CUSTOM__' } });
-    fireEvent.change(screen.getByLabelText('Nhập chuyên khoa'), {
-      target: { value: 'Tim mạch can thiệp' },
-    });
+    fireEvent.change(deptSelect, { target: { value: 'Nhi khoa' } });
+    fireEvent.change(screen.getByLabelText(/Học vị \/ Học hàm/i), { target: { value: 'PGS.TS.BS' } });
     fireEvent.click(screen.getByRole('button', { name: 'Khởi tạo Bác sĩ' }));
 
     await waitFor(() => {
       expect(doctorsApi.createFacilityDoctor).toHaveBeenCalledWith(
-        expect.objectContaining({ specialty: 'Tim mạch can thiệp' }),
+        expect.objectContaining({ specialty: 'Nhi khoa', academicTitle: 'PGS.TS.BS' }),
       );
     });
+    // Danh mục dự phòng có ID giả → không gửi ID lên backend
+    const payload = vi.mocked(doctorsApi.createFacilityDoctor).mock.calls[0][0] as unknown as Record<string, unknown>;
+    expect(payload.specialtyIds).toBeUndefined();
+    expect(payload.degreeId).toBeUndefined();
+  });
+
+  it('hiện lỗi theo từng ô khi rời ô (họ tên có số, email sai chuẩn, kinh nghiệm > 60) và không gọi API', async () => {
+    render(<FacilityStaffView />);
+    await screen.findAllByText('BS.CKII Trần Thanh Mai');
+    fireEvent.click(screen.getByRole('button', { name: /Thêm Bác Sĩ Mới/i }));
+
+    const nameInput = screen.getByPlaceholderText(/VD: Phan Văn Minh/i);
+    fireEvent.change(nameInput, { target: { value: 'Nguyễn Văn 123' } });
+    expect(screen.queryByText(/không chứa chữ số/i)).not.toBeInTheDocument();
+    fireEvent.blur(nameInput);
+    expect(await screen.findByText(/không chứa chữ số/i)).toBeInTheDocument();
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+
+    const emailInput = screen.getByPlaceholderText(/minh.phan@ansinhhospital.vn/i);
+    for (const bad of ['bs@abc.c', 'a..b@bv.vn', 'bs@bv.vn.']) {
+      fireEvent.change(emailInput, { target: { value: bad } });
+      fireEvent.blur(emailInput);
+      expect(await screen.findByText(/Email không đúng định dạng/i)).toBeInTheDocument();
+    }
+    fireEvent.change(emailInput, { target: { value: ' BS.An@BV.VN ' } });
+    fireEvent.blur(emailInput);
+    await waitFor(() => expect(emailInput).toHaveValue('bs.an@bv.vn'));
+    expect(screen.queryByText(/Email không đúng định dạng/i)).not.toBeInTheDocument();
+
+    const expInput = screen.getByLabelText(/Số năm kinh nghiệm/i);
+    fireEvent.change(expInput, { target: { value: '7a5' } });
+    expect(expInput).toHaveValue('75');
+    fireEvent.blur(expInput);
+    expect(await screen.findByText(/Số năm kinh nghiệm tối đa 60/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Khởi tạo Bác sĩ' }));
+    expect(await screen.findByText(/Vui lòng nhập số điện thoại/i)).toBeInTheDocument();
+    expect(doctorsApi.createFacilityDoctor).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(nameInput));
+  });
+
+  it('hiện lỗi trùng email / SĐT từ máy chủ ngay tại đúng ô', async () => {
+    vi.mocked(doctorsApi.createFacilityDoctor).mockRejectedValueOnce({
+      status: 409,
+      response: {
+        data: {
+          errorCode: 'DOCTOR_PHONE_ALREADY_EXISTS',
+          detail: 'Số điện thoại này đã được dùng cho một tài khoản khác trên hệ thống',
+          invalidParams: [
+            {
+              field: 'phone',
+              issue: 'already_exists',
+              message: 'Số điện thoại này đã được dùng cho một tài khoản khác trên hệ thống',
+            },
+          ],
+        },
+      },
+    });
+
+    render(<FacilityStaffView />);
+    await screen.findAllByText('BS.CKII Trần Thanh Mai');
+    fireEvent.click(screen.getByRole('button', { name: /Thêm Bác Sĩ Mới/i }));
+    fireEvent.change(screen.getByPlaceholderText(/VD: Phan Văn Minh/i), { target: { value: 'Lê Văn Trùng' } });
+    fireEvent.change(screen.getByPlaceholderText(/minh.phan@ansinhhospital.vn/i), { target: { value: 'trung@bv.vn' } });
+    const phoneInput = screen.getByPlaceholderText(/0988123456/i);
+    fireEvent.change(phoneInput, { target: { value: '0911222333' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Khởi tạo Bác sĩ' }));
+
+    const fieldError = await screen.findByText(
+      'Số điện thoại này đã được dùng cho một tài khoản khác trên hệ thống',
+      { selector: 'p' },
+    );
+    expect(fieldError).toHaveAttribute('id', 'create-doctor-phone-error');
+    expect(phoneInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('Không thể khởi tạo bác sĩ:')).not.toBeInTheDocument();
   });
 
   it('renders the 3 toolbar action buttons with equal size classes inside a 3-column grid', async () => {

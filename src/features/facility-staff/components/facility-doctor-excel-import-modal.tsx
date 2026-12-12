@@ -255,7 +255,7 @@ export function FacilityDoctorExcelImportModal({
                     Bước 1: Tải file Excel mẫu chuẩn của FamiDoc
                   </p>
                   <p className="text-xs text-slate-600">
-                    File mẫu có sẵn cột SĐT định dạng Text, gợi ý Chuyên khoa/Học vị và sheet hướng dẫn chi tiết.
+                    File mẫu có sẵn cột SĐT định dạng Text, danh sách chọn Chuyên khoa và Học hàm / Học vị theo danh mục hệ thống, kèm sheet hướng dẫn chi tiết. Vui lòng tải lại file mẫu mới nếu đang dùng file cũ.
                   </p>
                 </div>
                 <button

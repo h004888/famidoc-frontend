@@ -1,5 +1,6 @@
 'use client';
 
+import { CLINICAL_TIER_LABELS } from '@/lib/api/catalogs.api';
 import React, { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -75,13 +76,17 @@ export function FamilyDoctorReplacementCard({
 
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
-  const [requestAnotherDoctor, setRequestAnotherDoctor] = useState(true);
+  const [rejectAction, setRejectAction] = useState<'WAIT_ANOTHER' | 'TERMINATE'>(
+    'WAIT_ANOTHER',
+  );
+  const [terminateAck, setTerminateAck] = useState(false);
   const [rejectFormError, setRejectFormError] = useState<string | null>(null);
 
   const resetRejectModal = () => {
     setRejectOpen(false);
     setRejectReason('');
-    setRequestAnotherDoctor(true);
+    setRejectAction('WAIT_ANOTHER');
+    setTerminateAck(false);
     setRejectFormError(null);
   };
 
@@ -191,16 +196,16 @@ export function FamilyDoctorReplacementCard({
 
   const handleReject = async () => {
     const trimmedReason = rejectReason.trim();
-    if (trimmedReason.length < 5) {
-      const msg = 'Vui lòng nhập lý do từ chối tối thiểu 5 ký tự.';
-      setRejectFormError(msg);
-      toast.error(msg);
-      return;
-    }
-    if (trimmedReason.length > 1000) {
-      const msg = 'Lý do từ chối không được vượt quá 1000 ký tự.';
-      setRejectFormError(msg);
-      toast.error(msg);
+    const isTerminate = rejectAction === 'TERMINATE';
+    const invalidMessage =
+      isTerminate && trimmedReason.length < 10
+        ? 'Vui lòng nhập lý do chấm dứt hợp đồng tối thiểu 10 ký tự.'
+        : isTerminate && !terminateAck
+          ? 'Vui lòng xác nhận đã hiểu hệ quả của việc chấm dứt hợp đồng.'
+          : null;
+    if (invalidMessage) {
+      setRejectFormError(invalidMessage);
+      toast.error(invalidMessage);
       return;
     }
     setRejectFormError(null);
@@ -208,13 +213,13 @@ export function FamilyDoctorReplacementCard({
     try {
       await doctorContinuityApi.decideFamilyReplacement(incident.id, {
         decision: 'REJECT',
-        reason: trimmedReason,
-        requestAnotherDoctor,
+        rejectAction,
+        ...(trimmedReason ? { reason: trimmedReason } : {}),
       });
       toast.success(
-        requestAnotherDoctor
-          ? 'Đã gửi yêu cầu Cơ sở y tế đề xuất bác sĩ thay thế khác.'
-          : 'Đã ghi nhận từ chối và chuyển hồ sơ tới Ban Quản trị hỗ trợ tiếp theo.',
+        isTerminate
+          ? 'Đã chấm dứt hợp đồng.'
+          : 'Đã gửi yêu cầu Cơ sở y tế đề xuất bác sĩ thay thế khác.',
       );
       resetRejectModal();
       await loadIncident();
@@ -303,7 +308,11 @@ export function FamilyDoctorReplacementCard({
                   {incident.proposedDoctor.doctorName}
                 </span>
                 <Badge variant="outline" className="text-[10px]">
-                  {incident.proposedDoctor.clinicalTier}
+                  Hạng:{' '}
+
+                  {CLINICAL_TIER_LABELS[incident.proposedDoctor.clinicalTier as keyof typeof CLINICAL_TIER_LABELS] ??
+
+                    incident.proposedDoctor.clinicalTier}
                 </Badge>
                 {typeof incident.proposedDoctor.ratingAvg === 'number' &&
                   Number.isFinite(incident.proposedDoctor.ratingAvg) && (
@@ -432,7 +441,7 @@ export function FamilyDoctorReplacementCard({
           <DialogHeader>
             <DialogTitle>Từ chối bác sĩ thay thế được đề xuất</DialogTitle>
             <DialogDescription>
-              Bạn có thể yêu cầu Cơ sở y tế đề xuất bác sĩ khác phù hợp hơn hoặc chuyển hồ sơ sang Ban Quản trị hỗ trợ tiếp theo.
+              Bạn có thể chờ Cơ sở y tế đề xuất bác sĩ khác phù hợp hơn hoặc chấm dứt hợp đồng ngay.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
@@ -444,14 +453,39 @@ export function FamilyDoctorReplacementCard({
                 {rejectFormError}
               </p>
             )}
+            <fieldset className="space-y-2 text-xs text-slate-700">
+              <legend className="sr-only">Hướng xử lý tiếp theo</legend>
+              {(
+                [
+                  ['WAIT_ANOTHER', 'Chờ CSYT đề xuất bác sĩ khác'],
+                  ['TERMINATE', 'Chấm dứt hợp đồng'],
+                ] as const
+              ).map(([value, label]) => (
+                <label key={value} className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="family-reject-action"
+                    value={value}
+                    checked={rejectAction === value}
+                    onChange={() => {
+                      setRejectAction(value);
+                      setRejectFormError(null);
+                    }}
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </fieldset>
             <div className="space-y-1.5">
               <Label htmlFor="family-reject-reason" className="text-xs font-semibold">
-                Lý do từ chối (5–1000 ký tự)
+                {rejectAction === 'TERMINATE'
+                  ? 'Lý do chấm dứt (bắt buộc, 10–2000 ký tự)'
+                  : 'Lý do từ chối (không bắt buộc)'}
               </Label>
               <Textarea
                 id="family-reject-reason"
                 rows={3}
-                maxLength={1000}
+                maxLength={2000}
                 value={rejectReason}
                 onChange={(e) => {
                   setRejectReason(e.target.value);
@@ -460,14 +494,22 @@ export function FamilyDoctorReplacementCard({
                 placeholder="Ví dụ: Gia đình mong muốn bác sĩ có chuyên sâu hơn về nội tim mạch..."
               />
             </div>
-            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={requestAnotherDoctor}
-                onChange={(e) => setRequestAnotherDoctor(e.target.checked)}
-              />
-              <span>Yêu cầu Cơ sở y tế đề xuất bác sĩ thay thế khác</span>
-            </label>
+            {rejectAction === 'TERMINATE' && (
+              <label className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={terminateAck}
+                  onChange={(e) => {
+                    setTerminateAck(e.target.checked);
+                    setRejectFormError(null);
+                  }}
+                />
+                <span>
+                  Tôi hiểu rằng việc chấm dứt hợp đồng sẽ làm mất toàn bộ quyền lợi còn lại và hủy các lịch hẹn tương lai.
+                </span>
+              </label>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={resetRejectModal}>
@@ -479,7 +521,9 @@ export function FamilyDoctorReplacementCard({
               onClick={handleReject}
               data-testid="btn-family-confirm-reject"
             >
-              Gửi phản hồi từ chối
+              {rejectAction === 'TERMINATE'
+                ? 'Xác nhận chấm dứt hợp đồng'
+                : 'Gửi phản hồi từ chối'}
             </Button>
           </DialogFooter>
         </DialogContent>

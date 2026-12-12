@@ -535,6 +535,8 @@ export interface CreateFourPartyContractPayload {
   onSiteContactName?: string;
   onSiteContactPhone?: string;
   onSiteContactRelation?: string;
+  /** Hình thức đăng ký: true = Đăng ký hộ (không gồm Chủ hộ), false = Chủ hộ trực tiếp tham gia. */
+  isProxyRegistration?: boolean;
   /** ID hợp đồng nháp chưa thanh toán cần hủy nguyên tử trước khi tạo hợp đồng mới. */
   replaceContractId?: string;
   /** ID phiên gợi ý bác sĩ tự động (Track B) đã khớp thành công. */
@@ -1098,7 +1100,12 @@ export const contractsApi = {
     doctorId?: string;
     facilityId?: string;
     memberCount: number;
+    patientIds?: string[];
     homeVisitAddress?: string;
+    careGroupName?: string;
+    onSiteContactName?: string;
+    onSiteContactPhone?: string;
+    onSiteContactRelation?: string;
     additionalTerms?: string;
   }): Promise<Blob> => {
     return httpClient.getBlob('/api/v1/contracts/four-party/preview-pdf', {
@@ -1211,7 +1218,7 @@ export const contractsApi = {
   },
 
   /**
-   * Gia đình tự hủy ngay hợp đồng ACTIVE hoặc PENDING_ACTIVATION (1 bước, không hoàn tiền).
+   * Gia đình tự hủy ngay hợp đồng ACTIVE hoặc PENDING_ACTIVATION (1 bước).
    */
   cancelFamilyContract: async (
     contractId: string,

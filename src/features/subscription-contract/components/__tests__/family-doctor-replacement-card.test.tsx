@@ -215,4 +215,72 @@ describe('FamilyDoctorReplacementCard (Task 4.4)', () => {
       screen.queryByTestId('family-replacement-addendum-card'),
     ).not.toBeInTheDocument();
   });
+
+  const pendingConsent = {
+    id: 'inc-fam-4',
+    contractId: 'contract-1',
+    status: 'PENDING_FAMILY_CONSENT',
+    reasonCategory: 'ILLNESS',
+    reasonDetail: 'Ốm',
+    familyTermsHash: hash,
+    proposalHistory: [],
+    originalDoctor: { doctorName: 'BS Cũ' },
+    proposedDoctor: { id: 'doc-new', doctorName: 'BS Mới' },
+  };
+
+  const openRejectDialog = async (onReplaced = vi.fn()) => {
+    mockListIncidents.mockResolvedValue({ items: [pendingConsent] });
+    mockGetIncidentDetail.mockResolvedValue(pendingConsent);
+    mockDecideFamilyReplacement.mockResolvedValue(pendingConsent);
+    render(
+      <FamilyDoctorReplacementCard
+        contractId="contract-1"
+        onReplaced={onReplaced}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByTestId('btn-family-reject-replacement'),
+    );
+    return onReplaced;
+  };
+
+  it('từ chối và chờ bác sĩ khác: gửi rejectAction WAIT_ANOTHER, lý do không bắt buộc', async () => {
+    await openRejectDialog();
+    fireEvent.click(screen.getByTestId('btn-family-confirm-reject'));
+
+    await waitFor(() => {
+      expect(mockDecideFamilyReplacement).toHaveBeenCalledWith('inc-fam-4', {
+        decision: 'REJECT',
+        rejectAction: 'WAIT_ANOTHER',
+      });
+    });
+  });
+
+  it('chấm dứt hợp đồng: bắt buộc lý do và xác nhận hệ quả, không nhắc hoàn tiền', async () => {
+    const onReplaced = await openRejectDialog();
+    fireEvent.click(screen.getByRole('radio', { name: 'Chấm dứt hợp đồng' }));
+    expect(screen.queryByText(/hoàn tiền/i)).not.toBeInTheDocument();
+
+    const submit = screen.getByTestId('btn-family-confirm-reject');
+    fireEvent.click(submit);
+    expect(screen.getByRole('alert')).toHaveTextContent('tối thiểu 10 ký tự');
+
+    fireEvent.change(screen.getByLabelText(/Lý do chấm dứt/), {
+      target: { value: 'Gia đình không muốn đổi bác sĩ' },
+    });
+    fireEvent.click(submit);
+    expect(screen.getByRole('alert')).toHaveTextContent('xác nhận đã hiểu');
+    expect(mockDecideFamilyReplacement).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(submit);
+    await waitFor(() => {
+      expect(mockDecideFamilyReplacement).toHaveBeenCalledWith('inc-fam-4', {
+        decision: 'REJECT',
+        rejectAction: 'TERMINATE',
+        reason: 'Gia đình không muốn đổi bác sĩ',
+      });
+      expect(onReplaced).toHaveBeenCalled();
+    });
+  });
 });

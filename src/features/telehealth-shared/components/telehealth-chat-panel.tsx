@@ -1,7 +1,9 @@
 'use client';
 
 import { FormEvent, useRef, useState } from 'react';
-import { FileText, Paperclip, Send } from 'lucide-react';
+import { ReportIssueButton } from '@/features/technical-issues/components/report-issue-button';
+import { Paperclip, Send } from 'lucide-react';
+import { ChatAttachmentPreview } from '@/components/shared/chat-image-attachment';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { TelehealthMessageDto, telehealthApi } from '@/lib/api/telehealth.api';
@@ -102,14 +104,13 @@ export function TelehealthChatPanel({
                 >
                   {msg.content && <p className="whitespace-pre-wrap">{msg.content}</p>}
                   {msg.attachmentName && (
-                    <button
-                      type="button"
-                      onClick={() => void handleOpenAttachment(msg)}
-                      className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-current/20 px-2.5 py-1 text-xs underline-offset-2 hover:underline"
-                    >
-                      <FileText className="h-3.5 w-3.5" />
-                      <span>{msg.attachmentName}</span>
-                    </button>
+                    <ChatAttachmentPreview
+                      cacheKey={msg.id}
+                      fileName={msg.attachmentName}
+                      mimeType={msg.attachmentMimeType}
+                      fetchBlob={() => telehealthApi.fetchAttachmentBlob(encounterId, msg.id)}
+                      onOpenFallback={() => void handleOpenAttachment(msg)}
+                    />
                   )}
                 </div>
               </div>
@@ -118,7 +119,18 @@ export function TelehealthChatPanel({
         )}
       </div>
 
-      {error && <p className="px-4 py-1 text-xs text-destructive">{error}</p>}
+      {error && (
+        <div className="flex items-center justify-between gap-2 px-4 py-1 text-xs text-destructive">
+          <p>{error}</p>
+          <ReportIssueButton
+            area="CHAT"
+            encounterId={encounterId}
+            defaultIssueType="MESSAGE_NOT_SENT"
+            defaultDescription={error}
+            compact
+          />
+        </div>
+      )}
 
       <form onSubmit={(e) => void handleSubmit(e)} className="flex items-center gap-2 border-t p-3">
         <input

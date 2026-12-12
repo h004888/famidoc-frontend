@@ -440,7 +440,7 @@ export function DashboardTopbarNotifications({ compact = false }: DashboardTopba
             <div className="px-3.5 py-2 bg-blue-50/60 border-b border-blue-100 text-[11px] text-slate-600 leading-tight">
               Tiếp nhận: <strong>Sự cố bác sĩ</strong>, <strong>hợp đồng 4 bên &amp; B2B</strong>,{' '}
               <strong>hồ sơ CSYT/bác sĩ</strong>, <strong>đối soát &amp; quyết toán</strong>,{' '}
-              <strong>khiếu nại</strong> &amp; <strong>cảnh báo ca khám</strong>.
+              <strong>phản ánh</strong> &amp; <strong>cảnh báo ca khám</strong>.
             </div>
           )}
 

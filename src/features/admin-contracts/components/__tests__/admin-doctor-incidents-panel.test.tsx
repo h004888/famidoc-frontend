@@ -7,6 +7,8 @@ const mockListIncidents = vi.fn();
 const mockReportIncident = vi.fn();
 const mockUpdateDoctorAvailability = vi.fn();
 const mockGetAdminDoctors = vi.fn();
+const mockTerminateContract = vi.fn();
+const mockCloseDoctorResumed = vi.fn();
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api')>();
@@ -16,6 +18,8 @@ vi.mock('@/lib/api', async (importOriginal) => {
       ...actual.doctorContinuityApi,
       listIncidents: (...args: unknown[]) => mockListIncidents(...args),
       reportIncident: (...args: unknown[]) => mockReportIncident(...args),
+      terminateContract: (...args: unknown[]) => mockTerminateContract(...args),
+      closeDoctorResumed: (...args: unknown[]) => mockCloseDoctorResumed(...args),
       updateDoctorAvailability: (...args: unknown[]) =>
         mockUpdateDoctorAvailability(...args),
     },
@@ -119,5 +123,64 @@ describe('AdminDoctorIncidentsPanel (Task 4.5)', () => {
         }),
       );
     });
+  });
+
+  const incidentWith = (status: string, isOverdue = false) => ({
+    items: [
+      {
+        id: 'inc-act',
+        incidentCode: 'INC-ACT-001',
+        contractId: 'contract-1',
+        originalDoctorId: 'doc-1',
+        reasonCategory: 'ILLNESS',
+        reasonDetail: 'Ốm',
+        status,
+        slaDeadlineAt: '2026-01-01T00:00:00Z',
+        isOverdue,
+        proposalHistory: [],
+      },
+    ],
+  });
+
+  it('hồ sơ ESCALATED: chấm dứt hợp đồng và đóng hồ sơ gọi đúng API', async () => {
+    mockListIncidents.mockResolvedValue(incidentWith('ESCALATED_NO_REPLACEMENT'));
+    mockTerminateContract.mockResolvedValue({});
+    mockCloseDoctorResumed.mockResolvedValue({});
+    render(<AdminDoctorIncidentsPanel />);
+
+    fireEvent.click(await screen.findByTestId('btn-terminate-contract-inc-act'));
+    fireEvent.click(screen.getByTestId('btn-incident-action-confirm'));
+    expect(screen.getByRole('alert')).toHaveTextContent('tối thiểu 10 ký tự');
+    fireEvent.change(screen.getByLabelText(/Lý do chấm dứt/), {
+      target: { value: 'Không còn bác sĩ phù hợp' },
+    });
+    fireEvent.click(screen.getByTestId('btn-incident-action-confirm'));
+    await waitFor(() => {
+      expect(mockTerminateContract).toHaveBeenCalledWith('inc-act', {
+        reason: 'Không còn bác sĩ phù hợp',
+      });
+    });
+
+    fireEvent.click(await screen.findByTestId('btn-close-resumed-inc-act'));
+    fireEvent.change(screen.getByLabelText(/Ghi chú đóng hồ sơ/), {
+      target: { value: 'Bác sĩ đã hồi phục' },
+    });
+    fireEvent.click(screen.getByTestId('btn-incident-action-confirm'));
+    await waitFor(() => {
+      expect(mockCloseDoctorResumed).toHaveBeenCalledWith('inc-act', {
+        note: 'Bác sĩ đã hồi phục',
+      });
+    });
+  });
+
+  it('PENDING_FAMILY_CONSENT quá hạn: không có badge quá hạn và không có nút thao tác', async () => {
+    mockListIncidents.mockResolvedValue(incidentWith('PENDING_FAMILY_CONSENT'));
+    render(<AdminDoctorIncidentsPanel />);
+
+    await screen.findByText('INC-ACT-001');
+    // Chỉ còn nút bộ lọc "Quá hạn SLA", không có badge trên dòng hồ sơ.
+    expect(screen.getAllByText(/Quá hạn SLA/i)).toHaveLength(1);
+    expect(screen.queryByTestId('btn-terminate-contract-inc-act')).toBeNull();
+    expect(screen.queryByTestId('btn-close-resumed-inc-act')).toBeNull();
   });
 });

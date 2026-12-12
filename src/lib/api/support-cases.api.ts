@@ -15,7 +15,38 @@ export function readExistingSupportCaseId(cause: unknown): string | null {
 export type SupportCaseType =
   | 'COMPLAINT_APPEAL'
   | 'COMPLAINT_QUESTION'
-  | 'PAYMENT_ISSUE';
+  | 'PAYMENT_ISSUE'
+  | 'FACILITY_REQUEST';
+
+export type FacilityRequestCategory =
+  | 'SETTLEMENT_RECONCILIATION'
+  | 'CONTRACT_LEGAL'
+  | 'DOCTOR_OPERATIONS'
+  | 'FACILITY_TIER_UPGRADE'
+  | 'TECHNICAL_SUPPORT'
+  | 'OTHER';
+
+export const FACILITY_REQUEST_CATEGORY_LABELS: Record<
+  FacilityRequestCategory,
+  string
+> = {
+  SETTLEMENT_RECONCILIATION: 'Đối soát & chi trả hàng tháng',
+  CONTRACT_LEGAL: 'Hợp đồng & hồ sơ pháp lý',
+  DOCTOR_OPERATIONS: 'Nhân sự bác sĩ & lịch khám',
+  FACILITY_TIER_UPGRADE: 'Hạng cơ sở & chứng nhận',
+  TECHNICAL_SUPPORT: 'Hỗ trợ kỹ thuật hệ thống',
+  OTHER: 'Yêu cầu khác',
+};
+
+export const FACILITY_REQUEST_CATEGORY_OPTIONS: Array<{
+  value: FacilityRequestCategory;
+  label: string;
+}> = (
+  Object.keys(FACILITY_REQUEST_CATEGORY_LABELS) as FacilityRequestCategory[]
+).map((value) => ({
+  value,
+  label: FACILITY_REQUEST_CATEGORY_LABELS[value],
+}));
 
 export type SupportCaseStatus =
   | 'OPEN'
@@ -56,6 +87,9 @@ export interface SupportCaseSummary {
   status: SupportCaseStatus;
   familyUserId: string;
   contractId: string;
+  facilityId?: string | null;
+  subject?: string | null;
+  category?: string | null;
   complaintId: string | null;
   invoiceId: string | null;
   transactionId: string | null;
@@ -76,6 +110,10 @@ export interface SupportCaseSummary {
     fullName: string;
     phone: string;
   };
+  facility?: {
+    id: string;
+    facilityName: string;
+  } | null;
   contract: {
     id: string;
     contractNumber: string;
@@ -108,6 +146,9 @@ export interface SupportCaseDetail {
   status: SupportCaseStatus;
   familyUserId: string;
   contractId: string;
+  facilityId?: string | null;
+  subject?: string | null;
+  category?: string | null;
   complaintId: string | null;
   invoiceId: string | null;
   transactionId: string | null;
@@ -122,6 +163,10 @@ export interface SupportCaseDetail {
     fullName: string;
     phone: string;
   };
+  facility?: {
+    id: string;
+    facilityName: string;
+  } | null;
   contract: {
     id: string;
     contractNumber: string;
@@ -169,10 +214,34 @@ export interface SupportCasePage {
   limit: number;
 }
 
+export type FacilityRequestSummary = Omit<
+  SupportCaseSummary,
+  'contractId' | 'contract'
+> & {
+  contractId: string | null;
+  contract: SupportCaseSummary['contract'] | null;
+};
+
+export type FacilityRequestDetail = Omit<
+  SupportCaseDetail,
+  'contractId' | 'contract'
+> & {
+  contractId: string | null;
+  contract: SupportCaseDetail['contract'] | null;
+};
+
+export interface FacilityRequestPage {
+  items: FacilityRequestSummary[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 export const SUPPORT_CASE_TYPE_LABELS: Record<SupportCaseType, string> = {
   COMPLAINT_APPEAL: 'Yêu cầu xem xét lại',
-  COMPLAINT_QUESTION: 'Câu hỏi về khiếu nại',
+  COMPLAINT_QUESTION: 'Câu hỏi về phản ánh',
   PAYMENT_ISSUE: 'Báo lỗi chuyển khoản',
+  FACILITY_REQUEST: 'Yêu cầu từ CSYT',
 };
 
 export const SUPPORT_CASE_STATUS_STYLES: Record<SupportCaseStatus, string> = {
@@ -189,15 +258,21 @@ export function getSupportCaseStatusLabel(
 ): string {
   switch (status) {
     case 'OPEN':
-      return 'Chờ Admin tiếp nhận';
+      return caseType === 'FACILITY_REQUEST'
+        ? 'Chờ tiếp nhận'
+        : 'Chờ Admin tiếp nhận';
     case 'IN_REVIEW':
       return caseType === 'PAYMENT_ISSUE'
         ? 'Đang đối soát'
-        : 'Đang xem xét lại';
+        : caseType === 'FACILITY_REQUEST'
+          ? 'Đang xử lý'
+          : 'Đang xem xét lại';
     case 'NEED_MORE_INFO':
       return 'Cần bổ sung thông tin';
     case 'RESOLVED':
-      return 'Đã có kết quả';
+      return caseType === 'FACILITY_REQUEST'
+        ? 'Đã giải quyết'
+        : 'Đã có kết quả';
     case 'CLOSED':
       return 'Đã đóng';
     default:
@@ -294,6 +369,41 @@ export const supportCasesApi = {
   }): Promise<SupportCaseDetail> => {
     return unwrapApiEnvelope<SupportCaseDetail>(
       await httpClient.post('/api/v1/support-cases/payment-issue', payload),
+    );
+  },
+
+  createFacilityRequest: async (payload: {
+    category: FacilityRequestCategory;
+    subject: string;
+    message: string;
+    attachmentKeys?: string[];
+  }): Promise<FacilityRequestDetail> => {
+    return unwrapApiEnvelope<FacilityRequestDetail>(
+      await httpClient.post('/api/v1/support-cases/facility-request', payload),
+    );
+  },
+
+  listFacilityRequests: async (params?: {
+    status?: SupportCaseStatus;
+    page?: number;
+    limit?: number;
+  }): Promise<FacilityRequestPage> => {
+    return unwrapApiEnvelope<FacilityRequestPage>(
+      await httpClient.get(
+        '/api/v1/support-cases',
+        { ...params, type: 'FACILITY_REQUEST' },
+        { cache: 'no-store' },
+      ),
+    );
+  },
+
+  detailFacilityRequest: async (id: string): Promise<FacilityRequestDetail> => {
+    return unwrapApiEnvelope<FacilityRequestDetail>(
+      await httpClient.get(
+        `/api/v1/support-cases/${encodeURIComponent(id)}`,
+        undefined,
+        { cache: 'no-store' },
+      ),
     );
   },
 

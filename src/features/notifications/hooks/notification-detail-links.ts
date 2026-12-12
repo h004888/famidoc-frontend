@@ -5,7 +5,7 @@ import type { NotificationItem } from './use-notification-feed';
  *
  * `referenceId` do backend gán theo loại thông báo:
  * - CONTRACT / CONTRACT_* / ADDENDUM_* → mã hợp đồng 4 bên.
- * - COMPLAINT → mã khiếu nại (thống nhất cho cả 4 vai trò).
+ * - COMPLAINT → mã phản ánh (thống nhất cho cả 4 vai trò).
  * - STAFFING_CONTRACT_* / B2B_CONTRACT_EXPIRING_30D → mã hợp đồng B2B nhân lực.
  * - DOCTOR_* → mã bác sĩ (trừ DOCTOR_QUOTA_* là mã đề xuất, DOCTOR_REVIEW là mã đánh giá).
  * - FACILITY_* → mã cơ sở y tế.
@@ -37,7 +37,25 @@ function isDoctorProfileType(type: string) {
   );
 }
 
+/** Thông báo của luồng bản chỉnh sửa hồ sơ; `referenceId` là mã bản chỉnh sửa. */
+function profileRevisionHref(role: NotificationRole, type: string): string | null {
+  if (type === 'DOCTOR_REVISION_SUBMITTED') {
+    if (role === 'facility') return '/facility/doctors?tab=revisions';
+    if (role === 'admin') return '/admin/doctors?tab=revisions';
+  }
+  if (type === 'FACILITY_REVISION_SUBMITTED' && role === 'admin') {
+    return '/admin/facilities?tab=revisions';
+  }
+  if (type === 'PROFILE_REVISION_APPROVED' || type === 'PROFILE_REVISION_REJECTED') {
+    if (role === 'doctor') return '/doctor/profile';
+    if (role === 'facility') return '/facility/legal-profile';
+  }
+  return null;
+}
+
 function detailFor(role: NotificationRole, type: string, ref: string | null): string | null {
+  const revisionHref = profileRevisionHref(role, type);
+  if (revisionHref) return revisionHref;
   if (role === 'family' && type.startsWith('MATCHING_QUEUE_')) {
     return '/doctors/matching';
   }
@@ -49,6 +67,9 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
   }
   if (role === 'admin' && type === 'ENCOUNTER_RECORD_OVERDUE_ESCALATION') {
     return '/admin/disputes?tab=DUAL_LANE';
+  }
+  if (role === 'admin' && type === 'TECHNICAL_ISSUE' && ref) {
+    return `/admin/disputes?tab=TECHNICAL_ISSUES&issueId=${ref}`;
   }
   if (!ref) return null;
   switch (role) {
@@ -68,7 +89,9 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
       if (FAMILY_PRE_ACTIVATION_CONTRACT_TYPES.has(type)) {
         return `/booking/tracking?contractId=${ref}`;
       }
-      if (isCareContractType(type)) return `/family/subscription/${ref}`;
+      if (isCareContractType(type) || type === 'CARE_DOCTOR_PROFILE_UPDATED') {
+        return `/family/subscription/${ref}`;
+      }
       return null;
     case 'doctor':
       if (type === 'CARE_MESSAGE_RECEIVED') {

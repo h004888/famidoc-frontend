@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ReportIssueButton } from '@/features/technical-issues/components/report-issue-button';
 import { Check, Loader2 } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -244,7 +245,18 @@ export function ConsultNoteEditor({
               <Check className="h-3 w-3 text-emerald-600" /> Đã lưu nháp
             </>
           )}
-          {saveState === 'error' && 'Lưu thất bại'}
+          {saveState === 'error' && (
+            <>
+              Lưu thất bại
+              <ReportIssueButton
+                area="MEDICAL_RECORD"
+                encounterId={encounterId}
+                defaultIssueType="SAVE_FAILED"
+                defaultDescription={actionError ?? 'Không lưu được ghi chú tư vấn.'}
+                compact
+              />
+            </>
+          )}
           {saveState === 'idle' && activeNote?.sharedAt && 'Gia đình đã xem được ghi chú này'}
         </span>
         {!readOnly && (

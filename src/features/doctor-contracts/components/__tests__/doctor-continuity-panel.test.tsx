@@ -133,7 +133,7 @@ describe('DoctorContinuityPanel (Task 4.2)', () => {
     render(<DoctorContinuityPanel currentDoctorId="doc-old" />);
 
     expect(
-      await screen.findByText(/Hồ sơ điều phối thay thế đang theo dõi \(1 hợp đồng\)/i),
+      await screen.findByText(/Hồ sơ điều phối thay thế của bạn \(1 hợp đồng\)/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/Hộ gia đình Anh Nguyễn Văn A/i)).toBeInTheDocument();
     expect(screen.queryByText(/INC-20261205-001/i)).not.toBeInTheDocument();
@@ -176,7 +176,7 @@ describe('DoctorContinuityPanel (Task 4.2)', () => {
 
     expect(
       await screen.findByText(
-        /Sẽ tạo 2 hồ sơ điều phối cho 2 hợp đồng ACTIVE bị ảnh hưởng/i,
+        /Sẽ tạo 2 hồ sơ điều phối cho 2 hợp đồng đang hiệu lực bị ảnh hưởng/i,
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(/Hộ Nguyễn Minh Hiếu/i)).toBeInTheDocument();

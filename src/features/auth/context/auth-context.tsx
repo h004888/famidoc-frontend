@@ -36,6 +36,8 @@ interface AuthContextType {
     refreshToken?: string,
   ) => void;
   clearMustChangePassword?: () => void;
+  /** Cập nhật ảnh đại diện trong phiên hiện tại sau khi tải ảnh mới. */
+  updateAvatar?: (avatarUrl: string | null) => void;
   login: (
     roleOrIdentifier: string,
     passwordOrPhone?: string,
@@ -236,6 +238,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         phone: data.user?.phone || '0912345678',
         role: assignedRole,
         avatarText: (data.user?.fullName || email).slice(0, 2).toUpperCase(),
+        avatarUrl: data.user?.avatarUrl ?? null,
         mustChangePassword: Boolean(data.user?.mustChangePassword),
       };
 
@@ -267,6 +270,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
   };
+
+  const updateAvatar = useCallback(
+    (avatarUrl: string | null) => {
+      setUser((prev) => {
+        if (!prev) return prev;
+        const updated: AuthUser = { ...prev, avatarUrl };
+        const rememberMe =
+          typeof window !== 'undefined' &&
+          Boolean(localStorage.getItem('famidoc_token'));
+        saveAuthSession(
+          role,
+          updated,
+          httpClient.getToken() || undefined,
+          rememberMe,
+          httpClient.getRefreshToken() || undefined,
+        );
+        return updated;
+      });
+    },
+    [role],
+  );
 
   const logout = () => {
     const storedSession = getStoredAuthSession();
@@ -317,6 +341,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         applySession,
         clearMustChangePassword,
+        updateAvatar,
         login,
         logout,
         getDefaultPathForRole,

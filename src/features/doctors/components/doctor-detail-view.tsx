@@ -14,6 +14,7 @@ import {
 import { DoctorPackageSelector } from './doctor-package-selector';
 import { DoctorTierBadges } from './doctor-tier-badges';
 import type { Facility, FacilityFeaturedDoctor } from './doctor-directory-view';
+import { imageFallback } from '@/lib/utils/image-fallback';
 
 
 
@@ -88,6 +89,7 @@ function DoctorDetailViewInner({
                       <img
                         src={doctor.avatarUrl}
                         alt={doctor.doctorName}
+                        onError={imageFallback()}
                         className="w-full h-full object-cover object-top"
                       />
                     ) : (

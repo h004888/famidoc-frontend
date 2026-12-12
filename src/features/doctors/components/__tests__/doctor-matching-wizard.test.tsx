@@ -35,6 +35,31 @@ vi.mock('@/lib/api', async (importOriginal) => {
     },
     matchingApi: {
       ...actual.matchingApi,
+      getMatchingOptions: vi.fn().mockResolvedValue({
+        areas: [
+          { city: 'TP. Hồ Chí Minh', districts: ['Quận 1', 'Quận 3', 'Quận 7'] },
+          { city: 'Hà Nội', districts: ['Đống Đa', 'Cầu Giấy'] },
+        ],
+        ageGroups: [
+          { id: 'children', label: 'Trẻ nhỏ (<12 tuổi)' },
+          { id: 'adults', label: 'Người lớn (12–59 tuổi)' },
+          { id: 'elderly', label: 'Người cao tuổi (≥60 tuổi)' },
+          { id: 'maternity', label: 'Mẹ bầu & sau sinh' },
+        ],
+        careCategories: [
+          { id: 'routine_family', label: 'Khám định kỳ cả nhà', specialtyKeywords: [] },
+          { id: 'cardiology', label: 'Tim mạch · Huyết áp', specialtyKeywords: [] },
+        ],
+        academicTitles: [],
+      }),
+      getFamilyContext: vi.fn().mockResolvedValue({
+        hasFamilyProfile: false,
+        memberCount: 1,
+        ageGroups: [],
+        suggestedCareCategories: [],
+        chronicConditionLabels: [],
+        districtArea: null,
+      }),
       matchDoctors: vi.fn(),
       getMyQueueRequests: vi.fn().mockResolvedValue({ items: [], total: 0 }),
     },
@@ -62,6 +87,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
 describe('DoctorMatchingWizard (/doctors/matching - Task 6.1)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     vi.mocked(quoteCarePackage).mockResolvedValue({
       members: { requestedCount: 4, includedCount: 3, additionalCount: 1, maxCount: 6 },
       pricing: {
@@ -245,6 +271,25 @@ describe('DoctorMatchingWizard (/doctors/matching - Task 6.1)', () => {
         'href',
         '/booking?packageId=pkg-1&doctorId=doc-2&facilityId=fac-2&members=4&matchSessionId=sess-track-b-1'
       );
+
+      // Kiểm tra thông tin độ tin cậy ở Top 1
+      expect(top1).toHaveTextContent('4.9');
+      expect(top1).toHaveTextContent('40 đánh giá');
+      expect(top1).toHaveTextContent('88% phù hợp');
+      expect(top1).toHaveTextContent('Phù hợp chuyên môn lão khoa');
+
+      // Kiểm tra thông tin & báo giá ở Top 2-4
+      expect(alt2).toHaveTextContent('Quận 10, TP.HCM');
+      expect(alt2).toHaveTextContent('4.8');
+      expect(alt2).toHaveTextContent('10');
+      expect(quoteCarePackage).toHaveBeenCalledWith(
+        'pkg-1',
+        expect.objectContaining({
+          doctorId: 'doc-2',
+          memberCount: 4,
+        })
+      );
+      expect(screen.getByTestId('matching-alt-price-2')).toHaveTextContent('5.075.000đ');
     });
   });
 
@@ -263,6 +308,7 @@ describe('DoctorMatchingWizard (/doctors/matching - Task 6.1)', () => {
       expect(screen.getByText('Gói Đồng Hành')).toBeInTheDocument();
     });
 
+    fireEvent.click(screen.getByRole('button', { name: 'Khám định kỳ cả nhà' }));
     fireEvent.click(
       screen.getByRole('button', { name: /Tìm bác sĩ phù hợp ngay/i })
     );
@@ -280,6 +326,8 @@ describe('DoctorMatchingWizard (/doctors/matching - Task 6.1)', () => {
   });
 
   it('hiển thị FamilyMatchingQueuePanel trên /doctors/matching khi gia đình có yêu cầu trong hàng chờ', async () => {
+    window.localStorage.setItem('famidoc_token', 'test-family-token');
+    window.localStorage.setItem('famidoc_role', 'FAMILY_REP');
     vi.mocked(matchingApi.getMyQueueRequests).mockResolvedValue({
       total: 1,
       items: [
@@ -316,5 +364,101 @@ describe('DoctorMatchingWizard (/doctors/matching - Task 6.1)', () => {
     expect(
       screen.getByRole('link', { name: /Xem bác sĩ & Xác nhận hợp đồng/i })
     ).toHaveAttribute('href', '/booking?queueId=queue-99');
+  });
+
+  it('không tick sẵn mặc định nhóm tuổi và nhu cầu khi chưa có hồ sơ gia đình', async () => {
+    render(<DoctorMatchingWizard />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Gói Đồng Hành')).toBeInTheDocument();
+    });
+
+    expect(
+      screen.getByRole('button', { name: 'Người cao tuổi (≥60 tuổi)' })
+    ).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      screen.getByRole('button', { name: 'Khám định kỳ cả nhà' })
+    ).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('tự điền nhóm tuổi, nhu cầu và bật useFamilyHealthProfile khi có hồ sơ gia đình', async () => {
+    vi.mocked(matchingApi.getFamilyContext).mockResolvedValueOnce({
+      hasFamilyProfile: true,
+      memberCount: 4,
+      ageGroups: ['Người cao tuổi (≥60 tuổi)'],
+      suggestedCareCategories: ['Tim mạch · Huyết áp'],
+      chronicConditionLabels: ['Tăng huyết áp'],
+      districtArea: null,
+    });
+    vi.mocked(matchingApi.matchDoctors).mockResolvedValueOnce({
+      outcome: 'PLATFORM_FULL',
+      packageId: 'pkg-1',
+      memberCount: 4,
+      hotline: '1900 8821',
+      message: 'Full',
+    });
+
+    render(<DoctorMatchingWizard />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('family-context-banner')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('family-context-banner')).toHaveTextContent('Tăng huyết áp');
+    expect(
+      screen.getByRole('button', { name: 'Người cao tuổi (≥60 tuổi)' })
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByRole('button', { name: 'Tim mạch · Huyết áp' })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    const familyProfileCheckbox = screen.getByLabelText(/Sử dụng hồ sơ sức khỏe gia đình/i) as HTMLInputElement;
+    expect(familyProfileCheckbox.checked).toBe(true);
+
+    const nearbyCheckbox = screen.getByLabelText(/quận\/phường lân cận/i) as HTMLInputElement;
+    expect(nearbyCheckbox.checked).toBe(true);
+    fireEvent.click(nearbyCheckbox);
+    expect(nearbyCheckbox.checked).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: /Tìm bác sĩ phù hợp ngay/i }));
+
+    await waitFor(() => {
+      expect(matchingApi.matchDoctors).toHaveBeenCalledWith(
+        expect.objectContaining({
+          useFamilyHealthProfile: true,
+          includeNearbyAreas: false,
+        })
+      );
+    });
+  });
+
+  it('respects matchingPolicy flags from getMatchingOptions (disables nearby default and skips getFamilyContext)', async () => {
+    vi.mocked(matchingApi.getMatchingOptions).mockResolvedValueOnce({
+      areas: [
+        { city: 'TP. Hồ Chí Minh', districts: ['Quận 1', 'Quận 3'] },
+      ],
+      ageGroups: [{ id: 'adults', label: 'Người lớn (12–59 tuổi)' }],
+      careCategories: [
+        { id: 'routine_family', label: 'Khám định kỳ cả nhà', specialtyKeywords: [] },
+      ],
+      academicTitles: [],
+      matchingPolicy: {
+        defaultIncludeNearbyAreas: false,
+        allowFamilyProfilePrefill: false,
+      },
+    } as any);
+
+    render(<DoctorMatchingWizard />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Gói Đồng Hành')).toBeInTheDocument();
+    });
+
+    const nearbyCheckbox = screen.getByLabelText(
+      /quận\/phường lân cận/i
+    ) as HTMLInputElement;
+    await waitFor(() => {
+      expect(nearbyCheckbox.checked).toBe(false);
+    });
+    expect(matchingApi.getFamilyContext).not.toHaveBeenCalled();
   });
 });

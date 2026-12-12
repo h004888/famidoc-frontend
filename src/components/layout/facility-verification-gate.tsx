@@ -102,7 +102,7 @@ export function getFacilityPathLockInfo(
     Boolean(profile.hasHistoricalStaffingContract) &&
     (normalized === '/facility/coordination' ||
       normalized.startsWith('/facility/coordination/') ||
-      // Lịch sử khám vẫn cần tra cứu sau khi hết HĐ B2B (khiếu nại, hậu kiểm).
+      // Lịch sử khám vẫn cần tra cứu sau khi hết HĐ B2B (phản ánh, hậu kiểm).
       normalized === '/facility/encounters' ||
       normalized.startsWith('/facility/encounters/') ||
       normalized === '/facility/revenue' ||
@@ -116,7 +116,7 @@ export function getFacilityPathLockInfo(
     return {
       locked: true,
       stage: 'B2B',
-      redirectTo: '/facility/contracts',
+      redirectTo: '/facility/contracts?type=B2B',
     };
   }
 
