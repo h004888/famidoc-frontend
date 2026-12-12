@@ -131,6 +131,19 @@ export function canAccessFamilyRenewalPages(
   );
 }
 
+export function canAccessFamilyMessagesHistory(
+  pathname: string | null | undefined,
+  gateStatus: FamilyGateStatusDto | null,
+): boolean {
+  if (!pathname) return false;
+  const normalized = normalizePath(pathname);
+  return (
+    (normalized === '/family/messages' ||
+      normalized.startsWith('/family/messages/')) &&
+    Boolean(gateStatus?.hasHistoricalContracts)
+  );
+}
+
 /**
  * Các tính năng chăm sóc yêu cầu hợp đồng ACTIVE. Gia đình vẫn có thể xem
  * sổ khám và đơn đã chia sẻ sau khi gói hết hạn, hoặc mở trực tiếp một hồ sơ
@@ -523,7 +536,8 @@ export function FamilySubscriptionGateGuard({ children }: { children: React.Reac
     gateStatus !== null &&
     !hasAnyActiveFamilyContract(gateStatus) &&
     !canAccessFamilyBillingHistory(pathname, gateStatus) &&
-    !canAccessFamilyRenewalPages(pathname, gateStatus);
+    !canAccessFamilyRenewalPages(pathname, gateStatus) &&
+    !canAccessFamilyMessagesHistory(pathname, gateStatus);
   const redirectTarget = resolveBlockedFamilyRedirect(gateStatus, {
     pathname,
     search: currentSearch,

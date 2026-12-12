@@ -134,7 +134,7 @@ describe('DoctorVerificationGateGuard & DashboardSidebar Doctor Gate', () => {
         within(mobileNav).getByRole('button', { name: 'Việc cần làm hôm nay (Đã khóa)' }),
       ).toBeDisabled();
       expect(
-        within(mobileNav).getByRole('button', { name: 'Gia đình tôi phụ trách (Đã khóa)' }),
+        within(mobileNav).getByRole('button', { name: 'Tin nhắn gia đình (Đã khóa)' }),
       ).toBeDisabled();
     });
 
@@ -219,7 +219,7 @@ describe('DoctorVerificationGateGuard & DashboardSidebar Doctor Gate', () => {
         .filter((el) => el.getAttribute('href') === '/doctor');
       expect(hubLinks).toHaveLength(1);
       expect(
-        within(mobileNav).getByRole('button', { name: 'Gia đình tôi phụ trách (Đã khóa)' }),
+        within(mobileNav).getByRole('button', { name: 'Tin nhắn gia đình (Đã khóa)' }),
       ).toBeDisabled();
     });
   });

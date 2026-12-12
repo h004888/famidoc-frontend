@@ -14,6 +14,7 @@ import {
   TopbarNotificationProvider,
 } from '@/components/layout';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { CareChatUnreadProvider } from '@/features/care-chat/context/care-chat-unread-context';
 import { ServerAuthSessionBoundary } from '@/features/auth/components/server-auth-session-boundary';
 
 export const instant = false;
@@ -25,7 +26,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <FacilityVerificationGateProvider>
           <DoctorVerificationGateProvider>
             <FamilySubscriptionGateProvider>
-              <DashboardShellGate>
+              <CareChatUnreadProvider>
+                <DashboardShellGate>
                 <TopbarNotificationProvider>
                   <SidebarProvider defaultOpen={true}>
                   <div className="flex min-h-screen w-full flex-col overflow-x-clip bg-[#f5f6f8] font-sans text-slate-900 antialiased lg:flex-row">
@@ -87,6 +89,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   </SidebarProvider>
                 </TopbarNotificationProvider>
               </DashboardShellGate>
+              </CareChatUnreadProvider>
             </FamilySubscriptionGateProvider>
           </DoctorVerificationGateProvider>
         </FacilityVerificationGateProvider>

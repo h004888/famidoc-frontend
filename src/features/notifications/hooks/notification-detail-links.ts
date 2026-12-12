@@ -53,6 +53,9 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
   if (!ref) return null;
   switch (role) {
     case 'family':
+      if (type === 'CARE_MESSAGE_RECEIVED') {
+        return `/family/messages?contractId=${ref}`;
+      }
       if (type === 'COMPLAINT' || type.startsWith('COMPLAINT_')) {
         return `/family/feedback?tab=disputes&complaintId=${ref}`;
       }
@@ -65,6 +68,9 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
       if (isCareContractType(type)) return `/family/subscription/${ref}`;
       return null;
     case 'doctor':
+      if (type === 'CARE_MESSAGE_RECEIVED') {
+        return `/doctor/messages?contractId=${ref}`;
+      }
       if (type === 'COMPLAINT' || type.startsWith('COMPLAINT_')) {
         return `/doctor/complaints?complaintId=${ref}`;
       }
