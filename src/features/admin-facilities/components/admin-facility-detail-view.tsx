@@ -20,6 +20,7 @@ import {
   resolveVietQrBankId,
 } from '@/lib/vietqr';
 import { DashboardPageShell, VietQrPreviewCard } from '@/components/shared';
+import { FacilityTierAdminCard } from '@/features/pricing-tiers';
 import {
   FACILITY_STATUS_META,
   formatFacilityDate,
@@ -578,6 +579,30 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
       {/* Tab 1: Hồ sơ pháp lý & Liên hệ (IA-05 + IA-06) */}
       {activeTab === 'LEGAL_CONTACT' && (
         <div className="space-y-6">
+          <FacilityTierAdminCard
+            facilityId={facility.id}
+            onUpdated={(updatedTier) => {
+              setFacility((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      facilityTierId: updatedTier.facilityTierId ?? prev.facilityTierId,
+                      facilityTierCatalog: updatedTier.facilityTierCatalog
+                        ? {
+                            id: updatedTier.facilityTierCatalog.id,
+                            code: updatedTier.facilityTierCatalog.code,
+                            nameVi: updatedTier.facilityTierCatalog.nameVi,
+                            hospitalGrade: updatedTier.facilityTierCatalog.hospitalGrade,
+                            technicalLevel: updatedTier.facilityTierCatalog.technicalLevel,
+                            pricingTier: updatedTier.facilityTierCatalog.pricingTier,
+                          }
+                        : prev.facilityTierCatalog,
+                    }
+                  : null,
+              );
+            }}
+          />
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
             <div className="space-y-4">
               <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-500">

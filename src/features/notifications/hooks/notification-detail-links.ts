@@ -5,7 +5,7 @@ import type { NotificationItem } from './use-notification-feed';
  *
  * `referenceId` do backend gán theo loại thông báo:
  * - CONTRACT / CONTRACT_* / ADDENDUM_* → mã hợp đồng 4 bên.
- * - COMPLAINT → mã khiếu nại (thống nhất cho cả 4 vai trò).
+ * - COMPLAINT → mã phản ánh (thống nhất cho cả 4 vai trò).
  * - STAFFING_CONTRACT_* / B2B_CONTRACT_EXPIRING_30D → mã hợp đồng B2B nhân lực.
  * - DOCTOR_* → mã bác sĩ (trừ DOCTOR_QUOTA_* là mã đề xuất, DOCTOR_REVIEW là mã đánh giá).
  * - FACILITY_* → mã cơ sở y tế.
@@ -49,6 +49,9 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
   }
   if (role === 'admin' && type === 'ENCOUNTER_RECORD_OVERDUE_ESCALATION') {
     return '/admin/disputes?tab=DUAL_LANE';
+  }
+  if (role === 'admin' && type === 'TECHNICAL_ISSUE' && ref) {
+    return `/admin/disputes?tab=TECHNICAL_ISSUES&issueId=${ref}`;
   }
   if (!ref) return null;
   switch (role) {

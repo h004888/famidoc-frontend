@@ -80,7 +80,7 @@ describe('AdminDashboardView', () => {
     });
     render(<AdminDashboardView />);
     fireEvent.click(await screen.findByRole('button', { name: 'Xem chi tiết' }));
-    expect(screen.getByRole('heading', { name: 'Khiếu nại DISP-004' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Phản ánh DISP-004' })).toBeInTheDocument();
     expect(screen.getByText(longDesc)).toBeInTheDocument();
   });
 

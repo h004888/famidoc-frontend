@@ -156,7 +156,7 @@ describe('DoctorComplaintsView', () => {
 
     // 1. Tạo phản ánh mới từ Bác sĩ
     fireEvent.click(
-      await screen.findByRole('button', { name: /Gửi phản ánh hộ gia đình/i }),
+      await screen.findByRole('button', { name: /^Gửi phản ánh$/i }),
     );
     const createDialog = within(await screen.findByRole('dialog'));
     fireEvent.change(createDialog.getByLabelText(/Mô tả chi tiết sự việc/i), {
@@ -191,7 +191,7 @@ describe('DoctorComplaintsView', () => {
     });
   });
 
-  it('tự động mở chi tiết hồ sơ khiếu nại từ ?complaintId= và xử lý an toàn khi 404', async () => {
+  it('tự động mở chi tiết hồ sơ phản ánh từ ?complaintId= và xử lý an toàn khi 404', async () => {
     vi.mocked(reviewsApi.listComplaints).mockResolvedValue({
       items: [pendingItem],
       total: 1,

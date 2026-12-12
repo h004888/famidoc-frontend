@@ -121,7 +121,7 @@ export function DoctorActivityPanel({ doctorId }: { doctorId: string }) {
               tone={s.ratingAverage !== null && s.ratingAverage < 3.5 ? 'warn' : 'default'}
             />
             <Stat
-              label="Khiếu nại"
+              label="Phản ánh"
               value={s.complaintsTotal}
               hint={`${s.complaintsOpen} đang mở`}
               tone={s.complaintsOpen > 0 ? 'bad' : 'default'}

@@ -43,7 +43,7 @@ function StatusBadges({ item }: { item: OversightEncounter }) {
       )}
       {item.hasOpenComplaint && (
         <Badge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700">
-          Khiếu nại
+          Phản ánh
         </Badge>
       )}
     </div>
@@ -91,7 +91,7 @@ export function FacilityEncountersView() {
       <PageHeader
         breadcrumbs={[{ label: 'Cơ sở y tế', href: '/facility' }, { label: 'Lịch sử khám & Kê đơn' }]}
         title="Lịch sử khám & Kê đơn"
-        description="Theo dõi các ca khám tại nhà và Tư vấn Video do bác sĩ của cơ sở thực hiện: tiến độ hồ sơ, đơn thuốc, đánh giá và khiếu nại."
+        description="Theo dõi các ca khám tại nhà và Tư vấn Video do bác sĩ của cơ sở thực hiện: tiến độ hồ sơ, đơn thuốc, đánh giá và phản ánh."
       />
 
       <section

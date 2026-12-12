@@ -102,7 +102,7 @@ export function getFacilityPathLockInfo(
     Boolean(profile.hasHistoricalStaffingContract) &&
     (normalized === '/facility/coordination' ||
       normalized.startsWith('/facility/coordination/') ||
-      // Lịch sử khám vẫn cần tra cứu sau khi hết HĐ B2B (khiếu nại, hậu kiểm).
+      // Lịch sử khám vẫn cần tra cứu sau khi hết HĐ B2B (phản ánh, hậu kiểm).
       normalized === '/facility/encounters' ||
       normalized.startsWith('/facility/encounters/') ||
       normalized === '/facility/revenue' ||

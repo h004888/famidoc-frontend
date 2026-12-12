@@ -165,9 +165,9 @@ export function getNotificationAction(item: FamilyNotification) {
         type === 'SUPPORT_CASE_COMPLAINT'
           ? '/family/feedback' + supportQuery
           : '/family/feedback?tab=disputes',
-      label: 'Xem khiếu nại & giải trình',
+      label: 'Xem phản ánh & giải trình',
       icon: 'gavel',
-      type: 'Khiếu nại',
+      type: 'Phản ánh',
     };
   }
   if (

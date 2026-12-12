@@ -267,7 +267,7 @@ export function FamilyVisitConfirmModal({
               <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-slate-50/80 p-3 text-xs sm:grid-cols-2">
                 <div>
                   <div className="text-[11px] font-medium text-slate-500">
-                    Gia đình khiếu nại
+                    Gia đình phản ánh
                   </div>
                   <div className="mt-0.5 font-semibold text-slate-900">
                     {encounter.contract?.familyUnit?.representativeUser?.fullName ||

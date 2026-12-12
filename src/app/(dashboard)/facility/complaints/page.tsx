@@ -2,7 +2,7 @@ import { AdminDisputesView } from '@/features/admin-disputes/components/admin-di
 
 export const instant = false;
 
-export const metadata = { title: 'Khiếu nại | Cơ sở y tế FamiDoc' };
+export const metadata = { title: 'Phản ánh | Cơ sở y tế FamiDoc' };
 
 export default function FacilityComplaintsPage() {
   return <AdminDisputesView facility />;

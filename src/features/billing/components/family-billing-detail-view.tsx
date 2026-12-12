@@ -770,7 +770,7 @@ export function FamilyBillingDetailView({
           <ShieldAlert className="mr-1.5 size-3.5" aria-hidden="true" />
           {item.openSupportCase
             ? 'Xem trao đổi với Admin'
-            : 'Báo lỗi chuyển khoản / Khiếu nại'}
+            : 'Báo lỗi chuyển khoản / Phản ánh'}
         </Button>
       </div>
 

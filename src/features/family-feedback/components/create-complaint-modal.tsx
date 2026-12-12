@@ -73,10 +73,10 @@ export function CreateComplaintModal({
             Bảo vệ quyền lợi hộ gia đình
           </div>
           <DialogTitle className="mt-0.5 text-base font-bold text-white sm:text-lg">
-            Tạo Phiếu Khiếu Nại Dịch Vụ Y Tế
+            Tạo Phiếu Phản Ánh Dịch Vụ Y Tế
           </DialogTitle>
           {/* <DialogDescription className="text-xs text-rose-100/90">
-            Admin xác nhận khiếu nại: sự cố khám chữa/lịch khám sẽ chuyển tiếp
+            Admin xác nhận phản ánh: sự cố khám chữa/lịch khám sẽ chuyển tiếp
             tới CSYT &amp; Bác sĩ xác minh; lỗi hệ thống/nền tảng sẽ do Admin
             giải quyết và gửi kết quả trực tiếp cho gia đình.
           </DialogDescription> */}
@@ -120,7 +120,7 @@ export function CreateComplaintModal({
               ) : (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
                   Gia đình hiện chưa có hợp đồng nào đã được phân công bác sĩ để
-                  gửi khiếu nại sự cố.
+                  gửi phản ánh sự cố.
                 </div>
               )}
             </div>
@@ -129,7 +129,7 @@ export function CreateComplaintModal({
               <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200/90 bg-slate-50/80 p-3 text-xs sm:grid-cols-2">
                 <div>
                   <div className="text-[11px] font-medium text-slate-500">
-                    Gia đình khiếu nại
+                    Gia đình phản ánh
                   </div>
                   <div className="mt-0.5 font-semibold text-slate-900">
                     {selectedContract.familyRepresentativeName ||
@@ -158,7 +158,7 @@ export function CreateComplaintModal({
                 htmlFor="dispute-category"
                 className="text-xs font-semibold text-slate-800"
               >
-                Loại sự cố / khiếu nại <span className="text-rose-500">*</span>
+                Loại sự cố / phản ánh <span className="text-rose-500">*</span>
               </Label>
               <select
                 id="dispute-category"
@@ -325,7 +325,7 @@ export function CreateComplaintModal({
               disabled={submitting || eligibleContracts.length === 0}
               className="bg-rose-600 hover:bg-rose-700 text-white"
             >
-              {submitting ? 'Đang gửi khiếu nại…' : 'Gửi khiếu nại'}
+              {submitting ? 'Đang gửi phản ánh…' : 'Gửi phản ánh'}
             </Button>
           </DialogFooter>
         </form>

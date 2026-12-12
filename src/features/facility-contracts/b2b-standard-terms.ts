@@ -48,7 +48,7 @@ export function buildB2bStandardArticles(params: {
     },
     {
       title: 'Điều 8. Tạm ngừng, Chấm dứt hợp đồng & Nghĩa vụ bàn giao',
-      body: 'Việc chấm dứt hợp đồng đang hiệu lực được kiểm soát phụ thuộc (Hợp đồng 4 bên đang chạy, lịch khám mở, khiếu nại và quyết toán tồn đọng). Khi TERMINATED, Bên B ngừng tạo bác sĩ/hợp đồng mới nhưng vẫn phối hợp hoàn tất hoặc bàn giao an toàn hợp đồng đang thực hiện; công nợ quyết toán hợp lệ được bảo toàn.',
+      body: 'Việc chấm dứt hợp đồng đang hiệu lực được kiểm soát phụ thuộc (Hợp đồng 4 bên đang chạy, lịch khám mở, phản ánh và quyết toán tồn đọng). Khi TERMINATED, Bên B ngừng tạo bác sĩ/hợp đồng mới nhưng vẫn phối hợp hoàn tất hoặc bàn giao an toàn hợp đồng đang thực hiện; công nợ quyết toán hợp lệ được bảo toàn.',
     },
     {
       title: 'Điều 9. Công nhận chữ ký điện tử & Trình tự ký kết trên Documenso',

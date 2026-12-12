@@ -188,13 +188,13 @@ export function getDoctorNotificationAction(item: DoctorNotification) {
       type: 'Hợp đồng',
     };
   }
-  // Phản ánh dịch vụ: điều hướng thẳng tới màn hình Khiếu nại & Giải trình của bác sĩ.
+  // Phản ánh dịch vụ: điều hướng thẳng tới màn hình Phản ánh & Giải trình của bác sĩ.
   if (type === 'COMPLAINT' || type.startsWith('COMPLAINT_')) {
     return {
       href: '/doctor/complaints',
-      label: 'Xem khiếu nại & giải trình',
+      label: 'Xem phản ánh & giải trình',
       icon: 'gavel',
-      type: 'Khiếu nại dịch vụ',
+      type: 'Phản ánh dịch vụ',
     };
   }
   if (type === 'DOCTOR_REVIEW') {

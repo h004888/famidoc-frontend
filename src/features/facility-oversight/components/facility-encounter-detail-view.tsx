@@ -217,7 +217,7 @@ export function FacilityEncounterDetailView({
         )}
         {data.hasOpenComplaint && (
           <Badge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700">
-            Có khiếu nại đang mở
+            Có phản ánh đang mở
           </Badge>
         )}
         {data.quickTags?.map((tag) => (
@@ -259,9 +259,9 @@ export function FacilityEncounterDetailView({
           </dl>
         </section>
 
-        <section aria-label="Đánh giá và Khiếu nại" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+        <section aria-label="Đánh giá và Phản ánh" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700">
-            Đánh giá của gia đình & Khiếu nại
+            Đánh giá của gia đình & Phản ánh
           </h2>
           <div className="space-y-2 rounded-xl border border-slate-100 bg-slate-50/60 p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Đánh giá ca khám</p>
@@ -284,7 +284,7 @@ export function FacilityEncounterDetailView({
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Khiếu nại liên quan</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Phản ánh liên quan</p>
             {data.complaints.length > 0 ? (
               <ul className="space-y-1.5 text-sm">
                 {data.complaints.map((c) => (
@@ -297,7 +297,7 @@ export function FacilityEncounterDetailView({
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-slate-500">Không có khiếu nại nào.</p>
+              <p className="text-sm text-slate-500">Không có phản ánh nào.</p>
             )}
           </div>
         </section>

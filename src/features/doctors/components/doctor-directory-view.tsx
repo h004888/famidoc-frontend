@@ -897,7 +897,7 @@ export function DoctorDirectoryView({
         <section className="relative pt-16 pb-20 overflow-hidden">
           {/* Medsev floating decorative shape */}
           <div className="absolute top-1/3 left-0 w-32 md:w-48 opacity-40 pointer-events-none hidden sm:block animate-pulse">
-            <img src="/images/medsev/doctor/2.png" alt="Decorative Shape" className="w-full h-auto" />
+            <img src="/images/medsev/doctor/2.png" alt="Hình trang trí" className="w-full h-auto" />
           </div>
 
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

@@ -203,63 +203,15 @@ describe('AdminContractsView (Real API & Documenso Modal)', () => {
     expect(signLink).toHaveAttribute('href', '/admin/contracts/staffing/st-001');
   });
 
-  it('supports keyboard navigation on facility combobox and closes listbox on Escape without closing Dialog', async () => {
+  it('does not render Tạo HĐ B2B or Tạo HĐ 4 bên creation buttons on Admin contracts page', async () => {
     render(<AdminContractsView />);
-
-    const createBtn = await screen.findByRole('button', { name: /Tạo HĐ B2B/i });
-    fireEvent.click(createBtn);
-
-    const combobox = await waitFor(() => {
-      const el = screen.getAllByRole('combobox').find((c) => c.hasAttribute('aria-expanded'));
-      if (!el) throw new Error('Combobox not found');
-      return el;
-    });
-    expect(combobox).toHaveAttribute('aria-expanded', 'false');
-
-    // Open with ArrowDown
-    fireEvent.keyDown(combobox, { key: 'ArrowDown' });
-    expect(combobox).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('listbox')).toBeInTheDocument();
-
-    // Navigate with ArrowDown / ArrowUp and select with Enter
-    fireEvent.keyDown(combobox, { key: 'ArrowDown' });
-    fireEvent.keyDown(combobox, { key: 'ArrowUp' });
-    fireEvent.keyDown(combobox, { key: 'Enter' });
-    expect(combobox).toHaveAttribute('aria-expanded', 'false');
-
-    // Reopen and press Escape: listbox closes while Dialog stays open
-    fireEvent.keyDown(combobox, { key: 'ArrowDown' });
-    expect(screen.getByRole('listbox')).toBeInTheDocument();
-
-    fireEvent.keyDown(combobox, { key: 'Escape' });
-    expect(combobox).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-  });
-
-  it('displays inline role="alert" error and disables submit button when validToDate <= validFromDate', async () => {
-    render(<AdminContractsView />);
-
-    const createBtn = await screen.findByRole('button', { name: /Tạo HĐ B2B/i });
-    fireEvent.click(createBtn);
 
     await waitFor(() => {
-      const el = screen.getAllByRole('combobox').find((c) => c.hasAttribute('aria-expanded'));
-      if (!el) throw new Error('Combobox not found');
+      expect(screen.getAllByText(/CTR-2026-888/).length).toBeGreaterThan(0);
     });
 
-    const startInput = screen.getByLabelText(/Ngày bắt đầu hiệu lực/i);
-    const endInput = screen.getByLabelText(/Ngày kết thúc hiệu lực/i);
-
-    fireEvent.change(startInput, { target: { value: '2026-12-01' } });
-    fireEvent.change(endInput, { target: { value: '2026-12-01' } });
-
-    const alertEl = screen.getByRole('alert');
-    expect(alertEl).toHaveTextContent(/Ngày kết thúc hiệu lực phải sau ngày bắt đầu/i);
-    expect(endInput).toHaveAttribute('aria-invalid', 'true');
-
-    const submitBtn = screen.getByRole('button', { name: /Lưu & Gửi Dự Thảo/i });
-    expect(submitBtn).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Tạo HĐ B2B/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Tạo HĐ 4 bên/i })).toBeNull();
   });
 
   it('displays KPI 50-record scope note when 50 medical contracts are loaded', async () => {
@@ -353,42 +305,6 @@ describe('AdminContractsView (Real API & Documenso Modal)', () => {
 
     expect(screen.queryAllByText(/CTR-2026-LEGACY/)).toHaveLength(0);
     expect(screen.getByText(/Không có hợp đồng phù hợp/i)).toBeInTheDocument();
-  });
-
-  it('submits optional supplementary terms (contractTerms) when creating B2B contract in CreateB2BContractDialog', async () => {
-    vi.mocked(contractsApi.createStaffingContract).mockResolvedValueOnce({
-      id: 'st-new',
-      contractCode: 'STF-2026-NEW1',
-    });
-
-    render(<AdminContractsView />);
-
-    const createBtn = await screen.findByRole('button', { name: /Tạo HĐ B2B/i });
-    fireEvent.click(createBtn);
-
-    await waitFor(() => {
-      const el = screen.getAllByRole('combobox').find((c) => c.hasAttribute('aria-expanded'));
-      if (!el) throw new Error('Combobox not found');
-    });
-
-    const suppInput = screen.getByLabelText(/Điều khoản bổ sung \/ Thỏa thuận đặc thù/i);
-    fireEvent.change(suppInput, {
-      target: { value: 'Ưu tiên điều phối bác sĩ khu vực Quận 3.' },
-    });
-
-    const submitBtn = screen.getByRole('button', { name: /Lưu & Gửi Dự Thảo/i });
-    fireEvent.click(submitBtn);
-
-    await waitFor(() => {
-      expect(contractsApi.createStaffingContract).toHaveBeenCalledWith(
-        expect.objectContaining({
-          facilityId: 'fac-1',
-          facilityRevenueRate: 85,
-          platformCommissionRate: 15,
-          contractTerms: 'Ưu tiên điều phối bác sĩ khu vực Quận 3.',
-        })
-      );
-    });
   });
 
   it('renders unified table with Loại filter, sort control, and B2B detail action', async () => {

@@ -22,6 +22,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ReportIssueButton } from '@/features/technical-issues/components/report-issue-button';
 import { LivekitTelehealthRoomState } from '../hooks/use-livekit-telehealth-room';
 
 function TrackVideo({
@@ -463,6 +464,32 @@ export function TelehealthVideoStage({
               <span className="hidden sm:inline">Thu nhỏ</span>
             </Button>
           </>
+        )}
+
+        {!isMini && (
+          <ReportIssueButton
+            area="VIDEO_CALL"
+            encounterId={roomState.session?.encounterId}
+            defaultIssueType={
+              roomState.error || isDropped
+                ? 'CONNECTION_DROPPED'
+                : !roomState.isMicEnabled
+                  ? 'NO_AUDIO'
+                  : undefined
+            }
+            defaultDescription={roomState.error ?? ''}
+            getContext={() => ({
+              connectionState: String(roomState.connectionState),
+              networkQuality: String(roomState.networkQuality),
+              micEnabled: roomState.isMicEnabled,
+              camEnabled: roomState.isCamEnabled,
+              remoteConnected: Boolean(roomState.remoteParticipant),
+              audioBlocked: roomState.audioBlocked,
+              fallbackChat: roomState.isFallbackChat,
+              mediaWarning: roomState.mediaWarning ?? null,
+              connectError: roomState.error ?? null,
+            })}
+          />
         )}
 
         <Button type="button" variant="destructive" size="sm" onClick={onEndCall} aria-label={endCallLabel}>
