@@ -144,7 +144,11 @@ export function buildLandingFamilyGateActions(
           pending.contractStatus === 'PENDING_PAYMENT'
             ? 'Thanh toán gói chờ'
             : 'Theo dõi gói chờ';
-        const suffix = pending.careGroupName || pending.contractNumber;
+        const suffix =
+          pending.careGroupName?.trim() ||
+          pending.packageName?.trim() ||
+          pending.doctorName?.trim() ||
+          '';
         secondaryActions.push({
           href: buildPendingContractHref(pending),
           label: suffix ? `${labelPrefix}: ${suffix}` : labelPrefix,

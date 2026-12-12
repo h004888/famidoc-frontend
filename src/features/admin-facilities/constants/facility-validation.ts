@@ -99,9 +99,17 @@ export const FACILITY_NAME_LETTER_RULE_REGEX = /^(?!\p{N})(?=.*\p{L}).+$/u;
 export const REPRESENTATIVE_NAME_REGEX = /^(?=.*\p{L})[\p{L}\p{M}\s'.-]+$/u;
 /** VAL-ADDRESS-FE-02 */
 export const HAS_LETTER_REGEX = /\p{L}/u;
-/** VAL-EMAIL-FE-03 / DEC-03: đồng bộ chuẩn chặt với @IsEmail() ở BE */
+/**
+ * VAL-EMAIL-FE-03 / DEC-03: bám sát @IsEmail() (validator.js) ở BE:
+ * - local part dạng dot-atom: không bắt đầu/kết thúc bằng dấu chấm, không có 2 dấu chấm liền nhau;
+ * - mỗi nhãn domain không bắt đầu/kết thúc bằng dấu gạch nối;
+ * - TLD tối thiểu 2 chữ cái (loại IP literal, TLD chứa chữ số);
+ * - hỗ trợ domain Unicode (tiếng Việt) giống BE.
+ */
 export const EMAIL_REGEX =
-  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/;
+  /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[\p{L}\p{M}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?\.)+[\p{L}\p{M}]{2,}$/u;
+/** VAL-EMAIL-FE-03: validator.js giới hạn local part tối đa 64 ký tự. */
+export const EMAIL_LOCAL_PART_MAX_LENGTH = 64;
 /** VAL-FACTIER-FE-01 / DEC-01: UUID v4 của hạng CSYT */
 export const UUID_V4_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -226,7 +234,12 @@ export function validateCreateFacilityField(
     }
     case 'email': {
       if (!value) return 'Email không được để trống';
-      if ([...value].length > EMAIL_MAX_LENGTH || !EMAIL_REGEX.test(value)) {
+      const localPart = value.split('@')[0] ?? '';
+      if (
+        [...value].length > EMAIL_MAX_LENGTH ||
+        localPart.length > EMAIL_LOCAL_PART_MAX_LENGTH ||
+        !EMAIL_REGEX.test(value)
+      ) {
         return 'Email không đúng định dạng (vd: contact@hospital.vn)';
       }
       return null;

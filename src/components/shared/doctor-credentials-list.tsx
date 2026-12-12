@@ -38,12 +38,19 @@ interface DoctorCredentialsListProps {
 export function DoctorCredentialsList({ doctorId, credentials = [] }: DoctorCredentialsListProps) {
   const [openingId, setOpeningId] = useState<string | null>(null);
 
-  const handleOpenFile = async (cred: DoctorCredentialDto) => {
-    const targetKey = cred.id || cred.credentialType;
+  const listFiles = (cred: DoctorCredentialDto) =>
+    Array.isArray(cred.files) && cred.files.length > 0
+      ? cred.files
+      : cred.fileUrl
+        ? [{ id: 'legacy', fileName: cred.fileUrl.split('/').pop() || `${cred.credentialType}.pdf`, mimeType: '', size: 0, uploadedAt: '', fileUrl: cred.fileUrl }]
+        : [];
+
+  const handleOpenFile = async (cred: DoctorCredentialDto, fileId = 'legacy') => {
+    const targetKey = `${cred.id || cred.credentialType}:${fileId}`;
     setOpeningId(targetKey);
     try {
       if (cred.id) {
-        const blobUrl = await doctorsApi.fetchCredentialFileBlobUrl(doctorId, cred.id);
+        const blobUrl = await doctorsApi.fetchCredentialFileBlobUrl(doctorId, cred.id, fileId);
         window.open(blobUrl, '_blank', 'noopener,noreferrer');
         setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
       } else if (cred.fileUrl && cred.fileUrl.startsWith('http')) {
@@ -115,24 +122,43 @@ export function DoctorCredentialsList({ doctorId, credentials = [] }: DoctorCred
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="material-symbols-outlined text-base text-rose-500 shrink-0">
-                      picture_as_pdf
-                    </span>
-                    <span className="text-slate-700 font-medium truncate">
-                      {cred.fileUrl ? cred.fileUrl.split('/').pop() : `${def.type}.pdf`}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={openingId === (cred.id || cred.credentialType)}
-                    onClick={() => handleOpenFile(cred)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-primary font-semibold hover:bg-slate-100 shrink-0 cursor-pointer disabled:opacity-50"
-                  >
-                    <span className="material-symbols-outlined text-xs">open_in_new</span>
-                    {openingId === (cred.id || cred.credentialType) ? 'Đang mở...' : 'Xem bản scan'}
-                  </button>
+                <div className="space-y-2">
+                  <span className="text-slate-500 block text-[11px]">
+                    Tệp scan ({listFiles(cred).length})
+                  </span>
+                  {listFiles(cred).map((file, index) => {
+                    const key = `${cred.id || cred.credentialType}:${file.id}`;
+                    const isImage =
+                      file.mimeType.startsWith('image/') || /\.(png|jpe?g)$/i.test(file.fileName);
+                    const displayName =
+                      file.fileName === 'file' ? `${def.shortLabel} - tệp ${index + 1}` : file.fileName;
+                    return (
+                      <div
+                        key={file.id}
+                        className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`material-symbols-outlined text-base shrink-0 ${
+                              isImage ? 'text-primary' : 'text-rose-500'
+                            }`}
+                          >
+                            {isImage ? 'image' : 'picture_as_pdf'}
+                          </span>
+                          <span className="text-slate-700 font-medium truncate">{displayName}</span>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={openingId === key}
+                          onClick={() => handleOpenFile(cred, file.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-primary font-semibold hover:bg-slate-100 shrink-0 cursor-pointer disabled:opacity-50"
+                        >
+                          <span className="material-symbols-outlined text-xs">open_in_new</span>
+                          {openingId === key ? 'Đang mở...' : 'Xem bản scan'}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             ) : (

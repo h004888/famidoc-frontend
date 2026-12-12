@@ -221,11 +221,8 @@ export function DoctorPackageSelector({
     <div className="bg-white rounded-lg border border-slate-200 p-5 shadow-xs space-y-4">
       <div>
         <h2 className="text-sm font-bold text-slate-900">
-          Chọn Gói Chăm Sóc{' '}
+          Chọn Gói Chăm Sóc
         </h2>
-        <p className="text-[11px] text-slate-500 mt-0.5">
-          Đăng ký theo dõi trực tiếp cùng {doctorName}
-        </p>
       </div>
 
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="Chọn gói chăm sóc">
@@ -259,9 +256,6 @@ export function DoctorPackageSelector({
           );
         })}
       </div>
-      <p className="text-[10px] text-slate-500">
-        Giá trên thẻ gói là giá niêm yết, chưa gồm phụ thu hạng CSYT/trình độ bác sĩ.
-      </p>
 
       <div className="rounded-md bg-slate-50 border border-slate-200 p-3 space-y-2">
         <div className="flex items-center justify-between gap-2">

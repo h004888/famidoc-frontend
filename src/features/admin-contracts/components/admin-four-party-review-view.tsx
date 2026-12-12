@@ -327,15 +327,9 @@ export function AdminFourPartyReviewView({
           )}
         </div>
 
-        {/* Tóm tắt Mã hợp đồng & Ngày tạo */}
+        {/* Tóm tắt Ngày tạo & Gói dịch vụ */}
         <Card className="gap-0 rounded-2xl border-slate-200 bg-white px-4 py-3 shadow-xs sm:px-5">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
-            <div>
-              <span className="text-slate-500">Mã hợp đồng: </span>
-              <span className="font-bold tabular-nums text-slate-900 break-words">
-                {currentContract.contractNumber}
-              </span>
-            </div>
             <div>
               <span className="text-slate-500">Ngày tạo: </span>
               <span className="font-semibold tabular-nums text-slate-800">
@@ -588,7 +582,7 @@ export function AdminFourPartyReviewView({
                 <div className="flex items-center gap-2">
                   <FileText className="size-4 text-primary" />
                   <span className="text-xs font-bold text-slate-900 sm:text-sm">
-                    Bản hợp đồng đã ký đầy đủ 4 bên ({currentContract.contractNumber})
+                    Bản hợp đồng đã ký đầy đủ 4 bên
                   </span>
                 </div>
 

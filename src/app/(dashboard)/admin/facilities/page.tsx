@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import { AdminFacilitiesView } from '@/features/admin-facilities';
+import { RevisionReviewTabs } from '@/features/profile-revision/components/revision-review-tabs';
 
 export const metadata: Metadata = {
   title: 'Quản trị & Thẩm định Cơ sở Y tế | Admin FamiDoc',
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function AdminFacilitiesPage() {
-  return <AdminFacilitiesView />;
+  return (
+    <RevisionReviewTabs listLabel="Cơ sở y tế" scope={{ reviewer: 'admin', subjectType: 'FACILITY' }}>
+      <AdminFacilitiesView />
+    </RevisionReviewTabs>
+  );
 }

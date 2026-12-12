@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 const ROLE_DISPLAY_TITLES: Record<LoginRole, string> = {
   ADMIN: 'Super Admin',
@@ -72,6 +73,20 @@ export function DashboardTopbarUser({ compact = false }: DashboardTopbarUserProp
   const roleLabel = ROLE_DISPLAY_TITLES[effectiveRole] || ROLE_DISPLAY_TITLES.FAMILY;
   const roleProfileLink = ROLE_PROFILE_LINKS[effectiveRole];
   const isFamilyAccount = effectiveRole === 'FAMILY' || effectiveRole === 'PATIENT';
+  const avatarUrl = mounted ? user?.avatarUrl : null;
+  const avatar = (sizeClass: string) => (
+    <Avatar className={sizeClass}>
+      {avatarUrl && (
+        <AvatarImage src={avatarUrl} alt="" className="object-cover" />
+      )}
+      <AvatarFallback
+        className="bg-primary text-xs font-semibold text-primary-foreground"
+        suppressHydrationWarning
+      >
+        {avatarText}
+      </AvatarFallback>
+    </Avatar>
+  );
 
   return (
     <DropdownMenu>
@@ -87,16 +102,11 @@ export function DashboardTopbarUser({ compact = false }: DashboardTopbarUserProp
           aria-label="Mở menu tài khoản"
         >
           {compact ? (
-            <span suppressHydrationWarning>{avatarText}</span>
+            avatar('size-8')
           ) : (
             <>
               <div className="relative">
-                <div
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
-                  suppressHydrationWarning
-                >
-                  {avatarText}
-                </div>
+                {avatar('size-8')}
                 <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
               </div>
               <div className="hidden flex-col text-left md:flex">
@@ -128,12 +138,7 @@ export function DashboardTopbarUser({ compact = false }: DashboardTopbarUserProp
         <DropdownMenuLabel className="p-0 font-normal">
           <div className="mb-1 border-b border-slate-100 px-3 py-2.5">
             <div className="flex items-start gap-2.5">
-              <div
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground"
-                suppressHydrationWarning
-              >
-                {avatarText}
-              </div>
+              {avatar('size-9')}
               <div className="min-w-0 flex-1">
                 <div
                   className="truncate text-xs font-semibold text-slate-900 sm:text-sm"

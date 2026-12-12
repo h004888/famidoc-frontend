@@ -281,3 +281,42 @@ describe('AuthProvider session expiration & unauthorized handling', () => {
     spy.mockRestore();
   });
 });
+
+describe('AuthContext avatar', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    authStorage.clearAuthSession();
+    httpClient.clearToken();
+  });
+
+  it('lưu avatarUrl từ đăng nhập và cập nhật phiên khi đổi ảnh', async () => {
+    vi.spyOn(authApi, 'login').mockResolvedValueOnce({
+      accessToken: 'token-avatar',
+      role: 'DOCTOR',
+      user: {
+        id: 'doc-1',
+        email: 'bs@famidoc.vn',
+        fullName: 'Bác sĩ Mai',
+        role: 'DOCTOR',
+        status: 'ACTIVE',
+        avatarUrl: 'https://media.example/old.webp',
+      },
+    });
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <AuthProvider>{children}</AuthProvider>
+    );
+    const { result } = renderHook(() => useAuth(), { wrapper });
+
+    await act(async () => {
+      await result.current.login('bs@famidoc.vn', 'Password@123');
+    });
+    expect(result.current.user?.avatarUrl).toBe('https://media.example/old.webp');
+
+    act(() => result.current.updateAvatar?.('https://media.example/new.webp'));
+
+    expect(result.current.user?.avatarUrl).toBe('https://media.example/new.webp');
+    expect(authStorage.getStoredAuthSession().user?.avatarUrl).toBe(
+      'https://media.example/new.webp',
+    );
+  });
+});

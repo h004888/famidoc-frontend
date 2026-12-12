@@ -249,7 +249,7 @@ describe('FacilityDashboardView', () => {
 
     const { unmount } = render(<FacilityDashboardView />);
     const b2bCta = await screen.findByRole('link', { name: /Hợp đồng Hợp tác B2B/i });
-    expect(b2bCta).toHaveAttribute('href', '/facility/contracts');
+    expect(b2bCta).toHaveAttribute('href', '/facility/contracts?type=B2B');
     expect(screen.queryByRole('link', { name: /Quản lý Bác sĩ/i })).not.toBeInTheDocument();
     unmount();
 

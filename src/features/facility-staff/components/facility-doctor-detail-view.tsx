@@ -8,6 +8,7 @@ import { doctorsApi, type DoctorProfileDto } from '@/lib/api/doctors.api';
 import { doctorGroupLabel } from '@/lib/api/pricing-policy.api';
 import { extractErrorMessage } from '@/lib/api';
 import { DoctorCredentialsList } from '@/components/shared';
+import { ProfileAvatar } from '@/components/shared/profile-avatar';
 import { DoctorActivityPanel } from '@/features/facility-oversight';
 
 interface FacilityDoctorDetailViewProps {
@@ -108,44 +109,51 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] text-slate-500 gap-3">
-        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-        <p className="text-sm">Đang tải hồ sơ bác sĩ trực thuộc...</p>
-      </div>
+      <PageShell>
+        <div className="flex flex-col items-center justify-center min-h-[400px] text-slate-500 gap-3">
+          <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm">Đang tải hồ sơ bác sĩ trực thuộc...</p>
+        </div>
+      </PageShell>
     );
   }
 
   if (!doctor) {
     return (
-      <div className="p-8 text-center bg-white rounded-2xl border border-slate-200">
-        <p className="text-slate-600 font-medium">Không tìm thấy thông tin bác sĩ {doctorId}.</p>
-        <Link
-          href="/facility/doctors"
-          className="inline-flex items-center gap-2 mt-4 px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-medium"
-        >
-          Quay lại danh sách
-        </Link>
-      </div>
+      <PageShell>
+        <div className="p-8 text-center bg-white rounded-2xl border border-slate-200">
+          <p className="text-slate-600 font-medium">Không tìm thấy thông tin bác sĩ.</p>
+          <Link
+            href="/facility/doctors"
+            className="inline-flex items-center gap-2 mt-4 px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-medium"
+          >
+            Quay lại danh sách
+          </Link>
+        </div>
+      </PageShell>
     );
   }
 
   const isReadyForFacilityReview = doctor.onboardingStatus === 'PENDING_FACILITY_REVIEW';
 
   return (
-    <div className="space-y-6 pb-16">
+    <PageShell>
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <div className="space-y-1.5 min-w-0">
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 font-medium">
             <Link href="/facility" className="hover:text-primary transition-colors">Portal Cơ sở Y tế</Link>
-            <span>/</span>
+            <span aria-hidden="true">/</span>
             <Link href="/facility/doctors" className="hover:text-primary transition-colors">Bác sĩ</Link>
-            <span>/</span>
-            <span className="text-slate-900 font-semibold">{doctor.id}</span>
-          </div>
+            <span aria-hidden="true">/</span>
+            <span className="text-slate-900 font-semibold truncate max-w-[16rem]" title={doctor.id}>
+              {doctor.doctorName}
+            </span>
+          </nav>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            <ProfileAvatar src={doctor.avatarUrl} name={doctor.doctorName} />
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight break-words">
               {doctor.doctorName}
             </h1>
             {doctor.onboardingStatus === 'ACTIVE' ? (
@@ -175,7 +183,7 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
         <button
           type="button"
           onClick={() => router.push('/facility/doctors')}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors shadow-sm self-start"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors shadow-sm self-start shrink-0 whitespace-nowrap cursor-pointer"
         >
           <span className="material-symbols-outlined text-sm">arrow_back</span>
           Danh sách Bác sĩ
@@ -183,14 +191,13 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
       </div>
 
       {/* Action Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-slate-800">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <p className="text-xs uppercase tracking-wider text-amber-400 font-semibold flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-sm">verified</span>
+      <div className="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/90">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0 flex-1">
+            <p className="text-xs uppercase tracking-wider text-primary font-semibold">
               Thẩm định Hồ sơ Chuyên môn Tầng 1 (Facility Level - Flow 2.1)
             </p>
-            <p className="text-sm text-slate-200">
+            <p className="text-sm text-slate-600 leading-relaxed">
               {doctor.onboardingStatus === 'FACILITY_VERIFIED'
                 ? 'Cơ sở Y tế đã duyệt sơ bộ thành công. Hồ sơ đang nằm ở hàng đợi thẩm định của Quản trị viên FamiDoc.'
                 : doctor.onboardingStatus === 'ACTIVE'
@@ -202,11 +209,11 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
           </div>
 
           {isReadyForFacilityReview && (
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowRejectModal(true)}
-                className="px-4 py-2 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 rounded-xl text-xs sm:text-sm font-medium transition-colors"
+                className="px-4 py-2 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
               >
                 Yêu cầu bổ sung
               </button>
@@ -214,7 +221,7 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
                 type="button"
                 disabled={isActionLoading}
                 onClick={handleFacilityApprove}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-md transition-colors disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-xs transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer"
               >
                 <span className="material-symbols-outlined text-sm">check_circle</span>
                 Duyệt Cấp 1 (Chuyển tiếp lên FamiDoc)
@@ -261,7 +268,7 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
               {doctor.bio && (
                 <div>
                   <label className="text-xs text-slate-500 block">Giới thiệu chuyên môn</label>
-                  <p className="text-xs text-slate-700 mt-0.5 leading-relaxed">{doctor.bio}</p>
+                  <p className="text-xs text-slate-700 mt-0.5 leading-relaxed whitespace-pre-line break-words">{doctor.bio}</p>
                 </div>
               )}
               <div>
@@ -284,11 +291,11 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
         {/* Right Column: Credentials */}
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-700">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-700 min-w-0">
                 Bộ 3 Chứng chỉ &amp; Văn bằng Bắt buộc của Bác sĩ
               </h3>
-              <span className="text-xs bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded font-semibold">
+              <span className="text-xs bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded font-semibold shrink-0 whitespace-nowrap">
                 {(doctor.credentials || []).length} / 3 loại
               </span>
             </div>
@@ -298,8 +305,10 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
         </div>
       </div>
 
-      {/* Giám sát hoạt động chuyên môn: số liệu vận hành, không có nội dung lâm sàng */}
-      <DoctorActivityPanel doctorId={doctor.id} />
+      {/* Giám sát hoạt động chuyên môn: chỉ hiển thị khi bác sĩ đã được duyệt ACTIVE */}
+      {doctor.onboardingStatus === 'ACTIVE' && (
+        <DoctorActivityPanel doctorId={doctor.id} />
+      )}
 
       {/* Modal Yêu cầu bổ sung */}
       {showRejectModal && (
@@ -345,6 +354,17 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
           </div>
         </div>
       )}
+    </PageShell>
+  );
+}
+
+/** Khung trang đồng bộ với các trang CSYT khác (nền xám, max-w-7xl, lề 2 bên). */
+function PageShell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-full bg-[#f5f6f8] text-slate-900 font-sans antialiased">
+      <div className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6 pb-16">
+        {children}
+      </div>
     </div>
   );
 }

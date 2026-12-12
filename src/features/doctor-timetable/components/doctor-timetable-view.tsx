@@ -1,5 +1,6 @@
 'use client';
 
+import { isIncidentInterimNotice, needsRescheduleLabel } from '@/lib/utils/reschedule-notice';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -606,16 +607,21 @@ export function DoctorTimetableView() {
           if (conflictedEncounters.length === 0) return null;
           return (
             <section
-              aria-label="Lịch khám cần dời do trùng lịch khi nhận bàn giao"
+              aria-label="Lịch khám cần dời"
               data-testid="doctor-needs-reschedule-banner"
               className="rounded-2xl border border-amber-300 bg-amber-50/90 p-4 sm:p-5 space-y-3"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-xs font-bold">
-                  Cần dời lịch (trùng lịch BS thay thế)
+                  {needsRescheduleLabel(
+                    (conflictedEncounters.find((e) => !isIncidentInterimNotice(e.rescheduleNotice)) ??
+                      conflictedEncounters[0]).rescheduleNotice,
+                  )}
                 </Badge>
                 <h2 className="text-sm font-bold text-amber-950">
-                  Có {conflictedEncounters.length} lịch hẹn bàn giao bị trùng ca cần chốt lại khung giờ
+                  {conflictedEncounters.every((e) => isIncidentInterimNotice(e.rescheduleNotice))
+                    ? `Có ${conflictedEncounters.length} lịch hẹn chờ sắp xếp lại do sự cố bác sĩ`
+                    : `Có ${conflictedEncounters.length} lịch hẹn cần chốt lại khung giờ`}
                 </h2>
               </div>
               <div className="space-y-2">
@@ -1185,7 +1191,7 @@ export function DoctorTimetableView() {
                                     </div>
                                     {showNeedsReschedule && (
                                       <div className="mt-1 text-[10px] font-bold text-amber-900">
-                                        Cần dời lịch (trùng lịch BS thay thế)
+                                        {needsRescheduleLabel(enc.rescheduleNotice)}
                                       </div>
                                     )}
                                   </button>
@@ -1230,7 +1236,7 @@ export function DoctorTimetableView() {
                     data-testid="doctor-encounter-detail-needs-reschedule"
                     className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950 space-y-1"
                   >
-                    <p className="font-bold">Cần dời lịch (trùng lịch BS thay thế)</p>
+                    <p className="font-bold">{needsRescheduleLabel(selectedWeeklyEnc.rescheduleNotice)}</p>
                     <p className="text-amber-900">
                       {selectedWeeklyEnc.rescheduleNotice ||
                         'Lịch hẹn bị trùng khung giờ với bác sĩ thay thế, vui lòng chọn lại khung giờ phù hợp.'}

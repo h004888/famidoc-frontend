@@ -1,4 +1,5 @@
 import { FacilityStaffView } from '@/features/facility-staff';
+import { RevisionReviewTabs } from '@/features/profile-revision/components/revision-review-tabs';
 
 export const instant = false;
 
@@ -8,6 +9,10 @@ export const metadata = {
 };
 
 export default function FacilityStaffPage() {
-  return <FacilityStaffView />;
+  return (
+    <RevisionReviewTabs listLabel="Đội ngũ bác sĩ" scope={{ reviewer: 'facility' }}>
+      <FacilityStaffView />
+    </RevisionReviewTabs>
+  );
 }
 

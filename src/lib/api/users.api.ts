@@ -18,7 +18,6 @@ export interface UserProfileDto {
 
 export interface UpdateUserProfilePayload {
   fullName?: string;
-  avatarUrl?: string;
   address?: string;
   birthDate?: string;
   gender?: 'MALE' | 'FEMALE' | 'OTHER';

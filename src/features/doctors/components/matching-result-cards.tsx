@@ -16,6 +16,7 @@ import {
   facilityTierLabel,
 } from '@/lib/api/pricing-policy.api';
 import { formatDoctorSpecialties } from '@/lib/utils/doctor-display';
+import { imageFallback } from '@/lib/utils/image-fallback';
 
 interface MatchingResultTopCardProps {
   matchedResult: MatchedDoctorPreviewDto;
@@ -71,6 +72,7 @@ export function MatchingResultTopCard({
             <img
               src={matchedResult.doctor.avatarUrl}
               alt={matchedResult.doctor.doctorName}
+              onError={imageFallback()}
               className="w-full h-full object-cover object-top"
             />
           ) : (
@@ -300,6 +302,7 @@ export function MatchingAlternativeCard({
             <img
               src={alt.doctor.avatarUrl}
               alt={alt.doctor.doctorName}
+              onError={imageFallback()}
               className="w-full h-full object-cover object-top"
             />
           ) : (

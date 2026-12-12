@@ -351,6 +351,8 @@ describe('AdminFacilitiesView', () => {
     fireEvent.change(nameInput, { target: { value: '108 Bệnh viện' } });
     fireEvent.change(addressInput, { target: { value: '123456' } });
     fireEvent.change(repInput, { target: { value: 'Nguyễn Văn 123' } });
+    // Ký tự số bị chặn ngay khi gõ
+    expect(repInput).toHaveValue('Nguyễn Văn ');
     fireEvent.change(emailInput, { target: { value: 'test@hospital.vn' } });
     fireEvent.change(phoneInput, { target: { value: '+84 912-345-678' } });
     fireEvent.blur(phoneInput);
@@ -374,9 +376,6 @@ describe('AdminFacilitiesView', () => {
       await screen.findByText(
         'Địa chỉ trụ sở không được chỉ gồm chữ số (phải có tên đường/khu vực)',
       ),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByText(/Tên người đại diện chỉ gồm chữ cái/i),
     ).toBeInTheDocument();
     expect(facilitiesApi.createFacilityByAdmin).not.toHaveBeenCalled();
 

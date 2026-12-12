@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { DoctorContractInitiationPanel } from '../doctor-contract-initiation-panel';
 import { contractsApi, matchingApi, patientsApi, publicApi } from '@/lib/api';
 import * as pricingPolicyApi from '@/lib/api/pricing-policy.api';
@@ -324,7 +324,7 @@ describe('DoctorContractInitiationPanel', () => {
     expect(pushMock).not.toHaveBeenCalled();
   });
 
-  it('kẹp requestedMembers=99 về trần maxMembers=6 và không hiển thị banner thông báo điều chỉnh', async () => {
+  it('kẹp requestedMembers=99 về trần maxMembers=6 và báo rõ số thành viên đã được điều chỉnh', async () => {
     vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
 
     render(
@@ -340,10 +340,12 @@ describe('DoctorContractInitiationPanel', () => {
       expect(screen.getAllByText(/6\s*thành viên/i).length).toBeGreaterThanOrEqual(1);
     });
 
-    expect(screen.queryByText(/vượt quá trần tối đa|thấp hơn mức tối thiểu/i)).toBeNull();
+    expect(await screen.findByTestId('member-count-notice')).toHaveTextContent(
+      'điều chỉnh từ 99 xuống 6'
+    );
   });
 
-  it('kẹp requestedMembers=0 về tối thiểu includedMembers (3 người) và không hiển thị banner cảnh báo', async () => {
+  it('kẹp requestedMembers=0 về tối thiểu includedMembers (3 người) và báo rõ số thành viên đã được điều chỉnh', async () => {
     vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
 
     render(
@@ -359,7 +361,85 @@ describe('DoctorContractInitiationPanel', () => {
       expect(screen.getAllByText(/3\s*thành viên/i).length).toBeGreaterThanOrEqual(1);
     });
 
-    expect(screen.queryByText(/vượt quá trần tối đa|thấp hơn mức tối thiểu/i)).toBeNull();
+    expect(await screen.findByTestId('member-count-notice')).toHaveTextContent(
+      'điều chỉnh từ 0 lên 3'
+    );
+  });
+
+  it('hiện lỗi ngay khi rời ô (blur) và tự ẩn khi đã sửa đúng, không cần bấm gửi', async () => {
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
+    render(<DoctorContractInitiationPanel packageId="pkg-3m" doctorId="doc-1" requestedMembers={3} />);
+
+    // Địa chỉ chi tiết quá ngắn
+    const detail = await screen.findByLabelText(/Địa chỉ chi tiết/i);
+    fireEvent.change(detail, { target: { value: 'ab' } });
+    expect(screen.queryByTestId('field-error-addressDetail')).toBeNull();
+    fireEvent.blur(detail);
+    expect(screen.getByTestId('field-error-addressDetail')).toHaveTextContent('tối thiểu 5 ký tự');
+    expect(detail).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(detail, { target: { value: 'Số 12 Nguyễn Trãi' } });
+    expect(screen.queryByTestId('field-error-addressDetail')).toBeNull();
+
+    // Người liên hệ khác: họ tên và số điện thoại
+    fireEvent.click(screen.getByTestId('onsite-contact-mode-other'));
+    const name = screen.getByTestId('onsite-contact-name-input');
+    fireEvent.change(name, { target: { value: 'Bố 123' } });
+    fireEvent.blur(name);
+    expect(screen.getByTestId('field-error-onSiteName')).toHaveTextContent('chỉ được chứa chữ cái');
+
+    const phone = screen.getByTestId('onsite-contact-phone-input');
+    fireEvent.change(phone, { target: { value: '09123456789' } });
+    fireEvent.blur(phone);
+    expect(screen.getByTestId('field-error-onSitePhone')).toHaveTextContent('Số điện thoại không hợp lệ');
+    fireEvent.change(phone, { target: { value: '0912 345 678' } });
+    expect(screen.queryByTestId('field-error-onSitePhone')).toBeNull();
+
+    // Chuyển về "Chính tôi đón tiếp" thì xóa lỗi người liên hệ
+    fireEvent.click(screen.getByTestId('onsite-contact-mode-rep'));
+    expect(screen.queryByTestId('field-error-onSiteName')).toBeNull();
+  });
+
+  it('không hiện thông báo điều chỉnh khi đường dẫn không chỉ định số thành viên', async () => {
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
+    render(<DoctorContractInitiationPanel packageId="pkg-3m" doctorId="doc-1" />);
+    expect(await screen.findByTestId('member-count-value')).toHaveTextContent('3');
+    expect(screen.queryByTestId('member-count-notice')).toBeNull();
+  });
+
+  it('báo lỗi thay vì tự đổi sang gói khác khi packageId không thuộc bác sĩ', async () => {
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
+    render(<DoctorContractInitiationPanel packageId="pkg-khong-ton-tai" doctorId="doc-1" requestedMembers={3} />);
+    expect(
+      await screen.findByText(/không thuộc danh sách gói của bác sĩ này/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Đồng hành')).toBeNull();
+  });
+
+  it('nút tăng/giảm số thành viên giữ trong giới hạn của gói', async () => {
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
+    render(<DoctorContractInitiationPanel packageId="pkg-3m" doctorId="doc-1" requestedMembers={3} />);
+    const value = await screen.findByTestId('member-count-value');
+    expect(screen.getByTestId('member-count-decrease')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('member-count-increase'));
+    expect(value).toHaveTextContent('4');
+    expect(screen.getByTestId('desktop-member-count')).toHaveTextContent('4');
+    expect(screen.getByTestId('desktop-package-quotas')).toHaveTextContent('3 lượt khám tại nhà');
+  });
+
+  it('báo khi facilityId trên đường dẫn không khớp cơ sở của bác sĩ', async () => {
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
+    render(<DoctorContractInitiationPanel packageId="pkg-3m" doctorId="doc-1" facilityId="fac-khac" requestedMembers={3} />);
+    expect(await screen.findByTestId('facility-mismatch-notice')).toHaveTextContent(
+      'Bệnh viện Nhi Đồng 1'
+    );
+  });
+
+  it('hình thức "Trực tiếp tham gia" khóa chọn Chủ hộ và gửi isProxyRegistration=false', async () => {
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
+    render(<DoctorContractInitiationPanel packageId="pkg-3m" doctorId="doc-1" requestedMembers={3} />);
+    const selfCheckbox = await screen.findByRole('checkbox', { name: 'Chọn Nguyễn Văn A tham gia gói' });
+    await waitFor(() => expect(selfCheckbox).toBeChecked());
+    expect(selfCheckbox).toBeDisabled();
   });
 
   it('hiển thị tên gói và nút Chọn lại gói trỏ về hồ sơ bác sĩ trên mobile', async () => {
@@ -1043,9 +1123,14 @@ describe('DoctorContractInitiationPanel', () => {
     // Chủ hộ (SELF) không hiển thị nút xóa
     expect(screen.queryByTestId('remove-intake-member-pat-1')).toBeNull();
 
-    // Thành viên khác hiển thị nút × và khi bấm sẽ gọi API xóa rồi biến mất khỏi danh sách
+    // Thành viên khác hiển thị nút ×; bấm × chỉ mở hộp xác nhận, chưa gọi API xóa
     const removeBtn = screen.getByTestId('remove-intake-member-pat-2');
     fireEvent.click(removeBtn);
+    const confirmBox = await screen.findByTestId('confirm-remove-intake-member-pat-2');
+    expect(detachSpy).not.toHaveBeenCalled();
+
+    // Xác nhận xóa mới gọi API rồi biến mất khỏi danh sách
+    fireEvent.click(within(confirmBox).getByRole('button', { name: 'Xóa' }));
 
     await waitFor(() => {
       expect(detachSpy).toHaveBeenCalledWith('pat-2');

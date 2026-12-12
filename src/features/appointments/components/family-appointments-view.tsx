@@ -1,5 +1,6 @@
 'use client';
 
+import { needsRescheduleLabel } from '@/lib/utils/reschedule-notice';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -456,7 +457,7 @@ export function FamilyAppointmentsView() {
           if (needsRescheduleEncounters.length === 0) return null;
           return (
             <section
-              aria-label="Lịch hẹn cần dời do trùng lịch bác sĩ thay thế"
+              aria-label="Lịch hẹn cần dời"
               data-testid="family-needs-reschedule-banner"
               className="space-y-2.5"
             >
@@ -473,7 +474,7 @@ export function FamilyAppointmentsView() {
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[11px] font-bold">
-                          Cần dời lịch (trùng lịch BS thay thế)
+                          {needsRescheduleLabel(enc.rescheduleNotice)}
                         </Badge>
                         <span className="font-bold tabular-nums">
                           {dateLabel} · {timeLabel}
@@ -749,7 +750,7 @@ export function FamilyAppointmentsView() {
                           data-testid={`family-needs-reschedule-badge-${enc.id}`}
                           className="bg-amber-100 text-amber-900 border-amber-300 text-[11px]"
                         >
-                          Cần dời lịch (trùng lịch BS thay thế)
+                          {needsRescheduleLabel(enc.rescheduleNotice)}
                         </Badge>
                       )}
                       <Badge
