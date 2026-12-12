@@ -85,6 +85,8 @@ export interface AdminFacilityItem {
   email: string;
   phone: string;
   address: string;
+  provinceName?: string | null;
+  wardName?: string | null;
   verificationStatus?: 'PENDING' | 'ACTIVE' | 'REJECTED';
   onboardingStatus:
     | 'PENDING_LEGAL'
@@ -277,6 +279,8 @@ function normalizeFacility(item: any): AdminFacilityItem {
     contactEmail: item.contactEmail ?? null,
     phone: item.phone || item.hotline || item.user?.phone || '',
     address: item.address || '',
+    provinceName: item.provinceName ?? item.province_name ?? null,
+    wardName: item.wardName ?? item.ward_name ?? null,
     verificationStatus: vStatus,
     onboardingStatus: normalizedOnboarding,
     status:
@@ -593,6 +597,8 @@ export const facilitiesApi = {
     bankAccountNumber: string;
     bankAccountHolder: string;
     address: string;
+    provinceName?: string;
+    wardName?: string;
     licenseIssuer: string;
     licenseDate: string;
     operatingLicenseFiles?: File[];
@@ -617,6 +623,8 @@ export const facilitiesApi = {
     formData.append('bankAccountNumber', payload.bankAccountNumber.trim());
     formData.append('bankAccountHolder', payload.bankAccountHolder.trim().toUpperCase());
     formData.append('address', payload.address.trim());
+    if (payload.provinceName) formData.append('provinceName', payload.provinceName);
+    if (payload.wardName) formData.append('wardName', payload.wardName);
     formData.append('licenseIssuer', payload.licenseIssuer.trim());
     formData.append('licenseDate', payload.licenseDate.trim());
 

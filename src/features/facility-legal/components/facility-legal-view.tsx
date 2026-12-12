@@ -29,6 +29,8 @@ import {
   type LegalProfileField,
   type LegalProfileFormValues,
 } from '../utils/legal-profile-validation';
+import { FacilityAreaFields } from '@/components/shared/facility-area-fields';
+import { composeFacilityAddress, facilityStreetAddress, validateFacilityArea } from '@/lib/utils/facility-address';
 
 function formatIsoDateToVnDisplay(raw: string): string {
   const trimmed = raw.trim();
@@ -106,6 +108,7 @@ export function FacilityLegalView() {
   const [licenseNumber, setLicenseNumber] = useState('');
   const [taxCode, setTaxCode] = useState('');
   const [address, setAddress] = useState('');
+  const [area, setArea] = useState({ provinceName: '', wardName: '' });
   const [hotline, setHotline] = useState('');
   const [bankName, setBankName] = useState('');
   const [bankBin, setBankBin] = useState('');
@@ -160,7 +163,8 @@ export function FacilityLegalView() {
           setRepresentativeName(data.representativeName || '');
           setLicenseNumber(data.operatingLicense || '');
           setTaxCode(data.taxCode || '');
-          setAddress(data.address && data.address !== 'Chưa cập nhật địa chỉ' ? data.address : '');
+          setAddress(data.address && data.address !== 'Chưa cập nhật địa chỉ' ? facilityStreetAddress(data) : '');
+          setArea({ provinceName: data.provinceName || '', wardName: data.wardName || '' });
           setBankName(data.bankName || '');
           setBankBin(data.bankBin || '');
           setBankCode(data.bankCode || '');
@@ -420,7 +424,13 @@ export function FacilityLegalView() {
     e.preventDefault();
     const formValues = buildFormValues();
     const normalized = normalizeLegalProfile(formValues);
-    const newErrors = validateLegalProfile(formValues);
+    const addressChanged = normalized.address !== (facility ? facilityStreetAddress(facility) : '');
+    const areaChanged =
+      area.provinceName !== (facility?.provinceName || '') || area.wardName !== (facility?.wardName || '');
+    const newErrors = {
+      ...validateLegalProfile(formValues),
+      ...validateFacilityArea(area, addressChanged || areaChanged),
+    };
 
     const missingAvatar = !avatarFile && !facility?.avatarUrl;
     setAvatarError(
@@ -479,6 +489,7 @@ export function FacilityLegalView() {
       bankAccountNumber: cleanBankAccount,
       bankAccountHolder: cleanHolder,
       address: cleanAddress,
+      ...(area.provinceName && area.wardName ? area : {}),
       licenseIssuer: cleanLicenseIssuer,
       licenseDate: cleanLicenseDate,
       operatingLicenseFiles: newOperatingFiles,
@@ -507,7 +518,9 @@ export function FacilityLegalView() {
           email: existing?.email || '',
           createdAt: existing?.createdAt || new Date().toISOString(),
           phone: submittedData.hotline,
-          address: submittedData.address,
+          address: composeFacilityAddress(submittedData.address, area.wardName, area.provinceName),
+          provinceName: area.provinceName || null,
+          wardName: area.wardName || null,
           onboardingStatus: 'LEGAL_SUBMITTED',
           status: 'PENDING',
           legalRejectionReason: null,
@@ -547,8 +560,13 @@ export function FacilityLegalView() {
     } catch (err) {
       console.warn('Lỗi nộp hồ sơ pháp lý CSYT:', err);
       const message = extractErrorMessage(err, 'Không thể nộp hồ sơ pháp lý lên máy chủ.');
-      setAvatarError(extractInvalidParams(err).avatar);
-      const fieldErrors = mapLegalProfileApiError(err, message);
+      const invalidParams = extractInvalidParams(err);
+      setAvatarError(invalidParams.avatar);
+      const fieldErrors = {
+        ...mapLegalProfileApiError(err, message),
+        ...(invalidParams.provinceName ? { provinceName: invalidParams.provinceName } : {}),
+        ...(invalidParams.wardName ? { wardName: invalidParams.wardName } : {}),
+      };
       if (Object.keys(fieldErrors).length > 0) {
         setErrors(fieldErrors as Record<string, string>);
         focusFirstError(fieldErrors);
@@ -947,6 +965,23 @@ export function FacilityLegalView() {
                 {errors.hotline && <p className="text-xs text-rose-600 font-medium">{errors.hotline}</p>}
               </div>
 
+              <FacilityAreaFields
+                idPrefix="legal"
+                provinceName={area.provinceName}
+                wardName={area.wardName}
+                errors={errors}
+                disabled={isFormLocked}
+                onChange={(next) => {
+                  setArea(next);
+                  setErrors((prev) => {
+                    const rest = { ...prev };
+                    delete rest.provinceName;
+                    delete rest.wardName;
+                    return rest;
+                  });
+                }}
+              />
+
               <div className="md:col-span-2 space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-700">
                   Địa Chỉ Trụ Sở Khám Chữa Bệnh Chính Thức (Theo Giấy Phép) <span className="text-rose-500">*</span>
@@ -965,8 +1000,13 @@ export function FacilityLegalView() {
                   }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.address ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
-                  placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành phố"
+                  placeholder="Số nhà, tên đường"
                 />
+                {area.wardName && area.provinceName && (
+                  <p className="text-[11px] text-slate-500">
+                    Địa chỉ đầy đủ: {composeFacilityAddress(address, area.wardName, area.provinceName)}
+                  </p>
+                )}
                 {errors.address && <p className="text-xs text-rose-600 font-medium">{errors.address}</p>}
               </div>
             </div>

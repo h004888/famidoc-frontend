@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Fragment, useState } from 'react';
 import { toast } from 'sonner';
 import { BankSelectorCombobox } from '@/components/shared/bank-selector-combobox';
+import { FacilityAreaFields } from '@/components/shared/facility-area-fields';
 import { Button } from '@/components/ui/button';
 import {
   normalizeLegalProfile,
@@ -14,6 +15,7 @@ import { extractErrorMessage, extractInvalidParams } from '@/lib/api/error-handl
 import type { AdminFacilityItem } from '@/lib/api/facilities.api';
 import { profileApi } from '@/lib/api/profile.api';
 import { formatIsoToVnDate, getTodayInVietnamYmd, parseVnDateInputToIso } from '@/lib/date-vn';
+import { composeFacilityAddress, facilityStreetAddress, validateFacilityArea } from '@/lib/utils/facility-address';
 import { formatFacilityBankName, resolveBankByInput } from '@/lib/vietqr';
 
 const TEXT_FIELDS = [
@@ -23,12 +25,13 @@ const TEXT_FIELDS = [
   ['licenseIssuer', 'Cơ quan cấp giấy phép'],
   ['licenseDate', 'Ngày cấp giấy phép (dd/mm/yyyy)'],
   ['taxCode', 'Mã số thuế'],
-  ['address', 'Địa chỉ trụ sở'],
+  ['address', 'Địa chỉ cụ thể (Số nhà, tên đường)'],
   ['bankAccountNumber', 'Số tài khoản ngân hàng'],
   ['bankAccountHolder', 'Chủ tài khoản'],
 ] as const;
 
-type FieldKey = (typeof TEXT_FIELDS)[number][0] | 'bankName';
+type FieldKey = (typeof TEXT_FIELDS)[number][0] | 'bankName' | 'provinceName' | 'wardName';
+const ADDRESS_KEYS: FieldKey[] = ['address', 'provinceName', 'wardName'];
 type Values = Record<FieldKey, string>;
 
 const MAX_FILES = 5;
@@ -41,7 +44,9 @@ const toValues = (facility: AdminFacilityItem): Values => ({
   licenseIssuer: facility.licenseIssuer || '',
   licenseDate: facility.licenseDate ? formatIsoToVnDate(facility.licenseDate) : '',
   taxCode: facility.taxCode || '',
-  address: facility.address || '',
+  address: facilityStreetAddress(facility),
+  provinceName: facility.provinceName || '',
+  wardName: facility.wardName || '',
   bankName: facility.bankName || '',
   bankAccountNumber: facility.bankAccount || '',
   bankAccountHolder: facility.bankAccountHolder || '',
@@ -86,9 +91,11 @@ export function FacilityRevisionForm({
     const normalized = normalizeLegalProfile(formValues);
     const allErrors = validateLegalProfile(formValues) as Record<string, string>;
     const changed = (Object.keys(values) as FieldKey[]).filter((key) => values[key] !== initial[key]);
-    const nextErrors = Object.fromEntries(
-      changed.filter((key) => allErrors[key]).map((key) => [key, allErrors[key]]),
-    );
+    const addressChanged = changed.some((key) => ADDRESS_KEYS.includes(key));
+    const nextErrors: Record<string, string> = {
+      ...Object.fromEntries(changed.filter((key) => allErrors[key]).map((key) => [key, allErrors[key]])),
+      ...(addressChanged ? validateFacilityArea(values, true) : {}),
+    };
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       toast.error('Vui lòng kiểm tra các ô được tô đỏ.');
@@ -100,7 +107,15 @@ export function FacilityRevisionForm({
     }
 
     const form = new FormData();
-    for (const key of changed) form.append(key, normalized[key]);
+    for (const key of changed) {
+      if (!ADDRESS_KEYS.includes(key)) form.append(key, normalized[key as keyof typeof normalized] as string);
+    }
+    // Địa chỉ, Tỉnh/Thành, Phường/Xã luôn được gửi cùng nhau.
+    if (addressChanged) {
+      form.append('address', normalized.address);
+      form.append('provinceName', values.provinceName);
+      form.append('wardName', values.wardName);
+    }
     if (changed.includes('bankName')) {
       if (bank.bin) form.append('bankBin', bank.bin);
       if (bank.code) form.append('bankCode', bank.code);
@@ -151,7 +166,17 @@ export function FacilityRevisionForm({
     <form onSubmit={submit} noValidate className="space-y-4 border-t border-slate-100 pt-4">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {TEXT_FIELDS.map(([key, label]) => (
-          <div key={key} className="space-y-1.5">
+          <Fragment key={key}>
+          {key === 'address' && (
+            <FacilityAreaFields
+              idPrefix="revision"
+              provinceName={values.provinceName}
+              wardName={values.wardName}
+              errors={errors}
+              onChange={(area) => setValues((prev) => ({ ...prev, ...area }))}
+            />
+          )}
+          <div className={`space-y-1.5 ${key === 'address' ? 'md:col-span-2' : ''}`}>
             <label htmlFor={`revision-${key}`} className="block text-xs font-semibold text-slate-700">
               {label}
             </label>
@@ -162,8 +187,14 @@ export function FacilityRevisionForm({
               onChange={(e) => set(key, e.target.value)}
               className={`w-full rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm ${errors[key] ? 'border-rose-400' : 'border-slate-200'}`}
             />
+            {key === 'address' && values.wardName && values.provinceName && (
+              <p className="text-[11px] text-slate-500">
+                Địa chỉ đầy đủ: {composeFacilityAddress(values.address, values.wardName, values.provinceName)}
+              </p>
+            )}
             {errors[key] && <p role="alert" className="text-xs font-medium text-rose-600">{errors[key]}</p>}
           </div>
+          </Fragment>
         ))}
         <div className="space-y-1.5">
           <span className="block text-xs font-semibold text-slate-700">Ngân hàng thụ hưởng</span>
