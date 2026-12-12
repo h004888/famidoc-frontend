@@ -265,7 +265,7 @@ export function ComplaintDialog({
             <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
               {complaintStatusLabel[data?.status ?? item.status]}
             </span>
-            <span className="font-mono text-[11px] text-blue-200/90">
+            <span className="tabular-nums text-[11px] text-blue-200/90">
               {item.complaintCode}
             </span>
           </div>

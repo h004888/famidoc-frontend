@@ -463,7 +463,7 @@ export function FacilityRequestsWorkspace({
                     </Badge>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                    <span className="font-mono">{detail.caseCode}</span>
+                    <span className="tabular-nums">{detail.caseCode}</span>
                     {detail.facility && (
                       <span className="inline-flex items-center gap-1">
                         <Building2 className="size-3.5" />
