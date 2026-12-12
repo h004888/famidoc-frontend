@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { LandingHeader, LandingFooter } from '@/features/landing';
 import { Pagination } from '@/components/ui/pagination';
 import { publicApi } from '@/lib/api';
+import { matchingApi } from '@/lib/api/matching.api';
 import {
   FACILITY_TIER_OPTIONS,
   type FacilityTier,
@@ -31,14 +32,8 @@ function validateFacilitySearch(raw: string): string | null {
   return null;
 }
 
-const CITY_OPTIONS = [
-  'Hà Nội',
-  'TP. Hồ Chí Minh',
-  'Đà Nẵng',
-  'Cà Mau',
-] as const;
-
 export function FacilitiesDirectoryView() {
+  const [cityOptions, setCityOptions] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedCity, setSelectedCity] = useState<string>('all');
@@ -56,6 +51,21 @@ export function FacilitiesDirectoryView() {
   const listSectionRef = useRef<HTMLElement | null>(null);
 
   const searchError = validateFacilitySearch(searchQuery);
+
+  useEffect(() => {
+    let cancelled = false;
+    matchingApi
+      .getMatchingOptions()
+      .then((res) => {
+        if (!cancelled && Array.isArray(res?.areas)) {
+          setCityOptions(res.areas.map((a) => a.city).filter(Boolean));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -246,7 +256,7 @@ export function FacilitiesDirectoryView() {
                   className="w-full py-2.5 px-3 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-50/60 focus:outline-none focus:border-[#0046c0] cursor-pointer"
                 >
                   <option value="all">Tất cả tỉnh thành</option>
-                  {CITY_OPTIONS.map((city) => (
+                  {cityOptions.map((city) => (
                     <option key={city} value={city}>
                       {city}
                     </option>

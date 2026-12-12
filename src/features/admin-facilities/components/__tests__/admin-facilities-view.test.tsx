@@ -9,6 +9,7 @@ import {
   type AdminFacilityItem,
   type AdminFacilitiesPagedResponse,
 } from '@/lib/api/facilities.api';
+import { matchingApi } from '@/lib/api/matching.api';
 
 const mockReplace = vi.fn();
 let mockSearchParamsString = '';
@@ -35,6 +36,12 @@ vi.mock('@/lib/api/facilities.api', () => ({
     resendFacilityCredentials: vi.fn(),
     verifyLegal: vi.fn(),
     deleteFacility: vi.fn(),
+  },
+}));
+
+vi.mock('@/lib/api/matching.api', () => ({
+  matchingApi: {
+    getMatchingOptions: vi.fn(),
   },
 }));
 
@@ -312,6 +319,17 @@ describe('AdminFacilitiesView', () => {
     vi.mocked(facilitiesApi.getFacilityTiers).mockResolvedValue(
       MOCK_TIER_CATALOG,
     );
+    vi.mocked(matchingApi.getMatchingOptions).mockResolvedValue({
+      areas: [
+        {
+          city: 'Thành phố Hà Nội',
+          districts: ['Phường Bạch Mai'],
+        },
+      ],
+      ageGroups: [],
+      careCategories: [],
+      academicTitles: [],
+    });
 
     render(<AdminFacilitiesView />);
     await screen.findByText('Chưa có Cơ sở Y tế nào trên hệ thống');
@@ -322,7 +340,9 @@ describe('AdminFacilitiesView', () => {
     });
 
     const nameInput = screen.getByLabelText(/Tên Cơ sở Y tế/i);
-    const addressInput = screen.getByLabelText(/Địa chỉ trụ sở/i);
+    const provinceSelect = await screen.findByLabelText(/Tỉnh \/ Thành phố/i);
+    const wardSelect = screen.getByLabelText(/Phường \/ Xã/i);
+    const addressInput = screen.getByLabelText(/Địa chỉ cụ thể/i);
     const repInput = screen.getByLabelText(/^Người đại diện/i);
     const emailInput = screen.getByLabelText(/Email liên hệ/i);
     const phoneInput = screen.getByLabelText(/Số di động người đại diện/i);
@@ -362,8 +382,10 @@ describe('AdminFacilitiesView', () => {
 
     // Sửa lại hợp lệ nhưng server trả 409 trùng email -> giữ nguyên dữ liệu nhập
     fireEvent.change(nameInput, { target: { value: 'Bệnh viện Test' } });
+    fireEvent.change(provinceSelect, { target: { value: 'Thành phố Hà Nội' } });
+    fireEvent.change(wardSelect, { target: { value: 'Phường Bạch Mai' } });
     fireEvent.change(addressInput, {
-      target: { value: 'Số 10 Phố Huế, Hà Nội' },
+      target: { value: 'Số 10 Phố Huế' },
     });
     fireEvent.change(repInput, { target: { value: 'TS.BS Nguyễn Văn A' } });
     vi.mocked(facilitiesApi.createFacilityByAdmin).mockRejectedValueOnce({
@@ -428,6 +450,89 @@ describe('AdminFacilitiesView', () => {
       );
       expect(toast.success).toHaveBeenCalledWith(
         expect.stringContaining('Đã gửi lại thông tin đăng nhập'),
+      );
+    });
+  });
+
+  it('CreateFacilityDialog: bắt buộc chọn Tỉnh/Thành, Phường/Xã từ API, reset Xã khi đổi Tỉnh và hiển thị preview', async () => {
+    vi.mocked(facilitiesApi.getAdminFacilitiesPaged).mockResolvedValue(
+      makePagedResponse([]),
+    );
+    vi.mocked(facilitiesApi.getFacilityTiers).mockResolvedValue(
+      MOCK_TIER_CATALOG,
+    );
+    vi.mocked(matchingApi.getMatchingOptions).mockResolvedValue({
+      areas: [
+        {
+          city: 'Thành phố Hà Nội',
+          districts: ['Phường Ba Đình', 'Phường Bạch Mai'],
+        },
+        {
+          city: 'Tỉnh Bắc Ninh',
+          districts: ['Phường Kinh Bắc'],
+        },
+      ],
+      ageGroups: [],
+      careCategories: [],
+      academicTitles: [],
+    });
+    vi.mocked(facilitiesApi.createFacilityByAdmin).mockResolvedValueOnce(
+      makeFacility({
+        id: '99999999-9999-4999-8999-999999999998',
+        facilityName: 'Phòng khám Bạch Mai',
+      }),
+    );
+
+    render(<AdminFacilitiesView />);
+    await screen.findByText('Chưa có Cơ sở Y tế nào trên hệ thống');
+    fireEvent.click(screen.getByRole('button', { name: /Tạo CSYT/i }));
+
+    const provinceSelect = await screen.findByLabelText(/Tỉnh \/ Thành phố/i);
+    const wardSelect = screen.getByLabelText(/Phường \/ Xã/i);
+    expect(wardSelect).toBeDisabled();
+
+    fireEvent.change(provinceSelect, { target: { value: 'Thành phố Hà Nội' } });
+    expect(wardSelect).not.toBeDisabled();
+    fireEvent.change(wardSelect, { target: { value: 'Phường Bạch Mai' } });
+
+    // Đổi tỉnh phải reset Phường/Xã
+    fireEvent.change(provinceSelect, { target: { value: 'Tỉnh Bắc Ninh' } });
+    expect((wardSelect as HTMLSelectElement).value).toBe('');
+
+    fireEvent.change(provinceSelect, { target: { value: 'Thành phố Hà Nội' } });
+    fireEvent.change(wardSelect, { target: { value: 'Phường Bạch Mai' } });
+    fireEvent.change(screen.getByLabelText(/Tên Cơ sở Y tế/i), {
+      target: { value: 'Phòng khám Bạch Mai' },
+    });
+    fireEvent.change(screen.getByLabelText(/Địa chỉ cụ thể/i), {
+      target: { value: '123 Giải Phóng' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Người đại diện/i), {
+      target: { value: 'Nguyễn Văn An' },
+    });
+    fireEvent.change(screen.getByLabelText(/Email liên hệ/i), {
+      target: { value: 'pkbachmai@hospital.vn' },
+    });
+    fireEvent.change(screen.getByLabelText(/Số di động người đại diện/i), {
+      target: { value: '0912345678' },
+    });
+
+    expect(
+      screen.getByText(/123 Giải Phóng, Phường Bạch Mai, Thành phố Hà Nội/i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Khởi tạo & Gửi Email' }),
+    );
+
+    await waitFor(() => {
+      expect(facilitiesApi.createFacilityByAdmin).toHaveBeenCalledWith(
+        expect.objectContaining({
+          provinceName: 'Thành phố Hà Nội',
+          wardName: 'Phường Bạch Mai',
+          address: '123 Giải Phóng',
+        }),
+        expect.any(Object),
       );
     });
   });

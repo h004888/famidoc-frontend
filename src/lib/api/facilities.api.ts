@@ -72,6 +72,8 @@ export interface CreateFacilityByAdminPayload {
   representativeName: string;
   email: string;
   phone: string;
+  provinceName: string;
+  wardName: string;
   address: string;
 }
 

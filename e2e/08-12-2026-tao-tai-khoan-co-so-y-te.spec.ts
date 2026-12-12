@@ -87,6 +87,25 @@ async function setupAdminSession(page: Page) {
 }
 
 async function mockDefaultApis(page: Page) {
+  await page.route('**/api/v1/matching/options', (route) =>
+    route.fulfill({
+      status: 200,
+      json: {
+        data: {
+          areas: [
+            {
+              city: 'Thành phố Hà Nội',
+              districts: ['Phường Ba Đình', 'Phường Bạch Mai'],
+            },
+          ],
+          ageGroups: [],
+          careCategories: [],
+          academicTitles: [],
+        },
+      },
+    }),
+  );
+
   await page.route(`**${API_FACILITIES}?*`, (route) =>
     route.fulfill({
       status: 200,
@@ -163,7 +182,9 @@ test.describe('Modal Tạo tài khoản CSYT — Validate & Payload (DEC-01, DEC
         dialog.getByText('Tên cơ sở y tế chứa ký tự không được phép'),
       ).toBeVisible();
 
-      const addressInput = dialog.getByLabel(/^Địa chỉ trụ sở/i);
+      await dialog.getByLabel(/^Tỉnh \/ Thành phố/i).selectOption('Thành phố Hà Nội');
+      await dialog.getByLabel(/^Phường \/ Xã/i).selectOption('Phường Bạch Mai');
+      const addressInput = dialog.getByLabel(/^Địa chỉ cụ thể/i);
       await addressInput.fill('123456');
       await addressInput.blur();
       await expect(
@@ -171,7 +192,7 @@ test.describe('Modal Tạo tài khoản CSYT — Validate & Payload (DEC-01, DEC
           'Địa chỉ trụ sở không được chỉ gồm chữ số (phải có tên đường/khu vực)',
         ),
       ).toBeVisible();
-      await addressInput.fill('10 Phố Huế, Hà Nội');
+      await addressInput.fill('10 Phố Huế');
       await expect(addressInput).toHaveAttribute('aria-invalid', 'false');
 
       await repInput.fill('Nguyễn Văn 123');
@@ -251,7 +272,9 @@ test.describe('Modal Tạo tài khoản CSYT — Validate & Payload (DEC-01, DEC
       .getByRole('option', { name: 'Bệnh viện Hạng II (Cấp Cơ bản)' })
       .click();
 
-    await dialog.getByLabel(/^Địa chỉ trụ sở/i).fill('  Số 10 Phố Huế, Hà Nội  ');
+    await dialog.getByLabel(/^Tỉnh \/ Thành phố/i).selectOption('Thành phố Hà Nội');
+    await dialog.getByLabel(/^Phường \/ Xã/i).selectOption('Phường Bạch Mai');
+    await dialog.getByLabel(/^Địa chỉ cụ thể/i).fill('  Số 10 Phố Huế  ');
     await dialog.getByLabel(/^Người đại diện/i).fill('TS.BS Nguyễn Văn A');
     await dialog.getByLabel(/^Email liên hệ/i).fill(' Contact@Hanoi-G2.VN ');
     await dialog.getByLabel(/^Số di động người đại diện/i).fill('+84 912.345.678');
@@ -266,7 +289,9 @@ test.describe('Modal Tạo tài khoản CSYT — Validate & Payload (DEC-01, DEC
     expect(req.headers()['idempotency-key']).toBeTruthy();
     expect(body.facilityName).toBe('Bệnh viện Hạng II Hà Nội');
     expect(body.facilityTierId).toBeTruthy();
-    expect(body.address).toBe('Số 10 Phố Huế, Hà Nội');
+    expect(body.provinceName).toBe('Thành phố Hà Nội');
+    expect(body.wardName).toBe('Phường Bạch Mai');
+    expect(body.address).toBe('Số 10 Phố Huế');
     expect(body.email).toBe('contact@hanoi-g2.vn');
     expect(body.phone).toBe('0912345678');
   });
@@ -348,7 +373,9 @@ test.describe('Dirty state, Lỗi 409/500 & Phục hồi gửi email thất bạ
 
     const nameInput = dialog.getByLabel(/^Tên Cơ sở Y tế/i);
     await nameInput.fill('Bệnh viện Trùng Email');
-    await dialog.getByLabel(/^Địa chỉ trụ sở/i).fill('Số 10 Phố Huế, Hà Nội');
+    await dialog.getByLabel(/^Tỉnh \/ Thành phố/i).selectOption('Thành phố Hà Nội');
+    await dialog.getByLabel(/^Phường \/ Xã/i).selectOption('Phường Bạch Mai');
+    await dialog.getByLabel(/^Địa chỉ cụ thể/i).fill('Số 10 Phố Huế');
     await dialog.getByLabel(/^Người đại diện/i).fill('TS.BS Nguyễn Văn A');
     await dialog.getByLabel(/^Email liên hệ/i).fill('dup@hospital.vn');
     await dialog.getByLabel(/^Số di động người đại diện/i).fill('0912345678');
@@ -400,7 +427,9 @@ test.describe('Dirty state, Lỗi 409/500 & Phục hồi gửi email thất bạ
     );
 
     await dialog.getByLabel(/^Tên Cơ sở Y tế/i).fill('Bệnh viện Mail Lỗi');
-    await dialog.getByLabel(/^Địa chỉ trụ sở/i).fill('Số 10 Phố Huế, Hà Nội');
+    await dialog.getByLabel(/^Tỉnh \/ Thành phố/i).selectOption('Thành phố Hà Nội');
+    await dialog.getByLabel(/^Phường \/ Xã/i).selectOption('Phường Bạch Mai');
+    await dialog.getByLabel(/^Địa chỉ cụ thể/i).fill('Số 10 Phố Huế');
     await dialog.getByLabel(/^Người đại diện/i).fill('TS.BS Nguyễn Văn A');
     await dialog.getByLabel(/^Email liên hệ/i).fill('failed@hospital.vn');
     await dialog.getByLabel(/^Số di động người đại diện/i).fill('0912345678');

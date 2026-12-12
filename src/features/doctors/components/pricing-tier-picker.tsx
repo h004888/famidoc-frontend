@@ -11,6 +11,8 @@ import {
   type SurchargeRate,
 } from '@/lib/api/pricing-policy.api';
 
+import type { TierAvailabilityDto } from '@/lib/api/matching.api';
+
 const vnd = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 
 function surchargeText(rate: SurchargeRate | undefined) {
@@ -21,29 +23,53 @@ function surchargeText(rate: SurchargeRate | undefined) {
   return parts.join(' · ');
 }
 
+function formatAvailabilityBadge(count: number | undefined): {
+  text: string;
+  disabled: boolean;
+} | null {
+  if (count === undefined) return null;
+  if (count <= 0) {
+    return { text: 'Tạm hết bác sĩ nhận mới', disabled: true };
+  }
+  return { text: `${count} bác sĩ sẵn sàng`, disabled: false };
+}
+
 interface OptionGridProps<T extends string> {
   legend: string;
   name: string;
   options: Array<{ value: T; label: string; hint: string }>;
   value: T;
   rateOf: (v: T) => SurchargeRate | undefined;
+  countOf?: (v: T) => number | undefined;
   onChange: (v: T) => void;
 }
 
-function OptionGrid<T extends string>({ legend, name, options, value, rateOf, onChange }: OptionGridProps<T>) {
+function OptionGrid<T extends string>({
+  legend,
+  name,
+  options,
+  value,
+  rateOf,
+  countOf,
+  onChange,
+}: OptionGridProps<T>) {
   return (
     <fieldset className="space-y-2">
       <legend className="text-xs font-semibold text-slate-700">{legend}</legend>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         {options.map((o) => {
           const active = value === o.value;
+          const badge = formatAvailabilityBadge(countOf?.(o.value));
+          const isDisabled = badge?.disabled ?? false;
           return (
             <label
               key={o.value}
-              className={`cursor-pointer rounded-xl border p-3 transition-all ${
-                active
-                  ? 'border-[#0037c1] bg-blue-50/60 ring-1 ring-[#0037c1]'
-                  : 'border-slate-200 bg-white hover:border-slate-300'
+              className={`rounded-xl border p-3 transition-all ${
+                isDisabled
+                  ? 'cursor-not-allowed border-slate-200 bg-slate-50 opacity-60'
+                  : active
+                    ? 'cursor-pointer border-[#0037c1] bg-blue-50/60 ring-1 ring-[#0037c1]'
+                    : 'cursor-pointer border-slate-200 bg-white hover:border-slate-300'
               }`}
             >
               <input
@@ -51,7 +77,10 @@ function OptionGrid<T extends string>({ legend, name, options, value, rateOf, on
                 name={name}
                 value={o.value}
                 checked={active}
-                onChange={() => onChange(o.value)}
+                disabled={isDisabled}
+                onChange={() => {
+                  if (!isDisabled) onChange(o.value);
+                }}
                 className="sr-only"
               />
               <span className="block text-xs font-bold text-slate-900 sm:text-sm">{o.label}</span>
@@ -59,6 +88,15 @@ function OptionGrid<T extends string>({ legend, name, options, value, rateOf, on
               <span className="mt-1 block text-[11px] font-medium tabular-nums text-[#0037c1]">
                 {surchargeText(rateOf(o.value))}
               </span>
+              {badge && (
+                <span
+                  className={`mt-1 block text-[11px] font-medium ${
+                    badge.disabled ? 'text-amber-700' : 'text-emerald-700'
+                  }`}
+                >
+                  {badge.text}
+                </span>
+              )}
             </label>
           );
         })}
@@ -78,6 +116,10 @@ export interface PricingTierPickerProps {
   videoVisits?: number;
   /** `CONTRACT` nghĩa là số lượt video chốt theo hợp đồng nên không nhân theo hạn mức gói. */
   videoQuotaPolicy?: string | null;
+  /** Số lượng bác sĩ còn slot theo từng hạng CSYT & nhóm trình độ. */
+  tierAvailability?: TierAvailabilityDto;
+  /** Tổng giá gói cơ bản (gồm thành viên thêm) để hiển thị tổng chi phí dự kiến. */
+  packageTotalBaseVnd?: number;
 }
 
 /** Chọn hạng CSYT + trình độ bác sĩ; mặc định mức cơ bản (phòng khám thường + bác sĩ đa khoa). */
@@ -90,10 +132,14 @@ export function PricingTierPicker({
   homeVisits = 0,
   videoVisits = 0,
   videoQuotaPolicy,
+  tierAvailability,
+  packageTotalBaseVnd,
 }: PricingTierPickerProps) {
   const perVisit = combineSurcharge(policy, facilityTier, doctorGroup);
   const videoCount = videoQuotaPolicy === 'CONTRACT' ? 0 : videoVisits;
   const total = perVisit.homeVisitVnd * homeVisits + perVisit.videoVnd * videoCount;
+  const estimatedGrandTotal =
+    packageTotalBaseVnd !== undefined ? packageTotalBaseVnd + total : undefined;
 
   return (
     <div className="space-y-4" data-testid="pricing-tier-picker">
@@ -103,6 +149,7 @@ export function PricingTierPicker({
         options={FACILITY_TIER_OPTIONS}
         value={facilityTier}
         rateOf={(t) => policy?.facilityTiers.find((x) => x.tier === t)}
+        countOf={(t) => tierAvailability?.facilityTiers?.[t]}
         onChange={onFacilityTierChange}
       />
       <OptionGrid
@@ -111,6 +158,7 @@ export function PricingTierPicker({
         options={DOCTOR_GROUP_OPTIONS}
         value={doctorGroup}
         rateOf={(g) => policy?.doctorGroups.find((x) => x.group === g)}
+        countOf={(g) => tierAvailability?.doctorGroups?.[g]}
         onChange={onDoctorGroupChange}
       />
       <p
@@ -119,6 +167,15 @@ export function PricingTierPicker({
       >
         {!policy ? (
           'Chưa tải được bảng giá phụ thu hạng. Vui lòng thử lại sau ít phút — giá chính xác sẽ hiển thị ở bước hợp đồng.'
+        ) : estimatedGrandTotal !== undefined ? (
+          <>
+            Tổng chi phí dự kiến:{' '}
+            <span className="font-bold tabular-nums text-slate-900">{vnd(estimatedGrandTotal)}</span> (
+            {total > 0
+              ? `gói cơ bản ${vnd(packageTotalBaseVnd!)} + phụ thu hạng ${vnd(total)}`
+              : `Mức cơ bản: gói ${vnd(packageTotalBaseVnd!)}, không phụ thu hạng`}
+            ). Giá chính xác hiển thị ở bước hợp đồng.
+          </>
         ) : total > 0 ? (
           <>
             Phụ thu ước tính cho gói đã chọn: <span className="font-bold tabular-nums">{vnd(total)}</span> (
