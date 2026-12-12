@@ -491,7 +491,6 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
                 }}
                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                <span className="material-symbols-outlined text-sm">verified</span>
                 Duyệt Pháp Lý &amp; Kích Hoạt
               </button>
             </>
@@ -1199,8 +1198,6 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
       {showApproveModal && (
         <ApproveLegalConfirmDialog
           facilityName={facility.facilityName}
-          facilityShare={facilityShare}
-          platformShare={platformShare}
           isSubmitting={isActionLoading}
           errorMessage={approveLegalError}
           onClose={() => setShowApproveModal(false)}

@@ -215,11 +215,11 @@ export function DoctorReviewsSection({
         <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-amber-50/70 border border-amber-200/70 shrink-0 self-start sm:self-auto">
           {computedAvg !== null ? (
             <>
-              <div className="flex items-baseline gap-1">
-                <span className="text-2xl font-bold text-slate-900 tabular-nums">
+              <div className="flex items-baseline gap-1 text-base tabular-nums">
+                <span className="font-bold text-slate-900">
                   {computedAvg.toFixed(1)}
                 </span>
-                <span className="text-xs font-medium text-slate-500">/ 5.0</span>
+                <span className="font-medium text-slate-500">/ 5.0</span>
               </div>
               <div className="h-7 w-px bg-amber-200/80" />
               <div className="space-y-0.5">

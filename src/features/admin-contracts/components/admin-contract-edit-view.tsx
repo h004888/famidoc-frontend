@@ -552,9 +552,6 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                     placeholder="Nhập các thỏa thuận bổ sung riêng với CSYT (nếu có). Để trống nếu giữ nguyên 10 điều khoản chuẩn B2B..."
                     className="font-sans text-xs leading-relaxed"
                   />
-                  <p className="text-[11px] text-muted-foreground">
-                    10 Điều khoản chuẩn B2B (cơ chế đối soát, thuế, bảo hiểm nghề nghiệp, bảo mật dữ liệu, bàn giao và Documenso) được tự động cố định trong bản PDF.
-                  </p>
                 </div>
               </CardContent>
 

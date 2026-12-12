@@ -25,7 +25,7 @@ interface CreatedDoctorRecord {
   email?: string;
   phone?: string;
 }
-import { extractErrorMessage } from '@/lib/api';
+import { extractErrorMessage, extractInvalidParams } from '@/lib/api';
 import { FacilityDoctorIncidentsPanel } from '@/features/facility-coordination/components/facility-doctor-incidents-panel';
 import { DOCTOR_ACADEMIC_TITLE_OPTIONS } from '@/lib/constants/doctor-academic-titles';
 import {
@@ -34,20 +34,24 @@ import {
   type PublicCatalogsResponse,
 } from '@/lib/api/catalogs.api';
 import {
-  isValidVietnameseMobilePhone,
-  normalizeVietnameseMobilePhone,
-} from '@/lib/phone-vn';
+  buildCreateDoctorPayload,
+  cleanDoctorName,
+  DOCTOR_FORM_LIMITS,
+  firstDoctorFormErrorField,
+  mapDoctorApiFieldErrors,
+  normalizeDoctorEmail,
+  validateDoctorForm,
+  type DoctorFormErrors,
+  type DoctorFormField,
+  type DoctorFormValues,
+} from '../utils/doctor-provision-validation';
 import { ConfirmDialog } from '@/components/shared';
 import { useFacilityVerificationGateState } from '@/components/layout/facility-verification-gate';
 import { FacilityDoctorExcelImportModal } from './facility-doctor-excel-import-modal';
 
-const DEFAULT_SPECIALTY_OPTIONS = [
-  'Y học gia đình',
-  'Khoa Nội Tổng quát',
-  'Khoa Nhi',
-  'Khoa Nội tiết',
-  'Khoa Cấp cứu & Y tế Gia đình',
-];
+const DEFAULT_CREATE_SPECIALTY = 'Y học gia đình';
+
+const createDoctorFieldId = (field: DoctorFormField) => `create-doctor-${field}`;
 
 export interface DoctorStaff {
   id: string;
@@ -94,11 +98,11 @@ export function FacilityStaffView() {
   const [newDoctorEmail, setNewDoctorEmail] = useState('');
   const [newDoctorPhone, setNewDoctorPhone] = useState('');
   const [newDoctorExp, setNewDoctorExp] = useState('');
-  const [newDoctorDept, setNewDoctorDept] = useState('Y học gia đình');
-  const [customDoctorDept, setCustomDoctorDept] = useState('');
+  const [newDoctorDept, setNewDoctorDept] = useState(DEFAULT_CREATE_SPECIALTY);
   const [newDoctorTitle, setNewDoctorTitle] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [createFieldErrors, setCreateFieldErrors] = useState<DoctorFormErrors>({});
   const [confirmApproveDoctor, setConfirmApproveDoctor] = useState<DoctorStaff | null>(null);
   const [isApprovingDoctor, setIsApprovingDoctor] = useState(false);
 
@@ -239,10 +243,6 @@ export function FacilityStaffView() {
         seen.set(spec.nameVi.trim().toLowerCase(), spec.nameVi.trim());
       }
     }
-    for (const spec of DEFAULT_SPECIALTY_OPTIONS) {
-      const key = spec.trim().toLowerCase();
-      if (!seen.has(key)) seen.set(key, spec);
-    }
     for (const doc of staffList) {
       const dept = doc.department?.trim();
       if (!dept) continue;
@@ -253,6 +253,27 @@ export function FacilityStaffView() {
     }
     return Array.from(seen.values());
   }, [catalogs.medicalSpecialties, staffList]);
+
+  // Khoa phòng khi tạo bác sĩ: CHỈ lấy theo danh mục chuyên khoa đang hoạt động trong CSDL
+  const createSpecialtyOptions = React.useMemo(() => {
+    const names: string[] = [];
+    for (const spec of catalogs.medicalSpecialties) {
+      const name = spec.nameVi?.trim();
+      if (name && !names.includes(name)) names.push(name);
+    }
+    return names;
+  }, [catalogs.medicalSpecialties]);
+
+  useEffect(() => {
+    if (createSpecialtyOptions.length === 0) return;
+    if (!createSpecialtyOptions.includes(newDoctorDept)) {
+      setNewDoctorDept(
+        createSpecialtyOptions.includes(DEFAULT_CREATE_SPECIALTY)
+          ? DEFAULT_CREATE_SPECIALTY
+          : createSpecialtyOptions[0],
+      );
+    }
+  }, [createSpecialtyOptions, newDoctorDept]);
 
   const filteredStaff = staffList.filter((doc) => {
     const matchesDept =
@@ -298,84 +319,90 @@ export function FacilityStaffView() {
 
   const openCreateDoctorModal = () => {
     setCreateError(null);
+    setCreateFieldErrors({});
     setIsModalOpen(true);
   };
 
   const closeCreateDoctorModal = () => {
     setCreateError(null);
+    setCreateFieldErrors({});
     setIsModalOpen(false);
+  };
+
+  const buildCreateFormValues = (
+    overrides: Partial<DoctorFormValues> = {},
+  ): DoctorFormValues => ({
+    doctorName: newDoctorName,
+    email: newDoctorEmail,
+    phone: newDoctorPhone,
+    academicTitle: newDoctorTitle,
+    experienceYears: newDoctorExp,
+    specialty: newDoctorDept,
+    ...overrides,
+  });
+
+  const clearCreateFieldError = (field: DoctorFormField) => {
+    setCreateFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  /** Validate đúng 1 ô khi rời khỏi ô (cùng bộ quy tắc với lúc bấm "Khởi tạo Bác sĩ"). */
+  const validateCreateFieldOnBlur = (
+    field: DoctorFormField,
+    overrides: Partial<DoctorFormValues> = {},
+  ) => {
+    const message = validateDoctorForm(buildCreateFormValues(overrides), createSpecialtyOptions)[field];
+    setCreateFieldErrors((prev) => {
+      if (message) return prev[field] === message ? prev : { ...prev, [field]: message };
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const focusCreateField = (field: DoctorFormField | null) => {
+    if (!field || typeof window === 'undefined') return;
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(createDoctorFieldId(field));
+      if (el && typeof (el as HTMLElement).focus === 'function') (el as HTMLElement).focus();
+    });
   };
 
   // Khởi tạo Bác sĩ mới trực thuộc (thông tin tối giản, mật khẩu sinh ngẫu nhiên gửi email)
   const handleCreateDoctor = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanName = newDoctorName.trim();
-    const cleanEmail = newDoctorEmail.trim();
-    const normalizedPhone = normalizeVietnameseMobilePhone(newDoctorPhone);
+    if (isSubmitting) return;
 
-    if (!cleanName || cleanName.length < 2 || cleanName.length > 100) {
-      setCreateError('Họ và tên bác sĩ phải từ 2 đến 100 ký tự.');
-      return;
-    }
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setCreateError('Định dạng email đăng nhập không hợp lệ.');
-      return;
-    }
-    if (!newDoctorPhone.trim() || !isValidVietnameseMobilePhone(newDoctorPhone)) {
-      setCreateError('Số điện thoại không đúng định dạng di động Việt Nam.');
+    const values = buildCreateFormValues();
+    const errors = validateDoctorForm(values, createSpecialtyOptions);
+    // Chuẩn hoá lại giá trị hiển thị (gộp khoảng trắng, email chữ thường)
+    setNewDoctorName(cleanDoctorName(values.doctorName));
+    setNewDoctorEmail(normalizeDoctorEmail(values.email));
+    if (Object.keys(errors).length > 0) {
+      setCreateFieldErrors(errors);
+      setCreateError(null);
+      focusCreateField(firstDoctorFormErrorField(errors));
       return;
     }
 
-    const parsedExp = newDoctorExp.trim() !== '' ? Number(newDoctorExp) : undefined;
-    if (
-      parsedExp !== undefined &&
-      (!Number.isInteger(parsedExp) || parsedExp < 0 || parsedExp > 60)
-    ) {
-      setCreateError('Số năm kinh nghiệm phải là số nguyên từ 0 đến 60.');
-      return;
-    }
+    const payload: CreateFacilityDoctorPayload = buildCreateDoctorPayload({
+      values,
+      specialties: catalogs.medicalSpecialties,
+      degrees: catalogs.doctorDegrees,
+      academicTitles: catalogs.doctorAcademicTitles,
+    });
+    const cleanName = payload.doctorName ?? cleanDoctorName(values.doctorName);
+    const resolvedDept = payload.specialty ?? values.specialty;
+    const parsedExp = payload.experienceYears;
 
     setIsSubmitting(true);
     setCreateError(null);
-
-    const resolvedDept =
-      newDoctorDept === '__CUSTOM__' ? customDoctorDept.trim() : newDoctorDept.trim();
-    if (!resolvedDept || resolvedDept.length < 2 || resolvedDept.length > 100) {
-      setIsSubmitting(false);
-      setCreateError('Chuyên khoa chuyên môn phải từ 2 đến 100 ký tự.');
-      return;
-    }
-
-    const matchedSpec = catalogs.medicalSpecialties.find(
-      (s) => s.nameVi.trim().toLowerCase() === resolvedDept.toLowerCase(),
-    );
-    const trimmedTitle = newDoctorTitle.trim();
-    const matchedDegree = trimmedTitle
-      ? catalogs.doctorDegrees.find(
-          (d) =>
-            (d.shortName && d.shortName.toLowerCase() === trimmedTitle.toLowerCase()) ||
-            d.code.toLowerCase() === trimmedTitle.toLowerCase(),
-        )
-      : undefined;
-    const matchedAcademicTitle = trimmedTitle
-      ? catalogs.doctorAcademicTitles.find(
-          (a) =>
-            (a.shortName && trimmedTitle.toLowerCase().startsWith(a.shortName.toLowerCase())) ||
-            a.code.toLowerCase() === trimmedTitle.toLowerCase(),
-        )
-      : undefined;
-
-    const payload: CreateFacilityDoctorPayload = {
-      doctorName: cleanName,
-      email: cleanEmail,
-      phone: normalizedPhone,
-      specialty: resolvedDept,
-      ...(matchedSpec ? { specialtyIds: [matchedSpec.id] } : {}),
-      ...(matchedDegree ? { degreeId: matchedDegree.id } : {}),
-      ...(matchedAcademicTitle ? { academicTitleId: matchedAcademicTitle.id } : {}),
-      ...(parsedExp !== undefined ? { experienceYears: parsedExp } : {}),
-      ...(trimmedTitle ? { academicTitle: trimmedTitle } : {}),
-    };
+    setCreateFieldErrors({});
 
     try {
       const res = (await doctorsApi.createFacilityDoctor(payload)) as
@@ -393,7 +420,7 @@ export function FacilityStaffView() {
       const newDoc: DoctorStaff = {
         id: createdId,
         name: cleanName,
-        title: newDoctorTitle.trim() ? `${newDoctorTitle.trim()} • ${resolvedDept}` : `Bác sĩ ${resolvedDept}`,
+        title: values.academicTitle ? `${values.academicTitle} • ${resolvedDept}` : `Bác sĩ ${resolvedDept}`,
         department: resolvedDept,
         cchnNumber: 'Chờ BS nộp hồ sơ',
         issueDate: 'Chưa nộp',
@@ -404,10 +431,10 @@ export function FacilityStaffView() {
         totalReviews: 0,
         status: 'pending_approval',
         onboardingStatus: 'PENDING_SUBMISSION',
-        email: createdRecord?.email || cleanEmail,
-        phone: createdRecord?.phone || normalizedPhone,
+        email: createdRecord?.email || payload.email,
+        phone: createdRecord?.phone || payload.phone,
         experienceYears: parsedExp ?? 0,
-        academicTitle: newDoctorTitle.trim() || undefined,
+        academicTitle: values.academicTitle || undefined,
       };
 
       setStaffList((prev) => [newDoc, ...prev]);
@@ -415,9 +442,10 @@ export function FacilityStaffView() {
 
       setIsModalOpen(false);
       setCreateError(null);
+      setCreateFieldErrors({});
       setCreatedDoctorInfo({
         name: cleanName,
-        email: createdRecord?.email || cleanEmail,
+        email: createdRecord?.email || payload.email,
         specialty: resolvedDept,
         mailSent,
         ...(mailWarning ? { mailWarning } : {}),
@@ -427,8 +455,11 @@ export function FacilityStaffView() {
       setNewDoctorEmail('');
       setNewDoctorPhone('');
       setNewDoctorExp('');
-      setNewDoctorDept('Y học gia đình');
-      setCustomDoctorDept('');
+      setNewDoctorDept(
+        createSpecialtyOptions.includes(DEFAULT_CREATE_SPECIALTY)
+          ? DEFAULT_CREATE_SPECIALTY
+          : (createSpecialtyOptions[0] ?? DEFAULT_CREATE_SPECIALTY),
+      );
       setNewDoctorTitle('');
       if (mailSent) {
         toast.success(`Đã khởi tạo tài khoản Bác sĩ và gửi email thông tin đăng nhập!`);
@@ -438,13 +469,19 @@ export function FacilityStaffView() {
         );
       }
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
-      console.warn('Lỗi khi gọi API khởi tạo Bác sĩ:', errMsg);
       const errorMsg = extractErrorMessage(
         err,
         'Không thể khởi tạo Bác sĩ trên máy chủ. Vui lòng kiểm tra trạng thái kích hoạt CSYT và Hợp đồng B2B.'
       );
-      setCreateError(errorMsg);
+      const serverFieldErrors = mapDoctorApiFieldErrors(extractInvalidParams(err));
+      if (Object.keys(serverFieldErrors).length > 0) {
+        // Lỗi gắn với ô cụ thể (VD: email/SĐT đã tồn tại, chuyên khoa ngừng sử dụng)
+        setCreateFieldErrors(serverFieldErrors);
+        setCreateError(null);
+        focusCreateField(firstDoctorFormErrorField(serverFieldErrors));
+      } else {
+        setCreateError(errorMsg);
+      }
       toast.error(errorMsg);
     } finally {
       setIsSubmitting(false);
@@ -914,57 +951,115 @@ export function FacilityStaffView() {
                   </div>
                 )}
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor={createDoctorFieldId('doctorName')} className="block text-xs font-semibold text-slate-700 mb-1">
                     Họ và tên Bác sĩ <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    id={createDoctorFieldId('doctorName')}
                     type="text"
                     required
-                    placeholder="VD: ThS.BS Phan Văn Minh"
+                    autoComplete="off"
+                    maxLength={DOCTOR_FORM_LIMITS.nameMax}
+                    placeholder="VD: Phan Văn Minh"
                     value={newDoctorName}
-                    onChange={(e) => setNewDoctorName(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
+                    aria-invalid={Boolean(createFieldErrors.doctorName)}
+                    aria-describedby={createFieldErrors.doctorName ? 'create-doctor-doctorName-error' : undefined}
+                    onChange={(e) => {
+                      setNewDoctorName(e.target.value.replace(/\s{2,}/g, ' '));
+                      clearCreateFieldError('doctorName');
+                    }}
+                    onBlur={() => {
+                      const cleaned = cleanDoctorName(newDoctorName);
+                      setNewDoctorName(cleaned);
+                      validateCreateFieldOnBlur('doctorName', { doctorName: cleaned });
+                    }}
+                    className={`w-full px-3 py-2 border rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 ${createFieldErrors.doctorName ? 'border-rose-400 focus:ring-rose-500/20' : 'border-slate-200 focus:ring-blue-500/20'}`}
                   />
+                  <p className="mt-1 text-[11px] text-slate-400">Chỉ ghi họ tên, học hàm / học vị chọn ở ô bên dưới.</p>
+                  {createFieldErrors.doctorName && (
+                      <p id="create-doctor-doctorName-error" role="alert" className="mt-1 text-[11px] leading-snug text-rose-600">
+                        {createFieldErrors.doctorName}
+                      </p>
+                    )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor={createDoctorFieldId('email')} className="block text-xs font-semibold text-slate-700 mb-1">
                       Email đăng nhập <span className="text-rose-500">*</span>
                     </label>
                     <input
+                      id={createDoctorFieldId('email')}
                       type="email"
                       required
+                      autoComplete="off"
+                      inputMode="email"
+                      maxLength={DOCTOR_FORM_LIMITS.emailMax}
                       placeholder="minh.phan@ansinhhospital.vn"
                       value={newDoctorEmail}
-                      onChange={(e) => setNewDoctorEmail(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
+                      aria-invalid={Boolean(createFieldErrors.email)}
+                      aria-describedby={createFieldErrors.email ? 'create-doctor-email-error' : undefined}
+                      onChange={(e) => {
+                        setNewDoctorEmail(e.target.value.replace(/\s/g, ''));
+                        clearCreateFieldError('email');
+                      }}
+                      onBlur={() => {
+                        const normalized = normalizeDoctorEmail(newDoctorEmail);
+                        setNewDoctorEmail(normalized);
+                        validateCreateFieldOnBlur('email', { email: normalized });
+                      }}
+                      className={`w-full px-3 py-2 border rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 ${createFieldErrors.email ? 'border-rose-400 focus:ring-rose-500/20' : 'border-slate-200 focus:ring-blue-500/20'}`}
                     />
+                    {createFieldErrors.email && (
+                      <p id="create-doctor-email-error" role="alert" className="mt-1 text-[11px] leading-snug text-rose-600">
+                        {createFieldErrors.email}
+                      </p>
+                    )}
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor={createDoctorFieldId('phone')} className="block text-xs font-semibold text-slate-700 mb-1">
                       Số điện thoại <span className="text-rose-500">*</span>
                     </label>
                     <input
+                      id={createDoctorFieldId('phone')}
                       type="tel"
                       required
+                      autoComplete="off"
+                      inputMode="tel"
+                      maxLength={DOCTOR_FORM_LIMITS.phoneMax}
                       placeholder="0988123456"
                       value={newDoctorPhone}
-                      onChange={(e) => setNewDoctorPhone(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
+                      aria-invalid={Boolean(createFieldErrors.phone)}
+                      aria-describedby={createFieldErrors.phone ? 'create-doctor-phone-error' : undefined}
+                      onChange={(e) => {
+                        setNewDoctorPhone(e.target.value.replace(/[^\d+\s.()-]/g, ''));
+                        clearCreateFieldError('phone');
+                      }}
+                      onBlur={() => validateCreateFieldOnBlur('phone')}
+                      className={`w-full px-3 py-2 border rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 ${createFieldErrors.phone ? 'border-rose-400 focus:ring-rose-500/20' : 'border-slate-200 focus:ring-blue-500/20'}`}
                     />
+                    {createFieldErrors.phone && (
+                      <p id="create-doctor-phone-error" role="alert" className="mt-1 text-[11px] leading-snug text-rose-600">
+                        {createFieldErrors.phone}
+                      </p>
+                    )}
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor={createDoctorFieldId('academicTitle')} className="block text-xs font-semibold text-slate-700 mb-1">
                       Học vị / Học hàm (tùy chọn)
                     </label>
                     <select
+                      id={createDoctorFieldId('academicTitle')}
                       value={newDoctorTitle}
-                      onChange={(e) => setNewDoctorTitle(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 bg-white"
+                      aria-invalid={Boolean(createFieldErrors.academicTitle)}
+                      onChange={(e) => {
+                        setNewDoctorTitle(e.target.value);
+                        clearCreateFieldError('academicTitle');
+                      }}
+                      className={`w-full px-3 py-2 border rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 bg-white ${createFieldErrors.academicTitle ? 'border-rose-400 focus:ring-rose-500/20' : 'border-slate-200 focus:ring-blue-500/20'}`}
                     >
                       <option value="">-- Để bác sĩ tự cập nhật --</option>
                       {DOCTOR_ACADEMIC_TITLE_OPTIONS.map((opt) => (
@@ -973,51 +1068,67 @@ export function FacilityStaffView() {
                         </option>
                       ))}
                     </select>
+                    {createFieldErrors.academicTitle && (
+                      <p id="create-doctor-academicTitle-error" role="alert" className="mt-1 text-[11px] leading-snug text-rose-600">
+                        {createFieldErrors.academicTitle}
+                      </p>
+                    )}
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor={createDoctorFieldId('experienceYears')} className="block text-xs font-semibold text-slate-700 mb-1">
                       Số năm kinh nghiệm (tùy chọn)
                     </label>
                     <input
-                      type="number"
-                      min={0}
-                      max={60}
-                      placeholder="Bác sĩ có thể cập nhật sau"
+                      id={createDoctorFieldId('experienceYears')}
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={2}
+                      placeholder="0 – 60 năm"
                       value={newDoctorExp}
-                      onChange={(e) => setNewDoctorExp(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm tabular-nums focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
+                      aria-invalid={Boolean(createFieldErrors.experienceYears)}
+                      aria-describedby={createFieldErrors.experienceYears ? 'create-doctor-experienceYears-error' : undefined}
+                      onChange={(e) => {
+                        setNewDoctorExp(e.target.value.replace(/\D/g, '').slice(0, 2));
+                        clearCreateFieldError('experienceYears');
+                      }}
+                      onBlur={() => validateCreateFieldOnBlur('experienceYears')}
+                      className={`w-full px-3 py-2 border rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 tabular-nums ${createFieldErrors.experienceYears ? 'border-rose-400 focus:ring-rose-500/20' : 'border-slate-200 focus:ring-blue-500/20'}`}
                     />
+                    {createFieldErrors.experienceYears && (
+                      <p id="create-doctor-experienceYears-error" role="alert" className="mt-1 text-[11px] leading-snug text-rose-600">
+                        {createFieldErrors.experienceYears}
+                      </p>
+                    )}
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <label htmlFor="create-doctor-dept" className="block text-xs font-semibold text-slate-700 mb-1">
-                    Khoa phòng chuyên môn
+                  <label htmlFor={createDoctorFieldId('specialty')} className="block text-xs font-semibold text-slate-700 mb-1">
+                    Khoa phòng chuyên môn <span className="text-rose-500">*</span>
                   </label>
                   <select
-                    id="create-doctor-dept"
+                    id={createDoctorFieldId('specialty')}
                     value={newDoctorDept}
-                    onChange={(e) => setNewDoctorDept(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 bg-white"
+                    aria-invalid={Boolean(createFieldErrors.specialty)}
+                    onChange={(e) => {
+                      setNewDoctorDept(e.target.value);
+                      clearCreateFieldError('specialty');
+                    }}
+                    className={`w-full px-3 py-2 border rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 bg-white ${createFieldErrors.specialty ? 'border-rose-400 focus:ring-rose-500/20' : 'border-slate-200 focus:ring-blue-500/20'}`}
                   >
-                    {departmentOptions.map((dept) => (
+                    {createSpecialtyOptions.map((dept) => (
                       <option key={dept} value={dept}>
                         {dept}
                       </option>
                     ))}
-                    <option value="__CUSTOM__">Khác (nhập chuyên khoa...)</option>
                   </select>
-                  {newDoctorDept === '__CUSTOM__' && (
-                    <input
-                      type="text"
-                      aria-label="Nhập chuyên khoa"
-                      placeholder="VD: Nhi khoa, Tim mạch can thiệp..."
-                      value={customDoctorDept}
-                      onChange={(e) => setCustomDoctorDept(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
-                    />
-                  )}
+                  {createFieldErrors.specialty && (
+                      <p id="create-doctor-specialty-error" role="alert" className="mt-1 text-[11px] leading-snug text-rose-600">
+                        {createFieldErrors.specialty}
+                      </p>
+                    )}
                 </div>
 
                 <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
@@ -1096,13 +1207,9 @@ export function FacilityStaffView() {
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500">Trạng thái:</span>
-                  <span className="font-bold text-amber-700">PENDING_SUBMISSION (Chờ nộp hồ sơ)</span>
+                  <span className="font-bold text-amber-700">Chờ nộp hồ sơ</span>
                 </div>
               </div>
-
-              <p className="text-[11px] text-slate-500 italic">
-                * Bác sĩ cần đăng nhập vào Portal Bác sĩ, cập nhật thông tin cá nhân và tải lên đủ 3 chứng chỉ bắt buộc để CSYT thẩm định Cấp 1.
-              </p>
 
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button

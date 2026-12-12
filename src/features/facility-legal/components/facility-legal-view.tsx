@@ -7,8 +7,28 @@ import { toast } from 'sonner';
 import { facilitiesApi, type AdminFacilityItem, type FacilityLegalDocumentItem } from '@/lib/api/facilities.api';
 import { FACILITY_GATE_REFRESH_EVENT } from '@/components/layout/facility-verification-gate';
 import { extractErrorMessage } from '@/lib/api';
-import { getTodayInVietnamYmd, isValidPastOrTodayVietnamDate } from '@/lib/date-vn';
+import { getTodayInVietnamYmd } from '@/lib/date-vn';
 import { VnDateCalendarPicker } from '@/components/ui/vn-date-calendar-picker';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+  LEGAL_LIMITS,
+  firstErrorField,
+  legalFieldDomId,
+  mapLegalProfileApiError,
+  normalizeLegalProfile,
+  validateLegalProfile,
+  type LegalProfileField,
+  type LegalProfileFormValues,
+} from '../utils/legal-profile-validation';
 
 function formatIsoDateToVnDisplay(raw: string): string {
   const trimmed = raw.trim();
@@ -64,12 +84,16 @@ import {
   buildVietQrQuickLinkUrl,
   formatFacilityBankName,
   hasNonAsciiCharacters,
-  isValidVietQrAccountNumber,
   normalizeVietQrAccountHolder,
   resolveBankByInput,
   resolveVietQrBankId,
 } from '@/lib/vietqr';
 import { BankSelectorCombobox, VietQrPreviewCard } from '@/components/shared';
+import { AvatarUploadField } from '@/components/shared/avatar-upload-field';
+import { extractInvalidParams } from '@/lib/api/error-handler';
+import { FacilityBasicProfilePanel } from '@/features/profile-revision/components/basic-profile-panels';
+import { FacilityRevisionForm } from '@/features/profile-revision/components/facility-revision-form';
+import { OwnRevisionSection } from '@/features/profile-revision/components/own-revision-section';
 
 export function FacilityLegalView() {
   const router = useRouter();
@@ -98,7 +122,14 @@ export function FacilityLegalView() {
   const MAX_LEGAL_FILES_PER_TYPE = 5;
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarError, setAvatarError] = useState<string | undefined>();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingDeleteDoc, setPendingDeleteDoc] = useState<{
+    docType: 'operating' | 'business';
+    doc: FacilityLegalDocumentItem;
+  } | null>(null);
+  const [isDeletingDoc, setIsDeletingDoc] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<{
     title: string;
     fileName: string;
@@ -235,20 +266,30 @@ export function FacilityLegalView() {
     }
   };
 
-  const handleRemoveExistingDoc = async (
+  const handleRemoveExistingDoc = (
     docType: 'operating' | 'business',
-    docId: string,
+    doc: FacilityLegalDocumentItem,
   ) => {
+    setPendingDeleteDoc({ docType, doc });
+  };
+
+  const confirmRemoveExistingDoc = async () => {
+    if (!pendingDeleteDoc) return;
+    const { docType, doc } = pendingDeleteDoc;
+    setIsDeletingDoc(true);
     try {
-      await facilitiesApi.deleteMyLegalDocument(docId);
+      await facilitiesApi.deleteMyLegalDocument(doc.id);
       if (docType === 'operating') {
-        setOperatingDocs((prev) => prev.filter((doc) => doc.id !== docId));
+        setOperatingDocs((prev) => prev.filter((item) => item.id !== doc.id));
       } else {
-        setBusinessDocs((prev) => prev.filter((doc) => doc.id !== docId));
+        setBusinessDocs((prev) => prev.filter((item) => item.id !== doc.id));
       }
       toast.success('Đã xoá tệp scan.');
+      setPendingDeleteDoc(null);
     } catch (err) {
       toast.error(extractErrorMessage(err, 'Không thể xoá tệp scan.'));
+    } finally {
+      setIsDeletingDoc(false);
     }
   };
 
@@ -312,108 +353,108 @@ export function FacilityLegalView() {
     });
   };
 
+  /** Cuộn tới & focus trường lỗi đầu tiên để người dùng thấy ngay lỗi khi bấm gửi. */
+  const focusFirstError = (fieldErrors: Partial<Record<LegalProfileField, string>>) => {
+    const field = firstErrorField(fieldErrors);
+    if (!field || typeof document === 'undefined') return;
+    const run = () => {
+      const el = document.getElementById(legalFieldDomId(field));
+      if (!el) return;
+      el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      const focusTarget =
+        el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
+          ? el
+          : el.querySelector<HTMLElement>('input, button, textarea');
+      focusTarget?.focus?.({ preventScroll: true });
+    };
+    if (typeof window !== 'undefined' && window.requestAnimationFrame) {
+      window.requestAnimationFrame(run);
+    } else {
+      run();
+    }
+  };
+
+  const buildFormValues = (
+    overrides: Partial<LegalProfileFormValues> = {},
+  ): LegalProfileFormValues => ({
+    facilityName,
+    representativeName,
+    licenseNumber,
+    licenseIssuer,
+    licenseDateIso: parseVnDateInputToIso(licenseDate),
+    licenseDateRaw: licenseDate,
+    todayIso: getTodayInVietnamYmd(),
+    taxCode,
+    hotline,
+    address,
+    bankName,
+    bankAccountNumber,
+    bankAccountHolder,
+    operatingFileCount: operatingDocs.length + newOperatingFiles.length,
+    businessFileCount: businessDocs.length + newBusinessFiles.length,
+    ...overrides,
+  });
+
+  /**
+   * Validate đúng 1 trường khi người dùng rời khỏi ô (blur), dùng chung bộ quy tắc
+   * với lúc bấm gửi để thông báo lỗi luôn nhất quán.
+   */
+  const validateFieldOnBlur = (
+    field: LegalProfileField,
+    overrides: Partial<LegalProfileFormValues> = {},
+  ) => {
+    if (isFormLocked) return;
+    const message = validateLegalProfile(buildFormValues(overrides))[field];
+    setErrors((prev) => {
+      if (message) {
+        return prev[field] === message ? prev : { ...prev, [field]: message };
+      }
+      if (!(field in prev)) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newErrors: Record<string, string> = {};
+    const formValues = buildFormValues();
+    const normalized = normalizeLegalProfile(formValues);
+    const newErrors = validateLegalProfile(formValues);
 
-    const cleanFacilityName = facilityName.trim();
-    if (!cleanFacilityName) {
-      newErrors.facilityName = 'Tên pháp nhân cơ sở y tế không được để trống';
-    } else if (cleanFacilityName.length < 3) {
-      newErrors.facilityName = 'Tên pháp nhân cơ sở y tế tối thiểu 3 ký tự';
-    } else if (cleanFacilityName.length > 255) {
-      newErrors.facilityName = 'Tên pháp nhân cơ sở y tế tối đa 255 ký tự';
-    }
-    const cleanRepresentativeName = representativeName.trim();
-    if (!cleanRepresentativeName) {
-      newErrors.representativeName = 'Tên người đại diện không được để trống';
-    } else if (cleanRepresentativeName.length < 5) {
-      newErrors.representativeName = 'Tên người đại diện tối thiểu 5 ký tự';
-    } else if (cleanRepresentativeName.length > 100) {
-      newErrors.representativeName = 'Tên người đại diện tối đa 100 ký tự';
-    } else if (!/^(?=.*\p{L})[\p{L}\p{M}\s'.-]+$/u.test(cleanRepresentativeName)) {
-      newErrors.representativeName =
-        "Tên người đại diện chỉ gồm chữ cái, khoảng trắng và dấu . ' -";
-    }
-    const cleanLicenseNumber = licenseNumber.trim();
-    if (!cleanLicenseNumber) {
-      newErrors.licenseNumber = 'Vui lòng nhập số Giấy phép hoạt động (GPHĐ) do Bộ/Sở Y Tế cấp';
-    } else if (cleanLicenseNumber.length < 3 || cleanLicenseNumber.length > 50) {
-      newErrors.licenseNumber = 'Số giấy phép hoạt động phải từ 3 đến 50 ký tự';
-    } else if (!/\d/.test(cleanLicenseNumber)) {
-      newErrors.licenseNumber = 'Số giấy phép hoạt động phải chứa ít nhất 1 chữ số';
-    }
-    const cleanLicenseIssuer = licenseIssuer.trim();
-    if (!cleanLicenseIssuer) {
-      newErrors.licenseIssuer = 'Vui lòng nhập Cơ quan cấp Giấy phép hoạt động';
-    } else if (cleanLicenseIssuer.length < 2) {
-      newErrors.licenseIssuer = 'Cơ quan cấp giấy phép tối thiểu 2 ký tự';
-    } else if (cleanLicenseIssuer.length > 255) {
-      newErrors.licenseIssuer = 'Cơ quan cấp giấy phép tối đa 255 ký tự';
-    } else if (!/\p{L}/u.test(cleanLicenseIssuer)) {
-      newErrors.licenseIssuer = 'Cơ quan cấp giấy phép phải chứa chữ cái';
-    }
-    const cleanLicenseDateRaw = licenseDate.trim();
-    const parsedLicenseDateIso = parseVnDateInputToIso(cleanLicenseDateRaw);
-    if (!cleanLicenseDateRaw) {
-      newErrors.licenseDate = 'Vui lòng nhập Ngày cấp Giấy phép hoạt động (dd/mm/yyyy)';
-    } else if (!parsedLicenseDateIso || !isValidPastOrTodayVietnamDate(parsedLicenseDateIso)) {
-      newErrors.licenseDate =
-        'Ngày cấp giấy phép không hợp lệ (dd/mm/yyyy) hoặc nằm trong tương lai';
-    }
-    const cleanLicenseDate = parsedLicenseDateIso ?? '';
-    const cleanTax = taxCode.trim();
-    if (!cleanTax) {
-      newErrors.taxCode = 'Vui lòng nhập Mã số thuế doanh nghiệp';
-    } else if (!/^\d{10}(-\d{3}|\d{3})?$/.test(cleanTax)) {
-      newErrors.taxCode =
-        'Mã số thuế phải gồm đúng 10 chữ số hoặc 13 chữ số (10 số hoặc XXXXXXXXXX-XXX)';
-    }
-    const cleanHotline = hotline.replace(/[\s.-]+/g, '').trim();
-    if (!cleanHotline) {
-      newErrors.hotline = 'Vui lòng nhập số đường dây nóng cấp cứu / tiếp nhận y tế';
-    } else if (!/^(?:(?:\+?84|0)[2-9]\d{7,9}|1[89]00\d{4,6})$/.test(cleanHotline)) {
-      newErrors.hotline =
-        'Hotline phải là số điện thoại hoặc tổng đài Việt Nam hợp lệ (8–15 chữ số)';
-    }
-    const cleanAddress = address.trim();
-    if (!cleanAddress || cleanAddress.length < 5) {
-      newErrors.address = 'Vui lòng nhập đầy đủ Địa chỉ trụ sở theo Giấy phép';
-    } else if (cleanAddress.length > 500) {
-      newErrors.address = 'Địa chỉ trụ sở tối đa 500 ký tự';
-    }
-    const cleanBankName = bankName.trim();
-    if (!cleanBankName) {
-      newErrors.bankName = 'Vui lòng chọn Ngân hàng thụ hưởng từ danh sách VietQR';
-    } else if (cleanBankName.length > 100) {
-      newErrors.bankName = 'Tên ngân hàng tối đa 100 ký tự';
-    }
-    const cleanBankAccount = bankAccountNumber.replace(/\s+/g, '').trim();
-    if (!cleanBankAccount) {
-      newErrors.bankAccountNumber = 'Vui lòng nhập số tài khoản ngân hàng phục vụ quyết toán';
-    } else if (!isValidVietQrAccountNumber(cleanBankAccount)) {
-      newErrors.bankAccountNumber =
-        'Số tài khoản ngân hàng chỉ gồm chữ hoặc số (tối đa 19 ký tự) và không chỉ gồm số 0';
-    }
-    const cleanHolder = normalizeVietQrAccountHolder(bankAccountHolder);
-    if (!cleanHolder) {
-      newErrors.bankAccountHolder = 'Vui lòng nhập tên chủ tài khoản (in hoa không dấu)';
-    } else if (cleanHolder.length > 100) {
-      newErrors.bankAccountHolder = 'Tên chủ tài khoản tối đa 100 ký tự';
-    }
-    if (operatingDocs.length === 0 && newOperatingFiles.length === 0) {
-      newErrors.operatingLicenseFile =
-        'Vui lòng tải lên bản scan (PDF, PNG hoặc JPEG) Giấy phép hoạt động KBCB';
-    }
-    if (businessDocs.length === 0 && newBusinessFiles.length === 0) {
-      newErrors.businessLicenseFile =
-        'Vui lòng tải lên bản scan (PDF, PNG hoặc JPEG) Giấy phép kinh doanh';
-    }
+    const missingAvatar = !avatarFile && !facility?.avatarUrl;
+    setAvatarError(
+      missingAvatar ? 'Vui lòng tải lên ảnh đại diện trước khi nộp hồ sơ.' : undefined,
+    );
 
     if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
+      setErrors(newErrors as Record<string, string>);
+      focusFirstError(newErrors);
       return;
     }
+    if (missingAvatar) {
+      toast.error('Vui lòng tải lên ảnh đại diện trước khi nộp hồ sơ.');
+      document.getElementById('avatar-input')?.focus();
+      return;
+    }
+
+    const cleanFacilityName = normalized.facilityName;
+    const cleanRepresentativeName = normalized.representativeName;
+    const cleanLicenseNumber = normalized.licenseNumber;
+    const cleanLicenseIssuer = normalized.licenseIssuer;
+    const cleanLicenseDate = normalized.licenseDate;
+    const cleanTax = normalized.taxCode;
+    const cleanHotline = normalized.hotline;
+    const cleanAddress = normalized.address;
+    const cleanBankName = normalized.bankName;
+    const cleanBankAccount = normalized.bankAccountNumber;
+    const cleanHolder = normalized.bankAccountHolder;
+    setFacilityName(cleanFacilityName);
+    setRepresentativeName(cleanRepresentativeName);
+    setLicenseNumber(cleanLicenseNumber);
+    setLicenseIssuer(cleanLicenseIssuer);
+    setTaxCode(cleanTax);
+    setAddress(cleanAddress);
 
     setErrors({});
     setIsSubmitting(true);
@@ -442,6 +483,7 @@ export function FacilityLegalView() {
       licenseDate: cleanLicenseDate,
       operatingLicenseFiles: newOperatingFiles,
       businessLicenseFiles: newBusinessFiles,
+      ...(avatarFile ? { avatarFile } : {}),
     };
 
     try {
@@ -504,7 +546,14 @@ export function FacilityLegalView() {
       router.replace('/facility');
     } catch (err) {
       console.warn('Lỗi nộp hồ sơ pháp lý CSYT:', err);
-      toast.error(extractErrorMessage(err, 'Không thể nộp hồ sơ pháp lý lên máy chủ.'));
+      const message = extractErrorMessage(err, 'Không thể nộp hồ sơ pháp lý lên máy chủ.');
+      setAvatarError(extractInvalidParams(err).avatar);
+      const fieldErrors = mapLegalProfileApiError(err, message);
+      if (Object.keys(fieldErrors).length > 0) {
+        setErrors(fieldErrors as Record<string, string>);
+        focusFirstError(fieldErrors);
+      }
+      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -617,7 +666,7 @@ export function FacilityLegalView() {
                 Hồ sơ pháp lý đã được thẩm định và khóa chỉnh sửa
               </p>
               <p className="text-emerald-900 text-xs leading-relaxed">
-                Hồ sơ đã được khóa chỉnh sửa sau khi thẩm định. Vui lòng liên hệ Quản trị viên FamiDoc nếu cần thay đổi thông tin.
+                Hồ sơ đã được khóa chỉnh sửa sau khi thẩm định. Cần thay đổi thì dùng mục &quot;Yêu cầu chỉnh sửa hồ sơ&quot; bên dưới để gửi Admin duyệt.
               </p>
             </div>
           </div>
@@ -650,8 +699,52 @@ export function FacilityLegalView() {
           </div>
         )}
 
+        {isVerifiedActive && facility && (
+          <FacilityBasicProfilePanel
+            facilityName={facility.facilityName}
+            avatarUrl={facility.avatarUrl}
+            hotline={facility.phone}
+            contactEmail={facility.contactEmail}
+            onChanged={(patch) => {
+              if (patch.hotline) setHotline(patch.hotline);
+              setFacility((prev) =>
+                prev
+                  ? { ...prev, ...patch, ...(patch.hotline ? { phone: patch.hotline } : {}) }
+                  : prev,
+              );
+            }}
+          />
+        )}
+
+        {isVerifiedActive && facility && (
+          <OwnRevisionSection
+            owner="facilities"
+            description="Thông tin pháp lý, giấy phép và tài khoản ngân hàng cần Admin duyệt. Cơ sở vẫn hoạt động bình thường trong lúc chờ."
+            renderForm={(onSubmitted) => (
+              <FacilityRevisionForm facility={facility} onSubmitted={onSubmitted} />
+            )}
+          />
+        )}
+
         {/* Form chính */}
         <form onSubmit={handleSubmit} className="space-y-6">
+          {!isVerifiedActive && (
+            <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs">
+              <AvatarUploadField
+                currentUrl={facility?.avatarUrl}
+                name={facility?.facilityName}
+                file={avatarFile}
+                onSelect={(file) => {
+                  setAvatarFile(file);
+                  if (file) setAvatarError(undefined);
+                }}
+                error={avatarError}
+                required
+                disabled={isWaitingReview}
+              />
+            </div>
+          )}
+
           {/* Nhóm 1: Thông tin pháp lý hành nghề & Giấy phép */}
           <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/80 shadow-xs space-y-5">
             <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
@@ -660,9 +753,6 @@ export function FacilityLegalView() {
                   <span className="material-symbols-outlined text-primary text-lg">policy</span>
                   <span>1. Giấy Phép Hoạt Động Khám Bệnh, Chữa Bệnh &amp; Thuế</span>
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Thông tin theo đúng Giấy phép do Bộ Y Tế hoặc Sở Y Tế cấp có thẩm quyền
-                </p>
               </div>
             </div>
 
@@ -673,10 +763,14 @@ export function FacilityLegalView() {
                 </label>
                 <input
                   type="text"
+                  id={legalFieldDomId('facilityName')}
+                  onBlur={() => validateFieldOnBlur('facilityName')}
+                  aria-invalid={Boolean(errors.facilityName)}
+                  maxLength={LEGAL_LIMITS.facilityNameMax}
                   disabled={isFormLocked}
                   value={facilityName}
                   onChange={(e) => {
-                    setFacilityName(e.target.value);
+                    setFacilityName(e.target.value.replace(/\s{2,}/g, ' '));
                     clearFieldError('facilityName');
                   }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.facilityName ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
@@ -692,6 +786,9 @@ export function FacilityLegalView() {
                 </label>
                 <input
                   type="text"
+                  id={legalFieldDomId('representativeName')}
+                  aria-invalid={Boolean(errors.representativeName)}
+                  maxLength={LEGAL_LIMITS.representativeNameMax}
                   disabled={isFormLocked}
                   value={representativeName}
                   onChange={(e) => {
@@ -702,7 +799,10 @@ export function FacilityLegalView() {
                     );
                     clearFieldError('representativeName');
                   }}
-                  onBlur={() => setRepresentativeName((prev) => prev.trim())}
+                  onBlur={() => {
+                    setRepresentativeName((prev) => prev.trim());
+                    validateFieldOnBlur('representativeName');
+                  }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.representativeName ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
                   placeholder="Ví dụ: Nguyễn Văn Tuấn"
@@ -718,15 +818,19 @@ export function FacilityLegalView() {
                 </label>
                 <input
                   type="text"
+                  id={legalFieldDomId('licenseNumber')}
+                  onBlur={() => validateFieldOnBlur('licenseNumber')}
+                  aria-invalid={Boolean(errors.licenseNumber)}
+                  maxLength={LEGAL_LIMITS.licenseNumberMax}
                   disabled={isFormLocked}
                   value={licenseNumber}
                   onChange={(e) => {
-                    setLicenseNumber(e.target.value);
+                    setLicenseNumber(e.target.value.toLocaleUpperCase('vi-VN'));
                     clearFieldError('licenseNumber');
                   }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.licenseNumber ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
-                  placeholder="Ví dụ: 08921/BYT-GPHĐ hoặc 01293/SYT-GPHĐ"
+                  placeholder="Ví dụ: 08921/BYT-GPHĐ"
                 />
                 {errors.licenseNumber && <p className="text-xs text-rose-600 font-medium">{errors.licenseNumber}</p>}
               </div>
@@ -737,10 +841,14 @@ export function FacilityLegalView() {
                 </label>
                 <input
                   type="text"
+                  id={legalFieldDomId('licenseIssuer')}
+                  onBlur={() => validateFieldOnBlur('licenseIssuer')}
+                  aria-invalid={Boolean(errors.licenseIssuer)}
+                  maxLength={LEGAL_LIMITS.licenseIssuerMax}
                   disabled={isFormLocked}
                   value={licenseIssuer}
                   onChange={(e) => {
-                    setLicenseIssuer(e.target.value);
+                    setLicenseIssuer(e.target.value.replace(/\s{2,}/g, ' '));
                     clearFieldError('licenseIssuer');
                   }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.licenseIssuer ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
@@ -757,6 +865,14 @@ export function FacilityLegalView() {
                 <div className="relative">
                   <input
                     type="text"
+                    id={legalFieldDomId('licenseDate')}
+                    onBlur={(e) => {
+                      // Bỏ qua khi người dùng chuyển sang nút mở lịch chọn ngày.
+                      const next = e.relatedTarget as Node | null;
+                      if (next && e.currentTarget.parentElement?.contains(next)) return;
+                      validateFieldOnBlur('licenseDate');
+                    }}
+                    aria-invalid={Boolean(errors.licenseDate)}
                     inputMode="numeric"
                     maxLength={10}
                     disabled={isFormLocked}
@@ -789,15 +905,20 @@ export function FacilityLegalView() {
                 </label>
                 <input
                   type="text"
+                  id={legalFieldDomId('taxCode')}
+                  onBlur={() => validateFieldOnBlur('taxCode')}
+                  aria-invalid={Boolean(errors.taxCode)}
+                  inputMode="numeric"
+                  maxLength={LEGAL_LIMITS.taxCodeMax}
                   disabled={isFormLocked}
                   value={taxCode}
                   onChange={(e) => {
-                    setTaxCode(e.target.value);
+                    setTaxCode(e.target.value.replace(/[^\d-]/g, ''));
                     clearFieldError('taxCode');
                   }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.taxCode ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
-                  placeholder="Ví dụ: 0102030405 hoặc 0102030405-001"
+                  placeholder="Ví dụ: 0102030405"
                 />
                 {errors.taxCode && <p className="text-xs text-rose-600 font-medium">{errors.taxCode}</p>}
               </div>
@@ -808,6 +929,11 @@ export function FacilityLegalView() {
                 </label>
                 <input
                   type="text"
+                  id={legalFieldDomId('hotline')}
+                  onBlur={() => validateFieldOnBlur('hotline')}
+                  aria-invalid={Boolean(errors.hotline)}
+                  inputMode="tel"
+                  maxLength={LEGAL_LIMITS.hotlineMax}
                   disabled={isFormLocked}
                   value={hotline}
                   onChange={(e) => {
@@ -827,10 +953,14 @@ export function FacilityLegalView() {
                 </label>
                 <input
                   type="text"
+                  id={legalFieldDomId('address')}
+                  onBlur={() => validateFieldOnBlur('address')}
+                  aria-invalid={Boolean(errors.address)}
+                  maxLength={LEGAL_LIMITS.addressMax}
                   disabled={isFormLocked}
                   value={address}
                   onChange={(e) => {
-                    setAddress(e.target.value);
+                    setAddress(e.target.value.replace(/\s{2,}/g, ' '));
                     clearFieldError('address');
                   }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.address ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
@@ -849,9 +979,6 @@ export function FacilityLegalView() {
                 <span className="material-symbols-outlined text-emerald-600 text-lg">account_balance</span>
                 <span>2. Tài Khoản Ngân Hàng Thụ Hưởng Quyết Toán Doanh Thu B2B</span>
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Tài khoản chính thức của Bệnh viện / Phòng khám nhận giải ngân chi trả dịch vụ khám bệnh định kỳ
-              </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
@@ -859,20 +986,22 @@ export function FacilityLegalView() {
                 <label className="block text-xs font-semibold text-slate-700">
                   Ngân Hàng (Chuẩn VietQR) <span className="text-rose-500">*</span>
                 </label>
-                <BankSelectorCombobox
-                  banks={banks}
-                  selectedBank={selectedBank}
-                  fallbackBankName={bankName}
-                  loading={isLoadingBanks}
-                  disabled={isFormLocked}
-                  hasError={Boolean(errors.bankName)}
-                  onSelect={(bank) => {
-                    setBankName(formatFacilityBankName(bank));
-                    setBankBin(bank.bin);
-                    setBankCode(bank.code);
-                    clearFieldError('bankName');
-                  }}
-                />
+                <div id={legalFieldDomId('bankName')}>
+                  <BankSelectorCombobox
+                    banks={banks}
+                    selectedBank={selectedBank}
+                    fallbackBankName={bankName}
+                    loading={isLoadingBanks}
+                    disabled={isFormLocked}
+                    hasError={Boolean(errors.bankName)}
+                    onSelect={(bank) => {
+                      setBankName(formatFacilityBankName(bank));
+                      setBankBin(bank.bin);
+                      setBankCode(bank.code);
+                      clearFieldError('bankName');
+                    }}
+                  />
+                </div>
                 {errors.bankName && <p className="text-xs text-rose-600 font-medium">{errors.bankName}</p>}
               </div>
 
@@ -882,10 +1011,14 @@ export function FacilityLegalView() {
                 </label>
                 <input
                   type="text"
+                  id={legalFieldDomId('bankAccountNumber')}
+                  onBlur={() => validateFieldOnBlur('bankAccountNumber')}
+                  aria-invalid={Boolean(errors.bankAccountNumber)}
+                  inputMode="numeric"
                   disabled={isFormLocked}
                   value={bankAccountNumber}
                   onChange={(e) => {
-                    setBankAccountNumber(e.target.value.replace(/\s+/g, '').slice(0, 19));
+                    setBankAccountNumber(e.target.value.replace(/\D/g, '').slice(0, LEGAL_LIMITS.bankAccountMax));
                     clearFieldError('bankAccountNumber');
                   }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 tracking-wide focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.bankAccountNumber ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
@@ -897,17 +1030,22 @@ export function FacilityLegalView() {
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-700">
-                  Tên Chủ Tài Khoản (In hoa không dấu) <span className="text-rose-500">*</span>
+                  Tên Chủ Tài Khoản <span className="text-rose-500">*</span>
                 </label>
                 <input
-                  type="text"
+                  type="text" 
+                  id={legalFieldDomId('bankAccountHolder')}
+                  aria-invalid={Boolean(errors.bankAccountHolder)}
                   disabled={isFormLocked}
                   value={bankAccountHolder}
                   onChange={(e) => {
                     setBankAccountHolder(e.target.value.toUpperCase());
                     clearFieldError('bankAccountHolder');
                   }}
-                  onBlur={() => setBankAccountHolder((prev) => normalizeVietQrAccountHolder(prev))}
+                  onBlur={() => {
+                    setBankAccountHolder((prev) => normalizeVietQrAccountHolder(prev));
+                    validateFieldOnBlur('bankAccountHolder');
+                  }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 uppercase focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.bankAccountHolder ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
                     }`}
                   placeholder="Ví dụ: CTCP BENH VIEN QUOC TE FAMICARE"
@@ -949,14 +1087,11 @@ export function FacilityLegalView() {
                 <span className="material-symbols-outlined text-indigo-600 text-lg">upload_file</span>
                 <span>3. Tệp Đính Kèm Hồ Sơ Pháp Lý (2 Tài Liệu Bắt Buộc)</span>
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Tải lên riêng từng bản scan rõ nét (PDF, PNG hoặc JPG/JPEG, dung lượng tối đa 10MB/tệp)
-              </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Slot 1: Giấy phép hoạt động KBCB */}
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/40 p-4 space-y-3">
+              <div id={legalFieldDomId('operatingLicenseFile')} className="rounded-2xl border border-slate-200 bg-slate-50/40 p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="text-xs sm:text-sm font-bold text-slate-900">
@@ -973,7 +1108,7 @@ export function FacilityLegalView() {
 
                 {!isFormLocked &&
                   operatingDocs.length + newOperatingFiles.length <
-                    MAX_LEGAL_FILES_PER_TYPE && (
+                  MAX_LEGAL_FILES_PER_TYPE && (
                     <div className="border-2 border-dashed border-slate-200 hover:border-blue-400 rounded-xl p-4 text-center bg-white transition-colors">
                       <input
                         type="file"
@@ -1031,7 +1166,7 @@ export function FacilityLegalView() {
                           <button
                             type="button"
                             onClick={() =>
-                              void handleRemoveExistingDoc('operating', doc.id)
+                              handleRemoveExistingDoc('operating', doc)
                             }
                             className="text-slate-400 hover:text-rose-600 p-0.5 transition-colors"
                             title="Xoá tệp GPHĐ"
@@ -1087,7 +1222,7 @@ export function FacilityLegalView() {
               </div>
 
               {/* Slot 2: Giấy phép kinh doanh */}
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/40 p-4 space-y-3">
+              <div id={legalFieldDomId('businessLicenseFile')} className="rounded-2xl border border-slate-200 bg-slate-50/40 p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="text-xs sm:text-sm font-bold text-slate-900">
@@ -1104,7 +1239,7 @@ export function FacilityLegalView() {
 
                 {!isFormLocked &&
                   businessDocs.length + newBusinessFiles.length <
-                    MAX_LEGAL_FILES_PER_TYPE && (
+                  MAX_LEGAL_FILES_PER_TYPE && (
                     <div className="border-2 border-dashed border-slate-200 hover:border-blue-400 rounded-xl p-4 text-center bg-white transition-colors">
                       <input
                         type="file"
@@ -1162,7 +1297,7 @@ export function FacilityLegalView() {
                           <button
                             type="button"
                             onClick={() =>
-                              void handleRemoveExistingDoc('business', doc.id)
+                              handleRemoveExistingDoc('business', doc)
                             }
                             className="text-slate-400 hover:text-rose-600 p-0.5 transition-colors"
                             title="Xoá tệp Giấy phép kinh doanh"
@@ -1249,6 +1384,39 @@ export function FacilityLegalView() {
           )}
         </form>
       </main>
+
+      <AlertDialog
+        open={pendingDeleteDoc !== null}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingDoc) setPendingDeleteDoc(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xoá tệp scan đã nộp?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tệp <strong>{pendingDeleteDoc?.doc.fileName}</strong> (
+              {pendingDeleteDoc?.docType === 'operating'
+                ? 'Giấy phép hoạt động KBCB'
+                : 'Giấy phép kinh doanh'}
+              ) sẽ bị xoá vĩnh viễn khỏi hồ sơ. Thao tác này không thể hoàn tác.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletingDoc}>Giữ lại</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isDeletingDoc}
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmRemoveExistingDoc();
+              }}
+              className="bg-rose-600 hover:bg-rose-700"
+            >
+              {isDeletingDoc ? 'Đang xoá...' : 'Xoá tệp'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {previewDoc && (
         <div

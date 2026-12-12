@@ -64,7 +64,7 @@ export function FamilyPackageSwitcher({ compact = false, className }: FamilyPack
             </span>
           </div>
           <p className="mt-0.5 truncate text-[11px] text-slate-500">
-            {[doctorLabel, selectedContract.contractNumber].filter(Boolean).join(' · ')} · {memberCount} thành viên
+            {[doctorLabel, `${memberCount} thành viên`].filter(Boolean).join(' · ')}
           </p>
         </div>
         <span className="material-symbols-outlined shrink-0 text-[18px] text-slate-500">
@@ -116,7 +116,7 @@ export function FamilyPackageSwitcher({ compact = false, className }: FamilyPack
                       )}
                     </div>
                     <p className="mt-0.5 truncate text-[11px] text-slate-500">
-                      {[docName, contract.contractNumber].filter(Boolean).join(' · ')} · {count} thành viên
+                      {[docName, `${count} thành viên`].filter(Boolean).join(' · ')}
                     </p>
                   </div>
                   {isSelected && (

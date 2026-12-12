@@ -368,9 +368,6 @@ export function CreateFacilityDialog({
                 <DialogTitle className="text-base font-bold text-slate-900">
                   Tạo tài khoản Cơ sở Y tế mới
                 </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500">
-                  Hệ thống sẽ sinh mật khẩu ngẫu nhiên an toàn và tự động gửi thông tin đăng nhập qua email liên hệ của cơ sở y tế.
-                </DialogDescription>
               </DialogHeader>
               <form onSubmit={handleFormSubmit} noValidate className="space-y-4">
                 {globalError && (
@@ -455,7 +452,7 @@ export function CreateFacilityDialog({
                             'h-9 w-full rounded-xl text-xs',
                             errors.facilityTierId && 'border-rose-400',
                           )}
-                          {...fieldErrorProps('facilityTierId', true)}
+                          {...fieldErrorProps('facilityTierId')}
                         >
                           <SelectValue
                             placeholder={
@@ -485,9 +482,6 @@ export function CreateFacilityDialog({
                         </SelectContent>
                       </Select>
                     )}
-                    <p id="hint-facilityTierId" className="text-[11px] text-slate-500">
-                      Phân loại theo Luật KBCB 2023 &amp; xếp hạng BV; dùng tính phụ thu gói.
-                    </p>
                     {renderError('facilityTierId')}
                   </div>
 
@@ -512,7 +506,7 @@ export function CreateFacilityDialog({
                           'border-input bg-background h-9 w-full rounded-xl border px-3 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0046c0]/20',
                           errors.provinceName && 'border-rose-400',
                         )}
-                        {...fieldErrorProps('provinceName', false)}
+                        {...fieldErrorProps('provinceName')}
                       >
                         <option value="">
                           {isLoadingAreas ? 'Đang tải tỉnh/thành...' : '-- Chọn Tỉnh / Thành phố --'}
@@ -543,7 +537,7 @@ export function CreateFacilityDialog({
                           'border-input bg-background h-9 w-full rounded-xl border px-3 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0046c0]/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400',
                           errors.wardName && 'border-rose-400',
                         )}
-                        {...fieldErrorProps('wardName', false)}
+                        {...fieldErrorProps('wardName')}
                       >
                         <option value="">
                           {form.provinceName ? '-- Chọn Phường / Xã --' : 'Chọn Tỉnh/Thành trước'}
@@ -613,7 +607,7 @@ export function CreateFacilityDialog({
                         onChangeField('representativeName', e.target.value)
                       }
                       onBlur={() => onBlurField('representativeName')}
-                      placeholder="TS.BS Nguyễn Văn A"
+                      placeholder="Nguyễn Văn A"
                       className={cn(
                         'rounded-xl text-xs',
                         errors.representativeName && 'border-rose-400',
@@ -646,11 +640,8 @@ export function CreateFacilityDialog({
                           'rounded-xl text-xs',
                           errors.email && 'border-rose-400',
                         )}
-                        {...fieldErrorProps('email', true)}
+                        {...fieldErrorProps('email')}
                       />
-                      <p id="hint-email" className="text-[11px] text-slate-500">
-                        Dùng đăng nhập &amp; nhận mật khẩu.
-                      </p>
                       {renderError('email')}
                     </div>
                     <div className="space-y-1">
@@ -676,11 +667,8 @@ export function CreateFacilityDialog({
                           'rounded-xl text-xs',
                           errors.phone && 'border-rose-400',
                         )}
-                        {...fieldErrorProps('phone', true)}
+                        {...fieldErrorProps('phone')}
                       />
-                      <p id="hint-phone" className="text-[11px] text-slate-500">
-                        SĐT cá nhân (03/05/07/08/09); hotline cơ sở bổ sung sau.
-                      </p>
                       {renderError('phone')}
                     </div>
                   </div>

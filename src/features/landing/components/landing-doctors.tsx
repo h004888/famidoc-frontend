@@ -113,7 +113,7 @@ export function LandingDoctors({ doctors = [], totalDoctors }: LandingDoctorsPro
                         {doc.specialty}
                       </div>
                       <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed pt-1 font-normal">
-                        {doc.bio || 'Bác sĩ chuyên khoa Y học gia đình đồng hành chăm sóc sức khỏe toàn diện.'}
+                        {doc.bio || ''}
                       </p>
                     </div>
 

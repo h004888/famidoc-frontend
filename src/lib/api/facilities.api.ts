@@ -127,6 +127,8 @@ export interface AdminFacilityItem {
   bankAccount?: string;
   bankAccountHolder?: string;
   licenseFiles?: string[];
+  avatarUrl?: string | null;
+  contactEmail?: string | null;
 }
 
 export interface FacilityLegalDocumentItem {
@@ -271,6 +273,8 @@ function normalizeFacility(item: any): AdminFacilityItem {
       item.representative_name ||
       'Đang cập nhật',
     email: item.email || item.user?.email || item.contactEmail || '',
+    avatarUrl: item.avatarUrl ?? null,
+    contactEmail: item.contactEmail ?? null,
     phone: item.phone || item.hotline || item.user?.phone || '',
     address: item.address || '',
     verificationStatus: vStatus,
@@ -593,11 +597,13 @@ export const facilitiesApi = {
     licenseDate: string;
     operatingLicenseFiles?: File[];
     businessLicenseFiles?: File[];
+    avatarFile?: File | null;
     operatingLicenseFile?: File | null;
     businessLicenseFile?: File | null;
     file?: File | null;
   }): Promise<any> => {
     const formData = new FormData();
+    if (payload.avatarFile) formData.append('avatar', payload.avatarFile);
     formData.append('licenseNumber', payload.licenseNumber.trim());
     formData.append('taxCode', payload.taxCode.trim());
     formData.append('hotline', payload.hotline.trim());

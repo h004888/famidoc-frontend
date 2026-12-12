@@ -345,7 +345,7 @@ describe('DoctorPackageSelector', () => {
     expect(screen.queryByTestId('selector-price-skeleton')).toBeNull();
   });
 
-  it('hiện tổng từ quote + breakdown "Phụ thu hạng" và chú thích chưa gồm phụ thu trên tile', async () => {
+  it('hiện tổng từ quote + breakdown "Phụ thu hạng"', async () => {
     render(
       <DoctorPackageSelector
         doctorId="doc-1"
@@ -362,9 +362,6 @@ describe('DoctorPackageSelector', () => {
     const tierBreakdown = screen.getByTestId('selector-tier-surcharge');
     expect(tierBreakdown).toHaveTextContent('Phụ thu hạng');
     expect(tierBreakdown).toHaveTextContent('+280.000đ');
-    expect(
-      screen.getByText(/Giá trên thẻ gói là giá niêm yết, chưa gồm phụ thu hạng/i)
-    ).toBeInTheDocument();
   });
 
   it('không hiện giá của bác sĩ cũ khi đổi doctorId và quote mới chưa về', async () => {

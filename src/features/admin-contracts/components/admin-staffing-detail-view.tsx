@@ -19,6 +19,7 @@ import { Card } from '@/components/ui/card';
 import {
   contractsApi,
   extractErrorMessage,
+  normalizeStaffingContract,
   type StaffingContractItem,
 } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -61,7 +62,13 @@ export function AdminStaffingDetailView({
         const data = await contractsApi.getStaffingContractById(contractId, {
           throwOnError: true,
         });
-        setItem(data);
+        // API trả bản ghi thô (contractCode, startDate, status backend) → chuẩn hoá
+        // để có contractNumber, validFrom, rawStatus (REVISION_REQUESTED) cho UI.
+        setItem(
+          data && (data.id || data.contractNumber || data.contractCode)
+            ? normalizeStaffingContract(data)
+            : null,
+        );
         setLoadError(null);
       } catch (err) {
         if (!item) {
@@ -246,15 +253,9 @@ export function AdminStaffingDetailView({
           )}
         </div>
 
-        {/* Tóm tắt Mã hợp đồng & Ngày tạo / hiệu lực */}
+        {/* Tóm tắt Ngày tạo / hiệu lực */}
         <Card className="gap-0 rounded-2xl border-slate-200 bg-white px-4 py-3 shadow-xs sm:px-5">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
-            <div>
-              <span className="text-slate-500">Mã hợp đồng B2B: </span>
-              <span className="font-bold tabular-nums text-slate-900 break-words">
-                {item.contractNumber}
-              </span>
-            </div>
             <div>
               <span className="text-slate-500">Ngày tạo / Hiệu lực từ: </span>
               <span className="font-semibold tabular-nums text-slate-800">

@@ -52,6 +52,8 @@ export interface AuthUser {
   email?: string;
   role: LoginRole;
   avatarText: string;
+  /** Ảnh đại diện đã tải lên; thiếu thì giao diện hiển thị chữ cái đầu. */
+  avatarUrl?: string | null;
   facilityOrTitle?: string;
   mustChangePassword?: boolean;
 }

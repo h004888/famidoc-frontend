@@ -15,6 +15,8 @@ import {
   DoctorReviewsSection,
   REQUIRED_CREDENTIAL_DEFS,
 } from '@/components/shared';
+import { DoctorBasicProfilePanel } from '@/features/profile-revision/components/basic-profile-panels';
+import { DoctorRevisionSection } from '@/features/profile-revision/components/doctor-revision-section';
 
 function formatDateVi(raw?: string | null): string {
   if (!raw) return '';
@@ -164,7 +166,16 @@ export function DoctorProfileView() {
             <div className="flex flex-col items-center text-center pb-5 border-b border-slate-100">
               <div className="relative">
                 <div className="w-24 h-24 rounded-full bg-gradient-to-br from-blue-50 via-indigo-50 to-blue-100 border-4 border-white shadow-sm flex items-center justify-center text-2xl font-bold text-primary">
-                  {initials || 'BS'}
+                  {doctor.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={doctor.avatarUrl}
+                      alt={`Ảnh đại diện ${doctor.doctorName}`}
+                      className="h-full w-full rounded-full object-cover"
+                    />
+                  ) : (
+                    initials || 'BS'
+                  )}
                 </div>
                 {doctor.onboardingStatus === 'ACTIVE' && (
                   <span
@@ -324,6 +335,21 @@ export function DoctorProfileView() {
               </div>
             </div>
           </section>
+
+          {doctor.onboardingStatus === 'ACTIVE' && (
+            <>
+              <DoctorBasicProfilePanel
+                doctorName={doctor.doctorName}
+                avatarUrl={doctor.avatarUrl}
+                bio={doctor.bio}
+                experienceYears={doctor.experienceYears}
+                onChanged={(patch) =>
+                  setDoctor((prev) => (prev ? { ...prev, ...patch } : prev))
+                }
+              />
+              <DoctorRevisionSection />
+            </>
+          )}
 
           {/* Card 2: Chứng chỉ & Văn bằng */}
           <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-4">

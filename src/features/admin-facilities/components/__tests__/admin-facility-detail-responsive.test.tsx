@@ -275,7 +275,7 @@ describe('AdminFacilityDetailView Responsive Contracts Table', () => {
     expect(screen.getByText('Đang hoạt động chính thức')).toBeInTheDocument();
   });
 
-  it('shows B2B summary in approval confirmation dialog, pauses on Documenso failure, and transitions to "Đã duyệt pháp lý — Chờ hợp đồng" on retry success', async () => {
+  it('shows confirmation prompt without B2B summary in approval dialog, pauses on Documenso failure, and transitions to "Đã duyệt pháp lý — Chờ hợp đồng" on retry success', async () => {
     vi.mocked(facilitiesApi.getAdminFacilityDetail).mockResolvedValueOnce({
       ...baseActiveFacility,
       onboardingStatus: 'LEGAL_SUBMITTED',
@@ -297,19 +297,20 @@ describe('AdminFacilityDetailView Responsive Contracts Table', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Duyệt Pháp Lý & Kích hoạt/i }));
 
-    // Dialog shows B2B auto-provision summary (85% CSYT / 15% FamiDoc, 2 năm)
-    expect(await screen.findByText(/85% CSYT \/ 15% FamiDoc/i)).toBeInTheDocument();
-    expect(screen.getByText(/2 năm/i)).toBeInTheDocument();
+    // Dialog asks admin to confirm facility info without showing B2B summary
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(/Bạn đã kiểm tra kỹ thông tin pháp lý/i);
+    expect(screen.queryByText(/Tóm tắt Hợp đồng B2B/i)).not.toBeInTheDocument();
 
     // First attempt fails (Documenso unavailable) -> paused, error shown, stays LEGAL_SUBMITTED
-    fireEvent.click(screen.getByRole('button', { name: /Xác nhận duyệt & gửi HĐ B2B/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận duyệt và gửi hợp đồng/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /Tạm dừng duyệt pháp lý do lỗi khởi tạo hợp đồng B2B/i,
     );
     expect(screen.queryByText('Đã duyệt pháp lý — Chờ hợp đồng')).not.toBeInTheDocument();
 
     // Retry succeeds -> transitions to "Đã duyệt pháp lý — Chờ hợp đồng"
-    fireEvent.click(screen.getByRole('button', { name: /Xác nhận duyệt & gửi HĐ B2B/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận duyệt và gửi hợp đồng/i }));
     await waitFor(() => {
       expect(facilitiesApi.verifyLegal).toHaveBeenCalledTimes(2);
     });

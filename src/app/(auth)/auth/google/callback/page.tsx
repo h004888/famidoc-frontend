@@ -38,6 +38,7 @@ export default function GoogleAuthCallbackPage() {
         email?: string;
         phone?: string | null;
         mustChangePassword?: boolean;
+        avatarUrl?: string | null;
       };
       const role: LoginRole =
         (mapBackendRoleToFrontendRole(rawRole) as LoginRole) || 'FAMILY';
@@ -53,6 +54,7 @@ export default function GoogleAuthCallbackPage() {
         role,
         avatarText: (parsedUser.fullName || parsedUser.email || 'G').slice(0, 2).toUpperCase(),
         mustChangePassword: Boolean(parsedUser.mustChangePassword),
+        avatarUrl: parsedUser.avatarUrl ?? null,
       };
       applySession(role, authUser, accessToken, true, refreshToken);
       router.replace(redirect);

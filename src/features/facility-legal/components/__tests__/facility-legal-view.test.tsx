@@ -109,6 +109,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
       email: 'ansinh@famidoc.vn',
       phone: '0903456789',
       address: '10 Trần Huy Liệu, TP.HCM',
+      avatarUrl: 'https://media.example/facility.webp',
       onboardingStatus: 'PENDING_LEGAL',
       status: 'PENDING',
       createdAt: '2026-11-13T10:00:00.000Z',
@@ -192,6 +193,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
       email: 'ansinh@famidoc.vn',
       phone: '0903456789',
       address: '10 Trần Huy Liệu, TP.HCM',
+      avatarUrl: 'https://media.example/facility.webp',
       onboardingStatus: 'REJECTED',
       status: 'PENDING',
       legalRejectionReason: 'Ảnh chụp GPHĐ bị mờ góc phải, vui lòng upload lại bản rõ nét.',
@@ -214,6 +216,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
           email: 'ansinh.hub@ansinh.vn',
           phone: '0903456789',
           address: '10 Trần Huy Liệu, Phường 11, Quận Phú Nhuận, TP.HCM',
+          avatarUrl: 'https://media.example/facility.webp',
           onboardingStatus: 'LEGAL_SUBMITTED',
           status: 'PENDING',
           operatingLicense: '09988/BYT-GPHĐ',
@@ -265,6 +268,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
       email: 'ansinh@famidoc.vn',
       phone: '0903456789',
       address: '10 Trần Huy Liệu, TP.HCM',
+      avatarUrl: 'https://media.example/facility.webp',
       onboardingStatus: 'PENDING_LEGAL',
       status: 'PENDING',
       createdAt: '2026-11-13T10:00:00.000Z',
@@ -286,7 +290,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     fireEvent.click(screen.getByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i }));
 
     expect(
-      await screen.findByText(/Số tài khoản ngân hàng chỉ gồm chữ hoặc số \(tối đa 19 ký tự\) và không chỉ gồm số 0/i)
+      await screen.findByText(/Số tài khoản ngân hàng chỉ gồm chữ số \(6–19 số\) và không chỉ gồm số 0/i)
     ).toBeInTheDocument();
     expect(facilitiesApi.updateLegalProfile).not.toHaveBeenCalled();
   });
@@ -299,6 +303,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
       email: 'ansinh@famidoc.vn',
       phone: '0903456789',
       address: '10 Trần Huy Liệu, TP.HCM',
+      avatarUrl: 'https://media.example/facility.webp',
       onboardingStatus: 'PENDING_LEGAL',
       status: 'PENDING',
       createdAt: '2026-11-13T10:00:00.000Z',
@@ -338,7 +343,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
 
     expect(await screen.findByText(/Số giấy phép hoạt động phải từ 3 đến 50 ký tự/i)).toBeInTheDocument();
     expect(screen.getByText(/Mã số thuế phải gồm đúng 10 chữ số hoặc 13 chữ số/i)).toBeInTheDocument();
-    expect(screen.getByText(/Hotline phải là số điện thoại hoặc tổng đài Việt Nam hợp lệ/i)).toBeInTheDocument();
+    expect(screen.getByText(/Hotline phải là số di động \(10 số\), số cố định \(11 số, đầu 02\) hoặc tổng đài 1800\/1900 hợp lệ/i)).toBeInTheDocument();
     expect(screen.getByText(/Tên chủ tài khoản tối đa 100 ký tự/i)).toBeInTheDocument();
   });
 
@@ -359,6 +364,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
         email: 'ansinh@famidoc.vn',
         phone: '0903456789',
         address: '10 Trần Huy Liệu, TP.HCM',
+        avatarUrl: 'https://media.example/facility.webp',
         onboardingStatus: 'REJECTED',
         legalRejectionReason: 'Cần cập nhật lại ngày cấp',
         status: 'PENDING',
@@ -380,6 +386,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
         email: 'ansinh@famidoc.vn',
         phone: '0903456789',
         address: '10 Trần Huy Liệu, TP.HCM',
+        avatarUrl: 'https://media.example/facility.webp',
         onboardingStatus: 'REJECTED',
         legalRejectionReason: 'Cần cập nhật lại ngày cấp',
         status: 'PENDING',
@@ -461,6 +468,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
         email: 'ansinh@famidoc.vn',
         phone: '0903456789',
         address: '10 Trần Huy Liệu, TP.HCM',
+        avatarUrl: 'https://media.example/facility.webp',
         onboardingStatus: 'PENDING_LEGAL',
         status: 'PENDING',
         hasOperatingLicense: true,
@@ -481,6 +489,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
         email: 'ansinh@famidoc.vn',
         phone: '0903456789',
         address: '10 Trần Huy Liệu, TP.HCM',
+        avatarUrl: 'https://media.example/facility.webp',
         onboardingStatus: 'LEGAL_SUBMITTED',
         status: 'PENDING',
         hasOperatingLicense: true,
@@ -506,6 +515,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
         email: 'ansinh@famidoc.vn',
         phone: '0903456789',
         address: '10 Trần Huy Liệu, TP.HCM',
+        avatarUrl: 'https://media.example/facility.webp',
         onboardingStatus: 'LEGAL_SUBMITTED',
         status: 'PENDING',
         hasOperatingLicense: true,
@@ -533,6 +543,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
       email: 'ansinh@famidoc.vn',
       phone: '0903456789',
       address: '10 Trần Huy Liệu, TP.HCM',
+      avatarUrl: 'https://media.example/facility.webp',
       onboardingStatus: 'PENDING_LEGAL',
       status: 'PENDING',
       hasOperatingLicense: true,
@@ -550,6 +561,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     });
     vi.mocked(facilitiesApi.updateLegalProfile).mockResolvedValueOnce({
       id: 'fac-123',
+      avatarUrl: 'https://media.example/facility.webp',
       onboardingStatus: 'LEGAL_SUBMITTED',
       status: 'PENDING',
     } as any);
@@ -593,7 +605,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
       screen.getByText(/Mã số thuế phải gồm đúng 10 chữ số hoặc 13 chữ số/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Hotline phải là số điện thoại hoặc tổng đài Việt Nam hợp lệ/i),
+      screen.getByText(/Hotline phải là số di động \(10 số\), số cố định \(11 số, đầu 02\) hoặc tổng đài 1800\/1900 hợp lệ/i),
     ).toBeInTheDocument();
     expect(facilitiesApi.updateLegalProfile).not.toHaveBeenCalled();
 
@@ -625,5 +637,176 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
         }),
       );
     });
+  });
+
+  const rejectedProfile = {
+    id: 'fac-123',
+    facilityName: 'Bệnh viện Đa khoa An Sinh',
+    representativeName: 'Nguyễn Văn An',
+    email: 'ansinh@famidoc.vn',
+    phone: '0903456789',
+    address: '10 Trần Huy Liệu, TP.HCM',
+    avatarUrl: 'https://media.example/facility.webp',
+    onboardingStatus: 'REJECTED' as const,
+    status: 'PENDING' as const,
+    legalRejectionReason: 'Sai MST',
+    operatingLicense: '09988/BYT-GPHĐ',
+    licenseIssuer: 'Bộ Y tế',
+    licenseDate: '2024-01-15',
+    taxCode: '0315999888',
+    bankName: 'Vietcombank - Ngân hàng TMCP Ngoại thương Việt Nam',
+    bankBin: '970436',
+    bankCode: 'VCB',
+    bankAccount: '9988776655',
+    bankAccountHolder: 'CONG TY AN SINH',
+    createdAt: '2026-11-13T10:00:00.000Z',
+  };
+
+  it('hỏi xác nhận trước khi xoá tệp scan đã nộp và chỉ xoá khi bấm "Xoá tệp"', async () => {
+    vi.mocked(facilitiesApi.getMyFacilityProfile).mockResolvedValue(rejectedProfile);
+    render(<FacilityLegalView />);
+    await screen.findByText('giay-phep-hoat-dong.pdf');
+
+    fireEvent.click(screen.getByTitle('Xoá tệp GPHĐ'));
+    expect(await screen.findByText('Xoá tệp scan đã nộp?')).toBeInTheDocument();
+    expect(facilitiesApi.deleteMyLegalDocument).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Giữ lại' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Xoá tệp scan đã nộp?')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText('giay-phep-hoat-dong.pdf')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTitle('Xoá tệp GPHĐ'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xoá tệp' }));
+    await waitFor(() =>
+      expect(facilitiesApi.deleteMyLegalDocument).toHaveBeenCalledWith('legacy-operating'),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText('giay-phep-hoat-dong.pdf')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('gắn lỗi 409 trùng MST từ server vào đúng ô và focus ô lỗi', async () => {
+    vi.mocked(facilitiesApi.getMyFacilityProfile).mockResolvedValue(rejectedProfile);
+    vi.mocked(facilitiesApi.updateLegalProfile).mockRejectedValueOnce({
+      status: 409,
+      details: {
+        error: {
+          errorCode: 'FACILITY_TAX_CODE_ALREADY_EXISTS',
+          detail: 'Mã số thuế doanh nghiệp đã được đăng ký bởi cơ sở y tế khác',
+          invalidParams: [
+            {
+              field: 'taxCode',
+              message: 'Mã số thuế doanh nghiệp đã được đăng ký bởi cơ sở y tế khác',
+            },
+          ],
+        },
+      },
+    });
+    render(<FacilityLegalView />);
+    const taxInput = await screen.findByDisplayValue('0315999888');
+
+    fireEvent.click(screen.getByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i }));
+
+    expect(
+      await screen.findByText('Mã số thuế doanh nghiệp đã được đăng ký bởi cơ sở y tế khác', {
+        selector: 'p',
+      }),
+    ).toBeInTheDocument();
+    expect(taxInput).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(document.activeElement).toBe(taxInput));
+  });
+
+  it('chặn dữ liệu rác và focus vào ô lỗi đầu tiên khi bấm gửi', async () => {
+    vi.mocked(facilitiesApi.getMyFacilityProfile).mockResolvedValue(rejectedProfile);
+    render(<FacilityLegalView />);
+    const nameInput = await screen.findByDisplayValue('Bệnh viện Đa khoa An Sinh');
+
+    fireEvent.change(nameInput, { target: { value: '@@@@@' } });
+    fireEvent.change(screen.getByDisplayValue('0315999888'), { target: { value: '0000000000' } });
+    fireEvent.change(screen.getByDisplayValue('10 Trần Huy Liệu, TP.HCM'), {
+      target: { value: '12345' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i }));
+
+    expect(
+      await screen.findByText('Tên pháp nhân cơ sở y tế chứa ký tự không được phép'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/không được gồm 10 chữ số giống nhau/i)).toBeInTheDocument();
+    expect(screen.getByText(/Địa chỉ trụ sở phải có tên đường\/khu vực/i)).toBeInTheDocument();
+    expect(facilitiesApi.updateLegalProfile).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(nameInput));
+  });
+
+  it('hiện lỗi ngay khi rời khỏi ô (blur) và tự ẩn khi sửa đúng', async () => {
+    vi.mocked(facilitiesApi.getMyFacilityProfile).mockResolvedValue(rejectedProfile);
+    render(<FacilityLegalView />);
+    const taxInput = await screen.findByDisplayValue('0315999888');
+
+    // Chưa blur thì chưa báo lỗi
+    fireEvent.change(taxInput, { target: { value: '0000000000' } });
+    expect(screen.queryByText(/không được gồm 10 chữ số giống nhau/i)).not.toBeInTheDocument();
+
+    fireEvent.blur(taxInput);
+    expect(await screen.findByText(/không được gồm 10 chữ số giống nhau/i)).toBeInTheDocument();
+    expect(taxInput).toHaveAttribute('aria-invalid', 'true');
+
+    fireEvent.change(taxInput, { target: { value: '0315999888' } });
+    fireEvent.blur(taxInput);
+    expect(screen.queryByText(/không được gồm 10 chữ số giống nhau/i)).not.toBeInTheDocument();
+
+    // Ô trống bắt buộc
+    const hotlineInput = screen.getByDisplayValue('0903456789');
+    fireEvent.change(hotlineInput, { target: { value: '' } });
+    fireEvent.blur(hotlineInput);
+    expect(
+      await screen.findByText('Vui lòng nhập số đường dây nóng cấp cứu / tiếp nhận y tế'),
+    ).toBeInTheDocument();
+
+    // Các ô khác không bị báo lỗi lan theo
+    expect(screen.queryByText(/Tên pháp nhân cơ sở y tế/i, { selector: 'p' })).not.toBeInTheDocument();
+    expect(facilitiesApi.updateLegalProfile).not.toHaveBeenCalled();
+  });
+
+  it('không báo lỗi ngày cấp khi rời ô ngày để bấm nút mở lịch', async () => {
+    vi.mocked(facilitiesApi.getMyFacilityProfile).mockResolvedValue(rejectedProfile);
+    render(<FacilityLegalView />);
+    const dateInput = await screen.findByPlaceholderText('dd/mm/yyyy');
+    const calendarButton = screen.getByRole('button', { name: /Chọn ngày cấp trên lịch/i });
+
+    fireEvent.change(dateInput, { target: { value: '' } });
+    fireEvent.blur(dateInput, { relatedTarget: calendarButton });
+    expect(screen.queryByText(/Vui lòng nhập Ngày cấp/i)).not.toBeInTheDocument();
+
+    fireEvent.blur(dateInput);
+    expect(await screen.findByText(/Vui lòng nhập Ngày cấp/i)).toBeInTheDocument();
+  });
+});
+
+
+describe('FacilityLegalView: ảnh đại diện bắt buộc', () => {
+  it('thiếu ảnh thì chặn nộp và báo lỗi tại ô ảnh', async () => {
+    vi.clearAllMocks();
+    vi.mocked(facilitiesApi.getMyFacilityProfile).mockResolvedValue({
+      id: 'fac-1',
+      facilityName: 'Bệnh viện An Sinh',
+      representativeName: 'Nguyễn Văn Tuấn',
+      onboardingStatus: 'PENDING_LEGAL',
+      avatarUrl: null,
+    } as any);
+    vi.mocked(facilitiesApi.getMyLegalDocuments).mockResolvedValue({
+      operating: [],
+      business: [],
+    } as any);
+    const { container } = render(<FacilityLegalView />);
+    await screen.findByDisplayValue('Bệnh viện An Sinh');
+
+    fireEvent.submit(container.querySelector('form')!);
+
+    expect(
+      await screen.findByText(/Vui lòng tải lên ảnh đại diện/, { selector: '#avatar-input-error' }),
+    ).toBeInTheDocument();
+    expect(facilitiesApi.updateLegalProfile).not.toHaveBeenCalled();
   });
 });

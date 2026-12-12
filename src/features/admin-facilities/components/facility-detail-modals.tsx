@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { AlertCircle, FileSignature, ShieldCheck, X } from 'lucide-react';
+import { AlertCircle, ShieldCheck, X } from 'lucide-react';
 import type { AdminFacilityItem } from '@/lib/api/facilities.api';
 
 interface AccountStatusDialogProps {
@@ -394,8 +394,6 @@ export function CreateB2bContractDialog({
 
 interface ApproveLegalConfirmDialogProps {
   facilityName: string;
-  facilityShare: number;
-  platformShare: number;
   isSubmitting: boolean;
   errorMessage: string | null;
   onClose: () => void;
@@ -404,8 +402,6 @@ interface ApproveLegalConfirmDialogProps {
 
 export function ApproveLegalConfirmDialog({
   facilityName,
-  facilityShare,
-  platformShare,
   isSubmitting,
   errorMessage,
   onClose,
@@ -434,7 +430,7 @@ export function ApproveLegalConfirmDialog({
             </div>
             <div>
               <h3 id="approve-legal-dialog-title" className="text-base font-semibold text-foreground">
-                Xác nhận duyệt pháp lý &amp; gửi hợp đồng B2B
+                Xác nhận duyệt hồ sơ pháp lý
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">{facilityName}</p>
             </div>
@@ -450,30 +446,10 @@ export function ApproveLegalConfirmDialog({
           </button>
         </div>
 
-        <div className="rounded-xl border border-border bg-surface-subtle p-4 space-y-2.5 text-xs">
-          <div className="flex items-center gap-2 font-semibold text-foreground">
-            <FileSignature className="size-4 text-primary shrink-0" strokeWidth={2} />
-            <span>Tóm tắt Hợp đồng B2B tự động khởi tạo qua Documenso</span>
-          </div>
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-            <div>
-              <dt className="text-muted-foreground">Tỷ lệ chia sẻ doanh thu</dt>
-              <dd className="font-semibold text-foreground tabular-nums">
-                {facilityShare}% CSYT / {platformShare}% FamiDoc
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Thời hạn hiệu lực</dt>
-              <dd className="font-semibold text-foreground tabular-nums">2 năm (kể từ ngày duyệt)</dd>
-            </div>
-            <div className="sm:col-span-2">
-              <dt className="text-muted-foreground">Quy trình ký số tuần tự</dt>
-              <dd className="text-foreground-secondary">
-                Cơ sở y tế ký trước (Bước 1) → Quản trị viên FamiDoc ký đối ứng (Bước 2). Các phân hệ vận hành chỉ mở khóa sau khi 2 bên hoàn tất ký kết.
-              </dd>
-            </div>
-          </dl>
-        </div>
+        <p className="text-sm text-foreground-secondary leading-relaxed">
+          Bạn đã kiểm tra kỹ thông tin pháp lý, tài khoản ngân hàng và tài liệu đính kèm của cơ sở y tế{' '}
+          <span className="font-semibold text-foreground">{facilityName}</span> và chắc chắn muốn xác nhận duyệt hồ sơ này?
+        </p>
 
         {errorMessage && (
           <div
@@ -503,7 +479,7 @@ export function ApproveLegalConfirmDialog({
             onClick={onConfirm}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold bg-primary text-on-primary rounded-md hover:bg-primary-hover transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
-            {isSubmitting ? 'Đang duyệt & gửi HĐ B2B...' : 'Xác nhận duyệt & gửi HĐ B2B'}
+            {isSubmitting ? 'Đang xác nhận duyệt và gửi hợp đồng...' : 'Xác nhận duyệt và gửi hợp đồng'}
           </button>
         </div>
       </div>

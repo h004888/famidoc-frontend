@@ -934,7 +934,7 @@ export function DoctorContractReviewView({
                 <div className="flex items-center gap-2">
                   <FileText className="size-4 text-primary" />
                   <span className="text-xs font-bold text-slate-900 sm:text-sm">
-                    Bản hợp đồng đã ký đầy đủ 4 bên ({currentContract.contractNumber})
+                    Bản hợp đồng đã ký đầy đủ 4 bên
                   </span>
                 </div>
 
