@@ -112,9 +112,15 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
       { href: '/admin/payment-settings', label: 'Cấu hình thanh toán', shortLabel: 'Cấu hình TT', icon: 'account_balance' },
       {
         href: '/admin/disputes',
-        label: 'Xử lý khiếu nại',
-        shortLabel: 'Khiếu nại',
+        label: 'Xử lý phản ánh',
+        shortLabel: 'Phản ánh',
         icon: 'gavel',
+      },
+      {
+        href: '/admin/facility-requests',
+        label: 'Yêu cầu từ CSYT',
+        shortLabel: 'YC CSYT',
+        icon: 'forum',
       },
       { href: '/admin/users', label: 'Quản lý tài khoản và phân quyền', shortLabel: 'Tài khoản', icon: 'shield_person' },
     ],
@@ -158,7 +164,8 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
         icon: 'clinical_notes',
       },
       { href: '/facility/revenue', label: 'Đối soát Doanh thu B2B', shortLabel: 'Doanh thu', icon: 'payments' },
-      { href: '/facility/complaints', label: 'Xác minh khiếu nại', shortLabel: 'Khiếu nại', icon: 'gavel' },
+      { href: '/facility/complaints', label: 'Phản ánh', shortLabel: 'Phản ánh', icon: 'gavel' },
+      { href: '/facility/support', label: 'Yêu cầu gửi Nền tảng', shortLabel: 'Yêu cầu', icon: 'forum' },
     ],
   },
   DOCTOR: {
@@ -220,8 +227,8 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
       {
         group: 'Bệnh nhân của tôi',
         href: '/doctor/complaints',
-        label: 'Khiếu nại & Giải trình',
-        shortLabel: 'Khiếu nại',
+        label: 'Phản ánh & Giải trình',
+        shortLabel: 'Phản ánh',
         icon: 'gavel',
       },
       {

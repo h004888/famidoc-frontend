@@ -13,7 +13,7 @@ import type { NotificationItem } from '../hooks/use-notification-feed';
 interface NotificationItemActionsProps {
   role: NotificationRole;
   item: NotificationItem;
-  /** Hành động theo nhóm (vd. "Thụ lý khiếu nại" → trang danh sách). */
+  /** Hành động theo nhóm (vd. "Thụ lý phản ánh" → trang danh sách). */
   action?: { href: string; label: string } | null;
   onMarkRead: (ids: string[]) => void;
 }

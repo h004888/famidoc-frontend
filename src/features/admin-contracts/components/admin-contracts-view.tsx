@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   ChevronLeft,
   ChevronRight,
-  PlusCircle,
   RotateCcw,
   Search,
 } from 'lucide-react';
@@ -21,7 +20,6 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { CreateB2BContractDialog } from './create-b2b-contract-dialog';
 import { AdminDoctorIncidentsPanel } from './admin-doctor-incidents-panel';
 import { formatCurrencyVnd, formatShortDate } from '@/features/four-party-contract/lib/contract-display';
 
@@ -223,8 +221,6 @@ export function AdminContractsView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
 
-  const [showCreateB2BModal, setShowCreateB2BModal] = useState(false);
-
   const triggerReload = () => {
     setIsLoading(true);
     setLoadError(null);
@@ -377,15 +373,6 @@ export function AdminContractsView() {
               : 'Hợp đồng B2B hợp tác cung ứng bác sĩ giữa nền tảng FamiDoc và Cơ sở Y tế đối tác.'}
           </p>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          onClick={() => setShowCreateB2BModal(true)}
-          className="h-9 cursor-pointer gap-1.5 rounded-xl text-xs font-semibold"
-        >
-          <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Tạo HĐ B2B</span>
-        </Button>
       </header>
 
       {/* Tabs phân tách Hợp đồng 4 bên & Hợp đồng B2B */}
@@ -795,12 +782,6 @@ export function AdminContractsView() {
       </Card>
 
       <AdminDoctorIncidentsPanel onUpdated={triggerReload} />
-
-      <CreateB2BContractDialog
-        open={showCreateB2BModal}
-        onOpenChange={setShowCreateB2BModal}
-        onCreated={triggerReload}
-      />
     </div>
   );
 }

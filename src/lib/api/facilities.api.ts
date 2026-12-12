@@ -100,7 +100,7 @@ export interface AdminFacilityItem {
     id: string;
     code: string;
     nameVi: string;
-    hospitalGrade: string;
+    hospitalGrade: string | null;
     technicalLevel: string;
     pricingTier: string;
   } | null;

@@ -14,8 +14,10 @@ import {
 import {
   FACILITY_TIER_OPTIONS,
   extractErrorMessage,
+  facilitiesApi,
   pricingPolicyApi,
   type FacilityTier,
+  type FacilityTierCatalogItem,
   type FacilityTierView,
 } from '@/lib/api';
 
@@ -61,10 +63,18 @@ function TierSelect({
   );
 }
 
-/** Admin: xem hạng CSYT tự khai, đặt lại và xác nhận / bỏ xác nhận. */
-export function FacilityTierAdminCard({ facilityId }: { facilityId: string }) {
+/** Admin: xem hạng CSYT, đặt lại theo danh mục chuẩn và xác nhận / bỏ xác nhận. */
+export function FacilityTierAdminCard({
+  facilityId,
+  onUpdated,
+}: {
+  facilityId: string;
+  onUpdated?: (view: FacilityTierView) => void;
+}) {
   const [view, setView] = useState<FacilityTierView | null>(null);
   const [tier, setTier] = useState<FacilityTier>('STANDARD_CLINIC');
+  const [catalog, setCatalog] = useState<FacilityTierCatalogItem[]>([]);
+  const [selectedCatalogId, setSelectedCatalogId] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -73,9 +83,21 @@ export function FacilityTierAdminCard({ facilityId }: { facilityId: string }) {
     setIsLoading(true);
     setLoadError(null);
     try {
-      const data = await pricingPolicyApi.getFacilityTier(facilityId);
+      const [data, catalogItems] = await Promise.all([
+        pricingPolicyApi.getFacilityTier(facilityId),
+        facilitiesApi?.getFacilityTiers
+          ? facilitiesApi.getFacilityTiers().catch(() => [] as FacilityTierCatalogItem[])
+          : Promise.resolve([] as FacilityTierCatalogItem[]),
+      ]);
       setView(data);
       setTier(data.declaredTier);
+      setCatalog(catalogItems);
+      if (data.facilityTierId) {
+        setSelectedCatalogId(data.facilityTierId);
+      } else if (catalogItems.length > 0) {
+        const matched = catalogItems.find((c) => c.pricingTier === data.declaredTier);
+        setSelectedCatalogId(matched?.id ?? catalogItems[0].id);
+      }
     } catch (err) {
       setLoadError(extractErrorMessage(err, 'Không thể tải hạng cơ sở y tế.'));
     } finally {
@@ -87,13 +109,24 @@ export function FacilityTierAdminCard({ facilityId }: { facilityId: string }) {
     void load();
   }, [load]);
 
+  const useCatalogPicker = catalog.length > 0 && Boolean(selectedCatalogId);
+
   const save = async (verified: boolean) => {
     setIsSaving(true);
     try {
-      const data = await pricingPolicyApi.setFacilityTier(facilityId, { facilityTier: tier, verified });
+      const payload = useCatalogPicker
+        ? { facilityTierId: selectedCatalogId, verified }
+        : { facilityTier: tier, verified };
+      const data = await pricingPolicyApi.setFacilityTier(facilityId, payload);
       setView(data);
       setTier(data.declaredTier);
-      toast.success(verified ? 'Đã xác nhận hạng cơ sở y tế.' : 'Đã bỏ xác nhận hạng cơ sở y tế.');
+      if (data.facilityTierId) {
+        setSelectedCatalogId(data.facilityTierId);
+      }
+      onUpdated?.(data);
+      toast.success(
+        verified ? 'Đã cập nhật và xác nhận phân hạng cơ sở y tế.' : 'Đã bỏ xác nhận hạng cơ sở y tế.',
+      );
     } catch (err) {
       toast.error(extractErrorMessage(err, 'Không thể cập nhật hạng cơ sở y tế.'));
     } finally {
@@ -126,41 +159,47 @@ export function FacilityTierAdminCard({ facilityId }: { facilityId: string }) {
     );
   }
 
-  const isAlreadyVerifiedSameTier = Boolean(view.verifiedAt) && tier === view.declaredTier;
-  const hasTierDifference = view.declaredTier !== view.effectiveTier;
+  const isAlreadyVerifiedSameTier = useCatalogPicker
+    ? Boolean(view.verifiedAt) && selectedCatalogId === (view.facilityTierId ?? '')
+    : Boolean(view.verifiedAt) && tier === view.declaredTier;
+  const currentDisplayLabel =
+    view.facilityTierCatalog?.nameVi || view.effectiveTierLabel;
 
   return (
     <div
       data-testid="facility-tier-admin-card"
-      className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+      className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-            Hạng cơ sở y tế (tính giá gói)
+          <h3 className="text-sm font-semibold text-slate-900">
+            Phân hạng Cơ sở Y tế
           </h3>
-          <p className="mt-1 text-sm text-slate-700">
-            {hasTierDifference ? (
-              <>
-                CSYT tự khai: <span className="font-medium">{view.declaredTierLabel}</span> · Đang tính giá theo:{' '}
-                <span className="font-medium">{view.effectiveTierLabel}</span>
-              </>
-            ) : (
-              <>
-                Đang áp dụng: <span className="font-medium">{view.effectiveTierLabel}</span>
-              </>
-            )}
+          <p className="mt-0.5 text-sm text-slate-600">
+            Đang áp dụng: <span className="font-semibold text-slate-900">{currentDisplayLabel}</span>
           </p>
         </div>
         <TierStatusBadge view={view} />
       </div>
-      <p className="text-xs text-slate-500">
-        {!view.verifiedAt && view.declaredTier !== 'STANDARD_CLINIC'
-          ? 'Chưa xác nhận — gói dịch vụ hiện áp dụng mức Phòng khám thông thường.'
-          : 'Đối chiếu Giấy phép hoạt động ở mục Hồ sơ pháp lý trước khi xác nhận hạng.'}
-      </p>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <TierSelect id={`admin-tier-${facilityId}`} value={tier} onChange={setTier} disabled={isSaving} />
+        {useCatalogPicker ? (
+          <select
+            id={`admin-tier-${facilityId}`}
+            aria-label="Chọn hạng cơ sở y tế"
+            value={selectedCatalogId}
+            disabled={isSaving}
+            onChange={(e) => setSelectedCatalogId(e.target.value)}
+            className="h-9 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 outline-none focus:border-primary"
+          >
+            {catalog.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.nameVi}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <TierSelect id={`admin-tier-${facilityId}`} value={tier} onChange={setTier} disabled={isSaving} />
+        )}
         <Button onClick={() => save(true)} disabled={isSaving || isAlreadyVerifiedSameTier}>
           {isSaving ? 'Đang lưu…' : 'Xác nhận hạng'}
         </Button>

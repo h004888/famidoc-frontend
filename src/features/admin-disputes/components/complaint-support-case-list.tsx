@@ -135,7 +135,7 @@ export function ComplaintSupportCaseList({
               Yêu cầu xem xét lại &amp; Câu hỏi từ gia đình
             </h2>
             <p className="text-xs text-slate-500">
-              Hiển thị đầy đủ khiếu nại gốc, biên bản CSYT và kết quả giải quyết trước đó bên cạnh
+              Hiển thị đầy đủ phản ánh gốc, biên bản CSYT và kết quả giải quyết trước đó bên cạnh
               phản hồi mới của gia đình.
               {data ? ` Tổng số: ${data.total} hồ sơ.` : ''}
             </p>
@@ -143,7 +143,7 @@ export function ComplaintSupportCaseList({
 
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="Lọc loại hồ sơ hỗ trợ khiếu nại"
+              aria-label="Lọc loại hồ sơ hỗ trợ phản ánh"
               value={typeFilter}
               onChange={(event) => {
                 setTypeFilter(
@@ -158,7 +158,7 @@ export function ComplaintSupportCaseList({
             >
               <option value="COMPLAINT">Tất cả loại</option>
               <option value="COMPLAINT_APPEAL">Yêu cầu xem xét lại</option>
-              <option value="COMPLAINT_QUESTION">Câu hỏi về khiếu nại</option>
+              <option value="COMPLAINT_QUESTION">Câu hỏi về phản ánh</option>
             </select>
 
             <select
@@ -354,7 +354,7 @@ export function ComplaintSupportCaseList({
             </DialogTitle>
             {activeCaseHeader && (
               <DialogDescription className="text-xs text-blue-100/90">
-                Gia đình khiếu nại:{' '}
+                Gia đình phản ánh:{' '}
                 <strong className="text-white">{activeCaseHeader.familyUser.fullName}</strong>
                 {' • '}Bác sĩ:{' '}
                 <strong className="text-white">
@@ -378,7 +378,7 @@ export function ComplaintSupportCaseList({
                   className="h-4 w-4 animate-spin text-primary"
                   aria-hidden="true"
                 />
-                <span>Đang tải toàn bộ hồ sơ khiếu nại và phản hồi…</span>
+                <span>Đang tải toàn bộ hồ sơ phản ánh và phản hồi…</span>
               </div>
             )}
 
@@ -397,7 +397,7 @@ export function ComplaintSupportCaseList({
                   <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs sm:grid-cols-2">
                     <div>
                       <div className="text-[11px] font-medium text-slate-500">
-                        Gia đình khiếu nại
+                        Gia đình phản ánh
                       </div>
                       <div className="mt-0.5 font-semibold text-slate-900">
                         {caseDetail.familyUser.fullName}
@@ -419,7 +419,7 @@ export function ComplaintSupportCaseList({
                     <>
                       <section className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1.5">
                         <div className="text-xs font-bold text-slate-900">
-                          1. Khiếu nại gốc ({caseDetail.complaint.complaintCode})
+                          1. Phản ánh gốc ({caseDetail.complaint.complaintCode})
                         </div>
                         <p className="whitespace-pre-wrap break-words text-xs text-slate-800 leading-relaxed">
                           {caseDetail.complaint.description}

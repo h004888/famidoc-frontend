@@ -32,7 +32,7 @@ export interface AdminAuditLog {
 
 export type ComplaintStatus = 'SUBMITTED' | 'INVESTIGATING' | 'RESOLVED' | 'CLOSED';
 export type ComplaintSenderRole = 'FAMILY_REP' | 'DOCTOR' | 'HEALTHCARE_FACILITY';
-export type ComplaintOutcome = 'NO_VIOLATION' | 'WARNING' | 'SERVICE_CORRECTION' | 'REFERRED_TO_FACILITY';
+export type ComplaintOutcome = 'NO_VIOLATION' | 'WARNING' | 'SERVICE_CORRECTION' | 'REFERRED_TO_FACILITY' | 'ACCEPTED_REASON';
 
 export interface ComplaintMessageItem {
   id: string;
@@ -58,7 +58,7 @@ export interface AdminComplaint {
   createdAt: string;
   contractId?: string | null;
   b2bContractId?: string | null;
-  /** Ca khám liên quan (nếu khiếu nại gắn với một ca cụ thể). */
+  /** Ca khám liên quan (nếu phản ánh gắn với một ca cụ thể). */
   encounterId?: string | null;
   evidenceAttachments?: string[] | null;
   doctorResponse?: string | null;
@@ -107,6 +107,9 @@ export interface AdminComplaintDetail extends AdminComplaint {
   familyEvidenceAttachments?: string[] | null;
   familyRespondedAt?: string | null;
   facilityResponse?: string | null;
+  /** Thời điểm Admin xác nhận và hạn 24 giờ để CSYT gửi biên bản xác minh (chỉ khi đang INVESTIGATING). */
+  investigatedAt?: string | null;
+  facilityReviewDueAt?: string | null;
   resolutionOutcome?: ComplaintOutcome | null;
   resolutionNotes?: string | null;
   evidenceAttachments?: string[] | null;
@@ -233,7 +236,7 @@ export const adminApi = {
       `/api/v1/complaints/${encodeURIComponent(complaintId)}/evidence?key=${encodeURIComponent(key)}`,
     ),
   updateComplaint: async (id: string, payload: { action: 'INVESTIGATE' | 'CLOSE' } | {
-    action: 'RESOLVE'; outcome: ComplaintOutcome; notes: string;
+    action: 'RESOLVE'; outcome: ComplaintOutcome; notes: string; skipFacilityReview?: boolean; makeupGraceDays?: number;
   } | {
     action: 'FACILITY_RESPONSE'; notes: string;
   }): Promise<AdminComplaintDetail> =>

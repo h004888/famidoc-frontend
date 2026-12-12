@@ -29,7 +29,7 @@ describe('DashboardTopbarNotifications - Nút thông báo tiếp nhận 2 loại
     items: [
       {
         id: 'notif-adm-1',
-        title: 'Khiếu nại mới từ gia đình',
+        title: 'Phản ánh mới từ gia đình',
         content: 'Hộ gia đình phản ánh buổi khám ngày 20/11.',
         type: 'COMPLAINT',
         referenceId: 'cmp-1',
@@ -89,14 +89,14 @@ describe('DashboardTopbarNotifications - Nút thông báo tiếp nhận 2 loại
     render(<DashboardTopbarNotifications />);
     fireEvent.click(screen.getByRole('button', { name: /Thông báo hệ thống/i }));
 
-    expect(await screen.findByText('Khiếu nại mới từ gia đình')).toBeInTheDocument();
+    expect(await screen.findByText('Phản ánh mới từ gia đình')).toBeInTheDocument();
     expect(screen.getByText('Thanh toán cần đối soát')).toBeInTheDocument();
-    // "Xem chi tiết" mở thẳng hồ sơ khiếu nại; hành động nhóm dẫn về danh sách.
-    expect(screen.getByRole('link', { name: 'Xem chi tiết: Khiếu nại mới từ gia đình' })).toHaveAttribute(
+    // "Xem chi tiết" mở thẳng hồ sơ phản ánh; hành động nhóm dẫn về danh sách.
+    expect(screen.getByRole('link', { name: 'Xem chi tiết: Phản ánh mới từ gia đình' })).toHaveAttribute(
       'href',
       '/admin/disputes?complaintId=cmp-1',
     );
-    expect(screen.getByRole('link', { name: /Thụ lý khiếu nại/i })).toHaveAttribute('href', '/admin/disputes');
+    expect(screen.getByRole('link', { name: /Thụ lý phản ánh/i })).toHaveAttribute('href', '/admin/disputes');
     // Không có trang chi tiết riêng → chỉ một nút "Xem chi tiết", không lặp link trùng đích.
     expect(screen.getByRole('link', { name: 'Xem chi tiết: Thanh toán cần đối soát' })).toHaveAttribute(
       'href',
@@ -116,7 +116,7 @@ describe('DashboardTopbarNotifications - Nút thông báo tiếp nhận 2 loại
 
     render(<DashboardTopbarNotifications />);
     fireEvent.click(screen.getByRole('button', { name: /Thông báo hệ thống/i }));
-    await screen.findByText('Khiếu nại mới từ gia đình');
+    await screen.findByText('Phản ánh mới từ gia đình');
 
     fireEvent.click(screen.getByRole('button', { name: /Đánh dấu tất cả đã đọc/i }));
     await waitFor(() => {
@@ -373,8 +373,8 @@ describe('DashboardTopbarNotifications - Nút thông báo tiếp nhận 2 loại
       items: [
         {
           id: 'doc-cmp-1',
-          title: 'Admin đã gửi kết quả giải quyết khiếu nại',
-          content: '[MC-261204-TEST01] Đã có kết quả giải quyết khiếu nại.',
+          title: 'Admin đã gửi kết quả giải quyết phản ánh',
+          content: '[MC-261204-TEST01] Đã có kết quả giải quyết phản ánh.',
           type: 'COMPLAINT',
           referenceId: 'eae30030-0231-454b-98ac-876920290831',
           isRead: false,
@@ -390,7 +390,7 @@ describe('DashboardTopbarNotifications - Nút thông báo tiếp nhận 2 loại
     fireEvent.click(screen.getByRole('button', { name: /Thông báo hệ thống/i }));
 
     const detailLink = await screen.findByRole('link', {
-      name: 'Xem chi tiết: Admin đã gửi kết quả giải quyết khiếu nại',
+      name: 'Xem chi tiết: Admin đã gửi kết quả giải quyết phản ánh',
     });
     expect(detailLink).toHaveAttribute(
       'href',

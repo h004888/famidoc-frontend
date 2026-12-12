@@ -10,6 +10,7 @@ import {
   Save,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ReportIssueButton } from '@/features/technical-issues/components/report-issue-button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -893,6 +894,11 @@ export function MemberExamWizard({
           <ArrowLeft className="w-4 h-4 mr-1" />
           Quay lại danh sách thành viên
         </Button>
+        <ReportIssueButton
+          area="MEDICAL_RECORD"
+          encounterId={encounterId}
+          defaultIssueType="SAVE_FAILED"
+        />
       </div>
 
       {allergies.length > 0 && (

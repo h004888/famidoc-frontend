@@ -127,39 +127,42 @@ export function ComplaintDetailModal({
       }}
     >
       <DialogContent className="flex max-h-[90dvh] w-[95vw] flex-col gap-0 overflow-hidden rounded-2xl border-slate-200 p-0 sm:max-w-3xl sm:rounded-3xl [&>[data-slot=dialog-close]]:top-4 [&>[data-slot=dialog-close]]:right-4 [&>[data-slot=dialog-close]]:rounded-full [&>[data-slot=dialog-close]]:bg-white/15 [&>[data-slot=dialog-close]]:p-1.5 [&>[data-slot=dialog-close]]:text-white [&>[data-slot=dialog-close]]:opacity-90 [&>[data-slot=dialog-close]]:hover:bg-white/25">
-        <DialogHeader className="shrink-0 bg-gradient-to-r from-[#09253b] to-[#0037c1] p-4 text-left text-white sm:p-6">
+        <DialogHeader className="shrink-0 bg-gradient-to-r from-[#09253b] to-[#0037c1] px-5 py-3.5 text-left text-white sm:px-6 sm:py-4">
           <div className="flex flex-wrap items-center gap-2 pr-8 text-xs text-blue-100">
-            <span>Chi tiết hồ sơ khiếu nại</span>
             {complaintDetail && (
               <>
-                <span aria-hidden="true">•</span>
-                <span className="rounded bg-white/15 px-1.5 py-0.5 tabular-nums text-[11px] text-white">
+                <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                  {COMPLAINT_STATUS_LABELS[complaintDetail.status]}
+                </span>
+                <span className="tabular-nums text-[11px] text-blue-200/90">
                   {complaintDetail.complaintCode}
                 </span>
               </>
             )}
           </div>
-          <DialogTitle className="mt-1 text-base font-bold text-white sm:text-xl">
+          <DialogTitle className="mt-1 text-base font-semibold text-white">
             {getComplaintCategoryLabel(complaintDetail?.complaintCategory)}
           </DialogTitle>
           {complaintDetail && (
-            <DialogDescription className="text-xs text-blue-100/90">
-              {parties.isDoctorFiled ? 'Gia đình bị phản ánh' : 'Gia đình khiếu nại'}:{' '}
-              <strong className="text-white">{parties.familyName}</strong>
-              {' • '}Bác sĩ: <strong className="text-white">{parties.doctorName}</strong>{' '}
-              (thuộc <strong className="text-white">{parties.facilityName}</strong>)
+            <DialogDescription className="mt-0.5 text-xs text-blue-100/90">
+              CSYT: <strong className="text-white">{parties.facilityName}</strong>
+              {parties.doctorName ? (
+                <>
+                  {' · '}Bác sĩ: <strong className="text-white">{parties.doctorName}</strong>
+                </>
+              ) : null}
             </DialogDescription>
           )}
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-xs sm:p-6 sm:text-sm">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-sm sm:p-6">
           {detailLoading && (
             <div className="flex items-center justify-center gap-2 py-4 text-slate-500">
               <RefreshCw
                 className="size-4 animate-spin text-primary"
                 aria-hidden="true"
               />
-              <span>Đang cập nhật thông tin mới nhất…</span>
+              <span>Đang cập nhật thông tin…</span>
             </div>
           )}
           {detailError && (
@@ -172,95 +175,6 @@ export function ComplaintDetailModal({
           )}
           {complaintDetail && (
             <>
-              {/* Tiến trình xử lý */}
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
-                <div className="mb-2 text-[11px] font-bold uppercase text-slate-500">
-                  Tiến trình xử lý
-                </div>
-                <div className="grid grid-cols-1 gap-2 text-center text-xs sm:grid-cols-3">
-                  <div
-                    className={cn(
-                      'rounded-xl border p-2',
-                      complaintDetail.status === 'SUBMITTED'
-                        ? 'border-amber-300 bg-amber-50 font-bold text-amber-900'
-                        : 'border-emerald-200 bg-emerald-50 text-emerald-800',
-                    )}
-                  >
-                    <div className="text-[10px] text-slate-500">Bước 1</div>
-                    <div>Chờ Admin xác nhận</div>
-                  </div>
-                  <div
-                    className={cn(
-                      'rounded-xl border p-2',
-                      complaintDetail.status === 'INVESTIGATING'
-                        ? 'border-blue-300 bg-blue-50 font-bold text-blue-900'
-                        : complaintDetail.status === 'RESOLVED' ||
-                            complaintDetail.status === 'CLOSED'
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                          : 'border-slate-200 bg-white text-slate-500',
-                    )}
-                  >
-                    <div className="text-[10px] text-slate-500">Bước 2</div>
-                    <div>
-                      {complaintDetail.complaintCategory === 'PLATFORM_SYSTEM_ERROR'
-                        ? 'Admin kiểm tra lỗi hệ thống'
-                        : complaintDetail.complainantUser?.role === 'DOCTOR'
-                          ? 'Gia đình giải trình & Admin xem xét'
-                          : 'CSYT & Bác sĩ xác minh'}
-                    </div>
-                  </div>
-                  <div
-                    className={cn(
-                      'rounded-xl border p-2',
-                      complaintDetail.status === 'RESOLVED' ||
-                        complaintDetail.status === 'CLOSED'
-                        ? 'border-emerald-300 bg-emerald-50 font-bold text-emerald-900'
-                        : 'border-slate-200 bg-white text-slate-500',
-                    )}
-                  >
-                    <div className="text-[10px] text-slate-500">Bước 3</div>
-                    <div>
-                      {complaintDetail.status === 'CLOSED'
-                        ? 'Đã giải quyết & Đóng hồ sơ'
-                        : 'Admin giải quyết'}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Thông tin các bên liên quan */}
-              <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:grid-cols-3">
-                <div>
-                  <div className="text-[11px] font-medium text-slate-500">
-                    {parties.isDoctorFiled ? 'Gia đình bị phản ánh' : 'Gia đình khiếu nại'}
-                  </div>
-                  <div className="mt-0.5 font-semibold text-slate-900">
-                    {parties.familyName}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[11px] font-medium text-slate-500">
-                    Bác sĩ phụ trách (thuộc CSYT)
-                  </div>
-                  <div className="mt-0.5 font-semibold text-slate-900">
-                    {parties.doctorName}
-                  </div>
-                  <div className="text-[11px] text-slate-600">
-                    Thuộc: {parties.facilityName}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[11px] font-medium text-slate-500">
-                    Hợp đồng dịch vụ
-                  </div>
-                  <div className="mt-0.5 font-semibold text-slate-900">
-                    {complaintDetail.contract?.contractNumber || complaintDetail.contractId}
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    Gửi lúc: {formatComplaintDate(complaintDetail.createdAt)}
-                  </div>
-                </div>
-              </div>
 
               {/* Nội dung gia đình đã gửi */}
               <section className="space-y-2">
@@ -480,7 +394,7 @@ export function ComplaintDetailModal({
                       />
                       <span>
                         {complaintDetail.status === 'SUBMITTED'
-                          ? 'Hồ sơ đang chờ Admin xác nhận khiếu nại. Khi chuyển sang bước xem xét, gia đình có thể gửi giải trình trực tiếp tại đây.'
+                          ? 'Hồ sơ đang chờ Admin xác nhận phản ánh. Khi chuyển sang bước xem xét, gia đình có thể gửi giải trình trực tiếp tại đây.'
                           : 'Hồ sơ đã hoàn tất giai đoạn giải trình.'}
                       </span>
                     </div>
@@ -557,9 +471,9 @@ export function ComplaintDetailModal({
                         />
                         <span>
                           {complaintDetail.complaintCategory === 'PLATFORM_SYSTEM_ERROR'
-                            ? 'Khiếu nại lỗi hệ thống/nền tảng do Admin kiểm tra và gửi kết quả giải quyết trực tiếp cho gia đình.'
+                            ? 'Phản ánh lỗi hệ thống/nền tảng do Admin kiểm tra và gửi kết quả giải quyết trực tiếp cho gia đình.'
                             : complaintDetail.status === 'SUBMITTED'
-                              ? 'Hồ sơ đang chờ Admin xác nhận khiếu nại và chuyển tiếp cho Cơ sở y tế & Bác sĩ xác minh.'
+                              ? 'Hồ sơ đang chờ Admin xác nhận phản ánh và chuyển tiếp cho Cơ sở y tế & Bác sĩ xác minh.'
                               : 'Admin đã xác nhận và chuyển tiếp cho Cơ sở y tế kiểm tra, gửi biên bản xác minh chuyên môn.'}
                         </span>
                       </div>
@@ -736,13 +650,13 @@ export function ComplaintDetailModal({
                           <div className="space-y-0.5">
                             <div className="text-xs font-bold text-indigo-950">
                               {composerMode === 'APPEAL'
-                                ? 'Yêu cầu xem xét lại kết quả khiếu nại'
-                                : 'Gửi câu hỏi trong hồ sơ khiếu nại'}
+                                ? 'Yêu cầu xem xét lại kết quả phản ánh'
+                                : 'Gửi câu hỏi trong hồ sơ phản ánh'}
                             </div>
                             <p className="text-[11px] text-slate-600 leading-relaxed">
                               {composerMode === 'APPEAL'
                                 ? 'Hệ thống giữ nguyên kết quả giải quyết đã trả và đính kèm phản hồi mới vào cùng hồ sơ để Admin xem lại toàn bộ quá trình.'
-                                : 'Đặt câu hỏi làm rõ về quyết định mà không cần mở lại hồ sơ khiếu nại.'}
+                                : 'Đặt câu hỏi làm rõ về quyết định mà không cần mở lại hồ sơ phản ánh.'}
                             </p>
                           </div>
 
@@ -768,7 +682,7 @@ export function ComplaintDetailModal({
                               placeholder={
                                 composerMode === 'APPEAL'
                                   ? 'Nêu rõ điểm bạn chưa đồng ý và thông tin/bằng chứng mới cần Admin xem lại (tối thiểu 10 ký tự)...'
-                                  : 'Nhập câu hỏi cần làm rõ về kết luận khiếu nại (tối thiểu 10 ký tự)...'
+                                  : 'Nhập câu hỏi cần làm rõ về kết luận phản ánh (tối thiểu 10 ký tự)...'
                               }
                               className="rounded-xl bg-white text-xs sm:text-sm"
                             />

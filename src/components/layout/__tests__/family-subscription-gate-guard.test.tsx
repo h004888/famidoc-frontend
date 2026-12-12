@@ -853,7 +853,7 @@ describe('FamilySubscriptionGateGuard & DashboardSidebar gate', () => {
     });
   });
 
-  it('miễn trừ FamilySubscriptionGateGuard cho /family/feedback khi mở khiếu nại (?tab=disputes hoặc ?complaintId=) kể cả khi không còn hợp đồng ACTIVE', async () => {
+  it('miễn trừ FamilySubscriptionGateGuard cho /family/feedback khi mở phản ánh (?tab=disputes hoặc ?complaintId=) kể cả khi không còn hợp đồng ACTIVE', async () => {
     mockPathname = '/family/feedback';
     mockSearchParams = new URLSearchParams('tab=disputes&complaintId=cmp-1');
     vi.mocked(contractsApi.getFamilyGateStatus).mockResolvedValue({
@@ -866,7 +866,7 @@ describe('FamilySubscriptionGateGuard & DashboardSidebar gate', () => {
     render(
       <FamilySubscriptionGateProvider>
         <FamilySubscriptionGateGuard>
-          <div data-testid="family-disputes-content">Hồ sơ khiếu nại gia đình</div>
+          <div data-testid="family-disputes-content">Hồ sơ phản ánh gia đình</div>
         </FamilySubscriptionGateGuard>
       </FamilySubscriptionGateProvider>,
     );
