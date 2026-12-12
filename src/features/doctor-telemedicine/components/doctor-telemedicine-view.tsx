@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { toast } from 'sonner';
 import { Calendar, ClipboardEdit, Video, VideoOff } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,7 +14,10 @@ import { formatVnDate } from '@/lib/calendar-dates';
 import {
   canEnterTelehealthRoom,
   formatEncounterTime,
+  formatTelehealthOpenAtText,
+  getTelehealthRoomOpenAt,
   isTelehealthJoinWindowExpired,
+  isTelehealthRoomOpenYet,
 } from '@/lib/encounter-dual-lane';
 import {
   ConsultNoteEditor,
@@ -22,6 +26,13 @@ import {
   TelehealthVideoStage,
   useLivekitTelehealthRoom,
 } from '@/features/telehealth-shared';
+import { VideoPrescriptionSection } from '@/features/doctor-encounters/components/video-prescription-section';
+import type { VideoPrescriptionDraft } from '@/features/doctor-encounters/components/video-prescription-section';
+import {
+  prescriptionErrorMessage,
+  prescriptionsApi,
+} from '@/lib/api/prescriptions.api';
+import { writeVideoPrescriptionDraft } from '@/features/doctor-encounters/lib/video-prescription-draft';
 
 function extractList(res: unknown): EncounterItem[] {
   if (Array.isArray(res)) return res as EncounterItem[];
@@ -78,6 +89,9 @@ export function DoctorTelemedicineView() {
   const [endConfirmOpen, setEndConfirmOpen] = useState(false);
   const [ending, setEnding] = useState(false);
   const [endError, setEndError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [prescriptionDraft, setPrescriptionDraft] =
+    useState<VideoPrescriptionDraft | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,6 +101,7 @@ export function DoctorTelemedicineView() {
       setHasJoined(false);
       setEndConfirmOpen(false);
       setEndError(null);
+      setPrescriptionDraft(null);
       try {
         if (encounterIdParam) {
           // Link trực tiếp: lấy đúng ca theo ID để mở phòng khám.
@@ -96,7 +111,7 @@ export function DoctorTelemedicineView() {
             setEncounter(selected);
           }
         } else {
-          // Mở từ menu Khám qua video (chưa chọn ca): chỉ hiện danh sách ca Video để bác sĩ chủ động chọn mở phòng.
+          // Mở từ menu Tư vấn qua video (chưa chọn ca): chỉ hiện danh sách ca Video để bác sĩ chủ động chọn mở phòng.
           const list = extractList(
             await encountersApi.getDoctorTimetable({ encounterType: 'TELEHEALTH' }),
           );
@@ -122,31 +137,84 @@ export function DoctorTelemedicineView() {
     };
   }, [encounterIdParam]);
 
+  const now = new Date(nowMs);
   const activeEncounterId = encounter?.id ?? null;
-  const joinWindowClosed = encounter ? isTelehealthJoinWindowExpired(encounter) : false;
+  const joinWindowClosed = encounter ? isTelehealthJoinWindowExpired(encounter, now) : false;
+  const roomOpenAt = encounter ? getTelehealthRoomOpenAt(encounter) : null;
+  const isBeforeOpenWindow = encounter ? !isTelehealthRoomOpenYet(encounter, now) : false;
   const isJoinable =
     encounter?.encounterType === 'TELEHEALTH' &&
     !joinWindowClosed &&
     (encounter?.encounterStatus === 'CONFIRMED' || encounter?.encounterStatus === 'IN_PROGRESS');
+  const isOpeningNewCall =
+    encounter?.encounterStatus === 'CONFIRMED' &&
+    !encounter?.telehealthSession?.doctorJoinedAt;
   const canTakeNotes =
     encounter?.encounterType === 'TELEHEALTH' &&
     ['CONFIRMED', 'IN_PROGRESS', 'WRAP_UP'].includes(encounter?.encounterStatus ?? '');
 
+  useEffect(() => {
+    if (!isBeforeOpenWindow) return;
+    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [isBeforeOpenWindow]);
+
   const roomState = useLivekitTelehealthRoom({
     encounterId: activeEncounterId,
-    enabled: Boolean(activeEncounterId && isJoinable && hasJoined),
+    enabled: Boolean(activeEncounterId && isJoinable && !isBeforeOpenWindow && hasJoined),
   });
+
+  const handlePrescriptionDraftChange = useCallback(
+    (draft: VideoPrescriptionDraft | null) => {
+      setPrescriptionDraft(draft);
+      if (encounter) writeVideoPrescriptionDraft(encounter.id, draft);
+    },
+    [encounter],
+  );
+
+  const commitPrescriptionDraft = async () => {
+    if (!encounter) return;
+    if (!prescriptionDraft) {
+      writeVideoPrescriptionDraft(encounter.id, null);
+      return;
+    }
+    // Chỉ lưu đơn khi bác sĩ kết thúc ca: gia đình chưa thấy gì trước đó.
+    try {
+      await prescriptionsApi.share(encounter.id, prescriptionDraft);
+    } catch (err) {
+      throw new Error(
+        prescriptionErrorMessage(
+          err,
+          'Không thể gửi đơn thuốc. Vui lòng kiểm tra lại thông tin đơn.',
+        ),
+      );
+    }
+    setPrescriptionDraft(null);
+    writeVideoPrescriptionDraft(encounter.id, null);
+  };
 
   const handleConfirmDefinitiveEnd = async () => {
     setEnding(true);
     setEndError(null);
     try {
+      await commitPrescriptionDraft();
       await roomState.endCall();
       router.push(`/doctor/encounters/${encounter?.id ?? ''}/wrap-up`);
     } catch (err) {
       setEndError(err instanceof Error ? err.message : 'Không thể kết thúc phiên khám.');
     } finally {
       setEnding(false);
+    }
+  };
+
+  const handleGoWrapUp = async () => {
+    try {
+      await commitPrescriptionDraft();
+      router.push(`/doctor/encounters/${encounter?.id ?? ''}/wrap-up`);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : 'Không thể lưu đơn thuốc trước khi hoàn tất.',
+      );
     }
   };
 
@@ -170,7 +238,7 @@ export function DoctorTelemedicineView() {
           <Button asChild>
             <Link href="/doctor/timetable">
               <Calendar className="mr-2 h-4 w-4" />
-              Xem lịch khám của tôi
+              Xem lịch tư vấn của tôi
             </Link>
           </Button>
         </CardContent>
@@ -184,7 +252,7 @@ export function DoctorTelemedicineView() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-lg font-bold tracking-tight sm:text-xl">
-              Khám qua Video (Telehealth)
+              Tư vấn qua Video (Telehealth)
             </h1>
             <p className="text-xs text-muted-foreground">
               Chọn đúng hộ gia đình từ lịch hẹn Video rồi bấm &ldquo;Vào phòng Video&rdquo; để bắt đầu cuộc gọi.
@@ -193,7 +261,7 @@ export function DoctorTelemedicineView() {
           <Button asChild variant="outline" size="sm">
             <Link href="/doctor/timetable">
               <Calendar className="mr-1.5 h-4 w-4" />
-              Xem lịch khám của tôi
+              Xem lịch tư vấn của tôi
             </Link>
           </Button>
         </div>
@@ -225,6 +293,8 @@ export function DoctorTelemedicineView() {
                 : '—';
               const timeText = formatEncounterTime(item.scheduledTime);
               const isLive = String(item.encounterStatus || '').toUpperCase() === 'IN_PROGRESS';
+              const itemOpenAt = getTelehealthRoomOpenAt(item);
+              const itemWaitingOpen = !isTelehealthRoomOpenYet(item, now);
               return (
                 <Card
                   key={item.id}
@@ -237,10 +307,16 @@ export function DoctorTelemedicineView() {
                         className={
                           isLive
                             ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                            : 'border-sky-200 bg-sky-50 text-sky-800'
+                            : itemWaitingOpen
+                              ? 'border-amber-200 bg-amber-50 text-amber-800'
+                              : 'border-sky-200 bg-sky-50 text-sky-800'
                         }
                       >
-                        {isLive ? 'Đang trong phòng gọi' : 'Đã xếp lịch Video'}
+                        {isLive
+                          ? 'Đang trong phòng gọi'
+                          : itemWaitingOpen && itemOpenAt
+                            ? `Mở lúc ${new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }).format(itemOpenAt)}`
+                            : 'Đã xếp lịch Video'}
                       </Badge>
                       <span className="text-xs font-semibold text-slate-700 tabular-nums">
                         {timeText} · {dateText}
@@ -286,7 +362,6 @@ export function DoctorTelemedicineView() {
             <p className="text-xs text-muted-foreground">
               Hộ gia đình: {householdName}
               {encounter.contract?.contractNumber ? ` • HĐ #${encounter.contract.contractNumber}` : ''}
-              <span className="hidden break-all sm:inline"> • Mã ca: {encounter.id}</span>
             </p>
           </div>
           {hasJoined && !roomState.sessionEnded && (
@@ -294,14 +369,13 @@ export function DoctorTelemedicineView() {
               Kết Thúc Ca Khám
             </Button>
           )}
-          {['IN_PROGRESS', 'WRAP_UP'].includes(String(encounter.encounterStatus || '').toUpperCase()) && (
-            <Button asChild size="sm">
-              <Link href={`/doctor/encounters/${encounter.id}/wrap-up`}>
+          {['IN_PROGRESS', 'WRAP_UP'].includes(String(encounter.encounterStatus || '').toUpperCase()) &&
+            (!hasJoined || roomState.sessionEnded) && (
+              <Button type="button" size="sm" onClick={() => void handleGoWrapUp()}>
                 <ClipboardEdit className="mr-1.5 h-4 w-4" />
                 Hoàn tất hồ sơ
-              </Link>
-            </Button>
-          )}
+              </Button>
+            )}
         </div>
 
         {!isJoinable ? (
@@ -318,7 +392,7 @@ export function DoctorTelemedicineView() {
               <Button asChild size="sm" variant="outline" className="w-fit">
                 <Link href="/doctor/timetable">
                   <Calendar className="mr-1.5 h-4 w-4" />
-                  Xem lịch khám của tôi
+                  Xem lịch tư vấn của tôi
                 </Link>
               </Button>
             )}
@@ -332,8 +406,23 @@ export function DoctorTelemedicineView() {
                 phòng. Bạn có thể ghi chú cho gia đình ngay trong lúc gọi ở thẻ “Ghi chú khám”.
               </p>
             </div>
-            <Button type="button" className="w-full sm:w-auto" onClick={() => setHasJoined(true)}>
-              Tham gia phòng ngay
+            {isBeforeOpenWindow && roomOpenAt && (
+              <div
+                role="status"
+                className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+              >
+                Phòng gọi Video chưa mở. Phòng sẽ mở lúc{' '}
+                <strong>{formatTelehealthOpenAtText(roomOpenAt)}</strong> (trước giờ hẹn 30 phút).
+                Bạn vẫn có thể xem hồ sơ hoặc soạn ghi chú chuẩn bị trước buổi khám.
+              </div>
+            )}
+            <Button
+              type="button"
+              className="w-full sm:w-auto"
+              disabled={isBeforeOpenWindow}
+              onClick={() => setHasJoined(true)}
+            >
+              {isOpeningNewCall ? 'Mở cuộc gọi Video' : 'Tham gia phòng ngay'}
             </Button>
           </Card>
         ) : (
@@ -361,7 +450,7 @@ export function DoctorTelemedicineView() {
               Bạn muốn xử lý phiên Video này như thế nào?
             </p>
             <p className="text-xs text-slate-600">
-              Khi kết thúc hẳn, các ghi chú tư vấn sẽ tự động được gửi cho gia đình.
+              Khi kết thúc hẳn, ghi chú tư vấn và đơn thuốc nháp sẽ được lưu, gửi cho gia đình.
             </p>
             {endError && (
               <p role="alert" className="text-xs text-rose-700">
@@ -396,10 +485,11 @@ export function DoctorTelemedicineView() {
 
       <div className="min-w-0 xl:col-span-5">
         <Tabs defaultValue={canTakeNotes ? 'notes' : 'chat'} className="flex h-[75dvh] min-h-[480px] flex-col xl:h-[720px]">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="notes" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Ghi chú khám</TabsTrigger>
             <TabsTrigger value="chat" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Chat y tế</TabsTrigger>
-            <TabsTrigger value="snapshot" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Hồ sơ &amp; Lịch sử</TabsTrigger>
+            <TabsTrigger value="prescription" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Đơn thuốc</TabsTrigger>
+            <TabsTrigger value="snapshot" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Hồ sơ</TabsTrigger>
           </TabsList>
 
           <TabsContent value="notes" className="mt-3 flex-1 overflow-hidden">
@@ -418,6 +508,15 @@ export function DoctorTelemedicineView() {
               isFallbackChat={roomState.isFallbackChat}
               onSendMessage={roomState.sendMessage}
               onUploadAttachment={roomState.uploadAttachment}
+            />
+          </TabsContent>
+
+          <TabsContent value="prescription" className="mt-3 flex-1 overflow-y-auto">
+            <VideoPrescriptionSection
+              encounter={encounter}
+              mode="draft"
+              initialDraft={prescriptionDraft}
+              onDraftChange={handlePrescriptionDraftChange}
             />
           </TabsContent>
 

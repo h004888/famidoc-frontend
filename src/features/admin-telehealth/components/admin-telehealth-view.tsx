@@ -968,6 +968,12 @@ export function AdminTelehealthView() {
           }}
           onCopyMeetingLink={handleCopyMeetingLink}
           renderStatusBadge={(status) => <StatusBadge status={status} />}
+          onRecovered={() => {
+            if (selectedEncounter) {
+              void loadEncounterDetail(selectedEncounter.id);
+            }
+            void fetchEncounters();
+          }}
         />
       </div>
     </div>

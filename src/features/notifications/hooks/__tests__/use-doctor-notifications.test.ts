@@ -146,4 +146,53 @@ describe('getDoctorNotificationAction', () => {
       ).href,
     ).toBe('/doctor/encounters/E-VIDEO-2/wrap-up');
   });
+
+  it('điều hướng TELEHEALTH_ROOM_OPENED, ENCOUNTER_VIDEO_DUE_NOW và ENCOUNTER_START_OVERDUE_30M đúng phòng', () => {
+    expect(
+      getFamilyNotificationAction({
+        id: 'fm-room-opened',
+        type: 'TELEHEALTH_ROOM_OPENED',
+        title: 'Bác sĩ đã mở phòng Tư vấn Video',
+        content: 'Bác sĩ đã mở phòng gọi.',
+        referenceId: 'E-VID-OPEN-1',
+        isRead: false,
+        createdAt: '2026-12-11T08:00:00.000Z',
+      })?.href,
+    ).toBe('/family/telemedicine?encounterId=E-VID-OPEN-1');
+
+    expect(
+      getFamilyNotificationAction({
+        id: 'fm-due-now',
+        type: 'ENCOUNTER_VIDEO_DUE_NOW',
+        title: 'Đến giờ Tư vấn Video',
+        content: 'Lịch Tư vấn Video lúc 09:00 đã tới giờ.',
+        referenceId: 'E-VID-DUE-1',
+        isRead: false,
+        createdAt: '2026-12-11T08:50:00.000Z',
+      })?.href,
+    ).toBe('/family/telemedicine?encounterId=E-VID-DUE-1');
+
+    expect(
+      getFamilyNotificationAction({
+        id: 'fm-overdue-30m',
+        type: 'ENCOUNTER_START_OVERDUE_30M',
+        title: 'Nhắc lịch Tư vấn Video quá giờ hẹn 30 phút',
+        content: 'Lịch Tư vấn Video lúc 09:00 đã quá giờ hẹn.',
+        referenceId: 'E-VID-DUE-1',
+        isRead: false,
+        createdAt: '2026-12-11T09:30:00.000Z',
+      })?.href,
+    ).toBe('/family/telemedicine?encounterId=E-VID-DUE-1');
+
+    expect(
+      getDoctorNotificationAction(
+        makeNotif({
+          type: 'ENCOUNTER_VIDEO_DUE_NOW',
+          title: 'Đến giờ mở phòng Tư vấn Video',
+          content: 'Ca Tư vấn Video đã đến giờ.',
+          referenceId: 'E-VID-DUE-1',
+        }),
+      ).href,
+    ).toBe('/doctor/telemedicine?encounterId=E-VID-DUE-1');
+  });
 });

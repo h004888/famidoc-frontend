@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertCircle,
   Building2,
@@ -16,13 +16,19 @@ import {
   Package,
   Pill,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Stethoscope,
   Users,
   Video,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { encountersApi } from '@/lib/api/encounters.api';
 import {
   Dialog,
   DialogContent,
@@ -41,6 +47,7 @@ import type {
   TelehealthEncounterItem,
 } from '@/lib/api/telehealth.api';
 import { extractEncounterTimeHm, formatEncounterDateVi } from '@/lib/utils/encounter-format';
+import type { SlotWindow } from '@/lib/slot-windows';
 
 interface AdminEncounterDetailDialogProps {
   open: boolean;
@@ -52,6 +59,7 @@ interface AdminEncounterDetailDialogProps {
   onRetry: () => void;
   onCopyMeetingLink: (url?: string | null) => void;
   renderStatusBadge: (status: EncounterStatus) => React.ReactNode;
+  onRecovered?: () => void;
 }
 
 const ENCOUNTER_TYPE_LABELS: Record<string, string> = {
@@ -551,7 +559,18 @@ export function AdminEncounterDetailDialog({
   onRetry,
   onCopyMeetingLink,
   renderStatusBadge,
+  onRecovered,
 }: AdminEncounterDetailDialogProps) {
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState<'REFUND_ONLY' | 'RESCHEDULE_MAKEUP'>(
+    'RESCHEDULE_MAKEUP',
+  );
+  const [recoveryDate, setRecoveryDate] = useState('');
+  const [recoveryWindow, setRecoveryWindow] = useState<SlotWindow>('MORNING');
+  const [recoveryReason, setRecoveryReason] = useState('');
+  const [recovering, setRecovering] = useState(false);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+
   const data: AdminEncounterDetailDto | TelehealthEncounterItem | null = detail ?? encounter;
   if (!data) {
     return (
@@ -953,6 +972,22 @@ export function AdminEncounterDetailDialog({
                 {telehealthSession ? (
                   <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200/70 bg-white p-3 text-xs sm:grid-cols-3">
                     <div>
+                      <span className="block text-[10px] text-slate-500">Giờ Bác sĩ vào phòng</span>
+                      <span className="font-semibold tabular-nums text-slate-800">
+                        {telehealthSession.doctorJoinedAt
+                          ? formatDateTimeFullVN(telehealthSession.doctorJoinedAt)
+                          : 'Chưa vào phòng'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-slate-500">Giờ Gia đình vào phòng</span>
+                      <span className="font-semibold tabular-nums text-slate-800">
+                        {telehealthSession.familyJoinedAt
+                          ? formatDateTimeFullVN(telehealthSession.familyJoinedAt)
+                          : 'Chưa vào phòng'}
+                      </span>
+                    </div>
+                    <div>
                       <span className="block text-[10px] text-slate-500">Bắt đầu phiên</span>
                       <span className="font-semibold tabular-nums text-slate-800">
                         {formatDateTimeFullVN(telehealthSession.startedAt)}
@@ -997,6 +1032,173 @@ export function AdminEncounterDetailDialog({
                   <p className="text-xs italic text-slate-500">
                     Chưa phát sinh phiên kết nối Video/Chat cho lịch khám này.
                   </p>
+                )}
+              </div>
+            )}
+
+            {/* Admin hồi lượt / hồi buổi khám Video */}
+            {isOnline && data.encounterStatus !== 'COMPLETED' && (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="block text-xs font-bold text-amber-950">
+                      Bồi hoàn lượt / Hồi buổi Tư vấn Video (Admin)
+                    </span>
+                    <span className="text-[11px] text-amber-900/80">
+                      Áp dụng khi có sự cố nền tảng hoặc cần hoàn lượt / xếp lại buổi Video mới cho gia đình.
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setRecoveryOpen((v) => !v);
+                      setRecoveryError(null);
+                    }}
+                    className="gap-1.5 border-amber-300 bg-white text-xs font-semibold text-amber-950 hover:bg-amber-100"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Hồi lượt / Hồi buổi khám</span>
+                  </Button>
+                </div>
+
+                {recoveryOpen && (
+                  <div className="space-y-3 rounded-xl border border-amber-200 bg-white p-3 text-xs">
+                    <div className="space-y-1">
+                      <Label htmlFor="admin-recover-mode" className="text-xs font-semibold">
+                        Hình thức bồi hoàn
+                      </Label>
+                      <select
+                        id="admin-recover-mode"
+                        value={recoveryMode}
+                        onChange={(e) =>
+                          setRecoveryMode(
+                            e.target.value as 'REFUND_ONLY' | 'RESCHEDULE_MAKEUP',
+                          )
+                        }
+                        className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium"
+                      >
+                        <option value="RESCHEDULE_MAKEUP">
+                          Hồi buổi khám mới (đóng ca cũ &amp; tạo lịch Video bù)
+                        </option>
+                        <option value="REFUND_ONLY">
+                          Chỉ hoàn +1 lượt khám về hợp đồng (gia đình tự đặt lại)
+                        </option>
+                      </select>
+                    </div>
+
+                    {recoveryMode === 'RESCHEDULE_MAKEUP' && (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <Label htmlFor="admin-recover-date" className="text-xs font-semibold">
+                            Ngày hẹn mới (bỏ trống = tự chọn sớm nhất)
+                          </Label>
+                          <Input
+                            id="admin-recover-date"
+                            type="date"
+                            value={recoveryDate}
+                            onChange={(e) => setRecoveryDate(e.target.value)}
+                            className="h-9 text-xs"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="admin-recover-window" className="text-xs font-semibold">
+                            Khung buổi
+                          </Label>
+                          <select
+                            id="admin-recover-window"
+                            value={recoveryWindow}
+                            onChange={(e) =>
+                              setRecoveryWindow(e.target.value as SlotWindow)
+                            }
+                            className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium"
+                          >
+                            <option value="MORNING">Khung Sáng (09:00)</option>
+                            <option value="AFTERNOON">Khung Chiều (14:00)</option>
+                            <option value="EVENING">Khung Tối (19:30)</option>
+                          </select>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="space-y-1">
+                      <Label htmlFor="admin-recover-reason" className="text-xs font-semibold">
+                        Lý do hồi lượt / hồi buổi khám *
+                      </Label>
+                      <Textarea
+                        id="admin-recover-reason"
+                        rows={2}
+                        value={recoveryReason}
+                        onChange={(e) => setRecoveryReason(e.target.value)}
+                        placeholder="VD: Lỗi kết nối nền tảng LiveKit trong buổi gọi, bồi hoàn cho gia đình..."
+                        className="text-xs"
+                      />
+                    </div>
+
+                    {recoveryError && (
+                      <p role="alert" className="text-xs font-medium text-rose-700">
+                        {recoveryError}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={recovering}
+                        onClick={() => setRecoveryOpen(false)}
+                      >
+                        Hủy
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={recovering || recoveryReason.trim().length < 5}
+                        onClick={async () => {
+                          setRecovering(true);
+                          setRecoveryError(null);
+                          try {
+                            await encountersApi.recoverVideoEncounter(data.id, {
+                              mode: recoveryMode,
+                              reason: recoveryReason.trim(),
+                              ...(recoveryMode === 'RESCHEDULE_MAKEUP' && recoveryDate.trim()
+                                ? {
+                                    targetDate: recoveryDate.trim(),
+                                    slotWindow: recoveryWindow,
+                                    scheduledTime:
+                                      recoveryWindow === 'MORNING'
+                                        ? '09:00'
+                                        : recoveryWindow === 'EVENING'
+                                          ? '19:30'
+                                          : '14:00',
+                                  }
+                                : {}),
+                            });
+                            toast.success(
+                              recoveryMode === 'RESCHEDULE_MAKEUP'
+                                ? 'Đã tạo buổi Tư vấn Video bù mới và gửi email thông báo cho gia đình & bác sĩ.'
+                                : 'Đã hoàn +1 lượt Tư vấn Video và gửi email thông báo cho gia đình.',
+                            );
+                            setRecoveryOpen(false);
+                            setRecoveryReason('');
+                            onRecovered?.();
+                          } catch (err) {
+                            setRecoveryError(
+                              err instanceof Error
+                                ? err.message
+                                : 'Không thể thực hiện hồi buổi khám.',
+                            );
+                          } finally {
+                            setRecovering(false);
+                          }
+                        }}
+                      >
+                        {recovering ? 'Đang xử lý...' : 'Xác nhận hồi buổi khám'}
+                      </Button>
+                    </div>
+                  </div>
                 )}
               </div>
             )}

@@ -7,9 +7,11 @@ import {
   encountersApi,
   type EncounterItem,
   type MonthlyAvailabilityDay,
+  type MonthlySlotStatus,
 } from '@/lib/api/encounters.api';
 import { FullMonthSlotCalendar } from '@/features/appointments/components/full-month-slot-calendar';
 import { Button } from '@/components/ui/button';
+import { formatSlotWindowLabel, type SlotWindow } from '@/lib/slot-windows';
 
 export default function DoctorManualSchedulePage() {
   const [manualItems, setManualItems] = useState<EncounterItem[]>([]);
@@ -19,7 +21,7 @@ export default function DoctorManualSchedulePage() {
   const [loadingCal, setLoadingCal] = useState(false);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<MonthlyAvailabilityDay | null>(null);
-  const [slotWindow, setSlotWindow] = useState<'MORNING' | 'AFTERNOON'>('MORNING');
+  const [slotWindow, setSlotWindow] = useState<SlotWindow>('MORNING');
   const [submitting, setSubmitting] = useState(false);
 
   const loadManualQueue = useCallback(async () => {
@@ -51,16 +53,39 @@ export default function DoctorManualSchedulePage() {
 
   const selectedDoctorId = selectedItem?.doctorId;
   const selectedContractId = selectedItem?.contractId;
+  const isVideoItem = selectedItem?.encounterType === 'TELEHEALTH';
 
   const reloadAvailability = useCallback(() => {
     if (!selectedDoctorId) return;
     setLoadingCal(true);
-    encountersApi
-      .getDoctorMonthlyAvailability(selectedDoctorId, month, selectedContractId)
-      .then((res) => setDays(res.days ?? []))
+    const eveningByDate: Promise<Map<string, MonthlySlotStatus>> = isVideoItem
+      ? encountersApi
+          .getDoctorVideoAvailability(selectedDoctorId, month, selectedContractId)
+          .then((res: any) => {
+            const map = new Map<string, MonthlySlotStatus>();
+            for (const day of res?.days ?? []) {
+              if (day?.evening) map.set(day.date, day.evening);
+            }
+            return map;
+          })
+          .catch(() => new Map<string, MonthlySlotStatus>())
+      : Promise.resolve(new Map<string, MonthlySlotStatus>());
+
+    Promise.all([
+      encountersApi.getDoctorMonthlyAvailability(selectedDoctorId, month, selectedContractId),
+      eveningByDate,
+    ])
+      .then(([res, eveningMap]) => {
+        setDays(
+          (res.days ?? []).map((day) => {
+            const evening = eveningMap.get(day.date);
+            return evening ? { ...day, evening } : day;
+          }),
+        );
+      })
       .catch(() => setDays([]))
       .finally(() => setLoadingCal(false));
-  }, [selectedDoctorId, selectedContractId, month]);
+  }, [selectedDoctorId, selectedContractId, month, isVideoItem]);
 
   useEffect(() => {
     reloadAvailability();
@@ -226,6 +251,21 @@ export default function DoctorManualSchedulePage() {
                       />
                       <span>Khung Chiều {selectedDay.afternoon.available ? '✓' : '(Kín)'}</span>
                     </label>
+                    {isVideoItem && (
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="manualSlot"
+                          disabled={!selectedDay.evening?.available}
+                          checked={slotWindow === 'EVENING'}
+                          onChange={() => setSlotWindow('EVENING')}
+                        />
+                        <span>
+                          {formatSlotWindowLabel('EVENING')}{' '}
+                          {selectedDay.evening?.available ? '✓' : '(Kín)'}
+                        </span>
+                      </label>
+                    )}
                   </div>
                 </div>
                 <Button

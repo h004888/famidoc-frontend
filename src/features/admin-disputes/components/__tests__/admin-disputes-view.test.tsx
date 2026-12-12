@@ -667,4 +667,68 @@ describe('Admin complaint tabs', () => {
       mockSearchParams.current = new URLSearchParams();
     }
   });
+
+  it('hiển thị giờ vào phòng Video và gửi recoveryMode khi Admin giải quyết PLATFORM_SYSTEM_ERROR gắn ca khám', async () => {
+    const user = userEvent.setup();
+    vi.mocked(adminApi.complaints).mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 20,
+    });
+    const detail: AdminComplaintDetail = {
+      ...familyComplaint,
+      id: 'plat-vid-1',
+      complaintCode: 'CP-PLAT-VID',
+      complaintCategory: 'PLATFORM_SYSTEM_ERROR',
+      status: 'INVESTIGATING',
+      encounterId: 'enc-plat-1',
+      encounter: {
+        id: 'enc-plat-1',
+        encounterType: 'TELEHEALTH',
+        encounterStatus: 'CONFIRMED',
+        scheduledDate: '2026-12-12',
+        scheduledTime: '09:00',
+        telehealthSession: {
+          doctorJoinedAt: '2026-12-12T02:01:00.000Z',
+          familyJoinedAt: null,
+        },
+      },
+      contract: { contractNumber: 'CTR-PLAT-01', facility: { facilityName: 'BV Demo' } },
+    };
+    vi.mocked(adminApi.complaint).mockResolvedValue(detail);
+    vi.mocked(adminApi.updateComplaint).mockResolvedValue(detail);
+    mockSearchParams.current = new URLSearchParams('complaintId=plat-vid-1');
+
+    try {
+      render(<AdminDisputesView />);
+
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('Giờ Bác sĩ vào phòng');
+      expect(dialog).toHaveTextContent('Giờ Gia đình vào phòng');
+      expect(dialog).toHaveTextContent('Chưa vào phòng');
+
+      await user.selectOptions(
+        screen.getByLabelText(/Bồi hoàn buổi khám cho gia đình/i),
+        'RESCHEDULE_MAKEUP',
+      );
+      await user.type(
+        screen.getByLabelText(/Nội dung giải quyết/i),
+        'Lỗi máy chủ LiveKit, tạo buổi khám Video bù cho gia đình.',
+      );
+      await user.click(screen.getByRole('button', { name: /Gửi kết quả giải quyết/i }));
+
+      await waitFor(() => {
+        expect(adminApi.updateComplaint).toHaveBeenCalledWith(
+          'plat-vid-1',
+          expect.objectContaining({
+            action: 'RESOLVE',
+            recoveryMode: 'RESCHEDULE_MAKEUP',
+          }),
+        );
+      });
+    } finally {
+      mockSearchParams.current = new URLSearchParams();
+    }
+  });
 });
