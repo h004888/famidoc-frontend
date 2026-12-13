@@ -102,10 +102,10 @@ export function ContractDocumentSheet({ contract, className }: ContractDocumentS
         <p className="text-xs text-slate-600">Độc lập - Tự do - Hạnh phúc</p>
         <div className="w-24 h-px bg-slate-300 mx-auto my-2" />
         <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight pt-2">
-          HỢP ĐỒNG DỊCH VỤ CHĂM SÓC SỨC KHỎE BAN ĐẦU
+          HỢP ĐỒNG DỊCH VỤ CHĂM SÓC SỨC KHỎE GIA ĐÌNH
         </h1>
         <p className="text-xs text-slate-500 italic">
-          (Mô hình Bác sĩ Gia đình Phối hợp 4 bên theo chuẩn Bộ Y tế)
+          (Hợp đồng điện tử 4 bên trên nền tảng FamiDoc)
         </p>
         <p className="text-xs text-slate-600 tabular-nums pt-1">
           Mã số hợp đồng: <span className="font-semibold text-slate-900">{contract.contractNumber}</span> • Ngày lập: {formatMedicalDate(contract.createdAt)}
@@ -168,10 +168,10 @@ export function ContractDocumentSheet({ contract, className }: ContractDocumentS
               Điều 1: Đối tượng và phạm vi dịch vụ
             </h3>
             <p>
-              Bên A đồng ý ủy quyền và đăng ký dịch vụ theo gói chăm sóc sức khỏe ban đầu:{' '}
-              <span className="font-semibold text-slate-900">{contract.packageName}</span>, với mức phí niêm yết là{' '}
+              Bên A đăng ký gói chăm sóc sức khỏe gia đình (khám tại nhà và tư vấn từ xa qua video):{' '}
+              <span className="font-semibold text-slate-900">{contract.packageName}</span>, với tổng giá trị{' '}
               <span className="font-semibold tabular-nums text-slate-900">{formatCurrencyVND(contract.packagePrice)}</span> cho thời hạn{' '}
-              <span className="font-medium tabular-nums">{contract.durationMonths ?? 12} tháng</span>.
+              <span className="font-medium tabular-nums">{contract.durationMonths ?? 12} tháng</span> kể từ thời điểm Hợp đồng được kích hoạt (ACTIVE) sau khi đủ 04 chữ ký và thanh toán VietQR hợp lệ. Mỗi hộ gia đình có thể quản lý nhiều Hợp đồng độc lập theo từng nhóm chăm sóc.
             </p>
           </div>
 
@@ -180,7 +180,7 @@ export function ContractDocumentSheet({ contract, className }: ContractDocumentS
               Điều 2: Trách nhiệm và quyền hạn
             </h3>
             <p>
-              Bên B và Bên C có trách nhiệm bảo đảm chất lượng thăm khám, theo dõi hồ sơ bệnh án định kỳ theo đúng Luật Khám bệnh, chữa bệnh số 15/2023/QH15 và các quy chuẩn y tế hiện hành. Bên D đảm bảo hạ tầng kết nối liên tục, giám sát định biên không quá 5 hộ/bác sĩ.
+              Bên B và Bên C có trách nhiệm bảo đảm chất lượng thăm khám tại nhà, tư vấn từ xa và lập hồ sơ bệnh án SOAP theo đúng Luật Khám bệnh, chữa bệnh số 15/2023/QH15; tuân thủ nghiêm cấm giao dịch ngoài hệ thống. Bên D vận hành hạ tầng đặt lịch, ký điện tử Documenso, đối chiếu VietQR/SePay và bảo vệ dữ liệu cá nhân theo Luật số 91/2025/QH15.
             </p>
           </div>
 
@@ -189,7 +189,7 @@ export function ContractDocumentSheet({ contract, className }: ContractDocumentS
               Điều 3: Tính toàn vẹn và giá trị pháp lý
             </h3>
             <p>
-              Hợp đồng này được khởi tạo và ký kết dưới hình thức chứng thư số điện tử theo Luật Giao dịch điện tử 2023, có giá trị pháp lý tương đương văn bản giấy truyền thống. Bên A ký xác nhận trước, sau đó Bên B, Bên C và Bên D ký song song trên nền tảng Documenso để hoàn tất hiệu lực pháp lý.
+              Hợp đồng gồm 09 Điều khoản được giao kết bằng chữ ký điện tử trên nền tảng Documenso theo Luật Giao dịch điện tử số 20/2023/QH15, có giá trị pháp lý ràng buộc đầy đủ. Bên A ký đầu tiên (Bước 1), sau đó Bên B, Bên C và Bên D ký song song (Bước 2).
             </p>
           </div>
         </div>

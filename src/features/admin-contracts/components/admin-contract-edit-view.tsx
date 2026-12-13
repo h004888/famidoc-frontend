@@ -549,11 +549,11 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                     disabled={!isStaffingEditable}
                     value={stTerms}
                     onChange={(e) => setStTerms(e.target.value)}
-                    placeholder="Nhập các thỏa thuận bổ sung riêng với CSYT (nếu có). Để trống nếu giữ nguyên 10 điều khoản chuẩn B2B..."
+                    placeholder="Nhập các thỏa thuận bổ sung riêng với CSYT (nếu có). Để trống nếu giữ nguyên 8 điều khoản chuẩn B2B..."
                     className="font-sans text-xs leading-relaxed"
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    10 Điều khoản chuẩn B2B (cơ chế đối soát, thuế, bảo hiểm nghề nghiệp, bảo mật dữ liệu, bàn giao và Documenso) được tự động cố định trong bản PDF.
+                    8 Điều khoản chuẩn B2B (phạm vi hợp tác, thẩm định bác sĩ 2 cấp, chia doanh thu &amp; quyết toán hằng tháng, bảo mật dữ liệu, ký điện tử Documenso và chấm dứt hợp tác) được tự động cố định trong bản PDF.
                   </p>
                 </div>
               </CardContent>
@@ -732,7 +732,7 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                   {medicalDetail?.contractStatus === 'ACTIVE' &&
                   initialMedDoctorId !== 'UNASSIGNED' ? (
                     <p className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
-                      Hợp đồng đang hiệu lực (ACTIVE) không được đổi trực tiếp bác sĩ tại đây. Vui lòng sử dụng quy trình báo sự cố bất khả kháng &amp; thay thế bác sĩ có đồng thuận của Gia đình (Điều 5.2.a).
+                      Hợp đồng đang hiệu lực (ACTIVE) không được đổi trực tiếp bác sĩ tại đây. Vui lòng sử dụng quy trình thay đổi bác sĩ phụ trách &amp; chuyển tiếp theo quy định hợp đồng.
                     </p>
                   ) : (
                     <p className="text-[11px] text-muted-foreground">

@@ -140,6 +140,8 @@ describe('AdminContractEditView (Sửa / Cập nhật Hợp đồng bên Admin)'
     render(<AdminContractEditView contractId="st-001" contractType="staffing" />);
 
     expect(await screen.findByText(/Cập nhật Hợp đồng B2B · STAFF-2026-001/i)).toBeInTheDocument();
+    expect(screen.getByText(/8 Điều khoản chuẩn B2B/i)).toBeInTheDocument();
+    expect(screen.queryByText(/10 Điều khoản/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Cơ sở Y tế \(Bên B - Bước 1\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Nền tảng FamiDoc \(Bên A - Bước 2\)/i)).toBeInTheDocument();
 

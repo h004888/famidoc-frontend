@@ -68,7 +68,7 @@ describe('ContractDocumentSheet Component', () => {
 
     // Contract Number and Legal Header
     expect(screen.getByText(/HD-4P-2026-0001/i)).toBeInTheDocument();
-    expect(screen.getByText(/HỢP ĐỒNG DỊCH VỤ CHĂM SÓC SỨC KHỎE BAN ĐẦU/i)).toBeInTheDocument();
+    expect(screen.getByText(/HỢP ĐỒNG DỊCH VỤ CHĂM SÓC SỨC KHỎE GIA ĐÌNH/i)).toBeInTheDocument();
     expect(screen.getByText(/Gói Chăm Sóc Toàn Diện Gia Đình/i)).toBeInTheDocument();
 
     // 4 Parties matching openspec/specs/contracts/party-designation/spec.md
