@@ -61,16 +61,22 @@ export function ComplaintDialog({
   facility,
   close,
   onChange,
+  layout = 'dialog',
 }: {
   item: AdminComplaint;
   facility: boolean;
   close: () => void;
   onChange: () => void;
+  /** 'page': hiển thị như một trang riêng (không popup) để có chỗ viết biên bản rõ ràng. */
+  layout?: 'dialog' | 'page';
 }) {
   const { data, error, loading, refresh } = useAdminQuery(
     useCallback(() => adminApi.complaint(item.id), [item.id])
   );
   const [outcome, setOutcome] = useState<ComplaintOutcome>('NO_VIOLATION');
+  const [recoveryMode, setRecoveryMode] = useState<
+    'NONE' | 'REFUND_ONLY' | 'RESCHEDULE_MAKEUP'
+  >('NONE');
   const [notes, setNotes] = useState('');
   const [makeupGraceDays, setMakeupGraceDays] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -196,6 +202,8 @@ export function ComplaintDialog({
     setBusy(true);
     setSubmitError('');
     try {
+      const effectiveRecovery =
+        recoveryMode !== 'NONE' ? recoveryMode : undefined;
       await adminApi.updateComplaint(
         item.id,
         action === 'RESOLVE'
@@ -203,6 +211,7 @@ export function ComplaintDialog({
               action,
               outcome,
               notes: notes.trim(),
+              ...(effectiveRecovery ? { recoveryMode: effectiveRecovery } : {}),
               ...(facilityOverdue ? { skipFacilityReview: true } : {}),
               ...(canGrantMakeupGrace && makeupGraceDays > 0 ? { makeupGraceDays } : {}),
             }
@@ -251,36 +260,52 @@ export function ComplaintDialog({
   );
   const evidenceList = data?.evidenceAttachments ?? item.evidenceAttachments ?? [];
 
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !busy) close();
-      }}
-    >
-      <DialogContent className="flex max-h-[92dvh] w-[95vw] flex-col gap-0 overflow-hidden rounded-2xl border-slate-200 p-0 sm:max-w-4xl sm:rounded-3xl [&>[data-slot=dialog-close]]:top-4 [&>[data-slot=dialog-close]]:right-4 [&>[data-slot=dialog-close]]:rounded-full [&>[data-slot=dialog-close]]:bg-white/15 [&>[data-slot=dialog-close]]:p-1.5 [&>[data-slot=dialog-close]]:text-white [&>[data-slot=dialog-close]]:opacity-90 [&>[data-slot=dialog-close]]:hover:bg-white/25">
-        {/* Header gọn: chỉ hiển thị CSYT, loại lỗi, trạng thái */}
-        <DialogHeader className="shrink-0 bg-gradient-to-r from-[#09253b] to-[#0037c1] px-5 py-3.5 text-left text-white sm:px-6 sm:py-4">
-          <div className="flex flex-wrap items-center gap-2 pr-8 text-xs text-blue-100">
-            <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-              {complaintStatusLabel[data?.status ?? item.status]}
-            </span>
-            <span className="tabular-nums text-[11px] text-blue-200/90">
-              {item.complaintCode}
-            </span>
-          </div>
-          <DialogTitle className="mt-1 text-base font-semibold leading-snug text-white">
-            {categoryLabel}
-          </DialogTitle>
-          <DialogDescription className="mt-0.5 text-xs text-blue-100/90">
+  const isPage = layout === 'page';
+  const headerInner = (
+    <>
+      <div className="flex flex-wrap items-center gap-2 pr-8 text-xs text-blue-100">
+        <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+          {complaintStatusLabel[data?.status ?? item.status]}
+        </span>
+        <span className="tabular-nums text-[11px] text-blue-200/90">{item.complaintCode}</span>
+      </div>
+      {isPage ? (
+        <h1 className="mt-1 text-lg font-semibold leading-snug text-white sm:text-xl">
+          {categoryLabel}
+        </h1>
+      ) : (
+        <DialogTitle className="mt-1 text-base font-semibold leading-snug text-white">
+          {categoryLabel}
+        </DialogTitle>
+      )}
+      {(() => {
+        const subtitle = (
+          <>
             CSYT: <strong className="text-white">{facilityName}</strong>
             {!isFacilityB2b && !isPlatformComplaint && doctorName ? (
               <>
                 {' · '}Bác sĩ: <strong className="text-white">{doctorName}</strong>
               </>
             ) : null}
+          </>
+        );
+        return isPage ? (
+          <p className="mt-1 text-xs text-blue-100/90 sm:text-sm">{subtitle}</p>
+        ) : (
+          <DialogDescription className="mt-0.5 text-xs text-blue-100/90">
+            {subtitle}
           </DialogDescription>
-        </DialogHeader>
+        );
+      })()}
+    </>
+  );
+
+  const body = (
+    <>
+      {/* Header gọn: chỉ hiển thị CSYT, loại lỗi, trạng thái */}
+      <DialogHeader className="shrink-0 bg-gradient-to-r from-[#09253b] to-[#0037c1] px-5 py-3.5 text-left text-white sm:px-6 sm:py-4">
+        {headerInner}
+      </DialogHeader>
 
         {loading && (
           <div className="flex flex-col items-center justify-center gap-2 p-10 text-slate-500 text-sm">
@@ -296,8 +321,16 @@ export function ComplaintDialog({
         )}
 
         {data && (
-          <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-sm sm:p-6">
+          <form
+            onSubmit={submit}
+            className={cn('flex flex-col', !isPage && 'min-h-0 flex-1 overflow-hidden')}
+          >
+            <div
+              className={cn(
+                'space-y-4 p-5 text-sm sm:p-6',
+                !isPage && 'min-h-0 flex-1 overflow-y-auto',
+              )}
+            >
               {/* CSYT xác minh y khoa: mở thẳng ca khám liên quan */}
               {facility && data.encounterId && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/60 px-3.5 py-2.5 text-xs">
@@ -307,6 +340,60 @@ export function ComplaintDialog({
                       Xem ca khám
                     </Link>
                   </Button>
+                </div>
+              )}
+
+              {/* Thông tin ca khám & nhật ký vào phòng Video (đặc biệt hữu ích cho Admin/CSYT đối chiếu) */}
+              {data.encounter && (
+                <div className="rounded-2xl border border-sky-200/80 bg-sky-50/50 p-3.5 text-xs space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-sky-950">
+                      Ca khám liên quan ·{' '}
+                      {data.encounter.encounterType === 'TELEHEALTH'
+                        ? 'Tư vấn Video'
+                        : 'Khám tại nhà'}
+                    </span>
+                    <span className="rounded-full border border-sky-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-sky-900">
+                      {data.encounter.encounterStatus}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 text-slate-700">
+                    <div>
+                      <span className="block text-[11px] text-slate-500">Ngày &amp; giờ hẹn</span>
+                      <span className="font-semibold tabular-nums text-slate-900">
+                        {String(data.encounter.scheduledDate).slice(0, 10)} ·{' '}
+                        {String(data.encounter.scheduledTime).slice(0, 5)}
+                      </span>
+                    </div>
+                    {data.encounter.encounterType === 'TELEHEALTH' && (
+                      <>
+                        <div>
+                          <span className="block text-[11px] text-slate-500">
+                            Giờ Bác sĩ vào phòng
+                          </span>
+                          <span className="font-semibold tabular-nums text-slate-900">
+                            {data.encounter.telehealthSession?.doctorJoinedAt
+                              ? dateFormat.format(
+                                  new Date(data.encounter.telehealthSession.doctorJoinedAt),
+                                )
+                              : 'Chưa vào phòng'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="block text-[11px] text-slate-500">
+                            Giờ Gia đình vào phòng
+                          </span>
+                          <span className="font-semibold tabular-nums text-slate-900">
+                            {data.encounter.telehealthSession?.familyJoinedAt
+                              ? dateFormat.format(
+                                  new Date(data.encounter.telehealthSession.familyJoinedAt),
+                                )
+                              : 'Chưa vào phòng'}
+                          </span>
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -602,6 +689,42 @@ export function ComplaintDialog({
                         </p>
                       </div>
 
+                      {(isPlatformComplaint ||
+                        (data.complaintCategory ?? item.complaintCategory) ===
+                          'DOCTOR_ABSENT') &&
+                        Boolean(data.encounterId || data.encounter?.id) && (
+                          <div className="space-y-1.5">
+                            <Label
+                              htmlFor="complaint-recovery-mode"
+                              className="text-xs font-bold text-slate-800"
+                            >
+                              Bồi hoàn buổi khám cho gia đình:
+                            </Label>
+                            <select
+                              id="complaint-recovery-mode"
+                              className="block h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 shadow-2xs cursor-pointer"
+                              value={recoveryMode}
+                              onChange={(event) =>
+                                setRecoveryMode(
+                                  event.target.value as
+                                    | 'NONE'
+                                    | 'REFUND_ONLY'
+                                    | 'RESCHEDULE_MAKEUP',
+                                )
+                              }
+                            >
+                              <option value="NONE">
+                                Mặc định theo kết quả phân định ở trên
+                              </option>
+                              <option value="RESCHEDULE_MAKEUP">
+                                Hồi buổi khám mới (đóng ca cũ &amp; tự động xếp lịch bù)
+                              </option>
+                              <option value="REFUND_ONLY">
+                                Chỉ hoàn +1 lượt khám vào hợp đồng (không tự xếp lịch bù)
+                              </option>
+                            </select>
+                          </div>
+                        )}
                       {canGrantMakeupGrace && (
                         <div className="space-y-1.5">
                           <Label htmlFor="complaint-makeup-grace" className="text-xs font-bold text-slate-800">
@@ -635,7 +758,7 @@ export function ComplaintDialog({
                           required
                           minLength={10}
                           maxLength={4000}
-                          rows={4}
+                          rows={isPage ? 10 : 4}
                           value={notes}
                           onChange={(event) => setNotes(event.target.value)}
                           placeholder="Ghi rõ căn cứ giải quyết, biện pháp chấn chỉnh, phân công bác sĩ thay thế hoặc bồi hoàn dịch vụ cho gia đình..."
@@ -662,7 +785,7 @@ export function ComplaintDialog({
                     required
                     minLength={10}
                     maxLength={4000}
-                    rows={4}
+                    rows={isPage ? 10 : 4}
                     value={notes}
                     onChange={(event) => setNotes(event.target.value)}
                     placeholder="Nhập chi tiết quá trình kiểm tra hồ sơ bệnh án, ý kiến giải trình của bác sĩ và phương án đề xuất của CSYT..."
@@ -692,7 +815,7 @@ export function ComplaintDialog({
                 disabled={busy}
                 className="rounded-xl bg-white text-xs font-semibold cursor-pointer"
               >
-                Đóng cửa sổ
+                {isPage ? 'Quay lại danh sách' : 'Đóng cửa sổ'}
               </Button>
 
               {(canInvestigate || canClose || canResolve || canRespond) && (
@@ -745,6 +868,28 @@ export function ComplaintDialog({
             </DialogFooter>
           </form>
         )}
+    </>
+  );
+
+  if (isPage) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          {body}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) close();
+      }}
+    >
+      <DialogContent className="flex max-h-[92dvh] w-[95vw] flex-col gap-0 overflow-hidden rounded-2xl border-slate-200 p-0 sm:max-w-4xl sm:rounded-3xl [&>[data-slot=dialog-close]]:top-4 [&>[data-slot=dialog-close]]:right-4 [&>[data-slot=dialog-close]]:rounded-full [&>[data-slot=dialog-close]]:bg-white/15 [&>[data-slot=dialog-close]]:p-1.5 [&>[data-slot=dialog-close]]:text-white [&>[data-slot=dialog-close]]:opacity-90 [&>[data-slot=dialog-close]]:hover:bg-white/25">
+        {body}
       </DialogContent>
     </Dialog>
   );

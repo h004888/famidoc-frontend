@@ -83,9 +83,6 @@ export function BookingPaymentActivated({
       data-testid="booking-payment-success"
       className="rounded-2xl border border-emerald-200 bg-white p-6 sm:p-8 text-center space-y-5"
     >
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
-        <span className="material-symbols-outlined text-[30px]">verified</span>
-      </div>
       <div className="space-y-2">
         <h1 className="text-lg sm:text-xl font-bold text-slate-900">
           Chúc mừng! Gói chăm sóc gia đình đã được kích hoạt

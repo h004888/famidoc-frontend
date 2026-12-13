@@ -557,7 +557,7 @@ export function DoctorDirectoryView({
             avatarUrl: d.avatarUrl || d.avatar || getFallbackDoctorAvatar(d.id, idx),
             services: ['home', 'telehealth', 'clinic'],
             fee: '350.000đ',
-            bio: d.bio || 'Bác sĩ chuyên khoa y học gia đình và chăm sóc sức khỏe ban đầu.',
+            bio: d.bio || '',
             clinicalTier: d.clinicalTier,
             facilityTier: d.facilityTier,
             doctorGroup: d.doctorGroup,

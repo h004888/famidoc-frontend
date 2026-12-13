@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { IncidentActionDialog } from '@/components/shared/incident-action-dialog';
 import {
   doctorContinuityApi,
   doctorsApi,
@@ -78,6 +79,11 @@ export function AdminDoctorIncidentsPanel({
   const [restoringDoctorId, setRestoringDoctorId] = useState<string | null>(
     null,
   );
+
+  const [incidentAction, setIncidentAction] = useState<{
+    type: 'TERMINATE' | 'CLOSE';
+    incident: DoctorContinuityIncidentDto;
+  } | null>(null);
 
   const resetReportModal = () => {
     setReportDoctorId('');
@@ -170,7 +176,7 @@ export function AdminDoctorIncidentsPanel({
         evidenceNote: trimmedEvidence || undefined,
       });
       toast.success(
-        `Đã kích hoạt sự cố khẩn cấp cho ${res.createdCount} hợp đồng ACTIVE của bác sĩ ${res.doctorName}.`,
+        `Đã kích hoạt sự cố khẩn cấp cho ${res.createdCount} hợp đồng đang hiệu lực của bác sĩ ${res.doctorName}.`,
       );
       setReportOpen(false);
       resetReportModal();
@@ -202,6 +208,20 @@ export function AdminDoctorIncidentsPanel({
     } finally {
       setRestoringDoctorId(null);
     }
+  };
+
+  const handleIncidentAction = async (text: string) => {
+    if (!incidentAction) return;
+    const { type, incident } = incidentAction;
+    if (type === 'TERMINATE') {
+      await doctorContinuityApi.terminateContract(incident.id, { reason: text });
+      toast.success('Đã chấm dứt hợp đồng và đóng hồ sơ sự cố.');
+    } else {
+      await doctorContinuityApi.closeDoctorResumed(incident.id, { note: text });
+      toast.success('Đã đóng hồ sơ, bác sĩ tiếp tục phụ trách hợp đồng.');
+    }
+    await loadIncidents();
+    onUpdated?.();
   };
 
   return (
@@ -254,7 +274,7 @@ export function AdminDoctorIncidentsPanel({
         {(
           [
             ['ALL', 'Tất cả'],
-            ['OPEN', 'Chờ CSYT (OPEN)'],
+            ['OPEN', 'Chờ CSYT'],
             ['PENDING_DOCTOR_ACCEPT', 'Chờ BS mới'],
             ['PENDING_FAMILY_CONSENT', 'Chờ Gia đình'],
             ['ESCALATED_NO_REPLACEMENT', 'Chưa có BS thay thế'],
@@ -306,7 +326,14 @@ export function AdminDoctorIncidentsPanel({
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[900px] table-fixed text-left text-xs">
+            <colgroup>
+              <col className="w-[23%]" />
+              <col className="w-[22%]" />
+              <col className="w-[16%]" />
+              <col className="w-[18%]" />
+              <col className="w-[21%]" />
+            </colgroup>
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
                 <th className="py-2 pr-3 font-semibold">Mã sự cố / Hợp đồng</th>
@@ -327,10 +354,10 @@ export function AdminDoctorIncidentsPanel({
                 .map((inc) => (
                 <tr key={inc.id} className="hover:bg-slate-50/70">
                   <td className="py-3 pr-3">
-                    <div className="font-bold text-slate-900">
+                    <div className="font-bold text-slate-900 break-words">
                       {inc.incidentCode}
                     </div>
-                    <div className="text-slate-500">
+                    <div className="text-slate-500 break-all">
                       #{inc.contract?.contractNumber ?? inc.contractId}
                       {inc.contract?.careGroupName ? ` · ${inc.contract.careGroupName}` : ''}
                     </div>
@@ -353,10 +380,12 @@ export function AdminDoctorIncidentsPanel({
                     </div>
                     <div className="text-slate-600">
                       BS cũ: {inc.originalDoctor?.doctorName ?? '—'}
-                      {inc.proposedDoctor
-                        ? ` → Đề xuất: ${inc.proposedDoctor.doctorName}`
-                        : inc.replacementDoctor
-                          ? ` → Mới: ${inc.replacementDoctor.doctorName}`
+                      {inc.replacementDoctor
+                        ? ` → Mới: ${inc.replacementDoctor.doctorName}`
+                        : inc.proposedDoctor &&
+                            (inc.status === 'PENDING_DOCTOR_ACCEPT' ||
+                              inc.status === 'PENDING_FAMILY_CONSENT')
+                          ? ` → Đề xuất: ${inc.proposedDoctor.doctorName}`
                           : ''}
                     </div>
                   </td>
@@ -370,7 +399,7 @@ export function AdminDoctorIncidentsPanel({
                   </td>
                   <td className="py-3 px-3 space-y-1">
                     <Badge
-                      className={`text-[10px] ${
+                      className={`h-auto max-w-full whitespace-normal text-[10px] ${
                         inc.status === 'RESOLVED_REPLACED'
                           ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                           : inc.status === 'ESCALATED_NO_REPLACEMENT'
@@ -387,7 +416,33 @@ export function AdminDoctorIncidentsPanel({
                       </div>
                     )}
                   </td>
-                  <td className="py-3 pl-3 text-right">
+                  <td className="py-3 pl-3 text-right space-x-1.5 space-y-1.5">
+                    {inc.status === 'ESCALATED_NO_REPLACEMENT' && (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => setIncidentAction({ type: 'TERMINATE', incident: inc })}
+                        className="h-7 rounded-lg text-[11px]"
+                        data-testid={`btn-terminate-contract-${inc.id}`}
+                      >
+                        Chấm dứt hợp đồng
+                      </Button>
+                    )}
+                    {['OPEN', 'PENDING_DOCTOR_ACCEPT', 'ESCALATED_NO_REPLACEMENT'].includes(
+                      inc.status,
+                    ) && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIncidentAction({ type: 'CLOSE', incident: inc })}
+                        className="h-7 rounded-lg text-[11px]"
+                        data-testid={`btn-close-resumed-${inc.id}`}
+                      >
+                        Đóng hồ sơ (bác sĩ tiếp tục)
+                      </Button>
+                    )}
                     {inc.originalDoctor?.acceptingNewContracts === false && (
                       <Button
                         type="button"
@@ -417,13 +472,41 @@ export function AdminDoctorIncidentsPanel({
         </div>
       )}
 
+      {incidentAction && (
+        <IncidentActionDialog
+          title={
+            incidentAction.type === 'TERMINATE'
+              ? 'Chấm dứt hợp đồng'
+              : 'Đóng hồ sơ do bác sĩ tiếp tục phụ trách'
+          }
+          description={
+            incidentAction.type === 'TERMINATE'
+              ? `Hợp đồng của hồ sơ ${incidentAction.incident.incidentCode} sẽ bị chấm dứt ngay, hủy toàn bộ lịch hẹn tương lai. Thao tác không thể hoàn tác.`
+              : `Hồ sơ ${incidentAction.incident.incidentCode} sẽ được đóng và gỡ cờ cần dời lịch do sự cố.`
+          }
+          inputLabel={
+            incidentAction.type === 'TERMINATE'
+              ? 'Lý do chấm dứt (10–2000 ký tự)'
+              : 'Ghi chú đóng hồ sơ (5–1000 ký tự)'
+          }
+          confirmLabel={
+            incidentAction.type === 'TERMINATE' ? 'Xác nhận chấm dứt' : 'Đóng hồ sơ'
+          }
+          minLength={incidentAction.type === 'TERMINATE' ? 10 : 5}
+          maxLength={incidentAction.type === 'TERMINATE' ? 2000 : 1000}
+          destructive={incidentAction.type === 'TERMINATE'}
+          onConfirm={handleIncidentAction}
+          onClose={() => setIncidentAction(null)}
+        />
+      )}
+
       {/* Dialog báo sự cố khẩn cấp thay bác sĩ */}
       <Dialog open={reportOpen} onOpenChange={handleReportOpenChange}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Báo sự cố khẩn cấp thay bác sĩ (Admin)</DialogTitle>
             <DialogDescription>
-              Tạm ngừng nhận hợp đồng mới của bác sĩ và khởi tạo hồ sơ điều phối thay thế cho các hợp đồng ACTIVE.
+              Tạm ngừng nhận hợp đồng mới của bác sĩ và khởi tạo hồ sơ điều phối thay thế cho các hợp đồng đang hiệu lực.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">

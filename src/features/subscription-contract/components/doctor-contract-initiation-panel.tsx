@@ -33,7 +33,8 @@ export interface DoctorContractInitiationPanelProps {
   queueId?: string;
   /** Hợp đồng hiện có cần tái dựng ngữ cảnh khi quay lại Bước 1. */
   contractId?: string;
-  requestedMembers: number;
+  /** Số thành viên được chỉ định (URL / phiên gợi ý); bỏ trống thì lấy mức tối thiểu của gói. */
+  requestedMembers?: number;
   /** Đường dẫn trang theo dõi ký hợp đồng sau khi khởi tạo (mặc định `/booking/tracking`). */
   trackingPath?: string;
 }
@@ -70,7 +71,139 @@ const RELATIONSHIP_SHORT_LABEL: Record<string, string> = {
   OTHER: 'Người thân',
 };
 
-const ON_SITE_PHONE_REGEX = /^(0|\+84)[0-9]{9,10}$/;
+/** Đồng bộ với máy chủ: di động 10 số (03/05/07/08/09), cố định 11 số (02x), chấp nhận +84 thay cho 0. */
+const ON_SITE_PHONE_REGEX = /^(?:0|\+84)(?:[35789]\d{8}|2\d{9})$/;
+const PERSON_NAME_REGEX = /^[\p{L}\s]+$/u;
+const MIN_ADDRESS_DETAIL_LENGTH = 5;
+
+function isMeaningfulAddressDetail(value: string): boolean {
+  const trimmed = value.trim();
+  return trimmed.length >= MIN_ADDRESS_DETAIL_LENGTH && /[\p{L}\d]/u.test(trimmed);
+}
+
+type PanelField =
+  | 'city'
+  | 'ward'
+  | 'addressDetail'
+  | 'careGroupName'
+  | 'onSiteName'
+  | 'onSitePhone'
+  | 'onSiteRelation'
+  | 'additionalTerms';
+
+/** Thứ tự kiểm tra khi bấm gửi, cũng là thứ tự focus tới ô lỗi đầu tiên. */
+const PANEL_FIELD_ORDER: PanelField[] = [
+  'careGroupName',
+  'city',
+  'ward',
+  'addressDetail',
+  'onSiteName',
+  'onSitePhone',
+  'onSiteRelation',
+  'additionalTerms',
+];
+
+const PANEL_FIELD_ELEMENT_ID: Record<PanelField, string> = {
+  city: 'home-visit-city-select',
+  ward: 'home-visit-ward-select',
+  addressDetail: 'home-visit-detail-input',
+  careGroupName: 'care-group-name-input',
+  onSiteName: 'onsite-contact-name-input',
+  onSitePhone: 'onsite-contact-phone-input',
+  onSiteRelation: 'onsite-contact-relation-input',
+  additionalTerms: 'additional-terms-input',
+};
+
+interface PanelFieldValues {
+  hasAreas: boolean;
+  city: string;
+  ward: string;
+  addressDetail: string;
+  careGroupName: string;
+  onSiteName: string;
+  onSitePhone: string;
+  onSiteRelation: string;
+  additionalTerms: string;
+}
+
+function normalizePhoneInput(raw: string): string {
+  return raw.replace(/[\s.-]/g, '').trim();
+}
+
+/** Kiểm tra một ô của form; dùng chung cho lúc rời ô (blur) và lúc bấm gửi. */
+function validatePanelField(field: PanelField, v: PanelFieldValues): string | null {
+  switch (field) {
+    case 'city':
+      return v.hasAreas && !v.city
+        ? 'Vui lòng chọn Tỉnh/Thành phố cho địa chỉ Khám tại nhà.'
+        : null;
+    case 'ward':
+      return v.hasAreas && !v.ward
+        ? 'Vui lòng chọn Phường/Xã cho địa chỉ Khám tại nhà.'
+        : null;
+    case 'addressDetail': {
+      const detail = v.addressDetail.trim();
+      if (!isRealAddress(detail) || !isMeaningfulAddressDetail(detail)) {
+        return `Vui lòng nhập đầy đủ địa chỉ chi tiết (số nhà, tên đường, ngõ/ngách), tối thiểu ${MIN_ADDRESS_DETAIL_LENGTH} ký tự.`;
+      }
+      const composedLength = [detail, v.ward, v.city].filter(Boolean).join(', ').length;
+      return composedLength > 500
+        ? 'Địa chỉ Khám tại nhà không được vượt quá 500 ký tự.'
+        : null;
+    }
+    case 'careGroupName':
+      return v.careGroupName.trim().length > 120
+        ? 'Tên nhóm chăm sóc không được vượt quá 120 ký tự.'
+        : null;
+    case 'onSiteName': {
+      const name = v.onSiteName.trim();
+      if (name.length < 2) {
+        return 'Vui lòng nhập họ tên người liên hệ tại điểm khám (tối thiểu 2 ký tự).';
+      }
+      if (name.length > 100) return 'Họ tên người liên hệ không được vượt quá 100 ký tự.';
+      if (!PERSON_NAME_REGEX.test(name) || (name.match(/\p{L}/gu)?.length ?? 0) < 2) {
+        return 'Họ tên người liên hệ chỉ được chứa chữ cái và khoảng trắng.';
+      }
+      return null;
+    }
+    case 'onSitePhone': {
+      const phone = normalizePhoneInput(v.onSitePhone);
+      if (!phone) return 'Vui lòng nhập số điện thoại người liên hệ tại điểm khám.';
+      return ON_SITE_PHONE_REGEX.test(phone)
+        ? null
+        : 'Số điện thoại không hợp lệ: di động 10 số bắt đầu bằng 03/05/07/08/09 (VD: 0901234567), cố định 11 số bắt đầu bằng 02, hoặc dạng +84.';
+    }
+    case 'onSiteRelation':
+      return v.onSiteRelation.trim().length > 50
+        ? 'Mối quan hệ người liên hệ không được vượt quá 50 ký tự.'
+        : null;
+    case 'additionalTerms':
+      return v.additionalTerms.trim().length > 2000
+        ? 'Điều khoản / Ghi chú thỏa thuận bổ sung không được vượt quá 2000 ký tự.'
+        : null;
+  }
+}
+
+function withFieldError(
+  prev: Partial<Record<PanelField, string>>,
+  field: PanelField,
+  error: string | null
+): Partial<Record<PanelField, string>> {
+  if (error) return prev[field] === error ? prev : { ...prev, [field]: error };
+  if (!prev[field]) return prev;
+  const next = { ...prev };
+  delete next[field];
+  return next;
+}
+
+/** Chuẩn hóa tên phường/xã để so khớp: bỏ hoa/thường, dấu cách thừa và tiền tố hành chính. */
+function normalizeAreaName(value: string): string {
+  return value
+    .toLocaleLowerCase('vi')
+    .replace(/^(phường|xã|thị trấn|đặc khu|p\.|x\.|tt\.)\s*/u, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 const UNPAID_REPLACEABLE_STATUSES = new Set([
   'PENDING_DOCTOR_REVIEW',
@@ -135,7 +268,7 @@ function splitExistingAddress(
     );
     if (matchedCity) {
       const matchedWard = matchedCity.districts.find(
-        (w) => w.toLocaleLowerCase('vi') === candidateWard.toLocaleLowerCase('vi'),
+        (w) => normalizeAreaName(w) === normalizeAreaName(candidateWard),
       );
       if (matchedWard) {
         return {
@@ -175,7 +308,7 @@ export function DoctorContractInitiationPanel({
   const [selectedCity, setSelectedCity] = useState<string>('');
   const [selectedWard, setSelectedWard] = useState<string>('');
   const [addressDetail, setAddressDetail] = useState<string>('');
-  const [addressError, setAddressError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<PanelField, string>>>({});
   const [careGroupName, setCareGroupName] = useState<string>('');
   const [registrationMode, setRegistrationMode] = useState<'SELF_INCLUDED' | 'PROXY'>(
     'SELF_INCLUDED'
@@ -186,8 +319,8 @@ export function DoctorContractInitiationPanel({
   const [onSiteContactName, setOnSiteContactName] = useState<string>('');
   const [onSiteContactPhone, setOnSiteContactPhone] = useState<string>('');
   const [onSiteContactRelation, setOnSiteContactRelation] = useState<string>('');
-  const [onSiteContactError, setOnSiteContactError] = useState<string | null>(null);
   const [memberCount, setMemberCount] = useState<number>(1);
+  const [memberCountNotice, setMemberCountNotice] = useState<string | null>(null);
   const [additionalTerms, setAdditionalTerms] = useState<string>('');
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
@@ -224,7 +357,9 @@ export function DoctorContractInitiationPanel({
       try {
         let resolvedPackageId = packageIdProp;
         let targetDoctorId = doctorIdProp;
-        let desiredMembersInput = requestedMembers;
+        let desiredMembersInput = requestedMembers ?? 1;
+        // Chỉ báo "đã điều chỉnh" khi số thành viên thật sự được chỉ định, không báo cho giá trị mặc định.
+        let hasExplicitMembers = typeof requestedMembers === 'number';
         let fallbackFacilityFromSource: PublicDoctorDetailDto['facility'] = null;
         let fallbackPkgFromSource: PublicDoctorCarePackageDto | null = null;
 
@@ -248,6 +383,7 @@ export function DoctorContractInitiationPanel({
           resolvedPackageId = session.package.id;
           targetDoctorId = session.doctor.id;
           desiredMembersInput = session.memberCount;
+          hasExplicitMembers = true;
           if (active) {
             setMatchingPrefill({
               careGoals: session.sanitizedDescription ?? null,
@@ -289,6 +425,7 @@ export function DoctorContractInitiationPanel({
           resolvedPackageId = queue.package?.id ?? queue.packageId;
           targetDoctorId = queue.doctor.id;
           desiredMembersInput = queue.memberCount;
+          hasExplicitMembers = true;
           if (active) {
             setMatchingPrefill({
               careGoals: queue.sanitizedDescription ?? null,
@@ -345,11 +482,17 @@ export function DoctorContractInitiationPanel({
           facility: doctorDetail.facility ?? fallbackFacilityFromSource,
         };
 
+        // Không tự đổi sang gói khác khi gói được chọn không thuộc bác sĩ: tránh gửi sai gói/sai giá.
         const matchedPackage =
           doctorDetail.carePackages.find((pkg) => pkg.id === resolvedPackageId) ??
-          fallbackPkgFromSource ??
-          doctorDetail.carePackages[0] ??
-          null;
+          (fallbackPkgFromSource?.id === resolvedPackageId ? fallbackPkgFromSource : null);
+        if (!matchedPackage) {
+          throw new Error(
+            contract
+              ? 'Gói chăm sóc của hợp đồng này hiện không còn được bác sĩ cung cấp. Vui lòng tiếp tục theo dõi hợp đồng hoặc hủy bản nháp để chọn lại gói.'
+              : 'Gói chăm sóc đã chọn không thuộc danh sách gói của bác sĩ này hoặc đã ngừng cung cấp. Vui lòng quay lại hồ sơ bác sĩ để chọn lại gói.'
+          );
+        }
 
         const packageCap = Math.max(1, matchedPackage?.maxMembers ?? 1);
 
@@ -448,6 +591,17 @@ export function DoctorContractInitiationPanel({
         setSelectedWard(parsedAddr.ward);
         setAddressDetail(parsedAddr.detail);
         setMemberCount(clampedMembers);
+        // #10: báo rõ khi số thành viên trên đường dẫn bị điều chỉnh theo giới hạn của gói.
+        const requestedRaw = Number.isFinite(desiredMembersInput)
+          ? Math.trunc(desiredMembersInput)
+          : desiredMembers;
+        setMemberCountNotice(
+          !contractContext && hasExplicitMembers && requestedRaw !== clampedMembers
+            ? clampedMembers > requestedRaw
+              ? `Gói "${matchedPackage.packageName}" đã bao gồm tối thiểu ${minMembers} thành viên nên số thành viên được điều chỉnh từ ${requestedRaw} lên ${clampedMembers}.`
+              : `Gói "${matchedPackage.packageName}" chỉ cho phép tối đa ${packageCap} thành viên nên số thành viên được điều chỉnh từ ${requestedRaw} xuống ${clampedMembers}.`
+            : null
+        );
         setAdditionalTerms(contractContext?.additionalTerms ?? '');
         setCareGroupName(contractContext?.careGroupName ?? '');
         setRegistrationMode(
@@ -588,7 +742,17 @@ export function DoctorContractInitiationPanel({
     const detail = addressDetail.trim();
     if (!detail) return '';
     if (selectedCity && selectedWard) {
-      return `${detail}, ${selectedWard}, ${selectedCity}`;
+      // Bỏ phần phường/tỉnh bị lặp ở cuối địa chỉ chi tiết (dữ liệu cũ đã gồm sẵn).
+      const parts = detail.split(',').map((p) => p.trim()).filter(Boolean);
+      while (
+        parts.length > 1 &&
+        [normalizeAreaName(selectedWard), normalizeAreaName(selectedCity)].includes(
+          normalizeAreaName(parts[parts.length - 1]!)
+        )
+      ) {
+        parts.pop();
+      }
+      return `${parts.join(', ')}, ${selectedWard}, ${selectedCity}`;
     }
     return detail;
   }, [addressDetail, selectedCity, selectedWard]);
@@ -604,7 +768,7 @@ export function DoctorContractInitiationPanel({
   const effectiveOnSiteContactName =
     onSiteContactMode === 'OTHER' ? onSiteContactName.trim() : '';
   const effectiveOnSiteContactPhone =
-    onSiteContactMode === 'OTHER' ? onSiteContactPhone.replace(/[\s.-]/g, '').trim() : '';
+    onSiteContactMode === 'OTHER' ? normalizePhoneInput(onSiteContactPhone) : '';
   const effectiveOnSiteContactRelation =
     onSiteContactMode === 'OTHER' ? onSiteContactRelation.trim() : '';
 
@@ -666,6 +830,78 @@ export function DoctorContractInitiationPanel({
     goToTracking(existingContract.id);
   };
 
+  const currentFieldValues: PanelFieldValues = {
+    hasAreas: areas.length > 0,
+    city: selectedCity,
+    ward: selectedWard,
+    addressDetail,
+    careGroupName,
+    onSiteName: onSiteContactName,
+    onSitePhone: onSiteContactPhone,
+    onSiteRelation: onSiteContactRelation,
+    additionalTerms,
+  };
+
+  const isFieldActive = (field: PanelField) =>
+    onSiteContactMode === 'OTHER' ||
+    !['onSiteName', 'onSitePhone', 'onSiteRelation'].includes(field);
+
+  /** Rời khỏi ô → kiểm tra và hiện lỗi ngay. */
+  const handleFieldBlur = (field: PanelField) => {
+    const error = validatePanelField(field, currentFieldValues);
+    setFieldErrors((prev) => withFieldError(prev, field, error));
+  };
+
+  /** Đang gõ: chỉ kiểm tra lại ô đã hiện lỗi để lỗi tự biến mất khi đã sửa đúng. */
+  const revalidateIfShown = (field: PanelField, overrides: Partial<PanelFieldValues>) => {
+    setFieldErrors((prev) =>
+      prev[field]
+        ? withFieldError(
+            prev,
+            field,
+            validatePanelField(field, { ...currentFieldValues, ...overrides })
+          )
+        : prev
+    );
+  };
+
+  const clearFieldErrors = (fields: PanelField[]) => {
+    setFieldErrors((prev) => fields.reduce((acc, f) => withFieldError(acc, f, null), prev));
+  };
+
+  const fieldErrorId = (field: PanelField) => `${PANEL_FIELD_ELEMENT_ID[field]}-error`;
+  const fieldA11yProps = (field: PanelField) =>
+    fieldErrors[field]
+      ? { 'aria-invalid': true as const, 'aria-describedby': fieldErrorId(field) }
+      : {};
+  const renderFieldError = (field: PanelField) =>
+    fieldErrors[field] ? (
+      <p
+        id={fieldErrorId(field)}
+        role="alert"
+        data-testid={`field-error-${field}`}
+        className="text-[11px] font-medium text-rose-700"
+      >
+        {fieldErrors[field]}
+      </p>
+    ) : null;
+
+  /** Kiểm tra toàn bộ ô khi bấm gửi; trả về lỗi đầu tiên để focus tới. */
+  const validateAllPanelFields = (): { field: PanelField; message: string } | null => {
+    const nextErrors: Partial<Record<PanelField, string>> = {};
+    let first: { field: PanelField; message: string } | null = null;
+    for (const field of PANEL_FIELD_ORDER) {
+      if (!isFieldActive(field)) continue;
+      const error = validatePanelField(field, currentFieldValues);
+      if (error) {
+        nextErrors[field] = error;
+        first ??= { field, message: error };
+      }
+    }
+    setFieldErrors(nextErrors);
+    return first;
+  };
+
   const handleInitiateContract = async (confirmedReplacement = false) => {
     if (!selectedPackage) {
       setSubmitError('Không tìm thấy gói chăm sóc để khởi tạo hợp đồng.');
@@ -698,72 +934,14 @@ export function DoctorContractInitiationPanel({
       return;
     }
 
-    const trimmedDetail = addressDetail.trim();
-    if (areas.length > 0 && !selectedCity) {
-      const msg = 'Vui lòng chọn Tỉnh/Thành phố cho địa chỉ Khám tại nhà.';
-      setAddressError(msg);
-      setSubmitError(msg);
+    const firstInvalid = validateAllPanelFields();
+    if (firstInvalid) {
+      setSubmitError(firstInvalid.message);
+      document.getElementById(PANEL_FIELD_ELEMENT_ID[firstInvalid.field])?.focus();
       return;
     }
-    if (areas.length > 0 && !selectedWard) {
-      const msg = 'Vui lòng chọn Phường/Xã cho địa chỉ Khám tại nhà.';
-      setAddressError(msg);
-      setSubmitError(msg);
-      return;
-    }
-    if (!isRealAddress(trimmedDetail)) {
-      const msg = 'Vui lòng nhập đầy đủ địa chỉ chi tiết (số nhà, tên đường, ngõ/ngách).';
-      setAddressError(msg);
-      setSubmitError(msg);
-      return;
-    }
-    if (composedHomeVisitAddress.length > 500) {
-      const msg = 'Địa chỉ Khám tại nhà không được vượt quá 500 ký tự.';
-      setAddressError(msg);
-      setSubmitError(msg);
-      return;
-    }
-
     const trimmedCareGroupName = careGroupName.trim();
-    if (trimmedCareGroupName.length > 120) {
-      setSubmitError('Tên nhóm chăm sóc không được vượt quá 120 ký tự.');
-      return;
-    }
-
-    if (onSiteContactMode === 'OTHER') {
-      if (!effectiveOnSiteContactName || effectiveOnSiteContactName.length < 2) {
-        const msg =
-          'Vui lòng nhập họ tên người liên hệ tại điểm khám (tối thiểu 2 ký tự).';
-        setOnSiteContactError(msg);
-        setSubmitError(msg);
-        return;
-      }
-      if (effectiveOnSiteContactName.length > 100) {
-        const msg = 'Họ tên người liên hệ không được vượt quá 100 ký tự.';
-        setOnSiteContactError(msg);
-        setSubmitError(msg);
-        return;
-      }
-      if (!effectiveOnSiteContactPhone || !ON_SITE_PHONE_REGEX.test(effectiveOnSiteContactPhone)) {
-        const msg =
-          'Vui lòng nhập số điện thoại Người liên hệ tại điểm khám hợp lệ (VD: 0901234567 hoặc +84901234567).';
-        setOnSiteContactError(msg);
-        setSubmitError(msg);
-        return;
-      }
-      if (effectiveOnSiteContactRelation.length > 50) {
-        const msg = 'Mối quan hệ người liên hệ không được vượt quá 50 ký tự.';
-        setOnSiteContactError(msg);
-        setSubmitError(msg);
-        return;
-      }
-    }
-
     const trimmedTerms = additionalTerms.trim();
-    if (trimmedTerms.length > 2000) {
-      setSubmitError('Điều khoản / Ghi chú thỏa thuận bổ sung không được vượt quá 2000 ký tự.');
-      return;
-    }
 
     if ((intakeState.householdHealthScreening.careGoals?.length ?? 0) > 1500) {
       setSubmitError('Mục tiêu chăm sóc chính của gia đình không được vượt quá 1500 ký tự.');
@@ -782,8 +960,7 @@ export function DoctorContractInitiationPanel({
       return;
     }
 
-    setAddressError(null);
-    setOnSiteContactError(null);
+    setFieldErrors({});
     setSubmitError(null);
     setIsSlotConflict(false);
     setConfirmAction(null);
@@ -798,6 +975,7 @@ export function DoctorContractInitiationPanel({
         memberHealthDeclarations: intakeState.memberHealthDeclarations,
         householdHealthScreening: intakeState.householdHealthScreening,
         homeVisitAddress: composedHomeVisitAddress,
+        isProxyRegistration: registrationMode === 'PROXY',
         ...(trimmedCareGroupName ? { careGroupName: trimmedCareGroupName } : {}),
         ...(onSiteContactMode === 'OTHER'
           ? {
@@ -867,9 +1045,14 @@ export function DoctorContractInitiationPanel({
     }
   };
 
+  // Khóa ổn định cho danh sách thành viên (mảng mới được tạo mỗi lần hồ sơ thay đổi).
+  const previewPatientIdsKey = intakeState.selectedPatientIds.join(',');
+  const previewAdditionalTerms = additionalTerms.trim();
+
   useEffect(() => {
     if (!selectedPackage || !doctor) return;
     let active = true;
+    const previewPatientIds = previewPatientIdsKey ? previewPatientIdsKey.split(',') : [];
     const timer = setTimeout(() => {
       if (!active) return;
       setIsPreviewLoading(true);
@@ -881,21 +1064,21 @@ export function DoctorContractInitiationPanel({
           doctorId: resolvedDoctorId,
           ...(resolvedFacilityId ? { facilityId: resolvedFacilityId } : {}),
           memberCount: effectiveCount,
+          ...(previewPatientIds.length > 0 ? { patientIds: previewPatientIds } : {}),
           ...(composedHomeVisitAddress
             ? { homeVisitAddress: composedHomeVisitAddress }
             : {}),
           ...(careGroupName.trim() ? { careGroupName: careGroupName.trim() } : {}),
           ...(onSiteContactMode === 'OTHER' && effectiveOnSiteContactName
-            ? {
-                onSiteContactName: effectiveOnSiteContactName,
-                ...(effectiveOnSiteContactPhone
-                  ? { onSiteContactPhone: effectiveOnSiteContactPhone }
-                  : {}),
-                ...(effectiveOnSiteContactRelation
-                  ? { onSiteContactRelation: effectiveOnSiteContactRelation }
-                  : {}),
-              }
+            ? { onSiteContactName: effectiveOnSiteContactName }
             : {}),
+          ...(onSiteContactMode === 'OTHER' && effectiveOnSiteContactPhone
+            ? { onSiteContactPhone: effectiveOnSiteContactPhone }
+            : {}),
+          ...(onSiteContactMode === 'OTHER' && effectiveOnSiteContactRelation
+            ? { onSiteContactRelation: effectiveOnSiteContactRelation }
+            : {}),
+          ...(previewAdditionalTerms ? { additionalTerms: previewAdditionalTerms } : {}),
         })
         .then((blob) => {
           if (!active) return;
@@ -916,7 +1099,7 @@ export function DoctorContractInitiationPanel({
         .finally(() => {
           if (active) setIsPreviewLoading(false);
         });
-    }, 250);
+    }, 800);
 
     return () => {
       active = false;
@@ -925,6 +1108,8 @@ export function DoctorContractInitiationPanel({
   }, [
     selectedPackage,
     doctor,
+    previewPatientIdsKey,
+    previewAdditionalTerms,
     resolvedDoctorId,
     resolvedFacilityId,
     effectiveCount,
@@ -953,14 +1138,24 @@ export function DoctorContractInitiationPanel({
         <p className="text-xs text-rose-700">
           {loadError || 'Không tìm thấy gói chăm sóc phù hợp từ bác sĩ đã chọn.'}
         </p>
-        {resolvedDoctorId && (
-          <Link
-            href={`/doctors/${encodeURIComponent(resolvedDoctorId)}`}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
-          >
-            <span>Quay lại hồ sơ bác sĩ</span>
-          </Link>
-        )}
+        <div className="flex flex-wrap gap-4">
+          {contractId && (
+            <Link
+              href={`${trackingPath}?contractId=${encodeURIComponent(contractId)}`}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+            >
+              <span>Tiếp tục theo dõi hợp đồng</span>
+            </Link>
+          )}
+          {(resolvedDoctorId ?? doctorIdProp) && (
+            <Link
+              href={`/doctors/${encodeURIComponent((resolvedDoctorId ?? doctorIdProp)!)}`}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+            >
+              <span>Quay lại hồ sơ bác sĩ</span>
+            </Link>
+          )}
+        </div>
       </div>
     );
   }
@@ -993,6 +1188,24 @@ export function DoctorContractInitiationPanel({
       </section>
     );
   }
+
+  // #13: hợp đồng đang chờ của chính gia đình đã được tính vào hạn mức của bác sĩ,
+  // nên không coi bác sĩ là "hết chỗ" khi gia đình quay lại / thay thế bản nháp với cùng bác sĩ.
+  const ownsDoctorSlot = Boolean(
+    isExistingUnpaid &&
+      existingContract?.doctorId &&
+      existingContract.doctorId === resolvedDoctorId
+  );
+  const isDoctorBlocked = !doctor.isAvailable && !ownsDoctorSlot;
+  // #12: cơ sở y tế trên đường dẫn khác cơ sở của bác sĩ → hệ thống dùng cơ sở của bác sĩ và báo rõ.
+  const facilityMismatch = Boolean(
+    facilityIdProp && doctor.facility?.id && facilityIdProp !== doctor.facility.id
+  );
+  const homeVisitsQuota =
+    quote?.benefits.quotas.homeVisits ?? selectedPackage.periodicVisitsQuota;
+  const videoQuota =
+    quote?.benefits.quotas.videoConsultations ?? selectedPackage.telehealthQuota;
+  const basePriceDisplay = quote?.pricing.basePriceVnd ?? selectedPackage.basePrice;
 
   const reselectPackageHref =
     resolvedDoctorId != null
@@ -1052,9 +1265,6 @@ export function DoctorContractInitiationPanel({
               <p className="text-sm font-semibold text-slate-900">
                 Thông tin nhóm chăm sóc &amp; Hình thức đăng ký
               </p>
-              <p className="text-xs text-slate-600">
-                Đặt tên gợi nhớ để dễ phân biệt khi bạn quản lý nhiều gói chăm sóc cùng lúc.
-              </p>
             </div>
 
             <div className="space-y-1">
@@ -1070,10 +1280,78 @@ export function DoctorContractInitiationPanel({
                 type="text"
                 maxLength={120}
                 value={careGroupName}
-                onChange={(e) => setCareGroupName(e.target.value)}
+                onChange={(e) => {
+                  setCareGroupName(e.target.value);
+                  revalidateIfShown('careGroupName', { careGroupName: e.target.value });
+                }}
+                onBlur={() => handleFieldBlur('careGroupName')}
+                {...fieldA11yProps('careGroupName')}
                 placeholder="Ví dụ: Gia đình nhỏ Q.7, Bố mẹ Q.3..."
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-invalid:border-rose-400 aria-invalid:bg-rose-50/40"
               />
+              {renderFieldError('careGroupName')}
+            </div>
+
+            <div className="space-y-1.5">
+              <span
+                id="member-count-label"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                Số thành viên tham gia gói
+              </span>
+              <div className="flex flex-wrap items-center gap-3">
+                <div
+                  role="group"
+                  aria-labelledby="member-count-label"
+                  className="inline-flex items-center overflow-hidden rounded-lg border border-slate-300 bg-white"
+                >
+                  <button
+                    type="button"
+                    data-testid="member-count-decrease"
+                    aria-label="Giảm số thành viên"
+                    disabled={effectiveCount <= minPkgMembers}
+                    onClick={() => {
+                      setMemberCount(Math.max(minPkgMembers, effectiveCount - 1));
+                      setMemberCountNotice(null);
+                    }}
+                    className="flex h-9 w-9 items-center justify-center text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300 cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">remove</span>
+                  </button>
+                  <span
+                    data-testid="member-count-value"
+                    aria-live="polite"
+                    className="min-w-10 border-x border-slate-200 px-3 text-center text-sm font-semibold tabular-nums text-slate-900"
+                  >
+                    {effectiveCount}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="member-count-increase"
+                    aria-label="Tăng số thành viên"
+                    disabled={effectiveCount >= maxPkgMembers}
+                    onClick={() => {
+                      setMemberCount(Math.min(maxPkgMembers, effectiveCount + 1));
+                      setMemberCountNotice(null);
+                    }}
+                    className="flex h-9 w-9 items-center justify-center text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300 cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">add</span>
+                  </button>
+                </div>
+                <span className="text-[11px] text-slate-600">
+                  Gói đã gồm {minPkgMembers} thành viên · tối đa {maxPkgMembers} thành viên
+                </span>
+              </div>
+              {memberCountNotice && (
+                <p
+                  role="status"
+                  data-testid="member-count-notice"
+                  className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                >
+                  {memberCountNotice}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -1111,7 +1389,7 @@ export function DoctorContractInitiationPanel({
                 >
                   <span className="text-xs font-bold">Đăng ký hộ cho người thân</span>
                   <span className="text-[11px] text-slate-600">
-                    Bạn đại diện ký &amp; thanh toán; gói chăm sóc dành cho bố mẹ/người thân sống riêng
+                    Bạn đại diện ký &amp; thanh toán; gói chăm sóc dành cho người thân 
                   </span>
                 </button>
               </div>
@@ -1122,10 +1400,7 @@ export function DoctorContractInitiationPanel({
                 >
                   Hồ sơ Chủ hộ của bạn đã thuộc gói{' '}
                   <strong>
-                    {selfLockedByOther.careGroupName ||
-                      (selfLockedByOther.contractNumber
-                        ? `HĐ #${selfLockedByOther.contractNumber}`
-                        : 'đang mở')}
+                    {selfLockedByOther.careGroupName || 'chăm sóc đang hoạt động'}
                   </strong>
                   . Gói mới này tự động áp dụng chế độ <strong>Đăng ký hộ cho người thân</strong>.
                 </p>
@@ -1137,11 +1412,6 @@ export function DoctorContractInitiationPanel({
             <div className="space-y-1">
               <p className="text-sm font-semibold text-slate-900">
                 Địa chỉ Khám tại nhà <span className="text-rose-600">*</span>
-              </p>
-              <p className="text-xs text-slate-600">
-                {registrationMode === 'PROXY'
-                  ? `Nhập địa chỉ nơi người thân sinh sống để bác sĩ đến khám tại nhà cho gói này (không ghi đè địa chỉ cá nhân của tài khoản đại diện). Vui lòng chọn đủ ${effectiveCount} thành viên ở mục phía dưới.`
-                  : `Hệ thống dùng địa chỉ này để đưa vào hợp đồng và tự động xếp lịch Khám tại nhà sau khi kích hoạt. Vui lòng hoàn tất hồ sơ sức khỏe ban đầu cho đủ ${effectiveCount} thành viên ở mục phía dưới để bác sĩ thẩm định trước khi ký.`}
               </p>
             </div>
 
@@ -1160,9 +1430,14 @@ export function DoctorContractInitiationPanel({
                     onChange={(e) => {
                       setSelectedCity(e.target.value);
                       setSelectedWard('');
-                      setAddressError(null);
+                      // Đổi tỉnh làm phường phải chọn lại: không báo lỗi phường cho tới khi người dùng rời ô đó.
+                      clearFieldErrors(['ward']);
+                      revalidateIfShown('city', { city: e.target.value, ward: '' });
+                      revalidateIfShown('addressDetail', { city: e.target.value, ward: '' });
                     }}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    onBlur={() => handleFieldBlur('city')}
+                    {...fieldA11yProps('city')}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-invalid:border-rose-400 aria-invalid:bg-rose-50/40"
                   >
                     <option value="">-- Chọn Tỉnh / Thành phố --</option>
                     {areas.map((area) => (
@@ -1171,6 +1446,7 @@ export function DoctorContractInitiationPanel({
                       </option>
                     ))}
                   </select>
+                  {renderFieldError('city')}
                 </div>
 
                 <div className="space-y-1">
@@ -1186,9 +1462,12 @@ export function DoctorContractInitiationPanel({
                     disabled={!selectedCity}
                     onChange={(e) => {
                       setSelectedWard(e.target.value);
-                      setAddressError(null);
+                      revalidateIfShown('ward', { ward: e.target.value });
+                      revalidateIfShown('addressDetail', { ward: e.target.value });
                     }}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    onBlur={() => handleFieldBlur('ward')}
+                    {...fieldA11yProps('ward')}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-invalid:border-rose-400 aria-invalid:bg-rose-50/40"
                   >
                     <option value="">-- Chọn Phường / Xã --</option>
                     {availableWards.map((ward) => (
@@ -1197,6 +1476,7 @@ export function DoctorContractInitiationPanel({
                       </option>
                     ))}
                   </select>
+                  {renderFieldError('ward')}
                 </div>
               </div>
             )}
@@ -1215,18 +1495,15 @@ export function DoctorContractInitiationPanel({
                 value={addressDetail}
                 onChange={(e) => {
                   setAddressDetail(e.target.value);
-                  setAddressError(null);
+                  revalidateIfShown('addressDetail', { addressDetail: e.target.value });
                 }}
+                onBlur={() => handleFieldBlur('addressDetail')}
+                {...fieldA11yProps('addressDetail')}
                 placeholder="Ví dụ: Số 12, Ngõ 34 Đường Nguyễn Trãi, Tòa B"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-invalid:border-rose-400 aria-invalid:bg-rose-50/40"
               />
+              {renderFieldError('addressDetail')}
             </div>
-
-            {addressError && (
-              <p role="alert" className="text-xs font-medium text-rose-700">
-                {addressError}
-              </p>
-            )}
           </div>
 
           {/* người liên hệ tại điểm khám */}
@@ -1249,7 +1526,7 @@ export function DoctorContractInitiationPanel({
                   checked={onSiteContactMode === 'REPRESENTATIVE'}
                   onChange={() => {
                     setOnSiteContactMode('REPRESENTATIVE');
-                    setOnSiteContactError(null);
+                    clearFieldErrors(['onSiteName', 'onSitePhone', 'onSiteRelation']);
                   }}
                   className="h-4 w-4 border-slate-300 text-primary"
                 />
@@ -1261,10 +1538,7 @@ export function DoctorContractInitiationPanel({
                   name="onsite-contact-mode"
                   data-testid="onsite-contact-mode-other"
                   checked={onSiteContactMode === 'OTHER'}
-                  onChange={() => {
-                    setOnSiteContactMode('OTHER');
-                    setOnSiteContactError(null);
-                  }}
+                  onChange={() => setOnSiteContactMode('OTHER')}
                   className="h-4 w-4 border-slate-300 text-primary"
                 />
                 <span>Người khác liên hệ tại điểm khám</span>
@@ -1287,12 +1561,28 @@ export function DoctorContractInitiationPanel({
                           key={m.id}
                           type="button"
                           onClick={() => {
-                            setOnSiteContactName(m.fullName);
-                            setOnSiteContactRelation(
+                            const relation =
                               RELATIONSHIP_SHORT_LABEL[m.relationshipToHead] ||
-                                m.relationshipToHead
+                              m.relationshipToHead;
+                            setOnSiteContactName(m.fullName);
+                            setOnSiteContactRelation(relation);
+                            setFieldErrors((prev) =>
+                              withFieldError(
+                                withFieldError(
+                                  prev,
+                                  'onSiteName',
+                                  validatePanelField('onSiteName', {
+                                    ...currentFieldValues,
+                                    onSiteName: m.fullName,
+                                  })
+                                ),
+                                'onSiteRelation',
+                                validatePanelField('onSiteRelation', {
+                                  ...currentFieldValues,
+                                  onSiteRelation: relation,
+                                })
+                              )
                             );
-                            setOnSiteContactError(null);
                           }}
                           className="rounded-full border border-primary/25 bg-primary/5 px-2.5 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary/10 cursor-pointer"
                         >
@@ -1318,11 +1608,14 @@ export function DoctorContractInitiationPanel({
                       value={onSiteContactName}
                       onChange={(e) => {
                         setOnSiteContactName(e.target.value);
-                        setOnSiteContactError(null);
+                        revalidateIfShown('onSiteName', { onSiteName: e.target.value });
                       }}
+                      onBlur={() => handleFieldBlur('onSiteName')}
+                      {...fieldA11yProps('onSiteName')}
                       placeholder="VD: Ông Nguyễn Văn Hùng"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 aria-invalid:border-rose-400 aria-invalid:bg-rose-50/40"
                     />
+                    {renderFieldError('onSiteName')}
                   </div>
                   <div className="space-y-1">
                     <label
@@ -1339,11 +1632,14 @@ export function DoctorContractInitiationPanel({
                       value={onSiteContactPhone}
                       onChange={(e) => {
                         setOnSiteContactPhone(e.target.value);
-                        setOnSiteContactError(null);
+                        revalidateIfShown('onSitePhone', { onSitePhone: e.target.value });
                       }}
+                      onBlur={() => handleFieldBlur('onSitePhone')}
+                      {...fieldA11yProps('onSitePhone')}
                       placeholder="VD: 0909123456"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 aria-invalid:border-rose-400 aria-invalid:bg-rose-50/40"
                     />
+                    {renderFieldError('onSitePhone')}
                   </div>
                   <div className="space-y-1">
                     <label
@@ -1360,19 +1656,17 @@ export function DoctorContractInitiationPanel({
                       value={onSiteContactRelation}
                       onChange={(e) => {
                         setOnSiteContactRelation(e.target.value);
-                        setOnSiteContactError(null);
+                        revalidateIfShown('onSiteRelation', { onSiteRelation: e.target.value });
                       }}
+                      onBlur={() => handleFieldBlur('onSiteRelation')}
+                      {...fieldA11yProps('onSiteRelation')}
                       placeholder="VD: Bố, Mẹ, Người chăm sóc"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 aria-invalid:border-rose-400 aria-invalid:bg-rose-50/40"
                     />
+                    {renderFieldError('onSiteRelation')}
                   </div>
                 </div>
 
-                {onSiteContactError && (
-                  <p role="alert" className="text-xs font-medium text-rose-700">
-                    {onSiteContactError}
-                  </p>
-                )}
               </div>
             )}
           </div>
@@ -1389,7 +1683,12 @@ export function DoctorContractInitiationPanel({
               rows={2}
               maxLength={2000}
               value={additionalTerms}
-              onChange={(e) => setAdditionalTerms(e.target.value)}
+              onChange={(e) => {
+                setAdditionalTerms(e.target.value);
+                revalidateIfShown('additionalTerms', { additionalTerms: e.target.value });
+              }}
+              onBlur={() => handleFieldBlur('additionalTerms')}
+              {...fieldA11yProps('additionalTerms')}
               placeholder="Ví dụ: Yêu cầu khung giờ thăm khám ưu tiên, lưu ý tiền sử chăm sóc của gia đình..."
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
             />
@@ -1423,17 +1722,26 @@ export function DoctorContractInitiationPanel({
             </p>
           )}
 
-          {isPreviewLoading ? (
-            <div className="flex h-[75vh] min-h-[760px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600">
-              Đang tải nội dung hợp đồng PDF...
-            </div>
-          ) : previewPdfUrl ? (
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+          {previewPdfUrl ? (
+            // Giữ bản PDF hiện tại trong lúc dựng bản mới để khung xem trước không bị nháy.
+            <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+              {isPreviewLoading && (
+                <div
+                  role="status"
+                  className="absolute right-3 top-3 z-10 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-slate-600 shadow-sm"
+                >
+                  Đang cập nhật bản xem trước...
+                </div>
+              )}
               <iframe
                 title="Xem trước hợp đồng dịch vụ bác sĩ gia đình 4 bên"
                 src={previewPdfUrl}
                 className="h-[75vh] min-h-[760px] w-full border-0"
               />
+            </div>
+          ) : isPreviewLoading ? (
+            <div className="flex h-[75vh] min-h-[760px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600">
+              Đang tải nội dung hợp đồng PDF...
             </div>
           ) : null}
         </div>
@@ -1442,7 +1750,7 @@ export function DoctorContractInitiationPanel({
       {/* Rail tóm tắt + hành động chính */}
       <aside className="sticky bottom-0 z-20 -mx-4 border-t border-slate-200 bg-white/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur lg:sticky lg:top-6 lg:bottom-auto lg:z-auto lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:pb-0 lg:backdrop-blur-none">
         <div className="space-y-3 rounded-2xl bg-white lg:space-y-4 lg:border lg:border-slate-200 lg:p-5 lg:shadow-xs">
-          {!doctor.isAvailable && (
+          {isDoctorBlocked && (
             <div
               role="alert"
               data-testid="doctor-unavailable-banner"
@@ -1457,6 +1765,17 @@ export function DoctorContractInitiationPanel({
               >
                 Chọn bác sĩ khác đang mở nhận hồ sơ
               </Link>
+            </div>
+          )}
+
+          {facilityMismatch && (
+            <div
+              role="status"
+              data-testid="facility-mismatch-notice"
+              className="rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-900"
+            >
+              Cơ sở y tế trong đường dẫn không khớp với nơi bác sĩ đang công tác. Hợp đồng sẽ được lập với{' '}
+              <strong>{doctor.facility?.facilityName}</strong> — cơ sở y tế phụ trách của bác sĩ.
             </div>
           )}
 
@@ -1562,7 +1881,7 @@ export function DoctorContractInitiationPanel({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled={isSubmitting || !doctor.isAvailable || !quoteReady}
+                disabled={isSubmitting || isDoctorBlocked || !quoteReady}
                 onClick={() => void handleInitiateContract()}
                 className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
@@ -1626,8 +1945,17 @@ export function DoctorContractInitiationPanel({
               <p className="text-slate-600">
                 {selectedPackage.durationMonths} tháng · Giá gốc{' '}
                 <span className="tabular-nums">
-                  {selectedPackage.basePrice.toLocaleString('vi-VN')}đ
+                  {basePriceDisplay.toLocaleString('vi-VN')}đ
                 </span>
+              </p>
+              <p data-testid="desktop-member-count" className="text-xs text-slate-600">
+                <span className="font-semibold text-slate-900">Số thành viên:</span>{' '}
+                {effectiveCount} (gói đã gồm {minPkgMembers})
+              </p>
+              <p data-testid="desktop-package-quotas" className="text-xs text-slate-600">
+                <span className="font-semibold text-slate-900">Quyền lợi:</span>{' '}
+                {homeVisitsQuota} lượt khám tại nhà
+                {(videoQuota ?? 0) > 0 ? ` · ${videoQuota} lượt khám video` : ''}
               </p>
               <p className="text-xs text-slate-600">
                 <span className="font-semibold text-slate-900">Bác sĩ:</span>{' '}
@@ -1682,7 +2010,7 @@ export function DoctorContractInitiationPanel({
             <div className="space-y-2">
               <button
                 type="button"
-                disabled={isSubmitting || !doctor.isAvailable || !quoteReady}
+                disabled={isSubmitting || isDoctorBlocked || !quoteReady}
                 onClick={() => void handleInitiateContract()}
                 className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >

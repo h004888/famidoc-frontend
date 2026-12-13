@@ -282,4 +282,20 @@ describe('DoctorDirectoryView Component', () => {
       expect(screen.getByTestId('selected-package-banner')).toHaveTextContent('Gói Gia Đình Vàng');
     });
   });
+
+  it('không tự sinh câu giới thiệu khi bác sĩ chưa có bio', async () => {
+    vi.mocked(publicApi.getDoctors).mockResolvedValue({
+      items: [
+        { id: 'doc-no-bio', doctorName: 'Lê Không Bio', specialty: 'Y học gia đình' },
+      ],
+      total: 1,
+    } as never);
+
+    render(<DoctorDirectoryView />);
+
+    expect((await screen.findAllByText(/Lê Không Bio/)).length).toBeGreaterThan(0);
+    expect(
+      screen.queryByText(/chăm sóc sức khỏe ban đầu\./),
+    ).not.toBeInTheDocument();
+  });
 });

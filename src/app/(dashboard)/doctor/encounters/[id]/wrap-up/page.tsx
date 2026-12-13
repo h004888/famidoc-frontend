@@ -16,6 +16,16 @@ import {
 } from '@/lib/api/telehealth.api';
 import { ConsultNoteEditor } from '@/features/telehealth-shared';
 import { formatEncounterTime } from '@/lib/encounter-dual-lane';
+import { VideoPrescriptionSection } from '@/features/doctor-encounters/components/video-prescription-section';
+import type { VideoPrescriptionDraft } from '@/features/doctor-encounters/components/video-prescription-section';
+import {
+  prescriptionErrorMessage,
+  prescriptionsApi,
+} from '@/lib/api/prescriptions.api';
+import {
+  readVideoPrescriptionDraft,
+  writeVideoPrescriptionDraft,
+} from '@/features/doctor-encounters/lib/video-prescription-draft';
 
 function formatDateVn(raw?: string | null): string {
   if (!raw) return '—';
@@ -37,12 +47,7 @@ function getFamilyTitle(enc: EncounterItem | null): string {
   return careGroup ? `${careGroup} (${baseName})` : baseName;
 }
 
-export default function DoctorEncounterWrapUpPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = use(params);
+export function DoctorEncounterWrapUpContent({ id }: { id: string }) {
   const router = useRouter();
   const [encounter, setEncounter] = useState<EncounterItem | null>(null);
   const [members, setMembers] = useState<TelehealthMemberDto[]>([]);
@@ -51,6 +56,15 @@ export default function DoctorEncounterWrapUpPage({
   const [selectedPatientIds, setSelectedPatientIds] = useState<string[]>([]);
   const [notes, setNotes] = useState<ConsultNoteDto[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [prescriptionDraft, setPrescriptionDraft] =
+    useState<VideoPrescriptionDraft | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+
+  // Nháp đơn thuốc được lưu tạm khi bác sĩ rời phòng gọi hoặc bấm "làm sau".
+  useEffect(() => {
+    setPrescriptionDraft(readVideoPrescriptionDraft(id));
+    setDraftReady(true);
+  }, [id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -105,6 +119,14 @@ export default function DoctorEncounterWrapUpPage({
   const scheduledTimeLabel = formatEncounterTime(encounter?.scheduledTime) || '--:--';
   const familyTitle = getFamilyTitle(encounter);
 
+  const handlePrescriptionDraftChange = useCallback(
+    (draft: VideoPrescriptionDraft | null) => {
+      setPrescriptionDraft(draft);
+      writeVideoPrescriptionDraft(id, draft);
+    },
+    [id],
+  );
+
   const handleComplete = async () => {
     if (selectedPatientIds.length === 0) {
       toast.error('Vui lòng chọn ít nhất 1 thành viên thực tế đã được tư vấn.');
@@ -112,7 +134,23 @@ export default function DoctorEncounterWrapUpPage({
     }
     setSubmitting(true);
     try {
+      // Lưu đơn thuốc cùng thời điểm chốt ca — gia đình chỉ nhận sau khi bấm hoàn tất.
+      if (prescriptionDraft) {
+        try {
+          await prescriptionsApi.share(id, prescriptionDraft);
+          setPrescriptionDraft(null);
+        } catch (err) {
+          toast.error(
+            prescriptionErrorMessage(
+              err,
+              'Không thể gửi đơn thuốc. Vui lòng kiểm tra lại thông tin đơn.',
+            ),
+          );
+          return;
+        }
+      }
       await telehealthApi.completeEncounter(id, selectedPatientIds);
+      writeVideoPrescriptionDraft(id, null);
       toast.success('Đã hoàn tất buổi Tư vấn Video. Gia đình đã nhận được lời dặn.');
       router.push('/doctor/encounters');
     } catch (err) {
@@ -232,6 +270,22 @@ export default function DoctorEncounterWrapUpPage({
           )}
         </section>
 
+        {!isCompleted && (
+          <section className="space-y-2">
+            <div className="text-xs font-semibold text-slate-700">
+              3. Kê đơn thuốc (tùy chọn):
+            </div>
+            {encounter && draftReady && (
+              <VideoPrescriptionSection
+                encounter={encounter}
+                mode="draft"
+                initialDraft={prescriptionDraft}
+                onDraftChange={handlePrescriptionDraftChange}
+              />
+            )}
+          </section>
+        )}
+
         {isUnstartedConfirmed && (
           <div
             role="alert"
@@ -277,4 +331,13 @@ export default function DoctorEncounterWrapUpPage({
       </Card>
     </div>
   );
+}
+
+export default function DoctorEncounterWrapUpPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = use(params);
+  return <DoctorEncounterWrapUpContent id={id} />;
 }

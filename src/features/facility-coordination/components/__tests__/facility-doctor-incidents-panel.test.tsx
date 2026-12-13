@@ -9,6 +9,8 @@ const mockProposeReplacement = vi.fn();
 const mockEscalateNoReplacement = vi.fn();
 const mockUpdateDoctorAvailability = vi.fn();
 const mockGetFacilityDoctors = vi.fn();
+const mockWithdrawProposal = vi.fn();
+const mockCloseDoctorResumed = vi.fn();
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api')>();
@@ -18,6 +20,8 @@ vi.mock('@/lib/api', async (importOriginal) => {
       ...actual.doctorContinuityApi,
       listIncidents: (...args: unknown[]) => mockListIncidents(...args),
       listCandidates: (...args: unknown[]) => mockListCandidates(...args),
+      withdrawProposal: (...args: unknown[]) => mockWithdrawProposal(...args),
+      closeDoctorResumed: (...args: unknown[]) => mockCloseDoctorResumed(...args),
       proposeReplacement: (...args: unknown[]) =>
         mockProposeReplacement(...args),
       escalateNoReplacement: (...args: unknown[]) =>
@@ -242,7 +246,7 @@ describe('FacilityDoctorIncidentsPanel (Task 4.3)', () => {
           reasonDetail: 'Tai nạn',
           status: 'OPEN',
           slaDeadlineAt: new Date(Date.now() - 3600_000).toISOString(),
-          isOverdue: false,
+          isOverdue: true,
           proposalHistory: [],
           contract: {
             id: 'contract-2',
@@ -276,5 +280,55 @@ describe('FacilityDoctorIncidentsPanel (Task 4.3)', () => {
     fireEvent.change(detailTextarea, { target: { value: 'Quá ngắn' } });
     fireEvent.click(screen.getByTestId('btn-submit-facility-report'));
     expect(screen.getByRole('alert')).toHaveTextContent(/tối thiểu 10 ký tự/i);
+  });
+
+  const incidentWith = (status: string) => ({
+    items: [
+      {
+        id: 'inc-act',
+        contractId: 'contract-1',
+        originalDoctorId: 'doc-old',
+        reasonCategory: 'ILLNESS',
+        reasonDetail: 'Ốm',
+        status,
+        slaDeadlineAt: '2026-01-01T00:00:00Z',
+        isOverdue: false,
+        proposalHistory: [],
+      },
+    ],
+  });
+
+  it('PENDING_DOCTOR_ACCEPT: rút đề xuất và đóng hồ sơ gọi đúng API', async () => {
+    mockListIncidents.mockResolvedValue(incidentWith('PENDING_DOCTOR_ACCEPT'));
+    mockWithdrawProposal.mockResolvedValue({});
+    mockCloseDoctorResumed.mockResolvedValue({});
+    render(<FacilityDoctorIncidentsPanel />);
+
+    fireEvent.click(await screen.findByTestId('btn-withdraw-proposal-inc-act'));
+    fireEvent.click(screen.getByTestId('btn-incident-action-confirm'));
+    await waitFor(() => {
+      expect(mockWithdrawProposal).toHaveBeenCalledWith('inc-act', {});
+    });
+
+    fireEvent.click(await screen.findByTestId('btn-close-resumed-inc-act'));
+    fireEvent.change(screen.getByLabelText(/Ghi chú đóng hồ sơ/), {
+      target: { value: 'Bác sĩ đã hồi phục' },
+    });
+    fireEvent.click(screen.getByTestId('btn-incident-action-confirm'));
+    await waitFor(() => {
+      expect(mockCloseDoctorResumed).toHaveBeenCalledWith('inc-act', {
+        note: 'Bác sĩ đã hồi phục',
+      });
+    });
+  });
+
+  it('PENDING_FAMILY_CONSENT quá hạn: không hiển thị nhãn quá hạn và không có nút rút/đóng', async () => {
+    mockListIncidents.mockResolvedValue(incidentWith('PENDING_FAMILY_CONSENT'));
+    render(<FacilityDoctorIncidentsPanel />);
+
+    await screen.findByTestId('facility-incident-card-inc-act');
+    expect(screen.queryByText(/quá hạn/i)).toBeNull();
+    expect(screen.queryByTestId('btn-withdraw-proposal-inc-act')).toBeNull();
+    expect(screen.queryByTestId('btn-close-resumed-inc-act')).toBeNull();
   });
 });

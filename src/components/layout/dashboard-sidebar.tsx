@@ -192,7 +192,7 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
       {
         group: 'Việc hôm nay',
         href: '/doctor/telemedicine',
-        label: 'Khám qua video',
+        label: 'Tư vấn qua video',
         shortLabel: 'Video',
         icon: 'videocam',
       },
@@ -265,7 +265,7 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
       {
         group: 'Khám & Điều trị',
         href: '/family/telemedicine',
-        label: 'Phòng khám Video',
+        label: 'Phòng tư vấn Video',
         shortLabel: 'Telemed',
         icon: 'videocam',
       },
@@ -301,7 +301,7 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
       {
         group: 'Khám & Điều trị',
         href: '/family/telemedicine',
-        label: 'Phòng khám Video',
+        label: 'Phòng tư vấn Video',
         shortLabel: 'Telemed',
         icon: 'videocam',
       },
@@ -625,7 +625,7 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
               <span>Chưa kích hoạt gói chăm sóc</span>
             </div>
             <p className="leading-relaxed text-amber-800">
-              Cần kích hoạt gói chăm sóc &amp; hợp đồng ACTIVE để mở khóa các mục quản lý gia đình.
+              Cần kích hoạt gói chăm sóc &amp; hợp đồng đang hiệu lực để mở khóa các mục quản lý gia đình.
             </p>
             <Link
               href={effectivePendingContracts.length > 0 ? unlockTargetHref : '/onboarding'}

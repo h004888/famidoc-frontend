@@ -1,5 +1,6 @@
 import React, { Suspense } from 'react';
 import { AdminDoctorsView } from '@/features/admin-doctors';
+import { RevisionReviewTabs } from '@/features/profile-revision/components/revision-review-tabs';
 
 export const instant = false;
 
@@ -17,7 +18,9 @@ export default function AdminDoctorsPage() {
         </div>
       }
     >
-      <AdminDoctorsView />
+      <RevisionReviewTabs listLabel="Hồ sơ bác sĩ" scope={{ reviewer: 'admin', subjectType: 'DOCTOR' }}>
+        <AdminDoctorsView />
+      </RevisionReviewTabs>
     </Suspense>
   );
 }

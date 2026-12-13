@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { FacilityDetailView } from '../facility-detail-view';
 import { publicApi, type PublicFacilityDto } from '@/lib/api';
+import { mapPublicFacilityToCardItem } from '../../utils/facility-mapping';
 
 vi.mock('@/lib/api', () => ({
   publicApi: {
@@ -130,5 +131,17 @@ describe('FacilityDetailView Component with Full DTO', () => {
       expect(img.getAttribute('src')).not.toContain('facility-placeholder.jpg');
       expect(img.getAttribute('src')).not.toContain('doctor-placeholder.jpg');
     }
+  });
+});
+
+describe('Ảnh đại diện cơ sở y tế', () => {
+  it('dùng ảnh thật từ imageUrl, thiếu thì dùng ảnh dự phòng', () => {
+    const url = 'https://media.example/facility.webp';
+    expect(
+      mapPublicFacilityToCardItem({ ...SAMPLE_FACILITY_DTO, imageUrl: url }).imageUrl,
+    ).toBe(url);
+    expect(
+      mapPublicFacilityToCardItem({ ...SAMPLE_FACILITY_DTO, imageUrl: undefined }).imageUrl,
+    ).toMatch(/^\/images\//);
   });
 });

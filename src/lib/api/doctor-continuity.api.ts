@@ -1,5 +1,6 @@
 import { httpClient } from './http-client';
 import { unwrapApiEnvelope } from './envelope';
+import type { SlotWindow } from '@/lib/slot-windows';
 
 export type DoctorIncidentReason =
   | 'ILLNESS'
@@ -55,7 +56,7 @@ export interface IncidentUpcomingEncounter {
   id: string;
   encounterType: string;
   scheduledDate: string;
-  slotWindow: 'MORNING' | 'AFTERNOON';
+  slotWindow: SlotWindow;
   encounterStatus: string;
   needsReschedule: boolean;
   rescheduleNotice?: string | null;
@@ -301,11 +302,44 @@ export const doctorContinuityApi = {
       decision: 'APPROVE' | 'REJECT';
       termsHash?: string;
       reason?: string;
-      requestAnotherDoctor?: boolean;
+      rejectAction?: 'WAIT_ANOTHER' | 'TERMINATE';
     }
   ): Promise<DoctorContinuityIncidentDto> {
     const raw = await httpClient.post<unknown>(
       `/api/v1/contracts/doctor-incidents/${incidentId}/family-decision`,
+      payload
+    );
+    return unwrapApiEnvelope<DoctorContinuityIncidentDto>(raw);
+  },
+
+  async terminateContract(
+    incidentId: string,
+    payload: { reason: string }
+  ): Promise<DoctorContinuityIncidentDto> {
+    const raw = await httpClient.post<unknown>(
+      `/api/v1/contracts/doctor-incidents/${incidentId}/terminate-contract`,
+      payload
+    );
+    return unwrapApiEnvelope<DoctorContinuityIncidentDto>(raw);
+  },
+
+  async withdrawProposal(
+    incidentId: string,
+    payload: { note?: string } = {}
+  ): Promise<DoctorContinuityIncidentDto> {
+    const raw = await httpClient.post<unknown>(
+      `/api/v1/contracts/doctor-incidents/${incidentId}/withdraw-proposal`,
+      payload
+    );
+    return unwrapApiEnvelope<DoctorContinuityIncidentDto>(raw);
+  },
+
+  async closeDoctorResumed(
+    incidentId: string,
+    payload: { note: string }
+  ): Promise<DoctorContinuityIncidentDto> {
+    const raw = await httpClient.post<unknown>(
+      `/api/v1/contracts/doctor-incidents/${incidentId}/close-doctor-resumed`,
       payload
     );
     return unwrapApiEnvelope<DoctorContinuityIncidentDto>(raw);

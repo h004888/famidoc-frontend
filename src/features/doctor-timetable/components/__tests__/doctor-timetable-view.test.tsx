@@ -18,6 +18,8 @@ vi.mock('@/lib/api/encounters.api', () => ({
     getPendingRescheduleRequests: vi.fn(),
     decideRescheduleRequest: vi.fn(),
     requestReschedule: vi.fn(),
+    confirmEncounter: vi.fn(),
+    cancelEncounter: vi.fn(),
   },
 }));
 
@@ -396,5 +398,54 @@ describe('DoctorTimetableView (D2)', () => {
     expect(idxNewest).toBeGreaterThan(-1);
     expect(idxActiveOld).toBeGreaterThan(idxNewest);
     expect(idxDone).toBeGreaterThan(idxActiveOld);
+  });
+
+  it('bắt buộc nhập lý do khi Bác sĩ từ chối yêu cầu Tư vấn Video và gửi reason lên confirmEncounter', async () => {
+    const user = userEvent.setup();
+    vi.mocked(encountersApi.confirmEncounter).mockResolvedValue({
+      id: 'enc-vid-req-1',
+      encounterStatus: 'CANCELLED',
+    } as any);
+    vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'enc-vid-req-1',
+          contractId: 'c-1',
+          doctorId: 'doc-1',
+          scheduledDate: '2099-06-20',
+          scheduledTime: '09:00:00',
+          encounterType: 'TELEHEALTH',
+          encounterStatus: 'REQUESTED',
+          clinicalEmrs: [],
+          patient: { id: 'p-1', fullName: 'Bệnh nhân Video A' },
+        },
+      ] as any,
+      pagination: { page: 1, pageSize: 100, totalItems: 1, totalPages: 1 },
+    });
+
+    render(<DoctorTimetableView />);
+
+    await screen.findAllByText(/Bệnh nhân Video A/i);
+    await user.click(screen.getByRole('button', { name: 'Từ chối' }));
+
+    const submitRejectBtn = screen.getByRole('button', { name: 'Xác nhận từ chối' });
+    expect(submitRejectBtn).toBeDisabled();
+
+    await user.type(
+      screen.getByLabelText(/Lý do từ chối/i),
+      'Bác sĩ có ca trực cấp cứu đột xuất',
+    );
+    expect(submitRejectBtn).not.toBeDisabled();
+    await user.click(submitRejectBtn);
+
+    await waitFor(() => {
+      expect(encountersApi.confirmEncounter).toHaveBeenCalledWith(
+        'enc-vid-req-1',
+        {
+          confirmed: false,
+          reason: 'Bác sĩ có ca trực cấp cứu đột xuất',
+        },
+      );
+    });
   });
 });

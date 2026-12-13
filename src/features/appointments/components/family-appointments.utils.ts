@@ -4,6 +4,10 @@ import type {
   EncounterRescheduleUsage,
 } from '@/lib/api/encounters.api';
 import { formatVnDate } from '@/lib/calendar-dates';
+import {
+  formatSlotWindowLabel,
+  mapTimeToSlotWindow,
+} from '@/lib/slot-windows';
 
 export const FAMILY_RESCHEDULE_LIMIT = 3;
 export const DOCTOR_RESCHEDULE_LIMIT = 2;
@@ -141,9 +145,7 @@ export function formatRescheduleScheduleText(params: {
   if (isVideoType(params.encounterType)) {
     return `lúc ${hhmm} ngày ${vnDate}`;
   }
-  const hour = Number.parseInt(hhmm.split(':')[0] || '8', 10);
-  const windowLabel =
-    hour < 12 ? 'Khung Sáng (08:00 - 11:30)' : 'Khung Chiều (13:30 - 17:30)';
+  const windowLabel = formatSlotWindowLabel(mapTimeToSlotWindow(hhmm));
   return `${windowLabel} · ${vnDate}`;
 }
 

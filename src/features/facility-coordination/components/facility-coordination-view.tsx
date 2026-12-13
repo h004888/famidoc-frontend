@@ -191,13 +191,17 @@ export function FacilityCoordinationView() {
   const [rescheduleReason, setRescheduleReason] = useState('');
   const [rescheduleError, setRescheduleError] = useState('');
   const [submittingReschedule, setSubmittingReschedule] = useState(false);
+  const [rejectRescheduleTarget, setRejectRescheduleTarget] =
+    useState<EncounterRescheduleRequestItem | null>(null);
+  const [rejectRescheduleReason, setRejectRescheduleReason] = useState('');
 
   const loadScheduleBoard = useCallback(async () => {
     setLoadError(null);
     try {
       const board = await encountersApi.getFacilityScheduleBoard();
       const homeVisits = (board.encounters ?? []).filter(
-        (enc: EncounterItem) => enc.encounterType !== 'TELEHEALTH'
+        (enc: EncounterItem) =>
+          enc.encounterType !== 'TELEHEALTH' && enc.encounterStatus !== 'CANCELLED'
       );
       setRawEncounters(homeVisits);
       const mapped: FacilityScheduleItem[] = homeVisits
@@ -315,16 +319,22 @@ export function FacilityCoordinationView() {
   const handleDecideReschedule = async (
     encounterId: string,
     requestId: string,
-    decision: 'APPROVE' | 'REJECT'
+    decision: 'APPROVE' | 'REJECT',
+    note?: string,
   ) => {
     setDecidingId(requestId);
     try {
-      await encountersApi.decideRescheduleRequest(encounterId, requestId, { decision });
+      await encountersApi.decideRescheduleRequest(encounterId, requestId, {
+        decision,
+        ...(note?.trim() ? { note: note.trim() } : {}),
+      });
       toast.success(
         decision === 'APPROVE'
           ? 'CSYT đã đồng ý yêu cầu đổi lịch.'
           : 'CSYT đã từ chối yêu cầu đổi lịch. Lịch cũ được giữ nguyên.'
       );
+      setRejectRescheduleTarget(null);
+      setRejectRescheduleReason('');
       await loadScheduleBoard();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể xử lý yêu cầu đổi lịch.');
@@ -483,7 +493,10 @@ export function FacilityCoordinationView() {
                       variant="outline"
                       size="sm"
                       disabled={decidingId === req.id}
-                      onClick={() => void handleDecideReschedule(req.encounterId, req.id, 'REJECT')}
+                      onClick={() => {
+                        setRejectRescheduleTarget(req);
+                        setRejectRescheduleReason('');
+                      }}
                       className="h-8 rounded-lg border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold"
                     >
                       Từ chối
@@ -1016,6 +1029,74 @@ export function FacilityCoordinationView() {
               </form>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* DIALOG: CSYT TỪ CHỐI ĐỀ XUẤT ĐỔI LỊCH (BẮT BUỘC LÝ DO) */}
+      <Dialog
+        open={Boolean(rejectRescheduleTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRejectRescheduleTarget(null);
+            setRejectRescheduleReason('');
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-slate-900">
+              Từ chối đề xuất đổi lịch
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Vui lòng nhập lý do từ chối để gia đình và bác sĩ nắm thông tin.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-xs">
+            <div className="space-y-1.5">
+              <Label htmlFor="facility-reject-reschedule-note" className="text-xs font-semibold">
+                Lý do từ chối *
+              </Label>
+              <Textarea
+                id="facility-reject-reschedule-note"
+                rows={3}
+                value={rejectRescheduleReason}
+                onChange={(e) => setRejectRescheduleReason(e.target.value)}
+                placeholder="Nhập lý do từ chối (tối thiểu 3 ký tự)..."
+                className="rounded-xl text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={Boolean(decidingId)}
+                onClick={() => {
+                  setRejectRescheduleTarget(null);
+                  setRejectRescheduleReason('');
+                }}
+              >
+                Quay lại
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={Boolean(decidingId) || rejectRescheduleReason.trim().length < 3}
+                onClick={() => {
+                  if (!rejectRescheduleTarget) return;
+                  void handleDecideReschedule(
+                    rejectRescheduleTarget.encounterId,
+                    rejectRescheduleTarget.id,
+                    'REJECT',
+                    rejectRescheduleReason.trim(),
+                  );
+                }}
+              >
+                {decidingId ? 'Đang xử lý...' : 'Xác nhận từ chối'}
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

@@ -157,12 +157,12 @@ describe('UT-CMP: Landing UI Components (High-End Concierge Medical Compliance)'
     });
   });
 
-  it('UT-CMP-11: Footer render dạng thanh ngang tinh gọn với tiêu chuẩn BYT, HIPAA, hotline 1900 8821 và không có link #', () => {
+  it('UT-CMP-11: Footer render dạng thanh ngang tinh gọn với tiêu chuẩn BYT, hotline 1900 8821 và không có link #', () => {
     const { container } = render(<LandingFooter />);
     expect(screen.getAllByText(/FamiDoc/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/Bộ Y Tế/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('link', { name: /Chính sách bảo mật/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Tiêu chuẩn HIPAA\/HL7/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Tiêu chuẩn HIPAA\/HL7/i })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Quy chuẩn Bộ Y Tế/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Điều khoản dịch vụ/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Hotline: 1900 8821/i })).toBeInTheDocument();

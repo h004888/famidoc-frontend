@@ -596,7 +596,7 @@ export function SubscriptionContractDetailView({
         {/* Hạn mức quyền lợi */}
         <section className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900">
-            Hạn Mức Quyền Lợi Gia Đình Đang Có
+            {isEnded ? 'Quyền Lợi Gói Đã Kết Thúc' : 'Hạn Mức Quyền Lợi Gia Đình Đang Có'}
           </h2>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-2">
@@ -609,8 +609,14 @@ export function SubscriptionContractDetailView({
                 </Badge>
               </div>
               <p className="text-xs text-slate-500">
-                Đã dùng: <strong className="text-slate-800">{homeUsed}</strong> /{' '}
-                {homeTotal} lượt theo gói
+                {isEnded ? (
+                  'Quyền lợi còn lại đã hết hiệu lực do hợp đồng kết thúc.'
+                ) : (
+                  <>
+                    Đã dùng: <strong className="text-slate-800">{homeUsed}</strong> /{' '}
+                    {homeTotal} lượt theo gói
+                  </>
+                )}
               </p>
             </div>
 
@@ -620,25 +626,29 @@ export function SubscriptionContractDetailView({
                   Tư Vấn Video Telehealth
                 </h3>
                 <Badge variant="outline" className="text-xs font-bold tabular-nums">
-                  {isUnlimitedTele
+                  {isUnlimitedTele && !isEnded
                     ? 'Không giới hạn lượt'
                     : `Còn ${teleRemaining} / ${teleTotal} lượt`}
                 </Badge>
               </div>
               <p className="text-xs text-slate-500">
-                {isUnlimitedTele
+                {isEnded
+                  ? 'Quyền lợi còn lại đã hết hiệu lực do hợp đồng kết thúc.'
+                  : isUnlimitedTele
                   ? 'Kết nối trực tiếp bác sĩ gia đình không giới hạn trong kỳ'
                   : `Đã dùng: ${teleUsed} / ${teleTotal} lượt theo gói`}
               </p>
-              <TelehealthQuotaCallout
-                contractId={detail.id}
-                variant="inline"
-                videoPolicy={detail.servicePackage?.videoQuotaPolicy ?? (isUnlimitedTele ? 'UNLIMITED' : 'FIXED')}
-                remainingTelehealth={teleRemaining}
-                totalTelehealth={teleTotal}
-                doctorName={detail.doctor?.doctorName || detail.doctor?.user?.fullName}
-                canBook={detail.contractStatus === 'ACTIVE'}
-              />
+              {!isEnded && (
+                <TelehealthQuotaCallout
+                  contractId={detail.id}
+                  variant="inline"
+                  videoPolicy={detail.servicePackage?.videoQuotaPolicy ?? (isUnlimitedTele ? 'UNLIMITED' : 'FIXED')}
+                  remainingTelehealth={teleRemaining}
+                  totalTelehealth={teleTotal}
+                  doctorName={detail.doctor?.doctorName || detail.doctor?.user?.fullName}
+                  canBook={detail.contractStatus === 'ACTIVE'}
+                />
+              )}
             </div>
           </div>
         </section>
@@ -808,7 +818,6 @@ export function SubscriptionContractDetailView({
                 <ul className="list-disc pl-4 space-y-0.5">
                   <li>Toàn bộ quyền lợi khám tại nhà và tư vấn video còn lại sẽ bị mất ngay lập tức.</li>
                   <li>Các lịch hẹn sắp tới chưa diễn ra sẽ bị hủy tự động.</li>
-                  <li>Gói đã hủy sẽ không được hoàn tiền theo chính sách dịch vụ.</li>
                 </ul>
               </div>
             )}
@@ -849,7 +858,7 @@ export function SubscriptionContractDetailView({
                   onCheckedChange={(checked) => setCancelAck(Boolean(checked))}
                 />
                 <span>
-                  Tôi hiểu rằng việc hủy gói sẽ làm mất toàn bộ quyền lợi còn lại, hủy các lịch hẹn tương lai và không được hoàn tiền.
+                  Tôi hiểu rằng việc hủy gói sẽ làm mất toàn bộ quyền lợi còn lại, hủy các lịch hẹn tương lai.
                 </span>
               </label>
             )}

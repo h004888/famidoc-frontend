@@ -1,5 +1,6 @@
 'use client';
 
+import { needsRescheduleLabel } from '@/lib/utils/reschedule-notice';
 import { Button } from '@/components/ui/button';
 import {
   formatMonthYearLabel,
@@ -87,7 +88,7 @@ export function FamilyAppointmentsCalendar({
               </div>
               {shouldHighlightNeedsReschedule(apt) && (
                 <div className="mt-1 inline-flex items-center rounded-md bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
-                  Cần dời lịch (trùng lịch BS thay thế)
+                  {needsRescheduleLabel(apt.rescheduleNotice)}
                 </div>
               )}
             </button>

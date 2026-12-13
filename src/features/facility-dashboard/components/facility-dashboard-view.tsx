@@ -256,7 +256,7 @@ export function FacilityDashboardView() {
                     href={
                       pendingContract
                         ? `/facility/contracts/${pendingContract.id}`
-                        : '/facility/contracts'
+                        : '/facility/contracts?type=B2B'
                     }
                   >
                     <span className="material-symbols-outlined text-[16px]">contract_edit</span>
@@ -268,7 +268,6 @@ export function FacilityDashboardView() {
               ) : (
                 <Button asChild size="sm" className="flex-1 rounded-full bg-amber-600 px-4 text-xs font-semibold text-white hover:bg-amber-700 sm:flex-none">
                   <Link href="/facility/legal-profile">
-                    <span className="material-symbols-outlined text-[16px]">policy</span>
                     <span>Hoàn thiện Hồ sơ Pháp lý</span>
                   </Link>
                 </Button>

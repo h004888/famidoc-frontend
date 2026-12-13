@@ -409,7 +409,8 @@ describe('Dashboard Shell Navigation (Sidebar + SiteHeader)', () => {
     const sidebarSwitcher = await screen.findByTestId('sidebar-package-switcher');
     const mobileSwitcher = await screen.findByTestId('mobile-package-switcher');
     expect(sidebarSwitcher).toHaveTextContent('Gia đình nhỏ Q.7');
-    expect(sidebarSwitcher).toHaveTextContent('BS. Nguyễn An · MC-1 · 3 thành viên');
+    expect(sidebarSwitcher).toHaveTextContent('BS. Nguyễn An · 3 thành viên');
+    expect(sidebarSwitcher).not.toHaveTextContent('MC-1');
     expect(mobileSwitcher).toHaveTextContent('Gia đình nhỏ Q.7');
 
     const trigger = within(sidebarSwitcher).getByRole('button', { name: 'Chuyển đổi gói chăm sóc' });

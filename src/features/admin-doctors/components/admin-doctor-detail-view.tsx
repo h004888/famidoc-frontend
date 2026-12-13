@@ -39,6 +39,7 @@ import {
   DoctorCredentialsList,
   DoctorReviewsSection,
 } from '@/components/shared';
+import { ProfileAvatar } from '@/components/shared/profile-avatar';
 
 interface AdminDoctorDetailViewProps {
   doctorId: string;
@@ -423,6 +424,7 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
           </button>
 
           <div className="flex flex-wrap items-center gap-3">
+            <ProfileAvatar src={doctor.avatarUrl} name={doctor.doctorName} />
             <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               {doctor.doctorName}
             </h1>
@@ -511,25 +513,27 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
                   </dd>
                 </div>
               )}
-              <div>
-                <dt className="text-slate-500">Điểm đánh giá từ hộ gia đình</dt>
-                <dd className="mt-0.5 flex items-center gap-1.5 font-medium text-slate-800 tabular-nums">
-                  <span
-                    className="material-symbols-outlined text-[16px] text-amber-400"
-                    style={{ fontVariationSettings: "'FILL' 1" }}
-                  >
-                    star
-                  </span>
-                  <span>
-                    {typeof doctor.ratingAvg === 'number' && (doctor.totalReviews ?? 0) > 0
-                      ? `${doctor.ratingAvg.toFixed(1)} / 5.0`
-                      : 'Chưa có đánh giá'}
-                  </span>
-                  {(doctor.totalReviews ?? 0) > 0 && (
-                    <span className="text-slate-500">({doctor.totalReviews} lượt)</span>
-                  )}
-                </dd>
-              </div>
+              {(doctor.onboardingStatus === 'ACTIVE' || (doctor.totalReviews ?? 0) > 0) && (
+                <div>
+                  <dt className="text-slate-500">Điểm đánh giá từ hộ gia đình</dt>
+                  <dd className="mt-0.5 flex items-center gap-1.5 font-medium text-slate-800 tabular-nums">
+                    <span
+                      className="material-symbols-outlined text-[16px] text-amber-400"
+                      style={{ fontVariationSettings: "'FILL' 1" }}
+                    >
+                      star
+                    </span>
+                    <span>
+                      {typeof doctor.ratingAvg === 'number' && (doctor.totalReviews ?? 0) > 0
+                        ? `${doctor.ratingAvg.toFixed(1)} / 5.0`
+                        : 'Chưa có đánh giá'}
+                    </span>
+                    {(doctor.totalReviews ?? 0) > 0 && (
+                      <span className="text-slate-500">({doctor.totalReviews} lượt)</span>
+                    )}
+                  </dd>
+                </div>
+              )}
             </dl>
 
             {bioText && (
@@ -723,16 +727,18 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
             </div>
           </section>
 
-          {/* Đánh giá từ hộ gia đình */}
-          <DoctorReviewsSection
-            doctorId={doctor.id}
-            ratingAvg={doctor.ratingAvg}
-            totalReviews={doctor.totalReviews}
-            autoFetch={doctor.onboardingStatus === 'ACTIVE' || (doctor.totalReviews ?? 0) > 0}
-            title="Đánh giá từ hộ gia đình"
-            subtitle="Tổng hợp điểm hài lòng và phản hồi ẩn danh của các hộ gia đình dành cho bác sĩ."
-            emptyMessage="Bác sĩ chưa có đánh giá nào từ hộ gia đình."
-          />
+          {/* Đánh giá từ hộ gia đình: chỉ hiển thị khi bác sĩ đã duyệt ACTIVE hoặc đã có đánh giá */}
+          {(doctor.onboardingStatus === 'ACTIVE' || (doctor.totalReviews ?? 0) > 0) && (
+            <DoctorReviewsSection
+              doctorId={doctor.id}
+              ratingAvg={doctor.ratingAvg}
+              totalReviews={doctor.totalReviews}
+              autoFetch
+              title="Đánh giá từ hộ gia đình"
+              subtitle="Tổng hợp điểm hài lòng và phản hồi ẩn danh của các hộ gia đình dành cho bác sĩ."
+              emptyMessage="Bác sĩ chưa có đánh giá nào từ hộ gia đình."
+            />
+          )}
         </div>
       </div>
 
@@ -821,8 +827,7 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
                   className="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary"
                 />
                 <span className="leading-relaxed">
-                  Tôi xác nhận đã kiểm tra đủ 3 bản scan chứng chỉ hợp lệ và đã
-                  đối soát thông tin CCHN trên Cổng dịch vụ công / CSDL Quốc gia. *
+                  Tôi xác nhận đã kiểm tra đủ 3 bản scan chứng chỉ hợp lệ. 
                 </span>
               </label>
             )}

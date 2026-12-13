@@ -363,7 +363,7 @@ describe('DashboardTopbarNotifications - Nút thông báo tiếp nhận 2 loại
     );
   });
 
-  it('DOCTOR COMPLAINT links "Xem chi tiết" to /doctor/complaints?complaintId=... and read-all works', async () => {
+  it('DOCTOR COMPLAINT links "Xem chi tiết" to /doctor/complaints/:id and read-all works', async () => {
     mockUseAuth.mockReturnValue({
       role: 'DOCTOR',
       isAuthenticated: true,
@@ -394,7 +394,7 @@ describe('DashboardTopbarNotifications - Nút thông báo tiếp nhận 2 loại
     });
     expect(detailLink).toHaveAttribute(
       'href',
-      '/doctor/complaints?complaintId=eae30030-0231-454b-98ac-876920290831',
+      '/doctor/complaints/eae30030-0231-454b-98ac-876920290831',
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Đánh dấu tất cả đã đọc/i }));

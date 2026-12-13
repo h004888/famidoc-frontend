@@ -522,10 +522,18 @@ function AdminFacilitiesViewInner() {
   };
 
   const handleChangeField = (field: CreateFacilityField, value: string) => {
-    setCreateForm((prev) => ({ ...prev, [field]: value }));
+    const nextValue =
+      field === 'phone'
+        ? value.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '')
+        : field === 'representativeName'
+          ? value
+              .replace(/[^\p{L}\p{M}\s'.-]/gu, '')
+              .replace(/\s{2,}/g, ' ')
+          : value;
+    setCreateForm((prev) => ({ ...prev, [field]: nextValue }));
     // C3: chỉ validate lại ngay khi gõ nếu ô đó đã từng lỗi.
     if (createErrors[field]) {
-      const message = validateCreateFacilityField(field, value);
+      const message = validateCreateFacilityField(field, nextValue);
       setCreateErrors((prev) => {
         const next = { ...prev };
         if (message) next[field] = message;
@@ -941,18 +949,18 @@ function AdminFacilitiesViewInner() {
               <Table className="text-xs sm:text-sm">
                 <TableHeader>
                   <TableRow className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-600 hover:bg-slate-50/90">
-                    <TableHead className="px-4 py-3.5 text-slate-600">Cơ sở Y tế</TableHead>
-                    <TableHead className="px-4 py-3.5 text-slate-600">Đại diện &amp; Liên hệ</TableHead>
-                    <TableHead className="px-4 py-3.5 text-slate-600">Trạng thái</TableHead>
-                    <TableHead className="px-4 py-3.5 text-slate-600">Tiến độ / Ghi chú</TableHead>
-                    <TableHead className="px-4 py-3.5 text-right text-slate-600">Thao tác</TableHead>
+                    <TableHead className="h-auto whitespace-nowrap px-4 py-3.5 text-slate-600">Cơ sở Y tế</TableHead>
+                    <TableHead className="h-auto whitespace-nowrap px-4 py-3.5 text-slate-600">Đại diện &amp; Liên hệ</TableHead>
+                    <TableHead className="h-auto whitespace-nowrap px-4 py-3.5 text-slate-600">Trạng thái</TableHead>
+                    <TableHead className="h-auto whitespace-nowrap px-4 py-3.5 text-slate-600">Tiến độ / Ghi chú</TableHead>
+                    <TableHead className="h-auto w-[1%] whitespace-nowrap px-4 py-3.5 text-right text-slate-600">Thao tác</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody className="divide-y divide-slate-100 text-slate-700">
                   {items.map((fac) => (
                     <TableRow key={fac.id} className="transition-colors hover:bg-slate-50/70">
-                      <TableCell className="max-w-[290px] px-4 py-3.5 whitespace-normal">
-                        <div className="flex items-start gap-2.5">
+                      <TableCell className="px-4 py-3.5 whitespace-normal">
+                        <div className="flex max-w-[190px] items-start gap-2.5 2xl:max-w-[260px]">
                           <span
                             className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-primary"
                             aria-hidden="true"
@@ -976,21 +984,23 @@ function AdminFacilitiesViewInner() {
                         </div>
                       </TableCell>
 
-                      <TableCell className="max-w-[260px] px-4 py-3.5 whitespace-normal">
-                        <div className="truncate text-xs font-semibold text-slate-800 sm:text-sm">
-                          {fac.representativeName}
-                        </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
-                          <span className="inline-flex items-center gap-1 tabular-nums">
-                            <Phone className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
-                            <span>{fac.phone || 'Chưa cập nhật'}</span>
-                          </span>
-                          <span className="inline-flex min-w-0 items-center gap-1">
-                            <Mail className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
-                            <span className="truncate" title={fac.email}>
-                              {fac.email || 'Chưa cập nhật'}
+                      <TableCell className="px-4 py-3.5 whitespace-normal">
+                        <div className="max-w-[185px] 2xl:max-w-[240px]">
+                          <div className="truncate text-xs font-semibold text-slate-800 sm:text-sm">
+                            {fac.representativeName}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+                            <span className="inline-flex items-center gap-1 tabular-nums">
+                              <Phone className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
+                              <span>{fac.phone || 'Chưa cập nhật'}</span>
                             </span>
-                          </span>
+                            <span className="inline-flex min-w-0 items-center gap-1">
+                              <Mail className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
+                              <span className="truncate" title={fac.email}>
+                                {fac.email || 'Chưa cập nhật'}
+                              </span>
+                            </span>
+                          </div>
                         </div>
                       </TableCell>
 
@@ -998,7 +1008,7 @@ function AdminFacilitiesViewInner() {
                         <FacilityStatusBadge status={fac.onboardingStatus} hasActiveStaffingContract={fac.hasActiveStaffingContract} />
                       </TableCell>
 
-                      <TableCell className="px-4 py-3.5 whitespace-normal">
+                      <TableCell className="max-w-[260px] px-4 py-3.5 whitespace-normal">
                         <FacilityProgressNote facility={fac} />
                       </TableCell>
 
