@@ -178,11 +178,11 @@ export function LoginForm() {
               {errors.global && (
                 <Alert variant="destructive" className="rounded-2xl border-red-200 bg-red-50 text-red-700">
                   <AlertDescription className="flex flex-col gap-2 text-xs font-semibold text-red-700">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-start gap-2.5 w-full">
                       <span className="w-5 h-5 rounded-full bg-red-600 text-white flex items-center justify-center text-xs shrink-0 font-bold">
                         !
                       </span>
-                      <span className="whitespace-nowrap">{errors.global}</span>
+                      <span className="min-w-0 break-words leading-relaxed">{errors.global}</span>
                     </div>
                     {wrongPortalTarget && (
                       <a

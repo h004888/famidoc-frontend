@@ -444,4 +444,24 @@ describe('Dashboard Shell Navigation (Sidebar + SiteHeader)', () => {
     expect(screen.queryByTestId('sidebar-package-switcher')).not.toBeInTheDocument();
     expect(screen.queryByTestId('mobile-package-switcher')).not.toBeInTheDocument();
   });
+
+  it('renders "Về trang chủ" link to "/" in FAMILY sidebar above Đăng xuất, and omits it for other roles', async () => {
+    mockRole = 'FAMILY';
+    mockPathname = '/family';
+    const familyRender = renderShell();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Bật hoặc tắt thanh điều hướng' }));
+    const familyAside = familyRender.container.querySelector('aside')!;
+    const homeLink = within(familyAside).getByRole('link', { name: 'Về trang chủ' });
+    expect(homeLink).toHaveAttribute('href', '/');
+    expect(within(familyAside).getByText('Về trang chủ')).toBeInTheDocument();
+    familyRender.unmount();
+
+    mockRole = 'DOCTOR';
+    mockPathname = '/doctor';
+    const doctorRender = renderShell();
+    await userEvent.click(screen.getByRole('button', { name: 'Bật hoặc tắt thanh điều hướng' }));
+    const doctorAside = doctorRender.container.querySelector('aside')!;
+    expect(within(doctorAside).queryByRole('link', { name: 'Về trang chủ' })).not.toBeInTheDocument();
+  });
 });
