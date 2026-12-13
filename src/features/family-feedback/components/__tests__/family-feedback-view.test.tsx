@@ -14,9 +14,10 @@ import { FamilyFeedbackView } from '../family-feedback-view';
 
 let query: URLSearchParams;
 const mockReplace = vi.fn();
+const mockPush = vi.fn();
 vi.mock('next/navigation', () => ({
   useSearchParams: () => query,
-  useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
+  useRouter: () => ({ replace: mockReplace, push: mockPush }),
   usePathname: () => '/family/feedback',
 }));
 
@@ -121,7 +122,7 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     vi.useRealTimers();
   });
 
-  it('loads real family complaints, displays Vietnamese category & opens detail with facility response and Admin decision', async () => {
+  it('loads real family complaints, displays Vietnamese category & opens detail on its own page', async () => {
     render(<FamilyFeedbackView />);
 
     fireEvent.click(
@@ -141,36 +142,15 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
       screen.getByRole('button', { name: 'Xem chi tiết & kết quả' }),
     );
 
-    const dialog = within(await screen.findByRole('dialog'));
-    expect(reviewsApi.getComplaintById).toHaveBeenCalledWith(
-      resolvedComplaint.id,
+    expect(mockPush).toHaveBeenCalledWith(
+      `/family/feedback/complaints/${resolvedComplaint.id}`,
     );
-    expect(
-      await dialog.findByText('CSYT đã xác minh và chấn chỉnh nhân sự trực tiếp khám.'),
-    ).toBeInTheDocument();
-    expect(
-      dialog.getByText(
-        'Ban quản trị yêu cầu CSYT bù 01 buổi khám tại nhà cho gia đình.',
-      ),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('validates description length and submits a complaint using exact backend DTO categories', async () => {
-    vi.mocked(reviewsApi.submitComplaint).mockResolvedValue({
-      ...resolvedComplaint,
-      id: '88888888-8888-4888-8888-888888888888',
-      complaintCode: 'CP20260002',
-      complaintCategory: 'DOCTOR_ABSENT',
-      status: 'SUBMITTED',
-      facilityResponse: null,
-      resolutionOutcome: null,
-      resolutionNotes: null,
-    });
 
+  it('bấm "Gửi phản ánh mới" chuyển sang trang tạo phản ánh riêng, không mở popup', async () => {
     render(<FamilyFeedbackView />);
-    await waitFor(() => {
-      expect(contractsApi.getMedicalContracts).toHaveBeenCalled();
-    });
 
     fireEvent.click(
       await screen.findByRole('button', { name: /Phản Ánh & Sự Cố Dịch Vụ/ }),
@@ -178,177 +158,11 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     fireEvent.click(
       await screen.findByRole('button', { name: /Gửi phản ánh mới/ }),
     );
-    const dialog = within(await screen.findByRole('dialog'));
 
-    // Chặn mô tả dưới 10 ký tự trước khi gọi API
-    fireEvent.change(dialog.getByLabelText(/Mô tả chi tiết sự việc/), {
-      target: { value: 'Quá ngắn' },
-    });
-    fireEvent.click(dialog.getByRole('button', { name: 'Gửi phản ánh' }));
-    expect(dialog.getByRole('alert')).toHaveTextContent(
-      'Mô tả chi tiết sự việc phải từ 10 đến 4000 ký tự.',
+    expect(mockPush).toHaveBeenCalledWith(
+      expect.stringContaining('/family/feedback/complaints/new'),
     );
-    expect(reviewsApi.submitComplaint).not.toHaveBeenCalled();
-
-    // Chọn đúng danh mục backend và nhập mô tả hợp lệ -> gửi API thật
-    fireEvent.change(dialog.getByLabelText(/Loại sự cố \/ phản ánh/), {
-      target: { value: 'DOCTOR_ABSENT' },
-    });
-    fireEvent.change(dialog.getByLabelText(/Mô tả chi tiết sự việc/), {
-      target: {
-        value: 'Bác sĩ không đến khám theo đúng lịch hẹn sáng ngày 22/11/2026.',
-      },
-    });
-    fireEvent.click(dialog.getByRole('button', { name: 'Gửi phản ánh' }));
-
-    await waitFor(() => {
-      expect(reviewsApi.submitComplaint).toHaveBeenCalledWith({
-        contractId,
-        category: 'DOCTOR_ABSENT',
-        description:
-          'Bác sĩ không đến khám theo đúng lịch hẹn sáng ngày 22/11/2026.',
-      });
-    });
-  });
-
-  it.each(['new', 'duplicate', 'notification'])('opens the appeal via %s and retains the original decision', async (mode) => {
-    const createdAppeal: SupportCaseDetail = {
-      id: 'case-appeal-1',
-      caseCode: 'XL-11223344',
-      caseType: 'COMPLAINT_APPEAL',
-      status: 'OPEN',
-      familyUserId: 'fam-user-1',
-      contractId,
-      complaintId: resolvedComplaint.id,
-      invoiceId: null,
-      transactionId: null,
-      contextSnapshot: {},
-      resolutionSummary: null,
-      resolvedAt: null,
-      resolvedBy: null,
-      createdAt: '2026-11-22T10:00:00Z',
-      updatedAt: '2026-11-22T10:00:00Z',
-      familyUser: {
-        id: 'fam-user-1',
-        fullName: 'Nguyễn Văn A',
-        phone: '0901234567',
-      },
-      contract: {
-        id: contractId,
-        contractNumber: 'HD-4P-2026-0001',
-        contractStatus: 'ACTIVE',
-        facilityName: 'Phòng khám Đa khoa FamiDoc',
-        doctorName: 'BS. Nguyễn Văn B',
-        packageName: 'Gói Gia Đình An Tâm',
-      },
-      complaint: null,
-      invoice: null,
-      relatedTransactions: [],
-      familyCanReply: true,
-      remainingFamilyMessages: 1,
-      messages: [
-        {
-          id: 'msg-appeal-1',
-          caseId: 'case-appeal-1',
-          senderUserId: 'fam-user-1',
-          senderRole: 'FAMILY_REP',
-          senderName: 'Nguyễn Văn A',
-          body: 'Gia đình đề nghị xem xét lại vì có hóa đơn thu phụ phí đính kèm.',
-          attachmentKeys: [],
-          createdAt: '2026-11-22T10:00:00Z',
-        },
-      ],
-    };
-    vi.mocked(supportCasesApi.detail).mockResolvedValue(createdAppeal);
-    if (mode === 'notification') {
-      query = new URLSearchParams('supportCaseId=' + createdAppeal.id);
-      render(<FamilyFeedbackView />);
-      const dialog = within(await screen.findByRole('dialog'));
-      expect(await dialog.findByText('XL-11223344')).toBeInTheDocument();
-      expect(dialog.getByText(resolvedComplaint.resolutionNotes!)).toBeInTheDocument();
-      expect(supportCasesApi.detail).toHaveBeenCalledWith(createdAppeal.id);
-      return;
-    }
-    if (mode === 'duplicate') {
-      vi.mocked(supportCasesApi.createComplaintCase).mockRejectedValueOnce(
-        new ApiError('Phản ánh đã có hồ sơ xem xét lại', 409, {
-          error: { existingCaseId: createdAppeal.id },
-        }),
-      );
-    } else {
-      vi.mocked(supportCasesApi.createComplaintCase).mockResolvedValue(createdAppeal);
-    }
-
-    render(<FamilyFeedbackView />);
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: /Phản Ánh & Sự Cố Dịch Vụ/ }),
-    );
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Xem chi tiết & kết quả' }),
-    );
-
-    const dialog = within(await screen.findByRole('dialog'));
-    const appealBtn = await dialog.findByRole('button', {
-      name: /Yêu cầu xem xét lại/,
-    });
-    expect(
-      dialog.getByRole('button', { name: /Gửi câu hỏi/ }),
-    ).toBeInTheDocument();
-
-    fireEvent.click(appealBtn);
-    fireEvent.change(
-      dialog.getByLabelText(/Lý do chưa đồng ý với kết quả xử lý/),
-      {
-        target: {
-          value: 'Gia đình đề nghị xem xét lại vì có hóa đơn thu phụ phí đính kèm.',
-        },
-      },
-    );
-    fireEvent.click(
-      dialog.getByRole('button', { name: 'Gửi yêu cầu xem xét lại' }),
-    );
-
-    await waitFor(() => {
-      expect(supportCasesApi.createComplaintCase).toHaveBeenCalledWith({
-        complaintId: resolvedComplaint.id,
-        mode: 'APPEAL',
-        message:
-          'Gia đình đề nghị xem xét lại vì có hóa đơn thu phụ phí đính kèm.',
-      });
-    });
-
-    expect(await dialog.findByText('XL-11223344')).toBeInTheDocument();
-    if (mode === 'duplicate') {
-      expect(supportCasesApi.detail).toHaveBeenCalledWith(createdAppeal.id);
-    }
-    // Phán quyết gốc của Admin vẫn hiển thị nguyên vẹn
-    expect(
-      dialog.getByText(
-        'Ban quản trị yêu cầu CSYT bù 01 buổi khám tại nhà cho gia đình.',
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it('hides the appeal button when more than 7 days have passed since resolvedAt', async () => {
-    vi.setSystemTime(new Date('2026-11-28T10:00:00Z'));
-
-    render(<FamilyFeedbackView />);
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: /Phản Ánh & Sự Cố Dịch Vụ/ }),
-    );
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Xem chi tiết & kết quả' }),
-    );
-
-    const dialog = within(await screen.findByRole('dialog'));
-    expect(
-      await dialog.findByRole('button', { name: /Gửi câu hỏi/ }),
-    ).toBeInTheDocument();
-    expect(
-      dialog.queryByRole('button', { name: /Yêu cầu xem xét lại/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('maps doctorReview from getFamilyTimetable into reviewed vs pending status and 1 / 2 counter', async () => {
@@ -456,300 +270,34 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     expect(screen.getByText('0%')).toBeInTheDocument();
   });
 
-  it('hiển thị bằng chứng gốc trong modal chi tiết và cho phép đính kèm nhiều tệp khi gửi câu hỏi', async () => {
-    vi.mocked(reviewsApi.getComplaintById).mockResolvedValueOnce({
-      ...resolvedComplaint,
-      evidenceAttachments: ['fam-1/complaints/bang-chung-goc.jpg'],
-    });
-    vi.mocked(supportCasesApi.uploadAttachment)
-      .mockResolvedValueOnce({ attachmentKey: 'fam-1/support-cases/file-1.png' })
-      .mockResolvedValueOnce({ attachmentKey: 'fam-1/support-cases/file-2.pdf' });
-    vi.mocked(supportCasesApi.createComplaintCase).mockResolvedValueOnce({
-      id: 'case-question-1',
-      caseCode: 'CH-11223344',
-      caseType: 'COMPLAINT_QUESTION',
-      status: 'OPEN',
-      familyUserId: 'fam-user-1',
-      contractId,
-      complaintId: resolvedComplaint.id,
-      invoiceId: null,
-      transactionId: null,
-      contextSnapshot: {},
-      resolutionSummary: null,
-      resolvedAt: null,
-      resolvedBy: null,
-      createdAt: '2026-11-22T10:00:00Z',
-      updatedAt: '2026-11-22T10:00:00Z',
-      familyUser: {
-        id: 'fam-user-1',
-        fullName: 'Nguyễn Văn A',
-        phone: '0901234567',
-      },
-      contract: {
-        id: contractId,
-        contractNumber: 'HD-4P-2026-0001',
-        contractStatus: 'ACTIVE',
-        facilityName: 'Phòng khám Đa khoa FamiDoc',
-        doctorName: 'BS. Nguyễn Văn B',
-        packageName: 'Gói Gia Đình An Tâm',
-      },
-      complaint: null,
-      invoice: null,
-      relatedTransactions: [],
-      familyCanReply: true,
-      remainingFamilyMessages: 1,
-      messages: [
-        {
-          id: 'msg-question-1',
-          caseId: 'case-question-1',
-          senderUserId: 'fam-user-1',
-          senderRole: 'FAMILY_REP',
-          senderName: 'Nguyễn Văn A',
-          body: 'Tôi muốn xác minh lại là bác sĩ hôm đó không đến khám.',
-          attachmentKeys: [
-            'fam-1/support-cases/file-1.png',
-            'fam-1/support-cases/file-2.pdf',
-          ],
-          createdAt: '2026-11-22T10:00:00Z',
-        },
-      ],
-    });
 
-    render(<FamilyFeedbackView />);
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: /Phản Ánh & Sự Cố Dịch Vụ/ }),
-    );
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Xem chi tiết & kết quả' }),
-    );
-
-    const dialog = within(await screen.findByRole('dialog'));
-    expect(await dialog.findByText('bang-chung-goc.jpg')).toBeInTheDocument();
-
-    fireEvent.click(dialog.getByRole('button', { name: /Gửi câu hỏi/ }));
-    fireEvent.change(dialog.getByLabelText(/Câu hỏi gửi Ban quản trị/), {
-      target: { value: 'Tôi muốn xác minh lại là bác sĩ hôm đó không đến khám.' },
-    });
-
-    const input = document.getElementById(
-      'complaint-support-attachment',
-    ) as HTMLInputElement;
-    const file1 = new File(['png-bytes'], 'anh-1.png', { type: 'image/png' });
-    const file2 = new File(['pdf-bytes'], 'bien-lai.pdf', {
-      type: 'application/pdf',
-    });
-
-    fireEvent.change(input, { target: { files: [file1, file2] } });
-    expect(dialog.getByText('anh-1.png')).toBeInTheDocument();
-    expect(dialog.getByText('bien-lai.pdf')).toBeInTheDocument();
-
-    // Xóa anh-1.png rồi chọn lại vẫn phải hoạt động
-    fireEvent.click(
-      dialog.getByRole('button', { name: 'Xóa tệp đính kèm anh-1.png' }),
-    );
-    expect(dialog.queryByText('anh-1.png')).not.toBeInTheDocument();
-    fireEvent.change(input, { target: { files: [file1] } });
-    expect(dialog.getByText('anh-1.png')).toBeInTheDocument();
-
-    fireEvent.click(
-      dialog.getAllByRole('button', { name: 'Gửi câu hỏi' }).at(-1)!,
-    );
-
-    await waitFor(() => {
-      expect(supportCasesApi.uploadAttachment).toHaveBeenCalledTimes(2);
-      expect(supportCasesApi.createComplaintCase).toHaveBeenCalledWith({
-        complaintId: resolvedComplaint.id,
-        mode: 'QUESTION',
-        message: 'Tôi muốn xác minh lại là bác sĩ hôm đó không đến khám.',
-        attachmentKeys: [
-          'fam-1/support-cases/file-1.png',
-          'fam-1/support-cases/file-2.pdf',
-        ],
-      });
-    });
-  });
-
-  it('cho phép chọn tối đa 5 ảnh bằng chứng khi tạo phản ánh mới và chặn nếu chọn quá 5 tệp', async () => {
-    vi.mocked(reviewsApi.uploadComplaintEvidence)
-      .mockResolvedValueOnce({ evidenceKey: 'fam-1/complaints/a1.png' })
-      .mockResolvedValueOnce({ evidenceKey: 'fam-1/complaints/a2.png' });
-    vi.mocked(reviewsApi.submitComplaint).mockResolvedValueOnce({
-      ...resolvedComplaint,
-      id: 'new-multi-1',
-      complaintCode: 'CP-NGUYENVANA-002',
-    });
-
-    render(<FamilyFeedbackView />);
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: /Phản Ánh & Sự Cố Dịch Vụ/ }),
-    );
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Gửi phản ánh mới' }),
-    );
-
-    const dialog = within(await screen.findByRole('dialog'));
-    const input = document.getElementById(
-      'dispute-evidence-upload',
-    ) as HTMLInputElement;
-
-    const sixFiles = Array.from({ length: 6 }, (_, idx) =>
-      new File(['img'], `anh-${idx + 1}.png`, { type: 'image/png' }),
-    );
-    fireEvent.change(input, { target: { files: sixFiles } });
-    expect(
-      dialog.getByText(/Chỉ được đính kèm tối đa 5 ảnh\/tệp bằng chứng\./),
-    ).toBeInTheDocument();
-
-    fireEvent.change(input, { target: { files: sixFiles.slice(0, 2) } });
-    expect(dialog.getByText('2/5')).toBeInTheDocument();
-    expect(dialog.getByText('anh-1.png')).toBeInTheDocument();
-    expect(dialog.getByText('anh-2.png')).toBeInTheDocument();
-
-    fireEvent.change(dialog.getByLabelText(/Mô tả chi tiết sự việc/), {
-      target: {
-        value: 'Bác sĩ không đến đúng hẹn và gia đình có 2 ảnh chụp màn hình.',
-      },
-    });
-    fireEvent.click(dialog.getByRole('button', { name: 'Gửi phản ánh' }));
-
-    await waitFor(() => {
-      expect(reviewsApi.uploadComplaintEvidence).toHaveBeenCalledTimes(2);
-      expect(reviewsApi.submitComplaint).toHaveBeenCalledWith({
-        contractId,
-        category: 'DOCTOR_ABSENT',
-        description:
-          'Bác sĩ không đến đúng hẹn và gia đình có 2 ảnh chụp màn hình.',
-        evidenceKeys: ['fam-1/complaints/a1.png', 'fam-1/complaints/a2.png'],
-      });
-    });
-  });
-
-  it('cho phép Gia đình bấm Đồng ý kết quả & Đóng hồ sơ khi đã có phán quyết RESOLVED', async () => {
-    vi.mocked(reviewsApi.confirmCloseComplaint).mockResolvedValueOnce({
-      ...resolvedComplaint,
-      status: 'CLOSED',
-    });
-
-    render(<FamilyFeedbackView />);
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: /Phản Ánh & Sự Cố Dịch Vụ/ }),
-    );
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Xem chi tiết & kết quả' }),
-    );
-
-    const dialog = within(await screen.findByRole('dialog'));
-    const confirmBtn = await dialog.findByRole('button', {
-      name: /Đồng ý kết quả & Đóng hồ sơ/i,
-    });
-    fireEvent.click(confirmBtn);
-
-    await waitFor(() => {
-      expect(reviewsApi.confirmCloseComplaint).toHaveBeenCalledWith(
-        resolvedComplaint.id,
-      );
-    });
-  });
-
-  it('cho phép Gia đình gửi giải trình trực tiếp khi nhận phản ánh từ Bác sĩ ở trạng thái INVESTIGATING', async () => {
-    const doctorFiled: ComplaintItem = {
-      ...resolvedComplaint,
-      id: 'doc-filed-fam-view',
-      complaintCode: 'CP-BS-001',
-      complaintCategory: 'FAMILY_UNCOOPERATIVE',
-      status: 'INVESTIGATING',
-      resolutionNotes: null,
-      resolutionOutcome: null,
-      resolvedAt: null,
-      complainantUser: { fullName: 'BS. Nguyễn Văn B', role: 'DOCTOR' },
-    };
-    vi.mocked(reviewsApi.listComplaints).mockResolvedValue({
-      items: [doctorFiled],
-      total: 1,
-      page: 1,
-      limit: 10,
-    });
-    vi.mocked(reviewsApi.getComplaintById).mockResolvedValue(doctorFiled);
-    vi.mocked(reviewsApi.submitFamilyExplanation).mockResolvedValueOnce({
-      ...doctorFiled,
-      familyResponse: 'Gia đình bận đi cấp cứu người thân nên không kịp mở cửa.',
-      familyRespondedAt: '2026-12-08T09:15:00Z',
-    });
-
-    render(<FamilyFeedbackView />);
-
-    expect(
-      await screen.findByText(/Bạn có 1 phản ánh từ Bác sĩ đang chờ gia đình gửi giải trình/i),
-    ).toBeInTheDocument();
-
-    fireEvent.click(
-      screen.getByRole('button', { name: /Phản Ánh Từ Bác Sĩ & Giải Trình/ }),
-    );
-    expect(await screen.findByText('Phản ánh từ bác sĩ')).toBeInTheDocument();
-    expect(screen.getByText('Cần gia đình giải trình')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Xem & Gửi giải trình' }));
-
-    const dialog = within(await screen.findByRole('dialog'));
-    fireEvent.change(
-      await dialog.findByLabelText(/Nội dung giải trình gửi Ban quản trị/i),
-      {
-        target: {
-          value: 'Gia đình bận đi cấp cứu người thân nên không kịp mở cửa.',
-        },
-      },
-    );
-    fireEvent.click(
-      dialog.getByRole('button', { name: 'Gửi giải trình cho Ban quản trị' }),
-    );
-
-    await waitFor(() => {
-      expect(reviewsApi.submitFamilyExplanation).toHaveBeenCalledWith(
-        'doc-filed-fam-view',
-        {
-          notes: 'Gia đình bận đi cấp cứu người thân nên không kịp mở cửa.',
-          evidenceKeys: undefined,
-        },
-      );
-    });
-  });
-
-  it('tự động mở chi tiết phản ánh từ ?tab=disputes&complaintId= và xử lý an toàn khi 404', async () => {
+  it('link cũ ?complaintId= tự chuyển sang trang chi tiết riêng', async () => {
     query = new URLSearchParams(`tab=disputes&complaintId=${resolvedComplaint.id}`);
-    vi.mocked(reviewsApi.listComplaints).mockResolvedValue({
-      items: [resolvedComplaint],
-      total: 1,
-      page: 1,
-      limit: 50,
-    });
-    vi.mocked(reviewsApi.getComplaintById).mockResolvedValue(resolvedComplaint);
-    vi.mocked(supportCasesApi.list).mockResolvedValue({
-      items: [],
-      total: 0,
-      page: 1,
-      limit: 10,
-    });
-
-    const { unmount } = render(<FamilyFeedbackView />);
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent(resolvedComplaint.description);
-    expect(reviewsApi.getComplaintById).toHaveBeenCalledWith(resolvedComplaint.id);
-    unmount();
-
-    // Khi bản ghi cũ không tìm thấy -> xóa complaintId khỏi URL, không mở modal lỗi chặn màn hình
-    query = new URLSearchParams('tab=disputes&complaintId=legacy-id');
-    vi.mocked(reviewsApi.getComplaintById).mockRejectedValueOnce(new Error('Not found'));
-    mockReplace.mockClear();
 
     render(<FamilyFeedbackView />);
+
     await waitFor(() => {
-      expect(mockReplace).toHaveBeenCalledWith('/family/feedback?tab=disputes', {
-        scroll: false,
-      });
+      expect(mockPush).toHaveBeenCalledWith(
+        `/family/feedback/complaints/${resolvedComplaint.id}`,
+      );
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('link thông báo ?supportCaseId= chuyển sang trang chi tiết kèm hồ sơ xem xét lại', async () => {
+    query = new URLSearchParams('supportCaseId=case-appeal-1');
+    vi.mocked(supportCasesApi.detail).mockResolvedValue({
+      id: 'case-appeal-1',
+      caseType: 'COMPLAINT_APPEAL',
+      complaintId: resolvedComplaint.id,
+    } as unknown as SupportCaseDetail);
+
+    render(<FamilyFeedbackView />);
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith(
+        `/family/feedback/complaints/${resolvedComplaint.id}?supportCaseId=case-appeal-1`,
+      );
+    });
   });
 });

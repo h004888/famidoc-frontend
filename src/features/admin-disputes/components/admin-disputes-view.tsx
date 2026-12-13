@@ -96,7 +96,14 @@ function ComplaintDeepLink({
     )
   );
 
-  if (!complaintId) return null;
+  // CSYT: link cũ /facility/complaints?complaintId=... chuyển sang trang chi tiết riêng.
+  useEffect(() => {
+    if (facility && complaintId) {
+      router.replace(`/facility/complaints/${encodeURIComponent(complaintId)}`);
+    }
+  }, [facility, complaintId, router]);
+
+  if (!complaintId || facility) return null;
 
   const close = () => {
     const next = new URLSearchParams(searchParams?.toString());
@@ -396,7 +403,16 @@ function ComplaintList({
   const [sort, setSort] = useState<ComplaintSortOption>('newest');
   const [searchInput, setSearchInput] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
+  const router = useRouter();
   const [selected, setSelected] = useState<AdminComplaint | null>(null);
+
+  // CSYT xem / viết biên bản xác minh ở trang riêng thay vì popup.
+  useEffect(() => {
+    if (facility && selected) {
+      router.push(`/facility/complaints/${encodeURIComponent(selected.id)}`);
+      setSelected(null);
+    }
+  }, [facility, selected, router]);
 
   const { data, error, loading, refresh } = useAdminQuery(
     useCallback(() => {
@@ -872,7 +888,7 @@ function ComplaintList({
         </Card>
       )}
 
-      {selected && (
+      {selected && !facility && (
         <ComplaintDialog
           key={selected.id}
           item={selected}

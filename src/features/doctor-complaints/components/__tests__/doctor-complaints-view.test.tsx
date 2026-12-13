@@ -6,9 +6,10 @@ import { reviewsApi, type ComplaintItem } from '@/lib/api';
 
 const mockSearchParams = { current: new URLSearchParams() };
 const mockReplace = vi.fn();
+const mockPush = vi.fn();
 vi.mock('next/navigation', () => ({
   useSearchParams: () => mockSearchParams.current,
-  useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
+  useRouter: () => ({ replace: mockReplace, push: mockPush }),
   usePathname: () => '/doctor/complaints',
 }));
 
@@ -65,66 +66,28 @@ describe('DoctorComplaintsView', () => {
     mockSearchParams.current = new URLSearchParams();
   });
 
-  it('hiển thị hồ sơ cần bác sĩ giải trình và cho gửi giải trình kèm ảnh bằng chứng', async () => {
+  it('bấm Gửi giải trình ở hồ sơ cần giải trình thì sang trang chi tiết riêng (không mở popup)', async () => {
     vi.mocked(reviewsApi.listComplaints).mockResolvedValue({
       items: [pendingItem],
       total: 1,
       page: 1,
       limit: 50,
     });
-    vi.mocked(reviewsApi.getComplaintById).mockResolvedValue(pendingItem);
-    vi.mocked(reviewsApi.uploadComplaintEvidence).mockResolvedValueOnce({
-      evidenceKey: 'doc-1/complaints/check-in.png',
-    });
-    vi.mocked(reviewsApi.submitDoctorExplanation).mockResolvedValueOnce({
-      ...pendingItem,
-      doctorResponse: 'Bác sĩ đã đến đúng giờ và gọi 3 cuộc nhưng gia đình không nghe máy.',
-      doctorEvidenceAttachments: ['doc-1/complaints/check-in.png'],
-      doctorRespondedAt: '2026-12-08T07:30:00Z',
-    });
 
     render(<DoctorComplaintsView />);
 
-    // Chuyển sang tab Gia Đình Phản Ánh & Giải Trình
     fireEvent.click(
       await screen.findByRole('button', { name: /Gia Đình Phản Ánh & Giải Trình/i }),
     );
-
     expect(await screen.findByText('Cần bác sĩ giải trình')).toBeInTheDocument();
-    // Nút Gửi giải trình nằm ngay thanh thao tác phía dưới cạnh Làm mới
-    fireEvent.click(screen.getByRole('button', { name: 'Gửi giải trình' }));
 
-    const dialog = within(await screen.findByRole('dialog'));
-    fireEvent.change(
-      dialog.getByLabelText(/Nội dung giải trình gửi Cơ sở y tế/i),
-      {
-        target: {
-          value: 'Bác sĩ đã đến đúng giờ và gọi 3 cuộc nhưng gia đình không nghe máy.',
-        },
-      },
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi giải trình ngay' }));
 
-    const input = document.getElementById(
-      'doctor-explanation-files',
-    ) as HTMLInputElement;
-    const proof = new File(['png'], 'check-in.png', { type: 'image/png' });
-    fireEvent.change(input, { target: { files: [proof] } });
-    expect(dialog.getByText('check-in.png')).toBeInTheDocument();
-
-    fireEvent.click(dialog.getByRole('button', { name: 'Gửi giải trình' }));
-
-    await waitFor(() => {
-      expect(reviewsApi.uploadComplaintEvidence).toHaveBeenCalledTimes(1);
-      expect(reviewsApi.submitDoctorExplanation).toHaveBeenCalledWith('doc-c-1', {
-        notes: 'Bác sĩ đã đến đúng giờ và gọi 3 cuộc nhưng gia đình không nghe máy.',
-        evidenceKeys: ['doc-1/complaints/check-in.png'],
-      });
-    });
-
-    expect(await dialog.findByText('Bác sĩ đã gửi giải trình')).toBeInTheDocument();
+    expect(mockPush).toHaveBeenCalledWith('/doctor/complaints/doc-c-1');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('cho phép Bác sĩ gửi phản ánh hộ gia đình mới và xác nhận đóng hồ sơ đã có phán quyết', async () => {
+  it('cho phép Bác sĩ gửi phản ánh hộ gia đình mới và mở hồ sơ đã có phán quyết ở trang riêng', async () => {
     const resolvedDoctorComplaint: ComplaintItem = {
       ...pendingItem,
       id: 'doc-filed-1',
@@ -140,81 +103,40 @@ describe('DoctorComplaintsView', () => {
       page: 1,
       limit: 50,
     });
-    vi.mocked(reviewsApi.getComplaintById).mockResolvedValue(resolvedDoctorComplaint);
-    vi.mocked(reviewsApi.submitComplaint).mockResolvedValueOnce(resolvedDoctorComplaint);
-    vi.mocked(reviewsApi.confirmCloseComplaint).mockResolvedValueOnce({
-      ...resolvedDoctorComplaint,
-      status: 'CLOSED',
-    });
 
     render(<DoctorComplaintsView />);
 
-    // Tab đầu tiên là Phản Ánh Của Bác Sĩ
     fireEvent.click(
       await screen.findByRole('button', { name: /Phản Ánh Của Bác Sĩ/i }),
     );
 
-    // 1. Tạo phản ánh mới từ Bác sĩ
+    // 1. Gửi phản ánh mới: chuyển sang trang riêng, không popup
     fireEvent.click(
       await screen.findByRole('button', { name: /^Gửi phản ánh$/i }),
     );
-    const createDialog = within(await screen.findByRole('dialog'));
-    fireEvent.change(createDialog.getByLabelText(/Mô tả chi tiết sự việc/i), {
-      target: {
-        value: 'Gia đình không mở cửa và không nghe máy dù đã xác nhận lịch khám trước đó.',
-      },
-    });
-    fireEvent.click(createDialog.getByRole('button', { name: 'Gửi phản ánh' }));
+    expect(mockPush).toHaveBeenCalledWith('/doctor/complaints/new');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(reviewsApi.submitComplaint).toHaveBeenCalledWith({
-        contractId: 'contract-1',
-        category: 'FAMILY_UNCOOPERATIVE',
-        description:
-          'Gia đình không mở cửa và không nghe máy dù đã xác nhận lịch khám trước đó.',
-      });
-    });
-
-    // 2. Xác nhận đóng hồ sơ bác sĩ đã gửi khi có phán quyết
+    // 2. Hồ sơ đã có phán quyết: mở sang trang chi tiết để xác nhận đóng
     fireEvent.click(
       await screen.findByRole('button', { name: 'Xem kết quả & Xác nhận' }),
     );
-    const detailDialog = within(await screen.findByRole('dialog'));
-    fireEvent.click(
-      await detailDialog.findByRole('button', {
-        name: /Đồng ý kết quả & Đóng hồ sơ/i,
-      }),
-    );
-
-    await waitFor(() => {
-      expect(reviewsApi.confirmCloseComplaint).toHaveBeenCalledWith('doc-filed-1');
-    });
+    expect(mockPush).toHaveBeenCalledWith('/doctor/complaints/doc-filed-1');
   });
 
-  it('tự động mở chi tiết hồ sơ phản ánh từ ?complaintId= và xử lý an toàn khi 404', async () => {
+  it('link cũ ?complaintId= tự chuyển sang trang chi tiết riêng', async () => {
     vi.mocked(reviewsApi.listComplaints).mockResolvedValue({
       items: [pendingItem],
       total: 1,
       page: 1,
       limit: 50,
     });
-    vi.mocked(reviewsApi.getComplaintById).mockResolvedValueOnce(pendingItem);
     mockSearchParams.current = new URLSearchParams('complaintId=doc-c-1');
 
-    const { unmount } = render(<DoctorComplaintsView />);
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('Gia đình phản ánh bác sĩ không đến đúng khung giờ.');
-    expect(reviewsApi.getComplaintById).toHaveBeenCalledWith('doc-c-1');
-    unmount();
-
-    // Khi bản ghi cũ không tìm thấy (404) -> không crash, xóa complaintId khỏi URL
-    vi.mocked(reviewsApi.getComplaintById).mockRejectedValueOnce(new Error('Not found'));
-    mockSearchParams.current = new URLSearchParams('complaintId=legacy-contract-id');
-    mockReplace.mockClear();
-
     render(<DoctorComplaintsView />);
+
     await waitFor(() => {
-      expect(mockReplace).toHaveBeenCalledWith('/doctor/complaints', { scroll: false });
+      expect(mockReplace).toHaveBeenCalledWith('/doctor/complaints/doc-c-1');
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

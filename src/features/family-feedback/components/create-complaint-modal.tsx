@@ -6,8 +6,6 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -21,6 +19,8 @@ import {
 import { isAllowedEvidenceFile } from './family-feedback.utils';
 
 interface CreateComplaintModalProps {
+  /** 'page': hiển thị form trực tiếp trong trang (không popup). */
+  layout?: 'dialog' | 'page';
   open: boolean;
   submitting: boolean;
   eligibleContracts: FourPartyContract[];
@@ -41,6 +41,7 @@ interface CreateComplaintModalProps {
 const MAX_EVIDENCE_FILES = 5;
 
 export function CreateComplaintModal({
+  layout = 'dialog',
   open,
   submitting,
   eligibleContracts,
@@ -60,34 +61,25 @@ export function CreateComplaintModal({
   const selectedContract =
     eligibleContracts.find((item) => item.id === contractId) ?? null;
 
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (!submitting) onOpenChange(nextOpen);
-      }}
-    >
-      <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-2xl border-slate-200 p-0 sm:max-w-lg sm:rounded-3xl [&>[data-slot=dialog-close]]:top-4 [&>[data-slot=dialog-close]]:right-4 [&>[data-slot=dialog-close]]:rounded-full [&>[data-slot=dialog-close]]:bg-white/15 [&>[data-slot=dialog-close]]:p-1.5 [&>[data-slot=dialog-close]]:text-white [&>[data-slot=dialog-close]]:opacity-90 [&>[data-slot=dialog-close]]:hover:bg-white/25">
-        <DialogHeader className="shrink-0 bg-gradient-to-r from-rose-700 to-rose-600 p-5 text-left text-white">
-          <div className="pr-8 text-xs font-semibold text-rose-100">
-            Bảo vệ quyền lợi hộ gia đình
-          </div>
-          <DialogTitle className="mt-0.5 text-base font-bold text-white sm:text-lg">
-            Tạo Phiếu Phản Ánh Dịch Vụ Y Tế
-          </DialogTitle>
-          {/* <DialogDescription className="text-xs text-rose-100/90">
-            Admin xác nhận phản ánh: sự cố khám chữa/lịch khám sẽ chuyển tiếp
-            tới CSYT &amp; Bác sĩ xác minh; lỗi hệ thống/nền tảng sẽ do Admin
-            giải quyết và gửi kết quả trực tiếp cho gia đình.
-          </DialogDescription> */}
-        </DialogHeader>
+  const isPage = layout === 'page';
 
+  const formEl = (
         <form
           noValidate
           onSubmit={onSubmit}
-          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+          className={
+            isPage
+              ? 'flex flex-col'
+              : 'flex min-h-0 flex-1 flex-col overflow-hidden'
+          }
         >
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-xs sm:text-sm">
+          <div
+            className={
+              isPage
+                ? 'space-y-5 text-sm'
+                : 'min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-xs sm:text-sm'
+            }
+          >
             <div className="space-y-1.5">
               <Label
                 htmlFor="dispute-contract"
@@ -191,7 +183,7 @@ export function CreateComplaintModal({
               </Label>
               <Textarea
                 id="dispute-description"
-                rows={4}
+                rows={isPage ? 10 : 4}
                 required
                 minLength={10}
                 maxLength={4000}
@@ -311,7 +303,13 @@ export function CreateComplaintModal({
             )}
           </div>
 
-          <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3.5">
+          <div
+            className={
+              isPage
+                ? 'mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-4'
+                : 'shrink-0 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3.5'
+            }
+          >
             <Button
               type="button"
               variant="outline"
@@ -327,8 +325,43 @@ export function CreateComplaintModal({
             >
               {submitting ? 'Đang gửi phản ánh…' : 'Gửi phản ánh'}
             </Button>
-          </DialogFooter>
+          </div>
         </form>
+  );
+
+  if (isPage) {
+    return (
+      <div className="space-y-4">
+        <div className="space-y-0.5">
+          <div className="text-xs font-semibold text-rose-600">
+            Bảo vệ quyền lợi hộ gia đình
+          </div>
+          <h2 className="text-lg font-semibold text-slate-900">
+            Tạo Phiếu Phản Ánh Dịch Vụ Y Tế
+          </h2>
+        </div>
+        {formEl}
+      </div>
+    );
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!submitting) onOpenChange(nextOpen);
+      }}
+    >
+      <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-2xl border-slate-200 p-0 sm:max-w-lg sm:rounded-3xl [&>[data-slot=dialog-close]]:top-4 [&>[data-slot=dialog-close]]:right-4 [&>[data-slot=dialog-close]]:rounded-full [&>[data-slot=dialog-close]]:bg-white/15 [&>[data-slot=dialog-close]]:p-1.5 [&>[data-slot=dialog-close]]:text-white [&>[data-slot=dialog-close]]:opacity-90 [&>[data-slot=dialog-close]]:hover:bg-white/25">
+        <DialogHeader className="shrink-0 bg-gradient-to-r from-rose-700 to-rose-600 p-5 text-left text-white">
+          <div className="pr-8 text-xs font-semibold text-rose-100">
+            Bảo vệ quyền lợi hộ gia đình
+          </div>
+          <DialogTitle className="mt-0.5 text-base font-bold text-white sm:text-lg">
+            Tạo Phiếu Phản Ánh Dịch Vụ Y Tế
+          </DialogTitle>
+        </DialogHeader>
+        {formEl}
       </DialogContent>
     </Dialog>
   );
