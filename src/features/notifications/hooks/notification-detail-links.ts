@@ -80,6 +80,9 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
       if (type === 'COMPLAINT' || type.startsWith('COMPLAINT_')) {
         return `/family/feedback/complaints/${ref}`;
       }
+      if (type === 'TELEHEALTH_ROOM_OPENED' || type === 'ENCOUNTER_VIDEO_DUE_NOW') {
+        return `/family/telemedicine?encounterId=${ref}`;
+      }
       if (type === 'ENCOUNTER_CADENCE_FINALIZED') {
         return `/family/appointments?contractId=${ref}`;
       }
@@ -105,6 +108,13 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
       if (type.startsWith('ENCOUNTER_CADENCE_')) return `/doctor/contracts/${ref}`;
       if (type === 'TELEHEALTH_SESSION_AUTO_CLOSED') {
         return `/doctor/encounters/${ref}/wrap-up`;
+      }
+      if (
+        type === 'ENCOUNTER_VIDEO_DUE_NOW' ||
+        type === 'TELEHEALTH_ROOM_OPENED' ||
+        type === 'TELEHEALTH_FAMILY_WAITING'
+      ) {
+        return `/doctor/telemedicine?encounterId=${ref}`;
       }
       return null;
     case 'facility':

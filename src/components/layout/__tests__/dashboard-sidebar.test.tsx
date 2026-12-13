@@ -7,11 +7,11 @@ describe('ROLE_MENUS video consultation labels', () => {
     expect(ROLE_MENUS.ADMIN.items.some(item => item.href === '/admin/payment-settings')).toBe(true);
     for (const role of ['FAMILY', 'DOCTOR', 'FACILITY'] as const) expect(ROLE_MENUS[role].items.some(item => item.href === '/admin/payment-settings')).toBe(false);
   });
-  it('uses "Phòng khám Video" instead of "Phòng khám Video 24/7" for FAMILY', () => {
+  it('uses "Phòng tư vấn Video" instead of "Phòng khám Video 24/7" for FAMILY', () => {
     const telemedItem = ROLE_MENUS.FAMILY.items.find(
       (item) => item.href === '/family/telemedicine',
     );
-    expect(telemedItem?.label).toBe('Phòng khám Video');
+    expect(telemedItem?.label).toBe('Phòng tư vấn Video');
   });
 
   it('keeps /family/appointments/book-video and /doctor/encounters/[id]/wrap-up off the top-level sidebar', () => {

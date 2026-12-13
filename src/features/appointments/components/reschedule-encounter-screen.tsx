@@ -9,6 +9,7 @@ import {
   encountersApi,
   type EncounterItem,
   type MonthlyAvailabilityDay,
+  type MonthlySlotStatus,
 } from '@/lib/api/encounters.api';
 import { FullMonthSlotCalendar } from '@/features/appointments/components/full-month-slot-calendar';
 import {
@@ -21,6 +22,12 @@ import {
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  SLOT_WINDOWS,
+  formatSlotWindowLabel,
+  mapTimeToSlotWindow,
+  type SlotWindow,
+} from '@/lib/slot-windows';
 
 const VIDEO_MORNING_TIMES = [
   '08:00',
@@ -42,6 +49,15 @@ const VIDEO_AFTERNOON_TIMES = [
   '16:00',
   '16:30',
   '17:00',
+];
+
+const VIDEO_EVENING_TIMES = [
+  '19:00',
+  '19:30',
+  '20:00',
+  '20:30',
+  '21:00',
+  '21:30',
 ];
 
 function getVnCurrentMonth(): string {
@@ -71,7 +87,7 @@ export function RescheduleEncounterScreen({ role }: { role: 'FAMILY' | 'DOCTOR' 
   const [loadingCal, setLoadingCal] = useState(true);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<MonthlyAvailabilityDay | null>(null);
-  const [slotWindow, setSlotWindow] = useState<'MORNING' | 'AFTERNOON'>('MORNING');
+  const [slotWindow, setSlotWindow] = useState<SlotWindow>('MORNING');
   const [videoTime, setVideoTime] = useState<string>('08:00');
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -86,10 +102,13 @@ export function RescheduleEncounterScreen({ role }: { role: 'FAMILY' | 'DOCTOR' 
           setMonth(item.scheduledDate.slice(0, 7));
         }
         const origTime = extractRescheduleTimeHHmm(item.scheduledTime);
-        const origHour = Number.parseInt(origTime.split(':')[0] || '8', 10);
-        const origWindow: 'MORNING' | 'AFTERNOON' = origHour < 12 ? 'MORNING' : 'AFTERNOON';
+        const origWindow = mapTimeToSlotWindow(origTime);
         setSlotWindow(origWindow);
-        setVideoTime(origTime || (origWindow === 'MORNING' ? '08:00' : '13:30'));
+        setVideoTime(
+          origTime && mapTimeToSlotWindow(origTime) === origWindow
+            ? origTime
+            : SLOT_WINDOWS[origWindow].startTime,
+        );
       })
       .catch(() =>
         toast.error(
@@ -102,22 +121,44 @@ export function RescheduleEncounterScreen({ role }: { role: 'FAMILY' | 'DOCTOR' 
 
   const doctorId = encounter?.doctorId;
   const contractId = encounter?.contractId;
+  const isVideo = isVideoType(encounter?.encounterType);
 
   const reloadAvailability = useCallback(() => {
     if (!doctorId) return;
     setLoadingCal(true);
-    encountersApi
-      .getDoctorMonthlyAvailability(doctorId, month, contractId, encounterId)
-      .then((res) => setDays(res.days ?? []))
+    const eveningByDate: Promise<Map<string, MonthlySlotStatus>> = isVideo
+      ? encountersApi
+          .getDoctorVideoAvailability(doctorId, month, contractId)
+          .then((res: any) => {
+            const map = new Map<string, MonthlySlotStatus>();
+            for (const day of res?.days ?? []) {
+              if (day?.evening) map.set(day.date, day.evening);
+            }
+            return map;
+          })
+          .catch(() => new Map<string, MonthlySlotStatus>())
+      : Promise.resolve(new Map<string, MonthlySlotStatus>());
+
+    Promise.all([
+      encountersApi.getDoctorMonthlyAvailability(doctorId, month, contractId, encounterId),
+      eveningByDate,
+    ])
+      .then(([res, eveningMap]) => {
+        setDays(
+          (res.days ?? []).map((day) => {
+            const evening = eveningMap.get(day.date);
+            return evening ? { ...day, evening } : day;
+          }),
+        );
+      })
       .catch(() => setDays([]))
       .finally(() => setLoadingCal(false));
-  }, [doctorId, contractId, encounterId, month]);
+  }, [doctorId, contractId, encounterId, month, isVideo]);
 
   useEffect(() => {
     reloadAvailability();
   }, [reloadAvailability]);
 
-  const isVideo = isVideoType(encounter?.encounterType);
   const rawStatus = String(encounter?.encounterStatus || '').toUpperCase();
   const hasPendingReschedule = Boolean(
     encounter?.rescheduleRequests?.some((r) => r.status === 'PENDING'),
@@ -162,27 +203,36 @@ export function RescheduleEncounterScreen({ role }: { role: 'FAMILY' | 'DOCTOR' 
   const isSelectedSlotAvailable = selectedDay
     ? slotWindow === 'MORNING'
       ? Boolean(selectedDay.morning?.available)
-      : Boolean(selectedDay.afternoon?.available)
+      : slotWindow === 'AFTERNOON'
+        ? Boolean(selectedDay.afternoon?.available)
+        : Boolean(selectedDay.evening?.available)
     : false;
 
   const videoTimeOptions = useMemo(() => {
-    const base = slotWindow === 'MORNING' ? VIDEO_MORNING_TIMES : VIDEO_AFTERNOON_TIMES;
+    const base =
+      slotWindow === 'MORNING'
+        ? VIDEO_MORNING_TIMES
+        : slotWindow === 'EVENING'
+          ? VIDEO_EVENING_TIMES
+          : VIDEO_AFTERNOON_TIMES;
     const origTime = extractRescheduleTimeHHmm(encounter?.scheduledTime);
-    const origHour = Number.parseInt(origTime.split(':')[0] || '8', 10);
-    const matchesWindow =
-      (slotWindow === 'MORNING' && origHour < 12) ||
-      (slotWindow === 'AFTERNOON' && origHour >= 12);
+    const matchesWindow = mapTimeToSlotWindow(origTime) === slotWindow;
     if (matchesWindow && origTime && !base.includes(origTime)) {
       return [...base, origTime].sort();
     }
     return base;
   }, [slotWindow, encounter?.scheduledTime]);
 
-  const syncWindowAndTime = (nextWin: 'MORNING' | 'AFTERNOON') => {
+  const syncWindowAndTime = (nextWin: SlotWindow) => {
     setSlotWindow(nextWin);
-    const allowed = nextWin === 'MORNING' ? VIDEO_MORNING_TIMES : VIDEO_AFTERNOON_TIMES;
+    const allowed =
+      nextWin === 'MORNING'
+        ? VIDEO_MORNING_TIMES
+        : nextWin === 'EVENING'
+          ? VIDEO_EVENING_TIMES
+          : VIDEO_AFTERNOON_TIMES;
     if (!allowed.includes(videoTime)) {
-      setVideoTime(nextWin === 'MORNING' ? '08:00' : '13:30');
+      setVideoTime(SLOT_WINDOWS[nextWin].startTime);
     }
   };
 
@@ -392,6 +442,11 @@ export function RescheduleEncounterScreen({ role }: { role: 'FAMILY' | 'DOCTOR' 
               <span>
                 <strong>C:</strong> Khung Chiều (13:30 - 17:30)
               </span>
+              {isVideo && (
+                <span>
+                  <strong>T:</strong> Khung Tối (19:00 - 22:00)
+                </span>
+              )}
               <span>
                 {isDoctor
                   ? '✓ Còn trống · ✗ Đã kín · Báo trước 20:00 tối hôm trước · Tạm giữ khung 24 giờ'
@@ -465,6 +520,38 @@ export function RescheduleEncounterScreen({ role }: { role: 'FAMILY' | 'DOCTOR' 
                   </span>
                   <span>{selectedDay.afternoon.available ? 'Trống ✓' : 'Kín'}</span>
                 </label>
+
+                {isVideo && (
+                  <label
+                    className={`flex items-center justify-between rounded-xl border p-3 cursor-pointer ${
+                      !selectedDay.evening?.available
+                        ? 'bg-slate-50 text-slate-400 cursor-not-allowed'
+                        : slotWindow === 'EVENING'
+                          ? 'border-[#2E37A4] bg-indigo-50/50'
+                          : 'border-slate-200'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name="slotWindow"
+                        disabled={!selectedDay.evening?.available}
+                        checked={slotWindow === 'EVENING'}
+                        onChange={() => syncWindowAndTime('EVENING')}
+                      />
+                      <span className="font-semibold">
+                        {formatSlotWindowLabel('EVENING')}
+                      </span>
+                    </span>
+                    <span>
+                      {selectedDay.evening?.available
+                        ? 'Trống ✓'
+                        : selectedDay.evening
+                          ? 'Kín'
+                          : 'Không có ca tối'}
+                    </span>
+                  </label>
+                )}
 
                 {isVideo && (
                   <div className="space-y-1.5 pt-1">

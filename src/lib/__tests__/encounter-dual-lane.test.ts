@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   canFamilyConfirmAttendance,
   canFamilyReportDoctorAbsent,
+  canFamilyReportVideoDoctorAbsent,
   canFamilyReviewEncounter,
   deriveDualLaneState,
   formatEncounterTime,
   formatRemainingRecordDeadline,
+  getHomeVisitSessionEndMs,
+  isWaitingDoctorToOpenTelehealth,
 } from '@/lib/encounter-dual-lane';
 import type { EncounterItem } from '@/lib/api/encounters.api';
 
@@ -29,6 +32,24 @@ function makeEncounter(overrides: Partial<EncounterItem> = {}): EncounterItem {
 }
 
 describe('encounter-dual-lane (2-tier Home Visit & 2-session SLA)', () => {
+  it('ca Tối dùng mốc kết thúc khung 22:00 kể cả khi bắt đầu 21:30', () => {
+    const early = makeEncounter({
+      scheduledTime: '19:30:00',
+      slotWindow: 'EVENING',
+    });
+    expect(getHomeVisitSessionEndMs(early)).toBe(
+      new Date('2026-11-25T22:00:00+07:00').getTime(),
+    );
+
+    const late = makeEncounter({
+      scheduledTime: '21:30:00',
+      slotWindow: 'EVENING',
+    });
+    expect(getHomeVisitSessionEndMs(late)).toBe(
+      new Date('2026-11-25T22:00:00+07:00').getTime(),
+    );
+  });
+
   it('không trả COMPLETED khi chỉ có 1 clinicalEmr finalized lẻ mà doctorCompletedAt == null', () => {
     const enc = makeEncounter({
       familyConfirmedArrivalAt: '2026-11-25T02:05:00.000Z',
@@ -137,6 +158,58 @@ describe('encounter-dual-lane (2-tier Home Visit & 2-session SLA)', () => {
     expect(doneLane.hasFinalizedRecord).toBe(true);
     expect(doneLane.allowReview).toBe(true);
     expect(canFamilyReviewEncounter(doneVideo, doneLane)).toBe(true);
+  });
+
+  it('TELEHEALTH WRAP_UP đã chốt EMR thì gia đình thấy đã gửi lời dặn', () => {
+    const wrapUpWithRecord = makeEncounter({
+      encounterType: 'TELEHEALTH',
+      encounterStatus: 'WRAP_UP',
+      familyConfirmedArrivalAt: null,
+      doctorCompletedAt: null,
+      clinicalEmrs: [{ id: 'emr-1', patientId: 'pat-1', isFinalized: true }],
+    });
+
+    const familyLane = deriveDualLaneState(
+      wrapUpWithRecord,
+      new Date('2026-11-25T15:00:00+07:00'),
+      { treatWrapUpWithRecordAsCompleted: true },
+    );
+
+    expect(familyLane.reconciledStatus).toBe('COMPLETED');
+    expect(familyLane.hasFinalizedRecord).toBe(true);
+    expect(familyLane.familyStatusLabel).toBe('Hoàn tất • Đã tư vấn Video');
+    expect(familyLane.doctorStatusLabel).toBe('Đã gửi lời dặn');
+
+    // Phía bác sĩ vẫn giữ PENDING_RECORD để nhắc chốt ca (attendance/wrap-up).
+    const doctorLane = deriveDualLaneState(
+      wrapUpWithRecord,
+      new Date('2026-11-25T15:00:00+07:00'),
+    );
+    expect(doctorLane.reconciledStatus).toBe('PENDING_RECORD');
+  });
+
+  it('TELEHEALTH WRAP_UP đã chia sẻ lời dặn mà chưa có EMR cũng hiện hoàn tất với gia đình', () => {
+    const wrapUpWithNote = makeEncounter({
+      encounterType: 'TELEHEALTH',
+      encounterStatus: 'WRAP_UP',
+      familyConfirmedArrivalAt: null,
+      doctorCompletedAt: null,
+      clinicalEmrs: [],
+      consultNotes: [
+        { patientId: 'pat-1', sharedAt: '2026-11-25T15:00:00+07:00' },
+      ],
+    });
+    const now = new Date('2026-11-25T15:05:00+07:00');
+
+    const familyLane = deriveDualLaneState(wrapUpWithNote, now, {
+      treatWrapUpWithRecordAsCompleted: true,
+    });
+    expect(familyLane.reconciledStatus).toBe('COMPLETED');
+    expect(familyLane.hasFinalizedRecord).toBe(true);
+
+    expect(deriveDualLaneState(wrapUpWithNote, now).reconciledStatus).toBe(
+      'PENDING_RECORD',
+    );
   });
 
   it('formatEncounterTime xử lý ISO 1970, HH:mm, HH:mm:ss và null/rỗng', () => {
@@ -279,5 +352,48 @@ describe('encounter-dual-lane (2-tier Home Visit & 2-session SLA)', () => {
     );
     expect(completedState.reconciledStatus).toBe('COMPLETED');
     expect(completedState.allowReview).toBe(true);
+  });
+
+  it('isWaitingDoctorToOpenTelehealth và canFamilyReportVideoDoctorAbsent kiểm soát đúng trạng thái chờ mở & báo vắng sau khung ca', () => {
+    const waiting = makeEncounter({
+      encounterType: 'TELEHEALTH',
+      encounterStatus: 'CONFIRMED',
+      scheduledDate: '2026-11-25',
+      scheduledTime: '09:00:00',
+      slotWindow: 'MORNING',
+      telehealthSession: null,
+    });
+    expect(isWaitingDoctorToOpenTelehealth(waiting)).toBe(true);
+    // 11:20 (chưa hết 11:30) -> chưa báo vắng
+    expect(
+      canFamilyReportVideoDoctorAbsent(waiting, new Date('2026-11-25T11:20:00+07:00')),
+    ).toBe(false);
+    // 11:31 (sau 11:30 và >120p) -> cho báo vắng
+    expect(
+      canFamilyReportVideoDoctorAbsent(waiting, new Date('2026-11-25T11:31:00+07:00')),
+    ).toBe(true);
+    expect(
+      canFamilyReportDoctorAbsent(waiting, new Date('2026-11-25T11:31:00+07:00')),
+    ).toBe(true);
+
+    const opened = makeEncounter({
+      encounterType: 'TELEHEALTH',
+      encounterStatus: 'IN_PROGRESS',
+      scheduledDate: '2026-11-25',
+      scheduledTime: '09:00:00',
+      slotWindow: 'MORNING',
+      telehealthSession: {
+        id: 's1',
+        encounterId: 'enc-1',
+        roomSid: 'room-1',
+        doctorJoinedAt: '2026-11-25T02:00:00.000Z',
+        durationSeconds: 0,
+        isFallbackChat: false,
+      },
+    });
+    expect(isWaitingDoctorToOpenTelehealth(opened)).toBe(false);
+    expect(
+      canFamilyReportVideoDoctorAbsent(opened, new Date('2026-11-25T15:00:00+07:00')),
+    ).toBe(false);
   });
 });

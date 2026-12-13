@@ -65,6 +65,7 @@ describe('BookVideoConsultationPage (2 ca trọn khung + SLOT_TAKEN)', () => {
           outOfRange: false,
           morning: { available: true, candidateTimes: ['08:00'], reasonCode: 'AVAILABLE', label: 'Còn trống' },
           afternoon: { available: true, candidateTimes: ['13:30'], reasonCode: 'AVAILABLE', label: 'Còn trống' },
+          evening: { available: true, candidateTimes: ['19:00'], reasonCode: 'AVAILABLE', label: 'Còn trống' },
         },
       ],
     });
@@ -101,6 +102,30 @@ describe('BookVideoConsultationPage (2 ca trọn khung + SLOT_TAKEN)', () => {
         expect.objectContaining({
           desiredDate: targetDate,
           slotWindow: 'AFTERNOON',
+        }),
+      );
+    });
+  });
+
+  it('(f) ca Tối: chọn Khung Tối rồi gửi slotWindow EVENING', async () => {
+    createAdHocEncounterMock.mockResolvedValueOnce({ id: 'enc-eve' });
+
+    render(<BookVideoConsultationPage />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /15●/ })).not.toBeDisabled();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /15●/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Khung Tối/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận đặt lịch/i }));
+
+    await waitFor(() => {
+      expect(createAdHocEncounterMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          desiredDate: targetDate,
+          slotWindow: 'EVENING',
         }),
       );
     });

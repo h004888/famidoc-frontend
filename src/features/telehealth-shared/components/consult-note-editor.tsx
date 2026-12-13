@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReportIssueButton } from '@/features/technical-issues/components/report-issue-button';
-import { Check, Loader2, Send } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Check, Loader2 } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import {
   telehealthApi,
@@ -39,11 +38,6 @@ function noteToDraft(note: ConsultNoteDto | undefined): Draft {
   };
 }
 
-function appendLine(current: string, line: string): string {
-  if (current.includes(line)) return current;
-  return current.trim() ? `${current.trimEnd()}\n${line}` : line;
-}
-
 export interface ConsultNoteEditorProps {
   encounterId: string;
   /** Khóa chỉnh sửa (ví dụ khi ca đã COMPLETED). */
@@ -54,8 +48,8 @@ export interface ConsultNoteEditorProps {
 
 /**
  * Ghi chú của bác sĩ trong lúc Tư vấn Video — tự lưu sau mỗi lần gõ, chia theo
- * từng thành viên. Ghi chú tự chia sẻ cho gia đình khi bác sĩ kết thúc ca, hoặc
- * bác sĩ có thể bấm "Gửi ngay cho gia đình".
+ * từng thành viên. Ghi chú chỉ được chia sẻ cho gia đình khi bác sĩ kết thúc ca
+ * khám; trong lúc gọi gia đình chưa thấy nội dung nào.
  */
 export function ConsultNoteEditor({
   encounterId,
@@ -70,7 +64,6 @@ export function ConsultNoteEditor({
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [sharing, setSharing] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingRef = useRef<{ patientId: string; draft: Draft } | null>(null);
 
@@ -112,11 +105,10 @@ export function ConsultNoteEditor({
   }, []);
 
   const persist = useCallback(
-    async (patientId: string, value: Draft, share = false) => {
-      const payload: ConsultNoteInput & { patientId: string; share?: boolean } = {
+    async (patientId: string, value: Draft) => {
+      const payload: ConsultNoteInput & { patientId: string } = {
         patientId,
         ...value,
-        ...(share ? { share: true } : {}),
       };
       const saved = await telehealthApi.saveConsultNote(encounterId, payload);
       upsertLocal(saved);
@@ -168,26 +160,6 @@ export function ConsultNoteEditor({
     setDraft(noteToDraft(notes.find((n) => n.patientId === patientId)));
     setSaveState('idle');
     setActionError(null);
-  };
-
-  const shareNow = async () => {
-    if (!activePatientId) return;
-    if (!draft.conditionSummary.trim()) {
-      setActionError('Vui lòng nhập "Tình trạng / bệnh ghi nhận" trước khi gửi cho gia đình.');
-      return;
-    }
-    if (timerRef.current) clearTimeout(timerRef.current);
-    pendingRef.current = null;
-    setSharing(true);
-    try {
-      await persist(activePatientId, draft, true);
-      setSaveState('saved');
-      setActionError(null);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Không gửi được ghi chú.');
-    } finally {
-      setSharing(false);
-    }
   };
 
   const activeNote = useMemo(
@@ -250,21 +222,6 @@ export function ConsultNoteEditor({
               onChange={(e) => updateField(field.key, e.target.value)}
               className="text-xs"
             />
-            {!readOnly && field.quickPicks.length > 0 && (
-              <div className="flex flex-wrap gap-1">
-                {field.quickPicks.map((pick) => (
-                  <button
-                    key={pick}
-                    type="button"
-                    disabled={!activePatientId}
-                    onClick={() => updateField(field.key, appendLine(draft[field.key], pick))}
-                    className="rounded-md border border-dashed border-slate-300 px-1.5 py-0.5 text-[10px] text-slate-600 hover:border-primary hover:text-primary"
-                  >
-                    + {pick}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
         ))}
       </div>
@@ -300,20 +257,12 @@ export function ConsultNoteEditor({
               />
             </>
           )}
-          {saveState === 'idle' &&
-            (activeNote?.sharedAt ? 'Gia đình đã xem được ghi chú này' : 'Tự lưu khi gõ')}
+          {saveState === 'idle' && activeNote?.sharedAt && 'Gia đình đã xem được ghi chú này'}
         </span>
         {!readOnly && (
-          <Button
-            type="button"
-            size="sm"
-            variant={activeNote?.sharedAt ? 'outline' : 'default'}
-            disabled={sharing || !activePatientId}
-            onClick={() => void shareNow()}
-          >
-            <Send className="mr-1.5 h-3.5 w-3.5" />
-            {activeNote?.sharedAt ? 'Cập nhật cho gia đình' : 'Gửi ngay cho gia đình'}
-          </Button>
+          <span className="text-right text-[11px] text-slate-500">
+            Lời dặn sẽ được gửi cho gia đình khi bác sĩ kết thúc ca khám.
+          </span>
         )}
       </div>
     </div>

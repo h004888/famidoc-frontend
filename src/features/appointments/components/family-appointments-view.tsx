@@ -30,7 +30,16 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
 import {
   canEnterTelehealthRoom,
   canFamilyConfirmAttendance,
@@ -114,6 +123,12 @@ export function FamilyAppointmentsView() {
   });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [decidingRescheduleId, setDecidingRescheduleId] = useState<string | null>(null);
+  const [rejectRescheduleTarget, setRejectRescheduleTarget] =
+    useState<EncounterRescheduleRequestItem | null>(null);
+  const [rejectRescheduleNote, setRejectRescheduleNote] = useState('');
+  const [cancelEncounterTarget, setCancelEncounterTarget] = useState<EncounterItem | null>(null);
+  const [cancelEncounterReason, setCancelEncounterReason] = useState('');
+  const [cancellingEncounter, setCancellingEncounter] = useState(false);
 
   const [viewMode, setViewMode] = useState<'week' | 'month'>('month');
   const [statusTab, setStatusTab] = useState<'today' | 'upcoming' | 'history'>('today');
@@ -270,21 +285,48 @@ export function FamilyAppointmentsView() {
   const handleDecideReschedule = async (
     encounterId: string,
     requestId: string,
-    decision: 'APPROVE' | 'REJECT'
+    decision: 'APPROVE' | 'REJECT',
+    note?: string,
   ) => {
     setDecidingRescheduleId(requestId);
     try {
-      await encountersApi.decideRescheduleRequest(encounterId, requestId, { decision });
+      await encountersApi.decideRescheduleRequest(encounterId, requestId, {
+        decision,
+        ...(note?.trim() ? { note: note.trim() } : {}),
+      });
       toast.success(
         decision === 'APPROVE'
           ? 'Đã đồng ý đề xuất đổi lịch.'
           : 'Đã giữ nguyên lịch khám cũ.'
       );
+      setRejectRescheduleTarget(null);
+      setRejectRescheduleNote('');
       await loadTimetable();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể phản hồi yêu cầu đổi lịch.');
     } finally {
       setDecidingRescheduleId(null);
+    }
+  };
+
+  const handleConfirmCancelEncounter = async () => {
+    if (!cancelEncounterTarget) return;
+    const trimmed = cancelEncounterReason.trim();
+    if (trimmed.length < 3) {
+      toast.error('Vui lòng nhập lý do hủy lịch (tối thiểu 3 ký tự).');
+      return;
+    }
+    setCancellingEncounter(true);
+    try {
+      await encountersApi.cancelEncounter(cancelEncounterTarget.id, trimmed);
+      toast.success('Đã hủy lịch khám và cập nhật bảng lịch.');
+      setCancelEncounterTarget(null);
+      setCancelEncounterReason('');
+      await loadTimetable();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể hủy lịch khám.');
+    } finally {
+      setCancellingEncounter(false);
     }
   };
 
@@ -323,9 +365,9 @@ export function FamilyAppointmentsView() {
     ? pendingReschedules.filter((r) => visibleEncounterIds.has(r.encounterId))
     : pendingReschedules;
 
-  const filteredAppointments = [...visibleAppointments].sort((a, b) =>
-    `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`),
-  );
+  const filteredAppointments = visibleAppointments
+    .filter((a) => a.status !== 'cancelled')
+    .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
 
   const pendingRescheduleEncounterIds = new Set([
     ...visiblePendingReschedules.map((r) => r.encounterId),
@@ -352,7 +394,7 @@ export function FamilyAppointmentsView() {
         <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight text-balance">
-              Lịch Hẹn Khám Gia Đình
+              Lịch Hẹn Tư Vấn Gia Đình
             </h1>
             {quotas.packageName && (
               <p className="text-xs text-slate-500">
@@ -393,7 +435,7 @@ export function FamilyAppointmentsView() {
                 }
               >
                 <span className="material-symbols-outlined text-[16px] text-sky-600">videocam</span>
-                <span>Phòng khám Video</span>
+                <span>Phòng tư vấn Video</span>
               </Link>
             </Button>
           </div>
@@ -627,9 +669,10 @@ export function FamilyAppointmentsView() {
                       variant="outline"
                       size="sm"
                       disabled={decidingRescheduleId === req.id}
-                      onClick={() =>
-                        void handleDecideReschedule(req.encounterId, req.id, 'REJECT')
-                      }
+                      onClick={() => {
+                        setRejectRescheduleTarget(req);
+                        setRejectRescheduleNote('');
+                      }}
                       className="h-9 rounded-xl border-amber-300 bg-white text-amber-900 hover:bg-amber-100 text-xs font-semibold"
                     >
                       Giữ lịch cũ
@@ -646,7 +689,9 @@ export function FamilyAppointmentsView() {
           const now = new Date();
           const enriched = visibleRawEncounters.map((enc) => ({
             enc,
-            lane: deriveDualLaneState(enc, now),
+            lane: deriveDualLaneState(enc, now, {
+              treatWrapUpWithRecordAsCompleted: true,
+            }),
             canConfirm: canFamilyConfirmAttendance(enc, now),
             canReportNoShow: canFamilyReportDoctorAbsent(enc, now),
           }));
@@ -735,7 +780,7 @@ export function FamilyAppointmentsView() {
                       </div>
                       <div className="min-w-0 space-y-0.5">
                         <div className="text-sm font-bold text-slate-900 tabular-nums leading-snug">
-                          {timeLabel} • {isHome ? 'Khám tại nhà' : 'Khám trực tuyến'}
+                          {timeLabel} • {isHome ? 'Khám tại nhà' : 'Tư vấn trực tuyến'}
                         </div>
                         <div className="flex items-center gap-1 text-xs font-medium text-slate-500 tabular-nums">
                           <Calendar className="h-3 w-3 text-slate-400" aria-hidden="true" />
@@ -810,6 +855,15 @@ export function FamilyAppointmentsView() {
                     )}
                   </div>
 
+                  {lane.reconciledStatus === 'CANCELLED' &&
+                    enc.cancelReason &&
+                    !enc.cancelReason.trim().startsWith('[SCHEDULE_META:') && (
+                      <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                        <span className="font-semibold">Lý do hủy / từ chối:</span>{' '}
+                        {enc.cancelReason}
+                      </p>
+                    )}
+
                   {/* Trạng thái 2 làn */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2.5 text-xs text-slate-700">
                     <div className="space-y-0.5">
@@ -818,7 +872,7 @@ export function FamilyAppointmentsView() {
                       </span>
                       <span className="font-medium text-slate-800">
                         {!isHome
-                          ? 'Khám trực tuyến qua phòng Video'
+                          ? 'Tư vấn trực tuyến qua phòng Video'
                           : lane.familyReportedNoShow
                             ? 'Đã báo không đến'
                             : lane.familyConfirmed
@@ -872,9 +926,16 @@ export function FamilyAppointmentsView() {
                       </Button>
                     )}
                   {!isHome && isTelehealthJoinWindowExpired(enc, now) && (
-                    <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
-                      Đã đóng phòng (quá giờ hẹn)
-                    </span>
+                    <>
+                      <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
+                        Đã đóng phòng (quá giờ hẹn)
+                      </span>
+                      <Button asChild size="sm" variant="outline" className="rounded-lg">
+                        <Link href={`/family/telemedicine?encounterId=${enc.id}`}>
+                          Xem ca Tư vấn Video
+                        </Link>
+                      </Button>
+                    </>
                   )}
                   {canConfirm && (
                     <>
@@ -956,6 +1017,34 @@ export function FamilyAppointmentsView() {
                       <span className="text-[11px] text-slate-500">
                         Đã quá hạn đổi lịch (trước 20:00 hôm trước)
                       </span>
+                    );
+                  })()}
+                  {(() => {
+                    const statusUpper = String(enc.encounterStatus || '').toUpperCase();
+                    const contractStatus = enc.contractStatus ?? enc.contract?.contractStatus;
+                    const isPendingActivation = contractStatus === 'PENDING_ACTIVATION';
+                    const canCancelCard =
+                      !isPendingActivation &&
+                      !lane.hasFinalizedRecord &&
+                      !lane.familyConfirmed &&
+                      !lane.familyReportedNoShow &&
+                      (statusUpper === 'REQUESTED' ||
+                        (statusUpper === 'CONFIRMED' &&
+                          (isHome || !isTelehealthJoinWindowExpired(enc, now))));
+                    if (!canCancelCard) return null;
+                    return (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 rounded-lg border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                        onClick={() => {
+                          setCancelEncounterTarget(enc);
+                          setCancelEncounterReason('');
+                        }}
+                      >
+                        Hủy lịch
+                      </Button>
                     );
                   })()}
                   {lane.hasFinalizedRecord && !lane.familyReportedNoShow && (
@@ -1132,6 +1221,140 @@ export function FamilyAppointmentsView() {
         onConfirmArrival={(encounter) => setConfirmModal({ encounter, mode: 'ARRIVED' })}
         onReload={loadTimetable}
       />
+
+      {/* Dialog: Hủy lịch khám (bắt buộc nhập lý do) */}
+      <Dialog
+        open={Boolean(cancelEncounterTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setCancelEncounterTarget(null);
+            setCancelEncounterReason('');
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-slate-900">
+              Hủy lịch khám
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Vui lòng nhập lý do hủy để bác sĩ nắm thông tin và cập nhật lại bảng lịch.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-xs">
+            <div className="space-y-1.5">
+              <Label htmlFor="family-cancel-reason" className="text-xs font-semibold text-slate-800">
+                Lý do hủy lịch *
+              </Label>
+              <Textarea
+                id="family-cancel-reason"
+                rows={3}
+                value={cancelEncounterReason}
+                onChange={(e) => setCancelEncounterReason(e.target.value)}
+                placeholder="VD: Gia đình có việc bận đột xuất, xin phép hủy để đặt lại khung giờ khác..."
+                className="text-xs"
+              />
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={cancellingEncounter}
+                onClick={() => {
+                  setCancelEncounterTarget(null);
+                  setCancelEncounterReason('');
+                }}
+              >
+                Quay lại
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                disabled={cancellingEncounter || cancelEncounterReason.trim().length < 3}
+                onClick={() => void handleConfirmCancelEncounter()}
+              >
+                {cancellingEncounter ? 'Đang hủy...' : 'Xác nhận hủy lịch'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Từ chối đề xuất đổi lịch & giữ lịch cũ (bắt buộc nhập lý do) */}
+      <Dialog
+        open={Boolean(rejectRescheduleTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRejectRescheduleTarget(null);
+            setRejectRescheduleNote('');
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-slate-900">
+              Từ chối đề xuất đổi lịch
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Lịch khám cũ vẫn được giữ nguyên. Vui lòng nhập lý do để bác sĩ biết.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-xs">
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="family-reject-reschedule-note"
+                className="text-xs font-semibold text-slate-800"
+              >
+                Lý do từ chối *
+              </Label>
+              <Textarea
+                id="family-reject-reschedule-note"
+                rows={3}
+                value={rejectRescheduleNote}
+                onChange={(e) => setRejectRescheduleNote(e.target.value)}
+                placeholder="VD: Gia đình không sắp xếp được thời gian ở khung giờ mới..."
+                className="text-xs"
+              />
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={Boolean(decidingRescheduleId)}
+                onClick={() => {
+                  setRejectRescheduleTarget(null);
+                  setRejectRescheduleNote('');
+                }}
+              >
+                Quay lại
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                disabled={
+                  Boolean(decidingRescheduleId) ||
+                  rejectRescheduleNote.trim().length < 3
+                }
+                onClick={() => {
+                  if (!rejectRescheduleTarget) return;
+                  void handleDecideReschedule(
+                    rejectRescheduleTarget.encounterId,
+                    rejectRescheduleTarget.id,
+                    'REJECT',
+                    rejectRescheduleNote.trim(),
+                  );
+                }}
+              >
+                {decidingRescheduleId ? 'Đang gửi...' : 'Xác nhận giữ lịch cũ'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

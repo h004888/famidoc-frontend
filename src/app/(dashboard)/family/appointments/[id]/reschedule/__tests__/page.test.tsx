@@ -30,6 +30,9 @@ vi.mock('@/lib/api/encounters.api', () => ({
   encountersApi: {
     getEncounterDetail: (...args: unknown[]) => mockGetEncounterDetail(...args),
     getDoctorMonthlyAvailability: (...args: unknown[]) => mockGetDoctorMonthlyAvailability(...args),
+    getDoctorVideoAvailability: vi
+      .fn()
+      .mockResolvedValue({ days: [] }),
     requestReschedule: (...args: unknown[]) => mockRequestReschedule(...args),
   },
 }));
@@ -43,6 +46,7 @@ vi.mock('@/features/appointments/components/full-month-slot-calendar', () => ({
         date: string;
         morning: { available: boolean };
         afternoon: { available: boolean };
+        evening?: { available: boolean };
       },
       win: 'MORNING' | 'AFTERNOON',
     ) => void;
@@ -56,6 +60,7 @@ vi.mock('@/features/appointments/components/full-month-slot-calendar', () => ({
               date: '2026-12-01',
               morning: { available: true },
               afternoon: { available: true },
+              evening: { available: true },
             },
             'MORNING',
           )
@@ -94,6 +99,41 @@ describe('FamilyReschedulePage', () => {
       doctor: { doctorName: 'BS. Nguyễn Văn A' },
     });
     mockGetDoctorMonthlyAvailability.mockResolvedValue({ days: [] });
+  });
+
+  it('cho phép chọn khung Tối và gửi đề xuất 19:30 cho ca Tư vấn Video', async () => {
+    mockRequestReschedule.mockResolvedValue({ id: 'rr-eve' });
+    mockGetEncounterDetail.mockResolvedValueOnce({
+      id: 'enc-video-1',
+      doctorId: 'doc-1',
+      contractId: 'ct-1',
+      encounterType: 'TELEHEALTH',
+      scheduledDate: '2099-06-15',
+      scheduledTime: '14:30:00',
+      encounterStatus: 'CONFIRMED',
+      doctor: { doctorName: 'BS. Lê Quang Minh' },
+    });
+
+    render(<FamilyReschedulePage />);
+
+    await screen.findByRole('heading', {
+      name: /Đề xuất đổi lịch Tư vấn Video với Bác sĩ/i,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn ngày 01/12/2026' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Khung Tối/i }));
+    fireEvent.change(screen.getByPlaceholderText(/Sáng thứ 5 gia đình có việc bận/i), {
+      target: { value: 'Đổi sang tối' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi đề xuất tới Bác sĩ' }));
+
+    await waitFor(() => {
+      expect(mockRequestReschedule).toHaveBeenCalledWith('enc-1', {
+        proposedDate: '2026-12-01',
+        proposedTime: '19:00',
+        rescheduleReason: 'Đổi sang tối',
+      });
+    });
   });
 
   it('disables native browser validation tooltip and shows custom Vietnamese alert when reason is empty', async () => {

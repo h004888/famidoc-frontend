@@ -29,7 +29,9 @@ export function FamilyTodayVisitCard({
 }: FamilyTodayVisitCardProps) {
   const [modalMode, setModalMode] = useState<'ARRIVED' | 'NO_SHOW' | 'REVIEW' | null>(null);
   const currentNow = now ?? new Date();
-  const state = deriveDualLaneState(encounter, currentNow);
+  const state = deriveDualLaneState(encounter, currentNow, {
+    treatWrapUpWithRecordAsCompleted: true,
+  });
   const canConfirm = canFamilyConfirmAttendance(encounter, currentNow);
   const canReportNoShow = canFamilyReportDoctorAbsent(encounter, currentNow);
   const stepper = getFamilyVisitStepper(encounter, currentNow);

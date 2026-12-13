@@ -192,7 +192,7 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
       {
         group: 'Việc hôm nay',
         href: '/doctor/telemedicine',
-        label: 'Khám qua video',
+        label: 'Tư vấn qua video',
         shortLabel: 'Video',
         icon: 'videocam',
       },
@@ -265,7 +265,7 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
       {
         group: 'Khám & Điều trị',
         href: '/family/telemedicine',
-        label: 'Phòng khám Video',
+        label: 'Phòng tư vấn Video',
         shortLabel: 'Telemed',
         icon: 'videocam',
       },
@@ -301,7 +301,7 @@ export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
       {
         group: 'Khám & Điều trị',
         href: '/family/telemedicine',
-        label: 'Phòng khám Video',
+        label: 'Phòng tư vấn Video',
         shortLabel: 'Telemed',
         icon: 'videocam',
       },

@@ -246,13 +246,6 @@ function ReadVisit({
   const isTelehealth =
     visit.encounterType === 'TELEHEALTH' ||
     visit.encounterType === 'TELEMEDICINE';
-  const hasClinicalOrOrderData = Boolean(
-    exam ||
-      prescription ||
-      visit.referralOrder ||
-      vitalItems.length ||
-      homeMeds.length,
-  );
   const consultNote = visit.consultNote ?? null;
   const consultSections = consultNote
     ? [
@@ -265,7 +258,7 @@ function ReadVisit({
       ].filter((section) => Boolean(section.value?.trim()))
     : [];
 
-  if (isTelehealth && !hasClinicalOrOrderData) {
+  if (isTelehealth) {
     return (
       <>
         <section className={`${paper} overflow-hidden divide-y divide-slate-100`}>
@@ -306,6 +299,15 @@ function ReadVisit({
             </div>
           )}
         </section>
+
+        {prescription && bachMaiProps && (
+          <section aria-label="Đơn thuốc của bác sĩ" className="space-y-3">
+            <h4 className="px-1 text-sm font-bold text-slate-900">
+              Đơn thuốc của bác sĩ
+            </h4>
+            <BachMaiPrescriptionSheet {...bachMaiProps} />
+          </section>
+        )}
 
         <footer className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-slate-900">
           Bác sĩ tư vấn: <strong>{visit.doctorName}</strong>

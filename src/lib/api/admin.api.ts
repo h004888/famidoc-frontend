@@ -114,6 +114,21 @@ export interface AdminComplaintDetail extends AdminComplaint {
   resolutionNotes?: string | null;
   evidenceAttachments?: string[] | null;
   messages?: ComplaintMessageItem[];
+  encounter?: {
+    id: string;
+    encounterType: string;
+    encounterStatus: string;
+    scheduledDate: string;
+    scheduledTime: string;
+    slotWindow?: string | null;
+    telehealthSession?: {
+      startedAt?: string | null;
+      endedAt?: string | null;
+      durationSeconds?: number;
+      doctorJoinedAt?: string | null;
+      familyJoinedAt?: string | null;
+    } | null;
+  } | null;
 }
 
 export type AdminPeriod = 'weekly' | 'monthly' | 'yearly';
@@ -236,7 +251,12 @@ export const adminApi = {
       `/api/v1/complaints/${encodeURIComponent(complaintId)}/evidence?key=${encodeURIComponent(key)}`,
     ),
   updateComplaint: async (id: string, payload: { action: 'INVESTIGATE' | 'CLOSE' } | {
-    action: 'RESOLVE'; outcome: ComplaintOutcome; notes: string; skipFacilityReview?: boolean; makeupGraceDays?: number;
+    action: 'RESOLVE';
+    outcome: ComplaintOutcome;
+    notes: string;
+    recoveryMode?: 'REFUND_ONLY' | 'RESCHEDULE_MAKEUP';
+    skipFacilityReview?: boolean;
+    makeupGraceDays?: number;
   } | {
     action: 'FACILITY_RESPONSE'; notes: string;
   }): Promise<AdminComplaintDetail> =>

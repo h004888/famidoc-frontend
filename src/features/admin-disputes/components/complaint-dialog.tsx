@@ -74,6 +74,9 @@ export function ComplaintDialog({
     useCallback(() => adminApi.complaint(item.id), [item.id])
   );
   const [outcome, setOutcome] = useState<ComplaintOutcome>('NO_VIOLATION');
+  const [recoveryMode, setRecoveryMode] = useState<
+    'NONE' | 'REFUND_ONLY' | 'RESCHEDULE_MAKEUP'
+  >('NONE');
   const [notes, setNotes] = useState('');
   const [makeupGraceDays, setMakeupGraceDays] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -199,6 +202,8 @@ export function ComplaintDialog({
     setBusy(true);
     setSubmitError('');
     try {
+      const effectiveRecovery =
+        recoveryMode !== 'NONE' ? recoveryMode : undefined;
       await adminApi.updateComplaint(
         item.id,
         action === 'RESOLVE'
@@ -206,6 +211,7 @@ export function ComplaintDialog({
               action,
               outcome,
               notes: notes.trim(),
+              ...(effectiveRecovery ? { recoveryMode: effectiveRecovery } : {}),
               ...(facilityOverdue ? { skipFacilityReview: true } : {}),
               ...(canGrantMakeupGrace && makeupGraceDays > 0 ? { makeupGraceDays } : {}),
             }
@@ -334,6 +340,60 @@ export function ComplaintDialog({
                       Xem ca khám
                     </Link>
                   </Button>
+                </div>
+              )}
+
+              {/* Thông tin ca khám & nhật ký vào phòng Video (đặc biệt hữu ích cho Admin/CSYT đối chiếu) */}
+              {data.encounter && (
+                <div className="rounded-2xl border border-sky-200/80 bg-sky-50/50 p-3.5 text-xs space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-sky-950">
+                      Ca khám liên quan ·{' '}
+                      {data.encounter.encounterType === 'TELEHEALTH'
+                        ? 'Tư vấn Video'
+                        : 'Khám tại nhà'}
+                    </span>
+                    <span className="rounded-full border border-sky-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-sky-900">
+                      {data.encounter.encounterStatus}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 text-slate-700">
+                    <div>
+                      <span className="block text-[11px] text-slate-500">Ngày &amp; giờ hẹn</span>
+                      <span className="font-semibold tabular-nums text-slate-900">
+                        {String(data.encounter.scheduledDate).slice(0, 10)} ·{' '}
+                        {String(data.encounter.scheduledTime).slice(0, 5)}
+                      </span>
+                    </div>
+                    {data.encounter.encounterType === 'TELEHEALTH' && (
+                      <>
+                        <div>
+                          <span className="block text-[11px] text-slate-500">
+                            Giờ Bác sĩ vào phòng
+                          </span>
+                          <span className="font-semibold tabular-nums text-slate-900">
+                            {data.encounter.telehealthSession?.doctorJoinedAt
+                              ? dateFormat.format(
+                                  new Date(data.encounter.telehealthSession.doctorJoinedAt),
+                                )
+                              : 'Chưa vào phòng'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="block text-[11px] text-slate-500">
+                            Giờ Gia đình vào phòng
+                          </span>
+                          <span className="font-semibold tabular-nums text-slate-900">
+                            {data.encounter.telehealthSession?.familyJoinedAt
+                              ? dateFormat.format(
+                                  new Date(data.encounter.telehealthSession.familyJoinedAt),
+                                )
+                              : 'Chưa vào phòng'}
+                          </span>
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -629,6 +689,42 @@ export function ComplaintDialog({
                         </p>
                       </div>
 
+                      {(isPlatformComplaint ||
+                        (data.complaintCategory ?? item.complaintCategory) ===
+                          'DOCTOR_ABSENT') &&
+                        Boolean(data.encounterId || data.encounter?.id) && (
+                          <div className="space-y-1.5">
+                            <Label
+                              htmlFor="complaint-recovery-mode"
+                              className="text-xs font-bold text-slate-800"
+                            >
+                              Bồi hoàn buổi khám cho gia đình:
+                            </Label>
+                            <select
+                              id="complaint-recovery-mode"
+                              className="block h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 shadow-2xs cursor-pointer"
+                              value={recoveryMode}
+                              onChange={(event) =>
+                                setRecoveryMode(
+                                  event.target.value as
+                                    | 'NONE'
+                                    | 'REFUND_ONLY'
+                                    | 'RESCHEDULE_MAKEUP',
+                                )
+                              }
+                            >
+                              <option value="NONE">
+                                Mặc định theo kết quả phân định ở trên
+                              </option>
+                              <option value="RESCHEDULE_MAKEUP">
+                                Hồi buổi khám mới (đóng ca cũ &amp; tự động xếp lịch bù)
+                              </option>
+                              <option value="REFUND_ONLY">
+                                Chỉ hoàn +1 lượt khám vào hợp đồng (không tự xếp lịch bù)
+                              </option>
+                            </select>
+                          </div>
+                        )}
                       {canGrantMakeupGrace && (
                         <div className="space-y-1.5">
                           <Label htmlFor="complaint-makeup-grace" className="text-xs font-bold text-slate-800">
