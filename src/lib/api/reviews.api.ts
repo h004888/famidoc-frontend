@@ -60,7 +60,41 @@ export interface ComplaintPage {
   limit: number;
 }
 
+export interface DoctorReviewOversightItem {
+  id: string;
+  encounterId: string;
+  familyRepresentativeName: string;
+  careGroupName?: string | null;
+  contractNumber?: string | null;
+  packageName?: string | null;
+  ratingStars: number;
+  comment?: string | null;
+  createdAt: string;
+}
+
+export interface DoctorReviewOversightPage {
+  items: DoctorReviewOversightItem[];
+  meta: { total: number; page: number; limit: number; totalPages: number };
+}
+
 export const reviewsApi = {
+  /** Admin / CSYT: chi tiết từng đánh giá kèm họ tên đầy đủ của gia đình. */
+  listDoctorReviewsDetail: async (
+    doctorId: string,
+    params?: { page?: number; limit?: number; rating?: number },
+  ): Promise<DoctorReviewOversightPage> => {
+    const raw = await httpClient.get<unknown>(
+      `/api/v1/reviews/doctors/${encodeURIComponent(doctorId)}/detail`,
+      params,
+      { cache: 'no-store' },
+    );
+    const data = unwrapApiEnvelope<DoctorReviewOversightPage>(raw);
+    return {
+      items: data?.items ?? [],
+      meta: data?.meta ?? { total: 0, page: 1, limit: params?.limit ?? 5, totalPages: 1 },
+    };
+  },
+
   submitDoctorReview: (
     payload: DoctorReviewPayload,
   ): Promise<{ id: string; success: boolean }> => {

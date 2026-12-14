@@ -250,7 +250,6 @@ export function FamilyComplaintDetailView({ complaintId }: { complaintId: string
     <ComplaintPageShell
       backHref={BACK_HREF}
       statusLabel={COMPLAINT_STATUS_LABELS[complaintDetail.status]}
-      code={complaintDetail.complaintCode}
       title={getComplaintCategoryLabel(complaintDetail.complaintCategory)}
       subtitle={
         <>

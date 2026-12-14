@@ -340,10 +340,11 @@ function DoctorDetailViewInner({
 
               <DoctorReviewsSection
                 doctorId={doctor.id}
-                initialSummary={doctor.reviews}
                 ratingAvg={doctor.stats.ratingAvg}
                 totalReviews={doctor.stats.totalReviews}
-                autoFetch={false}
+                summaryOnly
+                title="Điểm đánh giá trung bình"
+                subtitle="Điểm trung bình từ các hộ gia đình đã khám cùng bác sĩ."
               />
             </div>
 

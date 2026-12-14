@@ -261,7 +261,7 @@ describe('AdminSettlementsView (BF5 Quyết Toán & Giải Ngân CSYT)', () => {
     expect(financeApi.executeMonthlySettlement).not.toHaveBeenCalled();
   });
 
-  it('disables preparing statement and shows 15th release notice when selected period is not yet eligible', async () => {
+  it('disables preparing statement and shows 22nd release notice when selected period is not yet eligible', async () => {
     vi.mocked(financeApi.getAnalytics).mockResolvedValueOnce({
       year: 2026,
       month: 11,
@@ -269,8 +269,8 @@ describe('AdminSettlementsView (BF5 Quyết Toán & Giải Ngân CSYT)', () => {
       currency: 'VND',
       invoiceCount: 0,
       recognitionBasis: 'SERVICE_DAYS',
-      settlementDayOfMonth: 15,
-      settlementEligibleFrom: '2026-12-14T17:00:00.000Z',
+      settlementDayOfMonth: 22,
+      settlementEligibleFrom: '2026-12-21T17:00:00.000Z',
       isSettlementEligible: false,
       grossVnd: 1000000,
       vatVnd: 0,
@@ -282,7 +282,7 @@ describe('AdminSettlementsView (BF5 Quyết Toán & Giải Ngân CSYT)', () => {
 
     render(<AdminSettlementsView />);
 
-    expect(await screen.findByText(/15\/12\/2026/)).toBeInTheDocument();
+    expect(await screen.findByText(/22\/12\/2026/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Lập bảng đối soát' })).toBeDisabled();
   });
 });

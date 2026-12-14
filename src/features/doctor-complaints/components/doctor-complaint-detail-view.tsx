@@ -206,7 +206,6 @@ export function DoctorComplaintDetailView({ complaintId }: { complaintId: string
     <ComplaintPageShell
       backHref={BACK_HREF}
       statusLabel={COMPLAINT_STATUS_LABELS[detail.status]}
-      code={detail.complaintCode}
       title={getComplaintCategoryLabel(detail.complaintCategory)}
       subtitle={
         <>

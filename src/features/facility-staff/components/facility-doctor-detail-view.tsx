@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { doctorsApi, type DoctorProfileDto } from '@/lib/api/doctors.api';
 import { doctorGroupLabel } from '@/lib/api/pricing-policy.api';
 import { extractErrorMessage } from '@/lib/api';
-import { DoctorCredentialsList } from '@/components/shared';
+import { DoctorCredentialsList, DoctorReviewsSection } from '@/components/shared';
 import { ProfileAvatar } from '@/components/shared/profile-avatar';
 import { DoctorActivityPanel } from '@/features/facility-oversight';
 
@@ -308,6 +308,20 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
       {/* Giám sát hoạt động chuyên môn: chỉ hiển thị khi bác sĩ đã được duyệt ACTIVE */}
       {doctor.onboardingStatus === 'ACTIVE' && (
         <DoctorActivityPanel doctorId={doctor.id} />
+      )}
+
+      {/* Chi tiết đánh giá của các hộ gia đình: CSYT xem để nhắc nhở và hỗ trợ bác sĩ */}
+      {doctor.onboardingStatus === 'ACTIVE' && (
+        <DoctorReviewsSection
+          doctorId={doctor.id}
+          ratingAvg={doctor.ratingAvg}
+          totalReviews={doctor.totalReviews}
+          autoFetch
+          detailed
+          title="Đánh giá từ hộ gia đình"
+          subtitle="Chi tiết từng đánh giá kèm họ tên gia đình để cơ sở nhắc nhở và hỗ trợ bác sĩ. Bác sĩ chỉ xem được điểm trung bình."
+          emptyMessage="Bác sĩ chưa có đánh giá nào từ hộ gia đình."
+        />
       )}
 
       {/* Modal Yêu cầu bổ sung */}

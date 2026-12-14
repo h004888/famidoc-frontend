@@ -734,8 +734,9 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
               ratingAvg={doctor.ratingAvg}
               totalReviews={doctor.totalReviews}
               autoFetch
+              detailed
               title="Đánh giá từ hộ gia đình"
-              subtitle="Tổng hợp điểm hài lòng và phản hồi ẩn danh của các hộ gia đình dành cho bác sĩ."
+              subtitle="Chi tiết từng đánh giá kèm họ tên gia đình để Admin nhắc nhở và hỗ trợ bác sĩ. Bác sĩ chỉ xem được điểm trung bình."
               emptyMessage="Bác sĩ chưa có đánh giá nào từ hộ gia đình."
             />
           )}
