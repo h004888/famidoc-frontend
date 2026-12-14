@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AdminDoctorDetailView } from '../admin-doctor-detail-view';
 import { doctorsApi } from '@/lib/api/doctors.api';
-import { publicApi } from '@/lib/api';
+import { reviewsApi } from '@/lib/api';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -31,17 +31,17 @@ vi.mock('@/lib/api/doctors.api', () => ({
 vi.mock('@/lib/api', () => ({
   extractErrorMessage: (err: unknown, fallback: string) =>
     err instanceof Error ? err.message : fallback,
-  publicApi: {
-    getDoctorReviews: vi.fn(),
+  reviewsApi: {
+    listDoctorReviewsDetail: vi.fn(),
   },
 }));
 
 describe('AdminDoctorDetailView (Page IA + Validation)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(publicApi.getDoctorReviews).mockResolvedValue({
+    vi.mocked(reviewsApi.listDoctorReviewsDetail).mockResolvedValue({
       items: [],
-      pagination: { page: 1, pageSize: 5, totalRecords: 0, totalPages: 1 },
+      meta: { total: 0, page: 1, limit: 5, totalPages: 1 },
     });
   });
 
@@ -264,19 +264,21 @@ describe('AdminDoctorDetailView (Page IA + Validation)', () => {
       credentials: [],
     });
 
-    vi.mocked(publicApi.getDoctorReviews).mockResolvedValue({
+    vi.mocked(reviewsApi.listDoctorReviewsDetail).mockResolvedValue({
       items: [
         {
           id: 'rev-a1',
-          patientDisplayName: 'Lê T. H.',
+          encounterId: 'enc-1',
+          familyRepresentativeName: 'Lê Thị Hoa',
+          careGroupName: 'Gia đình Hoa',
+          contractNumber: 'HD-001',
+          packageName: 'Gói Gia Đình',
           ratingStars: 5,
           comment: 'Bác sĩ khám rất chu đáo và theo sát đơn thuốc.',
-          packageName: 'Gói Gia Đình',
-          district: 'Quận 1',
-          reviewedAt: '2026-11-15T10:00:00.000Z',
+          createdAt: '2026-11-15T10:00:00.000Z',
         },
       ],
-      pagination: { page: 1, pageSize: 5, totalRecords: 2, totalPages: 1 },
+      meta: { total: 2, page: 1, limit: 5, totalPages: 1 },
     });
 
     render(<AdminDoctorDetailView doctorId="doc-active" />);
@@ -284,7 +286,8 @@ describe('AdminDoctorDetailView (Page IA + Validation)', () => {
     expect(await screen.findByText('BS. Phạm Quốc Huy')).toBeInTheDocument();
     expect(screen.getByText('4.5 / 5.0')).toBeInTheDocument();
     expect(screen.getByText('Đánh giá từ hộ gia đình')).toBeInTheDocument();
-    expect(await screen.findByText('Lê T. H.')).toBeInTheDocument();
+    // Admin xem họ tên đầy đủ của gia đình, không bị ẩn danh.
+    expect(await screen.findByText('Lê Thị Hoa')).toBeInTheDocument();
     expect(
       screen.getByText(/Bác sĩ khám rất chu đáo và theo sát đơn thuốc\./i),
     ).toBeInTheDocument();

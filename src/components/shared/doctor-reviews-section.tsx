@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BadgeCheck, MessageSquare, MessageSquareText, Star } from 'lucide-react';
 import {
-  publicApi,
+  reviewsApi,
   type PaginationMeta,
   type PublicDoctorReviewDto,
   type PublicDoctorReviewsSummaryDto,
@@ -20,6 +20,10 @@ export interface DoctorReviewsSectionProps {
   autoFetch?: boolean;
   pageSize?: number;
   className?: string;
+  /** Chỉ hiện điểm trung bình và tổng số đánh giá (mặc định khi không bật `detailed`). */
+  summaryOnly?: boolean;
+  /** Admin / CSYT: gọi endpoint có phân quyền và hiện họ tên đầy đủ của gia đình. */
+  detailed?: boolean;
 }
 
 const STAR_FILTERS: ReadonlyArray<{ value: number | null; label: string }> = [
@@ -87,6 +91,8 @@ export function DoctorReviewsSection({
   autoFetch = false,
   pageSize = 5,
   className = '',
+  summaryOnly = false,
+  detailed = false,
 }: DoctorReviewsSectionProps) {
   const initialItems = initialSummary?.items ?? [];
   const resolvedTotal =
@@ -121,17 +127,40 @@ export function DoctorReviewsSection({
 
   const fetchReviews = useCallback(
     async (targetPage: number, ratingFilter: number | null) => {
-      if (!doctorId || typeof publicApi?.getDoctorReviews !== 'function') {
+      if (!doctorId || !detailed) {
         return;
       }
 
       setIsLoading(true);
       try {
-        const res = await publicApi.getDoctorReviews(doctorId, {
+        const query = {
           page: targetPage,
           limit: pageSize,
           ...(ratingFilter ? { rating: ratingFilter } : {}),
-        });
+        };
+        const page = await reviewsApi.listDoctorReviewsDetail(doctorId, query);
+        const res: {
+          items: PublicDoctorReviewDto[];
+          pagination: PaginationMeta;
+        } = {
+          items: page.items.map((item) => ({
+            id: item.id,
+            patientDisplayName: item.familyRepresentativeName,
+            ratingStars: item.ratingStars,
+            comment: item.comment,
+            packageName: item.packageName,
+            district: item.contractNumber ? `HĐ ${item.contractNumber}` : null,
+            createdAt: item.createdAt,
+          })),
+          pagination: {
+            page: page.meta.page,
+            pageSize: page.meta.limit,
+            totalRecords: page.meta.total,
+            totalPages: page.meta.totalPages,
+            hasNextPage: page.meta.page < page.meta.totalPages,
+            hasPreviousPage: page.meta.page > 1,
+          },
+        };
         setItems(res.items ?? []);
         if (res.pagination) {
           setPagination(res.pagination);
@@ -156,15 +185,16 @@ export function DoctorReviewsSection({
         setIsLoading(false);
       }
     },
-    [autoFetch, doctorId, pageSize]
+    [autoFetch, detailed, doctorId, pageSize]
   );
 
   useEffect(() => {
+    if (summaryOnly || !detailed) return;
     const shouldFetchOnMount =
       autoFetch || (initialItems.length === 0 && resolvedTotal > 0);
     if (!shouldFetchOnMount) return;
     void fetchReviews(1, null);
-  }, [autoFetch, fetchReviews, initialItems.length, resolvedTotal]);
+  }, [autoFetch, detailed, fetchReviews, initialItems.length, resolvedTotal, summaryOnly]);
 
   const handleSelectRating = (rating: number | null) => {
     setSelectedRating(rating);
@@ -190,6 +220,53 @@ export function DoctorReviewsSection({
         : null;
 
   const totalPages = pagination?.totalPages ?? 1;
+
+  if (summaryOnly || !detailed) {
+    const summaryAvg = resolvedAvg !== null && resolvedAvg > 0 ? resolvedAvg : null;
+    return (
+      <section
+        data-testid="doctor-reviews-section"
+        className={`bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-4 ${className}`}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+              <span
+                className="material-symbols-outlined text-amber-500 text-xl"
+                style={{ fontVariationSettings: "'FILL' 1" }}
+              >
+                star
+              </span>
+              <span>{title}</span>
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500">{subtitle}</p>
+          </div>
+          <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-amber-50/70 border border-amber-200/70 shrink-0 self-start sm:self-auto">
+            {summaryAvg !== null ? (
+              <>
+                <div className="flex items-baseline gap-1 text-base tabular-nums">
+                  <span className="font-bold text-slate-900">{summaryAvg.toFixed(1)}</span>
+                  <span className="font-medium text-slate-500">/ 5.0</span>
+                </div>
+                <div className="h-7 w-px bg-amber-200/80" />
+                <div className="space-y-0.5">
+                  <StarRow rating={summaryAvg} size="sm" />
+                  <p className="text-xs font-medium text-slate-600 tabular-nums">
+                    {resolvedTotal} đánh giá
+                  </p>
+                </div>
+              </>
+            ) : (
+              <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                <span className="material-symbols-outlined text-slate-400 text-lg">rate_review</span>
+                <span>{emptyMessage}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section

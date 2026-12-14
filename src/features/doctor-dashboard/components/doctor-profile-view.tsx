@@ -432,14 +432,14 @@ export function DoctorProfileView() {
             </div>
           </section>
 
-          {/* Card 3: Đánh giá từ hộ gia đình */}
+          {/* Card 3: Điểm đánh giá trung bình (bác sĩ chỉ xem tổng hợp, không xem nội dung từng gia đình) */}
           <DoctorReviewsSection
             doctorId={doctor.id}
             ratingAvg={doctor.ratingAvg}
             totalReviews={doctor.totalReviews}
-            autoFetch={doctor.onboardingStatus === 'ACTIVE' || (doctor.totalReviews ?? 0) > 0}
-            title="Đánh giá từ hộ gia đình"
-            subtitle="Các đánh giá được ẩn danh theo từng ca khám để đảm bảo tính khách quan."
+            summaryOnly
+            title="Điểm đánh giá trung bình"
+            subtitle="Trung bình điểm sao từ các hộ gia đình đã khám cùng bạn. Nội dung chi tiết từng đánh giá chỉ Admin và CSYT xem được để hỗ trợ bạn."
             emptyMessage="Chưa có đánh giá nào từ hộ gia đình."
           />
         </div>

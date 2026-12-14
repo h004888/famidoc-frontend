@@ -177,13 +177,13 @@ function DisputesTabsFromQuery({
     <Tabs key={listVersion} value={activeTab} onValueChange={onTabChange} className="min-w-0 gap-5">
       <TabsList
         aria-label="Người gửi phản ánh"
-        className="grid w-full max-w-5xl grid-cols-1 items-stretch gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 group-data-[orientation=horizontal]/tabs:h-auto shadow-xs sm:grid-cols-6"
+        className="grid w-full max-w-6xl grid-cols-2 items-stretch gap-2 rounded-2xl border border-slate-200 bg-white p-2 group-data-[orientation=horizontal]/tabs:h-auto shadow-xs sm:grid-cols-3 2xl:grid-cols-6"
       >
         {senderTabs.map(({ role, label, icon: Icon }) => (
           <TabsTrigger
             key={role}
             value={role}
-            className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
+            className="h-auto min-h-11 justify-center gap-2 whitespace-normal rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-center text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
           >
             <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
             <span>{label}</span>
@@ -191,21 +191,21 @@ function DisputesTabsFromQuery({
         ))}
         <TabsTrigger
           value="SUPPORT_CASES"
-          className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
+          className="h-auto min-h-11 justify-center gap-2 whitespace-normal rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-center text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
         >
           <MessageSquareMore aria-hidden="true" className="h-4 w-4 shrink-0" />
           <span>Xem xét lại &amp; Câu hỏi</span>
         </TabsTrigger>
         <TabsTrigger
           value="DUAL_LANE"
-          className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
+          className="h-auto min-h-11 justify-center gap-2 whitespace-normal rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-center text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
         >
           <Scale aria-hidden="true" className="h-4 w-4 shrink-0" />
           <span>Đối soát ca khám</span>
         </TabsTrigger>
         <TabsTrigger
           value="TECHNICAL_ISSUES"
-          className="h-auto min-h-11 justify-center gap-2 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
+          className="h-auto min-h-11 justify-center gap-2 whitespace-normal rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-center text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 data-[state=active]:border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xs cursor-pointer"
         >
           <LifeBuoy aria-hidden="true" className="h-4 w-4 shrink-0" />
           <span>Lỗi kỹ thuật</span>

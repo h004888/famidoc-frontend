@@ -81,14 +81,14 @@ export function FamilyCreateComplaintView() {
         );
         evidenceKeys = uploaded.map((item) => item.evidenceKey);
       }
-      const created = await reviewsApi.submitComplaint({
+      await reviewsApi.submitComplaint({
         contractId,
         category,
         description: trimmed,
         ...(evidenceKeys ? { evidenceKeys } : {}),
       });
       toast.success(
-        `Đã gửi phản ánh ${created.complaintCode} đến Admin FamiDoc để xác nhận và xử lý.`,
+        "Đã gửi phản ánh đến Admin FamiDoc để xác nhận và xử lý.",
       );
       router.push(BACK_HREF);
     } catch (cause) {
