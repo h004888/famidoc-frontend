@@ -60,11 +60,11 @@ export function Pagination({ currentPage, totalPages, onPageChange }: Pagination
 
   const navBtnClass = (disabled: boolean) =>
     cn(
-      'inline-flex h-9 min-w-[36px] items-center justify-center gap-1 rounded-xl border px-2.5 text-xs font-semibold transition-colors',
+      'inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:h-9 sm:min-w-[36px] items-center justify-center gap-1 rounded-xl border px-2.5 text-xs font-semibold transition-colors',
       'focus:outline-none focus:ring-2 focus:ring-primary/25',
       disabled
-        ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed opacity-60'
-        : 'border-slate-200 bg-white text-slate-700 hover:border-primary/40 hover:bg-primary/5 hover:text-primary cursor-pointer',
+        ? 'border-border bg-surface-subtle text-muted-foreground cursor-not-allowed opacity-60'
+        : 'border-border bg-white text-foreground-secondary hover:border-primary/40 hover:bg-primary/5 hover:text-primary cursor-pointer',
     );
 
   return (
@@ -104,7 +104,7 @@ export function Pagination({ currentPage, totalPages, onPageChange }: Pagination
               <span
                 key={token}
                 aria-hidden="true"
-                className="flex h-9 w-7 items-center justify-center text-xs font-semibold text-slate-400 select-none"
+                className="flex min-h-[44px] sm:min-h-0 sm:h-9 w-7 items-center justify-center text-xs font-semibold text-muted-foreground select-none"
               >
                 ...
               </span>
@@ -120,11 +120,11 @@ export function Pagination({ currentPage, totalPages, onPageChange }: Pagination
               aria-current={isCurrent ? 'page' : undefined}
               aria-label={`Chuyển đến trang ${token}`}
               className={cn(
-                'flex h-9 min-w-[36px] items-center justify-center rounded-xl px-2.5 text-xs font-semibold tabular-nums transition-colors',
+                'flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:h-9 sm:min-w-[36px] items-center justify-center rounded-xl px-2.5 text-xs font-semibold tabular-nums transition-colors',
                 'focus:outline-none focus:ring-2 focus:ring-primary/25 cursor-pointer',
                 isCurrent
                   ? 'bg-primary text-white font-bold shadow-2xs'
-                  : 'border border-slate-200 bg-white text-slate-700 hover:border-primary/40 hover:bg-primary/5 hover:text-primary',
+                  : 'border border-border bg-white text-foreground-secondary hover:border-primary/40 hover:bg-primary/5 hover:text-primary',
               )}
             >
               {token}

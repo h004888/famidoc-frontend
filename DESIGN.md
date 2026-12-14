@@ -76,7 +76,7 @@ Do **not** invent ad-hoc Tailwind blue hues (`bg-blue-600`, `text-blue-600`) or 
 | :--- | :--- | :--- | :--- |
 | `primary` | `--primary` | `#0037c1` | Primary CTAs, active tabs, brand highlights, focus rings |
 | `primary-hover` | `--primary-hover` | `#002c9a` | Hover state for primary buttons & interactive links |
-| `primary-deep` | `--primary-deep` | `#00258b` | Pressed/active state, hero accents, high-emphasis headers |
+| `primary-deep` | `--primary-deep` | `#00258b` | Pressed/active state for interactive controls only — **never** use as a full-bleed hero or header background |
 | `primary-soft` | `--primary-soft` | `#eef2ff` | Soft tinted badges, selected row/nav fills, icon containers |
 | `on-primary` | `--on-primary` | `#ffffff` | Text & icons placed on `primary`, `primary-hover`, or `primary-deep` |
 
@@ -110,6 +110,8 @@ Do **not** invent ad-hoc Tailwind blue hues (`bg-blue-600`, `text-blue-600`) or 
 | `info-subtle` | `--info-subtle` | `#eef2ff` | Informational badge & callout backgrounds |
 
 > **Accessibility Rule:** Never render `#fe8f1a` (`warning`) as small text on `#ffffff` or `#fff7ed` (fails WCAG AA contrast). Always use `text-warning-text` (`#ae5c04`) for warning text on light surfaces.
+>
+> **Hero & Page Header Surface Rule:** Public and detail page heroes (`/packages`, `/packages/[id]`, `/doctors`) **must** use the light clinical gradient (`bg-gradient-to-b from-primary-soft/80 via-surface-subtle to-background border-b border-border`) with `text-foreground` / `text-foreground-secondary`. **Never** use full-bleed saturated `primary` (`#0037c1`), `primary-deep` (`#00258b`), or ad-hoc dark cobalt gradients (`from-[#00288f]`) as hero backgrounds; reserve `primary` for badges, key metrics, and primary CTAs.
 
 ### 1.4 Chart Palette (5 Tokens)
 
@@ -213,7 +215,7 @@ Role identity is communicated via portal badge labels, sidebar header context, a
 
 ## 6. Dark Mode Policy
 
-- **Light-Only Product:** FamiDoc Pro is intentionally **Light-only** (`#ffffff` surfaces on `#f5f6f8` canvas).
+- **Light-Only Product:** FamiDoc Pro is intentionally **Light-only** (`#ffffff` surfaces on `#f5f6f8` canvas, with `from-primary-soft/80 via-surface-subtle to-background` for page heroes).
 - There is **no dark mode toggle**, no `.dark` theme override in `globals.css`, and no requirement to author `dark:*` variants in new components.
 - Clinical documents, prescriptions, lab results, and elderly-friendly readability are optimized for high-contrast light mode.
 

@@ -21,24 +21,24 @@ async function HomeDynamicSections() {
 
   return (
     <>
-      {/* 2. Medsev Counter: Số Liệu & Thành Tựu Y Khoa */}
+      {/* Số Liệu & Cam Kết Hệ Thống */}
       <LandingStats metrics={metrics} />
 
-      {/* 3. Medsev About: Giới Thiệu Hệ Thống FamiDoc */}
+      {/* Giới Thiệu Hệ Thống FamiDoc */}
       <LandingAbout />
 
-      {/* 4. FamiDoc 4 Trụ Cột Đổi Mới Chăm Sóc Y Tế Gia Đình */}
+      {/* 4 Trụ Cột Chăm Sóc Y Tế Gia Đình */}
       <LandingProcess />
 
-      {/* 5. Medsev Doctors: Đội Ngũ Bác Sĩ Tiêu Biểu */}
+      {/* Đội Ngũ Bác Sĩ Tiêu Biểu */}
       <LandingDoctors doctors={doctors} totalDoctors={totalDoctors} />
 
-      {/* 6. FamiDoc Care Packages: Gói Chăm Sóc Sức Khỏe Gia Đình */}
+      {/* Gói Chăm Sóc Sức Khỏe Gia Đình */}
       <ServerAuthSessionBoundary>
         <LandingPackages packages={packages} />
       </ServerAuthSessionBoundary>
 
-      {/* 7. Medsev Consultation & Hotline Cấp Cứu 24/7 */}
+      {/* Tư Vấn & Hotline 24/7 */}
       <LandingCtaBanner packages={packages} />
     </>
   );
@@ -59,12 +59,18 @@ function HomeDynamicFallback() {
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-white text-slate-900 font-sans antialiased selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden pb-16 md:pb-0">
+    <div className="min-h-screen flex flex-col justify-between bg-background text-foreground font-sans antialiased selection:bg-primary-soft selection:text-primary-deep overflow-x-hidden pb-16 md:pb-0">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-md focus:bg-primary focus:text-on-primary focus:text-sm focus:font-semibold focus:shadow-lg"
+      >
+        Chuyển đến nội dung chính
+      </a>
       <Suspense fallback={<LandingHeaderSkeleton />}>
         <LandingHeaderWithSession />
       </Suspense>
-      <main className="flex-1">
-        {/* 1. Medsev Hero Banner & Quick Doctor Finder */}
+      <main id="main-content" className="flex-1">
+        {/* Hero Banner & Giới Thiệu Dịch Vụ */}
         <LandingHero />
 
         <Suspense fallback={<HomeDynamicFallback />}>

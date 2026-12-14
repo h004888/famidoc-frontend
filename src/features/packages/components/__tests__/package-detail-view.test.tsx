@@ -1,12 +1,14 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { PackagesCatalogView } from '../packages-catalog-view';
 import { PackageDetailView } from '../package-detail-view';
-import type { PublicPackageDetailDto, PublicPackageItemDto } from '@/lib/api';
+import { publicApi, type PublicPackageDetailDto, type PublicPackageItemDto } from '@/lib/api';
+
+const replaceMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
-  usePathname: () => '/packages',
+  useRouter: () => ({ push: vi.fn(), replace: replaceMock }),
+  usePathname: () => '/packages/pkg-live-1',
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -59,5 +61,46 @@ describe('Giá niêm yết vs phụ thu hạng', () => {
 
     const notes = screen.getAllByText(new RegExp(NOTE, 'i'));
     expect(notes.length).toBeGreaterThanOrEqual(1);
+  });
+
+  beforeEach(() => {
+    replaceMock.mockReset();
+  });
+
+  it('hiển thị điều khoản, hỗ trợ khẩn cấp và đồng bộ ?members= lên URL khi tăng thành viên', () => {
+    render(
+      <PackageDetailView
+        initialPackage={{
+          ...LIVE_PACKAGE_DETAIL,
+          benefits: {
+            ...LIVE_PACKAGE_DETAIL.benefits!,
+            emergencySupport: 'Đường dây nóng bác sĩ trực 24/7',
+          },
+          sampleTerms: {
+            rescheduleNoticeHours: 'Báo trước tối thiểu 12 giờ',
+            cancellationPolicy: 'Hoàn tiền theo tỷ lệ thời gian còn lại',
+          },
+        }}
+      />
+    );
+
+    expect(screen.getByText('Điều Khoản & Cam Kết Dịch Vụ')).toBeInTheDocument();
+    expect(screen.getByText('Đường dây nóng bác sĩ trực 24/7')).toBeInTheDocument();
+    expect(screen.getByText('Báo trước tối thiểu 12 giờ')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tăng số thành viên' }));
+    expect(replaceMock).toHaveBeenCalledWith('/packages/pkg-live-1?members=3', {
+      scroll: false,
+    });
+  });
+
+  it('hiển thị nút Thử lại khi gặp lỗi kết nối', async () => {
+    vi.spyOn(publicApi, 'getPackageDetail').mockRejectedValueOnce(new Error('Network down'));
+    render(<PackageDetailView packageId="pkg-err-1" />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Không thể tải gói chăm sóc')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: /Thử lại/i })).toBeInTheDocument();
   });
 });

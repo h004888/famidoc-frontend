@@ -19,7 +19,7 @@ import {
 describe('UT-CMP: Landing UI Components (High-End Concierge Medical Compliance)', () => {
   it('UT-CMP-01: Header hiển thị đầy đủ Logo, Concierge Navigation, nút Khẩn Cấp và Auth button pair', () => {
     render(<LandingHeader />);
-    expect(screen.getByText(/FamiDoc/i)).toBeInTheDocument();
+    expect(screen.getByAltText(/FamiDoc Logo/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Trang chủ' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Gói chăm sóc' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Bác sĩ gia đình' })).toBeInTheDocument();
@@ -53,17 +53,16 @@ describe('UT-CMP: Landing UI Components (High-End Concierge Medical Compliance)'
     ).toBeInTheDocument();
   });
 
-  it('UT-CMP-05: Stats Banner hiển thị số liệu thật từ Backend và fallback an toàn khi null', () => {
+  it('UT-CMP-05: Stats Banner hiển thị số liệu thật từ Backend và ẩn hộ gia đình khi chưa đủ ngưỡng', () => {
     const { rerender } = render(<LandingStats metrics={mockPortalMetrics} />);
     expect(screen.getByText('320+')).toBeInTheDocument();
     expect(screen.getByText('48+')).toBeInTheDocument();
     expect(screen.getByText('<25 phút')).toBeInTheDocument();
-    expect(screen.getByText('99.4%')).toBeInTheDocument();
-    expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(screen.getAllByText('100%')).toHaveLength(2);
 
     rerender(<LandingStats metrics={null} />);
-    expect(screen.getByText('50.000+')).toBeInTheDocument();
-    expect(screen.getByText('1.200+')).toBeInTheDocument();
+    expect(screen.queryByText('Hộ gia đình tin dùng')).not.toBeInTheDocument();
+    expect(screen.getByText('Đang cập nhật')).toBeInTheDocument();
   });
 
   it('UT-CMP-06: Packages Section render đủ 4 gói từ Backend và truyền UUID vào packageId', () => {
@@ -91,20 +90,22 @@ describe('UT-CMP: Landing UI Components (High-End Concierge Medical Compliance)'
     );
   });
 
-  it('UT-CMP-07: Process Section render đủ trụ cột chăm sóc và link Telehealth hợp lệ', () => {
+  it('UT-CMP-07: Process Section render đủ trụ cột chăm sóc, cam kết 4 bên và link Telehealth hợp lệ', () => {
     render(<LandingProcess />);
-    expect(screen.getByText('Chương II · The Three Pillars')).toBeInTheDocument();
-    expect(screen.getByText('Ba Trụ Cột Chăm Sóc Độc Bản')).toBeInTheDocument();
+    expect(screen.getByText('4 Trụ Cột Chăm Sóc Sức Khỏe Gia Đình Toàn Diện')).toBeInTheDocument();
     expect(screen.getByText(/Hiện Diện Y Tế Tận Gia Kín Đáo/i)).toBeInTheDocument();
     expect(screen.getByText(/Hội Đồng Chuyên Gia Đầu Ngành/i)).toBeInTheDocument();
     expect(screen.getByText(/Biên Niên Sử Y Bạ Gia Tộc/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Dành cho Cơ sở y tế đối tác/i })
+    ).toHaveAttribute('href', '/facilities');
     const telehealthLink = screen.getByRole('link', { name: /Tư Vấn Telehealth/i });
     expect(telehealthLink).toHaveAttribute('href', '/blog/tu-van-telehealth');
   });
 
   it('UT-CMP-08: Doctors Grid hiển thị bác sĩ từ Backend và link tổng số bác sĩ', () => {
     render(<LandingDoctors doctors={mockPublicDoctors} totalDoctors={48} />);
-    expect(screen.getByText('ĐỘI NGŨ CHUYÊN GIA HÀNG ĐẦU')).toBeInTheDocument();
+    expect(screen.getByText(/Bác Sĩ Tiêu Biểu & Chuyên Gia Đầu Ngành/i)).toBeInTheDocument();
     expect(screen.getByText(/PGS.TS Nguyễn Trọng Nghĩa/i)).toBeInTheDocument();
     expect(screen.getByText(/BSCKII Trần Mai Phương/i)).toBeInTheDocument();
     expect(screen.getByText(/ThS.BS Lê Hoàng Nam/i)).toBeInTheDocument();
@@ -139,7 +140,10 @@ describe('UT-CMP: Landing UI Components (High-End Concierge Medical Compliance)'
     expect(
       screen.getByText('Trao Gửi Sức Khỏe Gia Đình Cho Bác Sĩ Tận Tâm Hôm Nay')
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Hotline: 1900 8821/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Hotline: 1900 8821/i })).toHaveAttribute(
+      'href',
+      'tel:19008821'
+    );
     expect(screen.getByLabelText(/Gói dịch vụ quan tâm/i)).toHaveValue('');
 
     await user.type(screen.getByLabelText(/Họ và tên người đại diện/i), 'Nguyễn Văn Minh');

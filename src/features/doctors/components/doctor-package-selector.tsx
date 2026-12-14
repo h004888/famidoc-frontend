@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { ArrowRight, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import type { PublicDoctorCarePackageDto, PublicDoctorDto } from '@/lib/api';
@@ -25,6 +26,12 @@ export interface DoctorPackageSelectorProps {
   /** Mã gói người dùng đã chọn trước đó (ví dụ từ `/doctors?packageId=BASIC`). */
   initialPackageCode?: string | null;
   initialMembers?: number | null;
+  onSelectionChange?: (selection: {
+    packageName: string;
+    durationMonths: number;
+    memberCount: number;
+    formattedTotal: string;
+  }) => void;
 }
 
 /**
@@ -95,6 +102,7 @@ export function DoctorPackageSelector({
   lowerPricePackages = [],
   initialPackageCode,
   initialMembers,
+  onSelectionChange,
 }: DoctorPackageSelectorProps) {
   const [selectedPackageId, setSelectedPackageId] = useState<string>(
     resolveInitialPackageId(carePackages, initialPackageCode)
@@ -156,11 +164,11 @@ export function DoctorPackageSelector({
 
   if (carePackages.length === 0 || !initialPackage) {
     return (
-      <Card className="bg-white rounded-lg border-slate-200 p-5 shadow-xs gap-0">
-        <h2 className="text-sm font-bold text-slate-900">
+      <Card className="bg-background rounded-xl border-border p-5 shadow-xs gap-0">
+        <h2 className="text-sm font-bold text-foreground">
           Gói Chăm Sóc{' '}
         </h2>
-        <p className="text-xs text-slate-500 mt-3">
+        <p className="text-xs text-muted-foreground mt-3">
           Chưa có gói chăm sóc đang hoạt động.
         </p>
       </Card>
@@ -192,14 +200,27 @@ export function DoctorPackageSelector({
   const totalPrice = quote ? quote.pricing.totalPriceVnd : null;
   const tierTotal = quote?.pricing.doctorSurchargeTotalVnd ?? 0;
 
+  useEffect(() => {
+    if (!onSelectionChange || !selectedPackage) return;
+    const displayAmount = totalPrice !== null ? totalPrice : localPrice.totalPrice;
+    onSelectionChange({
+      packageName: selectedPackage.packageName,
+      durationMonths: selectedPackage.durationMonths,
+      memberCount: clampedMembers,
+      formattedTotal: `${displayAmount.toLocaleString('vi-VN')}đ`,
+    });
+  }, [
+    clampedMembers,
+    localPrice.totalPrice,
+    onSelectionChange,
+    selectedPackage,
+    totalPrice,
+  ]);
+
   const handleSelectPackage = (pkg: PublicDoctorCarePackageDto) => {
     setSelectedPackageId(pkg.id);
-    setMemberCount(
-      clampSelectorMemberCount(
-        pkg.includedMembers,
-        pkg.includedMembers,
-        pkg.maxMembers
-      )
+    setMemberCount((prev) =>
+      clampSelectorMemberCount(prev, pkg.includedMembers, pkg.maxMembers)
     );
   };
 
@@ -218,9 +239,9 @@ export function DoctorPackageSelector({
   )}&members=${clampedMembers}`;
 
   return (
-    <div className="bg-white rounded-lg border border-slate-200 p-5 shadow-xs space-y-4">
+    <div className="bg-background rounded-xl border border-border p-5 shadow-xs space-y-4">
       <div>
-        <h2 className="text-sm font-bold text-slate-900">
+        <h2 className="text-sm font-bold text-foreground">
           Chọn Gói Chăm Sóc
         </h2>
       </div>
@@ -234,41 +255,40 @@ export function DoctorPackageSelector({
               type="button"
               aria-pressed={isSelected}
               onClick={() => handleSelectPackage(pkg)}
-              className={`p-2.5 rounded-md border text-left transition-colors cursor-pointer ${
+              className={`p-3 rounded-lg border text-left transition-colors cursor-pointer ${
                 isSelected
-                  ? 'border-[#0046c0] bg-blue-50/60 ring-1 ring-[#0046c0]'
-                  : 'border-slate-200 bg-slate-50/50 hover:border-slate-300'
+                  ? 'border-primary bg-primary-soft ring-1 ring-primary'
+                  : 'border-border bg-surface-subtle hover:border-border-strong'
               }`}
             >
-              <p className="font-bold text-xs text-slate-900 truncate">
+              <p className="font-bold text-xs text-foreground truncate">
                 {pkg.packageName}
               </p>
-              <p className="text-[10px] font-semibold text-[#0046c0] mt-0.5">
+              <p className="text-xs font-semibold text-primary mt-0.5">
                 {pkg.durationMonths} tháng
               </p>
-              <p className="text-[11px] font-bold text-slate-800 tabular-nums mt-1">
+              <p className="text-xs font-bold text-foreground tabular-nums mt-1">
                 {formatPackageBasePrice(pkg)}
               </p>
-              <p className="text-[10px] text-slate-500 mt-0.5">
-                Mặc định {pkg.includedMembers} người · Tối đa {pkg.maxMembers} người
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Tối đa {pkg.maxMembers} người
               </p>
             </button>
           );
         })}
       </div>
 
-      <div className="rounded-md bg-slate-50 border border-slate-200 p-3 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-bold text-slate-900">
+      <div className="rounded-lg bg-surface-subtle border border-border p-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-foreground">
               Số lượng thành viên
             </p>
-            <p className="text-[10px] text-slate-500">
-              Bao gồm {selectedPackage.includedMembers} người · Tối đa{' '}
-              {selectedPackage.maxMembers} người
+            <p className="text-xs text-muted-foreground">
+              Bao gồm {selectedPackage.includedMembers} người · Tối đa {selectedPackage.maxMembers} người
             </p>
           </div>
-          <div className="inline-flex items-center gap-1.5 bg-white border border-slate-200 rounded-md p-1">
+          <div className="inline-flex items-center gap-1 bg-background border border-border rounded-lg p-1 shrink-0">
             <button
               type="button"
               aria-label="Giảm số thành viên"
@@ -282,13 +302,13 @@ export function DoctorPackageSelector({
                   )
                 )
               }
-              className="w-6 h-6 rounded flex items-center justify-center text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer text-sm font-bold"
+              className="min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 rounded flex items-center justify-center text-foreground-secondary hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer text-sm font-bold"
             >
               -
             </button>
             <span
               data-testid="selected-members-count"
-              className="min-w-[3.25rem] text-center text-xs font-bold text-slate-900 tabular-nums"
+              className="min-w-[3.25rem] text-center text-xs font-bold text-foreground tabular-nums"
             >
               {clampedMembers} người
             </span>
@@ -305,52 +325,55 @@ export function DoctorPackageSelector({
                   )
                 )
               }
-              className="w-6 h-6 rounded flex items-center justify-center text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer text-sm font-bold"
+              className="min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 rounded flex items-center justify-center text-foreground-secondary hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer text-sm font-bold"
             >
               +
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5 text-[10px] text-slate-600 pt-1">
-          <span className="rounded bg-white border border-slate-100 px-2 py-1">
+        <div className="grid grid-cols-2 gap-1.5 text-xs text-foreground-secondary pt-1">
+          <span className="rounded bg-background border border-border px-2 py-1.5">
             {selectedPackage.periodicVisitsQuota} lượt khám tại nhà
           </span>
-          <span className="rounded bg-white border border-slate-100 px-2 py-1">
+          <span className="rounded bg-background border border-border px-2 py-1.5">
             {selectedPackage.telehealthQuota} lượt telehealth
           </span>
         </div>
+        <p className="text-xs text-muted-foreground">
+          Hạn mức lượt khám dùng chung cho cả hộ gia đình trong suốt kỳ hạn gói.
+        </p>
       </div>
 
-      <div className="border-t border-slate-100 pt-3 space-y-1.5">
-        <div className="flex items-center justify-between text-[11px] text-slate-600">
+      <div className="border-t border-border pt-3 space-y-1.5" aria-live="polite">
+        <div className="flex items-center justify-between text-xs text-foreground-secondary">
           <span>Giá gói ({selectedPackage.packageName})</span>
-          <span className="tabular-nums font-medium text-slate-800">
+          <span className="tabular-nums font-medium text-foreground">
             {formatPackageBasePrice(selectedPackage)}
           </span>
         </div>
         {quote && extraMembers > 0 && (
-          <div className="flex items-center justify-between text-[11px] text-slate-600">
+          <div className="flex items-center justify-between text-xs text-foreground-secondary">
             <span>
               Phụ phí +{extraMembers} người ({selectedPackage.durationMonths} tháng)
             </span>
-            <span className="tabular-nums font-medium text-slate-800">
+            <span className="tabular-nums font-medium text-foreground">
               +{additionalCost.toLocaleString('vi-VN')}đ
             </span>
           </div>
         )}
         {quote && tierTotal > 0 && (
-          <div data-testid="selector-tier-surcharge" className="space-y-0.5 text-[11px] text-slate-600">
+          <div data-testid="selector-tier-surcharge" className="space-y-0.5 text-xs text-foreground-secondary">
             <div className="flex items-center justify-between">
               <span>
                 Phụ thu hạng ({facilityTierLabel(quote.pricing.facilityTier)} ·{' '}
                 {doctorGroupLabel(quote.pricing.doctorGroup)})
               </span>
-              <span className="tabular-nums font-medium text-slate-800">
+              <span className="tabular-nums font-medium text-foreground">
                 +{tierTotal.toLocaleString('vi-VN')}đ
               </span>
             </div>
-            <p className="text-[10px] text-slate-500">
+            <p className="text-xs text-muted-foreground">
               {quote.benefits.quotas.homeVisits} lượt tại nhà ×{' '}
               {(quote.pricing.doctorSurchargePerVisitVnd ?? 0).toLocaleString('vi-VN')}đ
               {(quote.benefits.quotas.videoConsultations ?? 0) > 0 &&
@@ -359,12 +382,12 @@ export function DoctorPackageSelector({
           </div>
         )}
         <div className="flex items-center justify-between pt-1">
-          <span className="text-xs font-bold text-slate-900">
+          <span className="text-xs font-bold text-foreground">
             Tổng dự kiến
           </span>
           <span
             data-testid="estimated-package-total"
-            className="text-base font-bold text-[#0046c0] tabular-nums"
+            className="text-base font-bold text-primary tabular-nums"
           >
             {quote && totalPrice !== null ? (
               `${totalPrice.toLocaleString('vi-VN')}đ`
@@ -379,55 +402,77 @@ export function DoctorPackageSelector({
           <div
             aria-hidden="true"
             data-testid="selector-price-skeleton"
-            className="h-4 w-28 rounded bg-slate-100 animate-pulse ml-auto"
+            className="h-4 w-28 rounded bg-muted animate-pulse ml-auto"
           />
         )}
       </div>
 
       {canBook ? (
-        <Button asChild className="w-full py-2.5 h-auto rounded-lg bg-[#0046c0] hover:bg-[#003899] text-white text-xs sm:text-sm font-semibold gap-1.5 shadow-xs">
-          <Link href={bookingHref}>
-            <span>Đăng ký dịch vụ với bác sĩ</span>
-            <span className="material-symbols-outlined text-sm">arrow_forward</span>
-          </Link>
-        </Button>
+        <div className="space-y-2.5">
+          <Button asChild className="w-full py-2.5 h-auto min-h-11 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-xs sm:text-sm font-semibold gap-1.5 shadow-xs">
+            <Link href={bookingHref}>
+              <span>Đăng ký dịch vụ với bác sĩ</span>
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
+          <p className="text-xs text-muted-foreground leading-relaxed flex items-start gap-1.5">
+            <ShieldCheck className="size-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              Hợp đồng gia đình 4 bên minh bạch · Bảo trợ bởi cơ sở y tế đạt chuẩn Giấy phép hoạt động · Thay thế bác sĩ tương đương khi bất khả kháng.
+            </span>
+          </p>
+        </div>
       ) : (
         <div className="space-y-3">
           <Button
             type="button"
             disabled
             data-testid="doctor-booking-locked-btn"
-            className="w-full py-2.5 h-auto rounded-lg bg-slate-200 text-slate-500 text-xs sm:text-sm font-semibold"
+            className="w-full py-2.5 h-auto min-h-11 rounded-lg bg-muted text-muted-foreground text-xs sm:text-sm font-semibold"
           >
             Đăng ký dịch vụ với bác sĩ
           </Button>
-          <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-2 leading-relaxed">
-            {isQuotaFull
-              ? 'Bác sĩ hiện đã kín lịch nhận hộ gia đình mới. Vui lòng chọn bác sĩ trẻ còn slot bên dưới hoặc chuyển sang hệ thống gợi ý tự động.'
-              : isPausedUnavailable
-                ? 'Bác sĩ hiện đang tạm ngừng tiếp nhận hợp đồng mới. Vui lòng chọn bác sĩ khác hoặc chuyển sang hệ thống gợi ý tự động.'
-                : quoteFailed
-                  ? 'Không tính được giá cho gói này. Vui lòng thử lại sau ít phút.'
-                  : quoteLoading
-                    ? 'Đang tính giá theo hạng cơ sở y tế và trình độ bác sĩ…'
-                    : 'Bác sĩ chưa gắn cơ sở y tế phụ trách để đăng ký gói.'}
-          </p>
+          <div className="text-xs text-warning-text bg-warning-subtle border border-warning/40 rounded-md px-3 py-2 leading-relaxed space-y-2">
+            <p>
+              {isQuotaFull
+                ? 'Bác sĩ hiện đã kín lịch nhận hộ gia đình mới. Vui lòng chọn bác sĩ trẻ còn slot bên dưới hoặc chuyển sang hệ thống gợi ý tự động.'
+                : isPausedUnavailable
+                  ? 'Bác sĩ hiện đang tạm ngừng tiếp nhận hợp đồng mới. Vui lòng chọn bác sĩ khác hoặc chuyển sang hệ thống gợi ý tự động.'
+                  : quoteFailed
+                    ? 'Không tính được giá cho gói này. Vui lòng thử lại.'
+                    : quoteLoading
+                      ? 'Đang tính giá theo hạng cơ sở y tế và trình độ bác sĩ…'
+                      : 'Bác sĩ chưa gắn cơ sở y tế phụ trách để đăng ký gói.'}
+            </p>
+            {quoteFailed && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setQuoteRetry((n) => n + 1)}
+                className="gap-1.5 bg-background text-foreground border-border-strong hover:bg-surface-subtle"
+              >
+                <RefreshCw className="size-3.5" aria-hidden="true" />
+                <span>Thử tính lại giá</span>
+              </Button>
+            )}
+          </div>
 
           {quotaLocked && (
             <div
               data-testid="junior-alternatives-section"
-              className="rounded-lg border border-blue-200 bg-blue-50/50 p-3 space-y-2.5"
+              className="rounded-lg border border-primary/25 bg-primary-soft p-3 space-y-2.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-bold text-slate-900">
+                <p className="text-xs font-bold text-foreground">
                   Gợi ý bác sĩ trẻ còn slot
                 </p>
                 {isPausedUnavailable ? (
-                  <span className="text-[10px] font-semibold text-amber-700">
+                  <span className="text-xs font-semibold text-warning-text">
                     Tạm ngừng nhận HĐ mới
                   </span>
                 ) : typeof remainingSlots === 'number' ? (
-                  <span className="text-[10px] font-semibold text-amber-700 tabular-nums">
+                  <span className="text-xs font-semibold text-warning-text tabular-nums">
                     Còn {remainingSlots} slot
                   </span>
                 ) : null}
@@ -441,32 +486,32 @@ export function DoctorPackageSelector({
                       href={`/doctors/${encodeURIComponent(alt.id)}?packageId=${encodeURIComponent(
                         lowerPricePackages[0]?.id ?? selectedPackage.id
                       )}&members=${clampedMembers}`}
-                      className="block rounded-md border border-slate-200 bg-white p-2.5 hover:border-[#0046c0] transition-colors"
+                      className="block rounded-md border border-border bg-background p-2.5 hover:border-primary transition-colors"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-slate-900 truncate">
+                        <span className="text-xs font-bold text-foreground truncate">
                           {alt.academicTitle ? `${alt.academicTitle} ` : ''}
                           {alt.doctorName}
                         </span>
-                        <span className="shrink-0 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-semibold tabular-nums">
+                        <span className="shrink-0 px-2 py-0.5 rounded bg-success-subtle text-emerald-800 text-xs font-semibold tabular-nums">
                           Còn {alt.remainingSlots ?? Math.max(0, (alt.maxPanelCapacity ?? 30) - (alt.activePanelCount ?? 0))} slot
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      <p className="text-xs text-muted-foreground truncate mt-0.5">
                         {alt.specialty} · {alt.facility?.facilityName ?? 'CSYT đối tác'}
                       </p>
                     </Link>
                   ))}
                 </div>
               ) : (
-                <p className="text-[11px] text-slate-600">
+                <p className="text-xs text-foreground-secondary">
                   Hiện chưa có bác sĩ trẻ trống lịch trực tiếp ở khu vực này.
                 </p>
               )}
 
               {lowerPricePackages.length > 0 && (
-                <div className="pt-2 border-t border-blue-200/70 space-y-1.5">
-                  <p className="text-[11px] font-semibold text-slate-700">
+                <div className="pt-2 border-t border-primary/20 space-y-1.5">
+                  <p className="text-xs font-semibold text-foreground-secondary">
                     Gói chăm sóc mức phí tiết kiệm:
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -474,10 +519,10 @@ export function DoctorPackageSelector({
                       <Link
                         key={lp.id}
                         href={`/packages/${encodeURIComponent(lp.id)}`}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-slate-200 hover:border-[#0046c0] text-[10px] font-semibold text-slate-800 tabular-nums"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-background border border-border hover:border-primary text-xs font-semibold text-foreground tabular-nums"
                       >
                         <span>{lp.packageName}</span>
-                        <span className="text-[#0046c0]">
+                        <span className="text-primary">
                           {lp.formattedPrice ?? `${lp.basePrice.toLocaleString('vi-VN')}đ`}
                         </span>
                       </Link>
@@ -488,10 +533,10 @@ export function DoctorPackageSelector({
 
               <Link
                 href={trackBHref}
-                className="w-full py-2 px-3 rounded-md bg-white border border-[#0046c0] text-[#0046c0] hover:bg-[#0046c0] hover:text-white text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors"
+                className="w-full py-2 px-3 min-h-11 rounded-md bg-background border border-primary text-primary hover:bg-primary hover:text-on-primary text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
               >
-                <span className="material-symbols-outlined text-sm">auto_awesome</span>
-                <span>Tự động ghép bác sĩ phù hợp (Track B)</span>
+                <Sparkles className="size-4" aria-hidden="true" />
+                <span>Tự động ghép bác sĩ phù hợp</span>
               </Link>
             </div>
           )}

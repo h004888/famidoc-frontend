@@ -134,8 +134,8 @@ describe('DoctorPackageSelector', () => {
       />
     );
 
-    expect(screen.getByText('Mặc định 1 người · Tối đa 2 người')).toBeInTheDocument();
-    expect(screen.getByText('Mặc định 3 người · Tối đa 6 người')).toBeInTheDocument();
+    expect(screen.getByText('Tối đa 2 người')).toBeInTheDocument();
+    expect(screen.getByText('Tối đa 6 người')).toBeInTheDocument();
 
     expect(screen.getByTestId('selected-members-count')).toHaveTextContent('1 người');
     // Tổng tiền lấy từ quote backend (gồm phụ thu hạng), không dùng giá nội bộ.
@@ -177,12 +177,14 @@ describe('DoctorPackageSelector', () => {
     });
     expect(increaseBtn).toBeDisabled();
 
-    // Chuyển ngược về gói Trải nghiệm -> reset về 1 người (includedMembers)
+    // Chuyển ngược về gói Trải nghiệm -> giữ memberCount được clamp về trần 2 người (maxMembers của gói)
     fireEvent.click(screen.getByRole('button', { name: /Trải nghiệm/i }));
-    expect(screen.getByTestId('selected-members-count')).toHaveTextContent('1 người');
-    expect(decreaseBtn).toBeDisabled();
+    expect(screen.getByTestId('selected-members-count')).toHaveTextContent('2 người');
+    expect(increaseBtn).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: /Đồng hành/i }));
+    // Đang là 2 người -> clamp lên includedMembers = 3 người, tăng lên 4 người
+    expect(screen.getByTestId('selected-members-count')).toHaveTextContent('3 người');
     fireEvent.click(increaseBtn);
     const ctaLink = await screen.findByRole('link', {
       name: /Đăng ký dịch vụ với bác sĩ/i,

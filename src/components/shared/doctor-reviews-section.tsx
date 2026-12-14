@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { BadgeCheck, MessageSquare, MessageSquareText, Star } from 'lucide-react';
 import {
   publicApi,
   type PaginationMeta,
@@ -52,7 +53,7 @@ function getInitials(name?: string | null): string {
 
 function StarRow({ rating, size = 'sm' }: { rating: number; size?: 'sm' | 'md' }) {
   const clamped = Math.max(0, Math.min(5, Math.round(rating)));
-  const iconClass = size === 'md' ? 'text-[18px]' : 'text-[15px]';
+  const iconClass = size === 'md' ? 'size-4' : 'size-3.5';
 
   return (
     <span
@@ -62,15 +63,13 @@ function StarRow({ rating, size = 'sm' }: { rating: number; size?: 'sm' | 'md' }
       {[1, 2, 3, 4, 5].map((star) => {
         const filled = star <= clamped;
         return (
-          <span
+          <Star
             key={star}
-            className={`material-symbols-outlined ${iconClass} leading-none ${
-              filled ? 'text-amber-400' : 'text-slate-200'
+            aria-hidden="true"
+            className={`${iconClass} ${
+              filled ? 'text-amber-400 fill-amber-400' : 'text-border-strong'
             }`}
-            style={filled ? { fontVariationSettings: "'FILL' 1" } : undefined}
-          >
-            star
-          </span>
+          />
         );
       })}
     </span>
@@ -195,45 +194,44 @@ export function DoctorReviewsSection({
   return (
     <section
       data-testid="doctor-reviews-section"
-      className={`bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-5 ${className}`}
+      className={`bg-background rounded-xl border border-border shadow-xs p-5 sm:p-6 space-y-5 ${className}`}
     >
       {/* Header + Rating Summary */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-100">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-border">
         <div className="space-y-1">
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-            <span
-              className="material-symbols-outlined text-amber-500 text-xl"
-              style={{ fontVariationSettings: "'FILL' 1" }}
-            >
-              star
-            </span>
+          <h2 className="text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
+            <Star className="size-5 text-amber-500 fill-amber-500 shrink-0" aria-hidden="true" />
             <span>{title}</span>
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500">{subtitle}</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">{subtitle}</p>
         </div>
 
-        <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-amber-50/70 border border-amber-200/70 shrink-0 self-start sm:self-auto">
+        <div
+          className={`flex items-center gap-3 px-4 py-2.5 rounded-xl border shrink-0 self-start sm:self-auto ${
+            computedAvg !== null
+              ? 'bg-amber-50/70 border-amber-200/70'
+              : 'bg-surface-subtle border-border'
+          }`}
+        >
           {computedAvg !== null ? (
             <>
               <div className="flex items-baseline gap-1 text-base tabular-nums">
-                <span className="font-bold text-slate-900">
+                <span className="font-bold text-foreground">
                   {computedAvg.toFixed(1)}
                 </span>
-                <span className="font-medium text-slate-500">/ 5.0</span>
+                <span className="font-medium text-muted-foreground">/ 5.0</span>
               </div>
               <div className="h-7 w-px bg-amber-200/80" />
               <div className="space-y-0.5">
                 <StarRow rating={computedAvg} size="sm" />
-                <p className="text-xs font-medium text-slate-600 tabular-nums">
+                <p className="text-xs font-medium text-foreground-secondary tabular-nums">
                   {Math.max(resolvedTotal, items.length)} đánh giá
                 </p>
               </div>
             </>
           ) : (
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
-              <span className="material-symbols-outlined text-slate-400 text-lg">
-                rate_review
-              </span>
+            <div className="flex items-center gap-2 text-xs font-medium text-foreground-secondary">
+              <MessageSquare className="size-4 text-muted-foreground shrink-0" aria-hidden="true" />
               <span>Chưa có đánh giá</span>
             </div>
           )}
@@ -255,21 +253,19 @@ export function DoctorReviewsSection({
                 type="button"
                 onClick={() => handleSelectRating(filter.value)}
                 aria-pressed={isActive}
-                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors border ${
+                className={`inline-flex items-center gap-1 px-3 py-1.5 min-h-11 sm:min-h-9 rounded-full text-xs font-semibold transition-colors border cursor-pointer ${
                   isActive
-                    ? 'bg-[#0046c0] text-white border-[#0046c0] shadow-xs'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
+                    ? 'bg-primary text-on-primary border-primary shadow-xs'
+                    : 'bg-surface-subtle text-foreground-secondary border-border hover:bg-muted hover:text-foreground'
                 }`}
               >
                 {filter.value !== null && (
-                  <span
-                    className={`material-symbols-outlined text-[13px] ${
-                      isActive ? 'text-amber-300' : 'text-amber-400'
+                  <Star
+                    aria-hidden="true"
+                    className={`size-3.5 ${
+                      isActive ? 'text-amber-300 fill-amber-300' : 'text-amber-400 fill-amber-400'
                     }`}
-                    style={{ fontVariationSettings: "'FILL' 1" }}
-                  >
-                    star
-                  </span>
+                  />
                 )}
                 <span>{filter.label}</span>
               </button>
@@ -284,23 +280,23 @@ export function DoctorReviewsSection({
           {[1, 2].map((skeleton) => (
             <div
               key={skeleton}
-              className="p-4 rounded-xl border border-slate-100 bg-slate-50/60 animate-pulse space-y-2.5"
+              className="p-4 rounded-xl border border-border bg-surface-subtle animate-pulse space-y-2.5"
             >
               <div className="flex items-center justify-between gap-3">
-                <div className="h-4 w-36 bg-slate-200 rounded" />
-                <div className="h-3.5 w-20 bg-slate-200 rounded" />
+                <div className="h-4 w-36 bg-muted rounded" />
+                <div className="h-3.5 w-20 bg-muted rounded" />
               </div>
-              <div className="h-3.5 w-full bg-slate-200 rounded" />
-              <div className="h-3.5 w-2/3 bg-slate-200 rounded" />
+              <div className="h-3.5 w-full bg-muted rounded" />
+              <div className="h-3.5 w-2/3 bg-muted rounded" />
             </div>
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center space-y-2">
-          <div className="w-10 h-10 rounded-full bg-white border border-slate-200 text-slate-400 flex items-center justify-center mx-auto">
-            <span className="material-symbols-outlined text-xl">reviews</span>
+        <div className="rounded-xl border border-dashed border-border bg-surface-subtle px-5 py-6 text-center space-y-2">
+          <div className="w-10 h-10 rounded-full bg-background border border-border text-muted-foreground flex items-center justify-center mx-auto">
+            <MessageSquareText className="size-5" aria-hidden="true" />
           </div>
-          <p className="text-sm font-medium text-slate-700">
+          <p className="text-sm font-medium text-foreground-secondary">
             {selectedRating !== null
               ? `Chưa có đánh giá ${selectedRating} sao nào.`
               : emptyMessage}
@@ -309,7 +305,7 @@ export function DoctorReviewsSection({
             <button
               type="button"
               onClick={() => handleSelectRating(null)}
-              className="text-xs font-semibold text-[#0046c0] hover:underline"
+              className="text-xs font-semibold text-primary hover:underline"
             >
               Xem tất cả đánh giá
             </button>
@@ -324,21 +320,21 @@ export function DoctorReviewsSection({
             return (
               <article
                 key={review.id}
-                className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-slate-50 transition-colors space-y-2.5"
+                className="p-4 rounded-xl border border-border bg-surface-subtle hover:bg-muted/40 transition-colors space-y-2.5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-blue-50 border border-blue-100 text-[#0046c0] text-xs font-bold flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-full bg-primary-soft border border-primary/20 text-primary text-xs font-bold flex items-center justify-center shrink-0">
                       {getInitials(review.patientDisplayName)}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900 truncate">
+                      <p className="text-sm font-semibold text-foreground truncate">
                         {review.patientDisplayName || 'Hộ gia đình FamiDoc'}
                       </p>
                       <div className="flex flex-wrap items-center gap-2 mt-0.5">
                         <StarRow rating={review.ratingStars} size="sm" />
                         {dateStr && (
-                          <span className="text-[11px] text-slate-400 tabular-nums">
+                          <span className="text-xs text-muted-foreground tabular-nums">
                             {dateStr}
                           </span>
                         )}
@@ -347,21 +343,19 @@ export function DoctorReviewsSection({
                   </div>
 
                   {metaParts.length > 0 && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-medium text-slate-600">
-                      <span className="material-symbols-outlined text-[13px] text-emerald-600">
-                        verified
-                      </span>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-background border border-border text-xs font-medium text-foreground-secondary">
+                      <BadgeCheck className="size-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
                       <span>{metaParts.join(' · ')}</span>
                     </span>
                   )}
                 </div>
 
                 {review.comment ? (
-                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed pl-12">
+                  <p className="text-xs sm:text-sm text-foreground-secondary leading-relaxed pl-12">
                     &ldquo;{review.comment}&rdquo;
                   </p>
                 ) : (
-                  <p className="text-xs text-slate-400 italic pl-12">
+                  <p className="text-xs text-muted-foreground italic pl-12">
                     Gia đình đã gửi đánh giá hài lòng sau ca khám.
                   </p>
                 )}
@@ -373,7 +367,7 @@ export function DoctorReviewsSection({
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs text-slate-600">
+        <div className="flex items-center justify-between pt-3 border-t border-border text-xs text-foreground-secondary">
           <span className="tabular-nums">
             Trang {page} / {totalPages}
             {effectiveTotalReviews > 0 ? ` (${effectiveTotalReviews} đánh giá)` : ''}
@@ -383,7 +377,7 @@ export function DoctorReviewsSection({
               type="button"
               disabled={page <= 1 || isLoading}
               onClick={() => handleChangePage(page - 1)}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-medium text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="px-3 py-1.5 min-h-11 sm:min-h-9 rounded-lg border border-border bg-background hover:bg-surface-subtle font-medium text-foreground-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               Trước
             </button>
@@ -391,7 +385,7 @@ export function DoctorReviewsSection({
               type="button"
               disabled={page >= totalPages || isLoading}
               onClick={() => handleChangePage(page + 1)}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-medium text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="px-3 py-1.5 min-h-11 sm:min-h-9 rounded-lg border border-border bg-background hover:bg-surface-subtle font-medium text-foreground-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               Sau
             </button>

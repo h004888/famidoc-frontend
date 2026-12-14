@@ -5,6 +5,16 @@ import { FacilitiesDirectoryView } from '../facilities-directory-view';
 import { publicApi } from '@/lib/api';
 import { matchingApi } from '@/lib/api/matching.api';
 
+if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = vi.fn();
+}
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/facilities',
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@/lib/api', () => ({
   publicApi: {
     getFacilitiesPage: vi.fn(),
@@ -83,7 +93,7 @@ describe('FacilitiesDirectoryView Component', () => {
 
     expect(screen.getByText('Bệnh viện Tuyến tỉnh')).toBeInTheDocument();
     expect(screen.getByText('Cấp cơ bản')).toBeInTheDocument();
-    expect(screen.getByText('chưa có bác sĩ')).toBeInTheDocument();
+    expect(screen.getByText('Chưa có bác sĩ')).toBeInTheDocument();
     expect(
       screen.getByText('Chưa có chuyên khoa cập nhật (chưa có bác sĩ).')
     ).toBeInTheDocument();
@@ -116,9 +126,9 @@ describe('FacilitiesDirectoryView Component', () => {
       });
     });
 
-    await screen.findByRole('option', { name: 'Hà Nội' });
-    const citySelect = screen.getByLabelText('Lọc theo tỉnh thành');
-    fireEvent.change(citySelect, { target: { value: 'Hà Nội' } });
+    const cityTrigger = screen.getByLabelText('Lọc theo tỉnh thành');
+    fireEvent.click(cityTrigger);
+    fireEvent.click(await screen.findByRole('option', { name: 'Hà Nội' }));
 
     await waitFor(() => {
       expect(publicApi.getFacilitiesPage).toHaveBeenLastCalledWith(
@@ -126,8 +136,9 @@ describe('FacilitiesDirectoryView Component', () => {
       );
     });
 
-    const tierSelect = screen.getByLabelText('Lọc theo hạng cơ sở y tế');
-    fireEvent.change(tierSelect, { target: { value: 'CENTRAL' } });
+    const tierTrigger = screen.getByLabelText('Lọc theo hạng cơ sở y tế');
+    fireEvent.click(tierTrigger);
+    fireEvent.click(await screen.findByRole('option', { name: /CSYT tuyến trung ương/i }));
 
     await waitFor(() => {
       expect(publicApi.getFacilitiesPage).toHaveBeenLastCalledWith(
