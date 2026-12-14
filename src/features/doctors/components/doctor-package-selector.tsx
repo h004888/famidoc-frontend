@@ -183,11 +183,13 @@ export function DoctorPackageSelector({
       : null;
   const totalPrice = quote ? quote.pricing.totalPriceVnd : null;
 
+  const localTotalPrice = localPrice?.totalPrice ?? null;
+
   useEffect(() => {
-    if (!onSelectionChange || carePackages.length === 0 || !selectedPackage || !localPrice) {
+    if (!onSelectionChange || carePackages.length === 0 || !selectedPackage || localTotalPrice === null) {
       return;
     }
-    const displayAmount = totalPrice !== null ? totalPrice : localPrice.totalPrice;
+    const displayAmount = totalPrice !== null ? totalPrice : localTotalPrice;
     onSelectionChange({
       packageName: selectedPackage.packageName,
       durationMonths: selectedPackage.durationMonths,
@@ -197,7 +199,7 @@ export function DoctorPackageSelector({
   }, [
     carePackages.length,
     clampedMembers,
-    localPrice,
+    localTotalPrice,
     onSelectionChange,
     selectedPackage,
     totalPrice,
