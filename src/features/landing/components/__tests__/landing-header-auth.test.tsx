@@ -163,12 +163,12 @@ describe('LandingHeader - menu tài khoản nhận biết vai trò và trạng t
     expect(logout).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the trigger with keyboard_arrow_down and no standalone logout button beside it', async () => {
+  it('shows the trigger with chevron icon and no standalone logout button beside it', async () => {
     mockAuth('FAMILY');
     render(<LandingHeader />);
 
     const trigger = screen.getByRole('button', { name: /Nguyễn Văn Đại Diện/i });
-    expect(trigger).toHaveTextContent('keyboard_arrow_down');
+    expect(trigger.querySelector('svg')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Đăng xuất tài khoản/i)).not.toBeInTheDocument();
   });
 

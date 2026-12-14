@@ -3,6 +3,26 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import {
+  Activity,
+  Bell,
+  Building2,
+  CalendarCheck,
+  ChevronDown,
+  Headset,
+  Home,
+  LogIn,
+  LogOut,
+  Menu,
+  Package,
+  PenLine,
+  QrCode,
+  Settings,
+  Stethoscope,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DashboardTopbarNotifications } from '@/components/layout/dashboard-topbar-notifications';
 import { useAuth } from '@/features/auth/context/auth-context';
@@ -32,6 +52,46 @@ function getUserInitials(name?: string | null, fallback?: string | null): string
     return parts[0]!.charAt(0).toUpperCase();
   }
   return (fallback ?? '').trim().slice(0, 2).toUpperCase() || 'U';
+}
+
+function renderGateIcon(iconName: string, className: string) {
+  switch (iconName) {
+    case 'event_available':
+      return <CalendarCheck className={className} strokeWidth={2} aria-hidden="true" />;
+    case 'group':
+    case 'family_restroom':
+      return <Users className={className} strokeWidth={2} aria-hidden="true" />;
+    case 'qr_code_2':
+      return <QrCode className={className} strokeWidth={2} aria-hidden="true" />;
+    case 'timeline':
+      return <Activity className={className} strokeWidth={2} aria-hidden="true" />;
+    case 'stethoscope':
+      return <Stethoscope className={className} strokeWidth={2} aria-hidden="true" />;
+    case 'draw':
+      return <PenLine className={className} strokeWidth={2} aria-hidden="true" />;
+    case 'inventory_2':
+      return <Package className={className} strokeWidth={2} aria-hidden="true" />;
+    case 'home_health':
+    default:
+      return <Home className={className} strokeWidth={2} aria-hidden="true" />;
+  }
+}
+
+function renderBottomNavIcon(iconName: string, isActive: boolean) {
+  const className = `size-5 transition-transform ${isActive ? 'scale-110' : ''}`;
+  switch (iconName) {
+    case 'stethoscope':
+      return <Stethoscope className={className} strokeWidth={2} aria-hidden="true" />;
+    case 'inventory_2':
+      return <Package className={className} strokeWidth={2} aria-hidden="true" />;
+    case 'apartment':
+      return <Building2 className={className} strokeWidth={2} aria-hidden="true" />;
+    case 'support_agent':
+      return <Headset className={className} strokeWidth={2} aria-hidden="true" />;
+    case 'home':
+    default:
+      return <Home className={className} strokeWidth={2} aria-hidden="true" />;
+  }
 }
 
 export interface LandingHeaderProps {
@@ -118,17 +178,16 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
 
   return (
     <>
-      <header className="sticky top-0 z-50 bg-white border-b border-slate-200">
+      <header className="sticky top-0 z-30 bg-background border-b border-border">
         {/* 1. Main Navigation Bar */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between gap-4">
           {/* Brand Logo */}
-          <Link href="/" className="flex items-center gap-2.5 shrink-0">
+          <Link href="/" className="flex items-center gap-2.5 shrink-0 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 rounded-md">
             <img
               alt="FamiDoc Logo"
               className="h-10 sm:h-11 w-auto object-contain"
               src="/images/FamiDoc Healthcare Logo.png"
             />
-            <span className="sr-only">FamiDoc Pro</span>
           </Link>
 
           {/* Navigation Links (Desktop) */}
@@ -143,9 +202,9 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${isActive
-                      ? 'text-primary font-semibold bg-accent'
-                      : 'text-slate-700 hover:text-primary hover:bg-slate-50'
+                  className={`px-4 py-2 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${isActive
+                      ? 'text-primary font-semibold bg-primary-soft'
+                      : 'text-foreground-secondary hover:text-primary hover:bg-surface-subtle'
                     }`}
                 >
                   {item.label}
@@ -160,7 +219,7 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
               <div
                 data-testid="landing-header-auth-skeleton"
                 aria-hidden="true"
-                className="h-9 w-28 sm:w-36 rounded-lg bg-slate-100 animate-pulse"
+                className="h-9 w-28 sm:w-36 rounded-md bg-muted animate-pulse"
               />
             ) : isCustomerAuthenticated && user ? (
               <div className="flex items-center gap-1.5 sm:gap-2">
@@ -173,10 +232,10 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
                   aria-haspopup="menu"
                   aria-expanded={isUserMenuOpen}
                   aria-controls="landing-user-menu"
-                  className="inline-flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-accent text-primary hover:bg-accent/80 text-xs sm:text-sm font-semibold transition-colors border border-primary/20 cursor-pointer"
+                  className="inline-flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-md bg-primary-soft text-primary hover:bg-primary-soft/80 text-xs sm:text-sm font-semibold transition-colors border border-primary/20 cursor-pointer focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
                   <div
-                    className="w-7 h-7 rounded-full bg-primary text-white flex items-center justify-center text-xs font-bold tracking-tight shrink-0"
+                    className="w-7 h-7 rounded-full bg-primary text-on-primary flex items-center justify-center text-xs font-bold tracking-tight shrink-0"
                     suppressHydrationWarning
                   >
                     {getUserInitials(user.name, user.avatarText)}
@@ -184,46 +243,44 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
                   <span className="hidden sm:inline max-w-[120px] truncate" suppressHydrationWarning>
                     {user.name}
                   </span>
-                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                    keyboard_arrow_down
-                  </span>
+                  <ChevronDown className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                 </button>
 
                 {isUserMenuOpen && (
                   <div
                     id="landing-user-menu"
                     role="menu"
-                    className="absolute right-0 mt-2 w-72 rounded-xl bg-white border border-slate-200 shadow-lg shadow-slate-900/5 py-1.5 z-50"
+                    className="absolute right-0 mt-2 w-72 rounded-xl bg-popover text-popover-foreground border border-border shadow-glass py-1.5 z-40"
                   >
                     {/* Khối định danh tài khoản (không phải mục điều hướng) */}
-                    <div role="presentation" className="px-3 pb-2.5 mb-1.5 border-b border-slate-100">
+                    <div role="presentation" className="px-3 pb-2.5 mb-1.5 border-b border-border">
                       <div className="flex items-start gap-2.5">
                         <div
-                          className="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center text-xs font-bold shrink-0"
+                          className="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center text-xs font-bold shrink-0"
                           suppressHydrationWarning
                         >
                           {getUserInitials(user.name, user.avatarText)}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div
-                            className="text-xs sm:text-sm font-semibold text-slate-900 truncate"
+                            className="text-xs sm:text-sm font-semibold text-foreground truncate"
                             suppressHydrationWarning
                           >
                             {user.name}
                           </div>
-                          <div className="text-[11px] text-slate-500 truncate" suppressHydrationWarning>
+                          <div className="text-xs text-muted-foreground truncate" suppressHydrationWarning>
                             {user.email || user.phone}
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
-                            <span className="inline-flex items-center rounded-full bg-accent border border-primary/20 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                            <span className="inline-flex items-center rounded-full bg-primary-soft border border-primary/20 px-2 py-0.5 text-xs font-semibold text-primary">
                               {roleLabel}
                             </span>
                             <span
-                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold border ${familyGate.state === 'active'
-                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold border ${familyGate.state === 'active'
+                                  ? 'bg-success-subtle text-success border-success/20'
                                   : familyGate.isResolved
-                                    ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                    : 'bg-slate-50 text-slate-600 border-slate-200'
+                                    ? 'bg-warning-subtle text-warning-text border-warning/30'
+                                    : 'bg-surface-subtle text-muted-foreground border-border'
                                 }`}
                             >
                               {familyGate.statusLabel}
@@ -238,11 +295,9 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
                       href={primaryAction.href}
                       role="menuitem"
                       onClick={() => setIsUserMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-100 transition-colors"
+                      className="flex items-center gap-2.5 px-3 py-2 text-xs sm:text-sm font-semibold text-foreground hover:bg-muted transition-colors"
                     >
-                      <span className="material-symbols-outlined text-[18px] text-primary">
-                        {primaryAction.icon}
-                      </span>
+                      {renderGateIcon(primaryAction.icon, 'size-4 text-primary shrink-0')}
                       <span>{primaryAction.label}</span>
                     </Link>
 
@@ -252,24 +307,22 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
                         href={action.href}
                         role="menuitem"
                         onClick={() => setIsUserMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                        className="flex items-center gap-2.5 px-3 py-2 text-xs sm:text-sm font-medium text-foreground-secondary hover:bg-muted transition-colors"
                       >
-                        <span className="material-symbols-outlined text-[18px] text-slate-500">
-                          {action.icon}
-                        </span>
+                        {renderGateIcon(action.icon, 'size-4 text-muted-foreground shrink-0')}
                         <span>{action.label}</span>
                       </Link>
                     ))}
 
-                    <div role="presentation" className="my-1.5 border-t border-slate-100" />
+                    <div role="presentation" className="my-1.5 border-t border-border" />
 
                     <Link
                       href="/notifications"
                       role="menuitem"
                       onClick={() => setIsUserMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                      className="flex items-center gap-2.5 px-3 py-2 text-xs sm:text-sm font-medium text-foreground-secondary hover:bg-muted transition-colors"
                     >
-                      <span className="material-symbols-outlined text-[18px] text-slate-500">notifications</span>
+                      <Bell className="size-4 text-muted-foreground shrink-0" strokeWidth={2} aria-hidden="true" />
                       <span>Trung tâm thông báo</span>
                     </Link>
 
@@ -277,13 +330,13 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
                       href="/settings"
                       role="menuitem"
                       onClick={() => setIsUserMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                      className="flex items-center gap-2.5 px-3 py-2 text-xs sm:text-sm font-medium text-foreground-secondary hover:bg-muted transition-colors"
                     >
-                      <span className="material-symbols-outlined text-[18px] text-slate-500">settings</span>
+                      <Settings className="size-4 text-muted-foreground shrink-0" strokeWidth={2} aria-hidden="true" />
                       <span>Cài đặt tài khoản &amp; bảo mật</span>
                     </Link>
 
-                    <div role="presentation" className="my-1.5 border-t border-slate-100" />
+                    <div role="presentation" className="my-1.5 border-t border-border" />
 
                     <button
                       type="button"
@@ -292,9 +345,9 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
                         setIsUserMenuOpen(false);
                         logout();
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 text-xs sm:text-sm font-medium text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-xs sm:text-sm font-medium text-destructive hover:bg-destructive-subtle transition-colors cursor-pointer"
                     >
-                      <span className="material-symbols-outlined text-[18px]">logout</span>
+                      <LogOut className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                       <span>Đăng xuất</span>
                     </button>
                   </div>
@@ -305,15 +358,15 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
               <>
                 <Link
                   href="/login"
-                  className="px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-slate-700 hover:text-primary rounded-md transition-colors border border-slate-200 sm:border-transparent hover:border-slate-200"
+                  className="min-h-[44px] sm:min-h-0 sm:h-9 px-3 sm:px-4 py-2 inline-flex items-center justify-center whitespace-nowrap text-xs sm:text-sm font-medium text-foreground-secondary hover:text-primary rounded-md transition-colors border border-border sm:border-transparent hover:border-border focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
                   Đăng nhập
                 </Link>
 
                 <Button
                   asChild
-                  size="sm"
-                  className="hidden md:inline-flex rounded-md bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-medium gap-1.5 shadow-xs"
+                  size="default"
+                  className="inline-flex min-h-[44px] sm:min-h-0 px-3 sm:px-4 whitespace-nowrap rounded-md bg-primary hover:bg-primary-hover text-on-primary text-xs sm:text-sm font-medium gap-1.5 shadow-xs"
                 >
                   <Link href="/register">
                     <span>Đăng ký</span>
@@ -328,19 +381,21 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               aria-label="Mở menu điều hướng"
               aria-expanded={isMobileMenuOpen}
-              className="md:hidden w-9 h-9 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+              className="md:hidden w-11 h-11 shrink-0 rounded-md border border-border text-foreground-secondary hover:bg-muted flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
-              <span className="material-symbols-outlined text-2xl">
-                {isMobileMenuOpen ? 'close' : 'menu'}
-              </span>
+              {isMobileMenuOpen ? (
+                <X className="size-5" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Menu className="size-5" strokeWidth={2} aria-hidden="true" />
+              )}
             </button>
           </div>
         </div>
 
         {/* Mobile Collapsible Navigation Menu Drawer */}
         {isMobileMenuOpen && (
-          <div className="md:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-4 animate-in fade-in slide-in-from-top-2 duration-150 shadow-lg">
-            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2">
+          <div className="md:hidden border-t border-border bg-background px-4 pt-3 pb-6 space-y-4 animate-in fade-in slide-in-from-top-2 duration-150 shadow-lg">
+            <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2">
               Dịch vụ &amp; Chăm sóc gia đình
             </div>
 
@@ -356,9 +411,9 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
                     key={item.href}
                     href={item.href}
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className={`px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${isActive
-                        ? 'text-primary font-semibold bg-accent'
-                        : 'text-slate-700 hover:bg-slate-50'
+                    className={`px-4 py-2.5 rounded-md text-sm font-medium transition-colors ${isActive
+                        ? 'text-primary font-semibold bg-primary-soft'
+                        : 'text-foreground-secondary hover:bg-surface-subtle'
                       }`}
                   >
                     {item.label}
@@ -367,32 +422,32 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
               })}
             </nav>
 
-            <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
+            <div className="pt-3 border-t border-border flex flex-col gap-2">
               {isLoading ? (
                 <div
                   data-testid="landing-header-mobile-auth-skeleton"
                   aria-hidden="true"
-                  className="h-10 w-full rounded-lg bg-slate-100 animate-pulse"
+                  className="h-10 w-full rounded-md bg-muted animate-pulse"
                 />
               ) : isCustomerAuthenticated && user ? (
                 <>
-                  <div className="flex items-start gap-3 p-2 bg-slate-50 rounded-lg border border-slate-200">
-                    <div className="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center text-xs font-bold border border-slate-300 shrink-0">
+                  <div className="flex items-start gap-3 p-2.5 bg-surface-subtle rounded-xl border border-border">
+                    <div className="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center text-xs font-bold border border-border-strong shrink-0">
                       {user.avatarText || user.name.charAt(0)}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-sm font-semibold text-slate-900 truncate">{user.name}</div>
-                      <div className="text-xs text-slate-500 truncate">{user.email || user.phone}</div>
+                      <div className="text-sm font-semibold text-foreground truncate">{user.name}</div>
+                      <div className="text-xs text-muted-foreground truncate">{user.email || user.phone}</div>
                       <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
-                        <span className="inline-flex items-center rounded-full bg-accent border border-primary/20 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                        <span className="inline-flex items-center rounded-full bg-primary-soft border border-primary/20 px-2 py-0.5 text-xs font-semibold text-primary">
                           {roleLabel}
                         </span>
                         <span
-                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold border ${familyGate.state === 'active'
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold border ${familyGate.state === 'active'
+                              ? 'bg-success-subtle text-success border-success/20'
                               : familyGate.isResolved
-                                ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                : 'bg-slate-50 text-slate-600 border-slate-200'
+                                ? 'bg-warning-subtle text-warning-text border-warning/30'
+                                : 'bg-surface-subtle text-muted-foreground border-border'
                             }`}
                         >
                           {familyGate.statusLabel}
@@ -404,9 +459,9 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
                   <Link
                     href={primaryAction.href}
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className="w-full py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-sm font-medium flex items-center justify-center gap-2 shadow-xs"
+                    className="w-full min-h-[44px] py-2.5 rounded-md bg-primary hover:bg-primary-hover text-on-primary text-sm font-medium flex items-center justify-center gap-2 shadow-xs"
                   >
-                    <span className="material-symbols-outlined text-lg">{primaryAction.icon}</span>
+                    {renderGateIcon(primaryAction.icon, 'size-4 shrink-0')}
                     <span>{primaryAction.label}</span>
                   </Link>
 
@@ -415,9 +470,9 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
                       key={`mobile-${action.href}-${action.label}`}
                       href={action.href}
                       onClick={() => setIsMobileMenuOpen(false)}
-                      className="w-full py-2.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-2"
+                      className="w-full min-h-[44px] py-2.5 rounded-md border border-border text-sm font-medium text-foreground-secondary hover:bg-surface-subtle flex items-center justify-center gap-2"
                     >
-                      <span className="material-symbols-outlined text-lg text-slate-500">{action.icon}</span>
+                      {renderGateIcon(action.icon, 'size-4 text-muted-foreground shrink-0')}
                       <span>{action.label}</span>
                     </Link>
                   ))}
@@ -426,18 +481,18 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
                     <Link
                       href="/notifications"
                       onClick={() => setIsMobileMenuOpen(false)}
-                      className="py-2.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1.5"
+                      className="min-h-[44px] py-2.5 rounded-md border border-border text-sm font-medium text-foreground-secondary hover:bg-surface-subtle flex items-center justify-center gap-1.5"
                     >
-                      <span className="material-symbols-outlined text-lg text-slate-500">notifications</span>
+                      <Bell className="size-4 text-muted-foreground shrink-0" strokeWidth={2} aria-hidden="true" />
                       <span>Thông báo</span>
                     </Link>
 
                     <Link
                       href="/settings"
                       onClick={() => setIsMobileMenuOpen(false)}
-                      className="py-2.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1.5"
+                      className="min-h-[44px] py-2.5 rounded-md border border-border text-sm font-medium text-foreground-secondary hover:bg-surface-subtle flex items-center justify-center gap-1.5"
                     >
-                      <span className="material-symbols-outlined text-lg text-slate-500">settings</span>
+                      <Settings className="size-4 text-muted-foreground shrink-0" strokeWidth={2} aria-hidden="true" />
                       <span>Cài đặt</span>
                     </Link>
                   </div>
@@ -448,9 +503,9 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
                       setIsMobileMenuOpen(false);
                       logout();
                     }}
-                    className="w-full py-2 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-sm font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    className="w-full min-h-[44px] py-2 rounded-md border border-destructive/20 text-destructive hover:bg-destructive-subtle text-sm font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
-                    <span className="material-symbols-outlined text-lg">logout</span>
+                    <LogOut className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                     <span>Đăng xuất tài khoản</span>
                   </button>
                 </>
@@ -459,18 +514,18 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
                   <Link
                     href="/login"
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className="w-full py-2.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-2"
+                    className="w-full min-h-[44px] py-2.5 rounded-md border border-border text-sm font-medium text-foreground-secondary hover:bg-surface-subtle flex items-center justify-center gap-2"
                   >
-                    <span className="material-symbols-outlined text-lg">login</span>
+                    <LogIn className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                     <span>Đăng nhập tài khoản</span>
                   </Link>
 
                   <Link
                     href="/register"
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className="w-full py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-sm font-medium flex items-center justify-center gap-2 shadow-xs"
+                    className="w-full min-h-[44px] py-2.5 rounded-md bg-primary hover:bg-primary-hover text-on-primary text-sm font-medium flex items-center justify-center gap-2 shadow-xs"
                   >
-                    <span className="material-symbols-outlined text-lg">person_add</span>
+                    <UserPlus className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                     <span>Đăng ký Bác sĩ Gia đình</span>
                   </Link>
                 </>
@@ -484,7 +539,7 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
       {!hideMobileBottomNav && (
         <nav
           aria-label="Thanh điều hướng di động chân trang"
-          className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] px-1.5 py-1"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-background/95 backdrop-blur-md border-t border-border shadow-glass px-1.5 py-1"
         >
           <div className="grid grid-cols-5 items-center h-14 max-w-lg mx-auto">
             {bottomNavItems.map((item) => (
@@ -493,24 +548,19 @@ export function LandingHeader({ hideMobileBottomNav = false }: LandingHeaderProp
                 href={item.href}
                 aria-label={item.ariaLabel}
                 aria-current={item.isActive ? 'page' : undefined}
-                className={`flex flex-col items-center justify-center min-w-0 min-h-[44px] px-1 py-1 rounded-lg transition-colors cursor-pointer ${item.isActive
+                className={`flex flex-col items-center justify-center min-w-0 min-h-[44px] px-1 py-1 rounded-md transition-colors cursor-pointer ${item.isActive
                     ? 'text-primary font-semibold'
-                    : 'text-slate-600 hover:text-slate-800'
+                    : 'text-muted-foreground hover:text-foreground'
                   }`}
               >
                 <div className="relative flex items-center justify-center">
-                  <span
-                    className={`material-symbols-outlined text-[22px] transition-transform ${item.isActive ? 'scale-110' : ''
-                      }`}
-                  >
-                    {item.icon}
-                  </span>
+                  {renderBottomNavIcon(item.icon, item.isActive)}
                   {item.isActive && (
                     <span className="absolute -bottom-1 w-1.5 h-1.5 rounded-full bg-primary" />
                   )}
                 </div>
                 <span
-                  className="text-[10px] mt-0.5 leading-tight tracking-tight max-w-full truncate text-center"
+                  className="text-xs mt-0.5 leading-tight tracking-tight max-w-full truncate text-center"
                   aria-hidden="true"
                 >
                   {item.label}

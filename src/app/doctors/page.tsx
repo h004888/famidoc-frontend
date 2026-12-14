@@ -7,7 +7,7 @@ import { ServerAuthSessionBoundary } from '@/features/auth/components/server-aut
 export const metadata: Metadata = {
   title: 'Đội ngũ Bác sĩ Gia đình & Chuyên gia Y tế',
   description:
-    'Tra cứu danh bạ hơn 1.200 bác sĩ gia đình có chứng chỉ hành nghề Bộ Y Tế, đặt lịch thăm khám tận nhà và tư vấn Telehealth trực tuyến 24/7 cùng chuyên gia FamiDoc Pro.',
+    'Tra cứu danh bạ bác sĩ gia đình có chứng chỉ hành nghề, đặt lịch thăm khám tại nhà và tư vấn Telehealth trực tuyến cùng chuyên gia tại các cơ sở y tế đối tác FamiDoc.',
 };
 
 /**
@@ -20,14 +20,30 @@ async function DoctorsDirectoryWithSearchParams({
   searchParams: Promise<{
     packageId?: string | string[];
     members?: string | string[];
+    specialty?: string | string[];
+    q?: string | string[];
+    degree?: string | string[];
+    city?: string | string[];
+    available?: string | string[];
+    sort?: string | string[];
+    page?: string | string[];
   }>;
 }) {
   const resolvedSearchParams = await searchParams;
-  const rawPackageId = resolvedSearchParams?.packageId;
-  const packageId = Array.isArray(rawPackageId) ? rawPackageId[0] : rawPackageId;
-  const rawMembers = resolvedSearchParams?.members;
-  const membersStr = Array.isArray(rawMembers) ? rawMembers[0] : rawMembers;
+  const pickFirst = (val?: string | string[]) => (Array.isArray(val) ? val[0] : val);
+
+  const packageId = pickFirst(resolvedSearchParams?.packageId);
+  const membersStr = pickFirst(resolvedSearchParams?.members);
   const parsedMembers = membersStr ? Number(membersStr) : undefined;
+
+  const specialty = pickFirst(resolvedSearchParams?.specialty);
+  const q = pickFirst(resolvedSearchParams?.q);
+  const degree = pickFirst(resolvedSearchParams?.degree);
+  const city = pickFirst(resolvedSearchParams?.city);
+  const available = pickFirst(resolvedSearchParams?.available);
+  const sort = pickFirst(resolvedSearchParams?.sort);
+  const pageStr = pickFirst(resolvedSearchParams?.page);
+  const parsedPage = pageStr ? Number(pageStr) : undefined;
 
   return (
     <DoctorDirectoryView
@@ -37,6 +53,21 @@ async function DoctorsDirectoryWithSearchParams({
           ? Math.trunc(parsedMembers)
           : null
       }
+      initialFilters={{
+        q: q ?? '',
+        specialty: specialty ?? 'all',
+        degree: degree ?? 'all',
+        city: city ?? 'all',
+        available: available === '1' || available === 'true',
+        sort:
+          sort === 'experienceYears' || sort === 'doctorName' || sort === 'ratingAvg'
+            ? sort
+            : 'ratingAvg',
+        page:
+          parsedPage && Number.isFinite(parsedPage) && parsedPage >= 1
+            ? Math.trunc(parsedPage)
+            : 1,
+      }}
     />
   );
 }
@@ -47,6 +78,13 @@ export default function DoctorsPage({
   searchParams: Promise<{
     packageId?: string | string[];
     members?: string | string[];
+    specialty?: string | string[];
+    q?: string | string[];
+    degree?: string | string[];
+    city?: string | string[];
+    available?: string | string[];
+    sort?: string | string[];
+    page?: string | string[];
   }>;
 }) {
   return (

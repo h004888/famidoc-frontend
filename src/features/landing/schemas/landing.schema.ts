@@ -15,13 +15,25 @@ export const consultationLeadSchema = z.object({
   email: z
     .string()
     .trim()
-    .min(1, 'Email không được để trống')
-    .email('Định dạng email không hợp lệ'),
+    .refine(
+      (val) => val === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
+      'Định dạng email không hợp lệ'
+    )
+    .optional()
+    .default(''),
   healthNeeds: z
     .string()
     .trim()
-    .min(10, 'Vui lòng mô tả nhu cầu tối thiểu 10 ký tự')
-    .max(1000, 'Nội dung nhu cầu tối đa 1000 ký tự'),
+    .refine(
+      (val) => val === '' || val.length >= 10,
+      'Vui lòng mô tả nhu cầu tối thiểu 10 ký tự'
+    )
+    .refine(
+      (val) => val === '' || val.length <= 1000,
+      'Nội dung nhu cầu tối đa 1000 ký tự'
+    )
+    .optional()
+    .default(''),
   preferredPackageId: z
     .string()
     .uuid('ID gói chăm sóc phải là UUID hợp lệ')

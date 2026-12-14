@@ -685,6 +685,35 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
 
         {/* Global Settings */}
         <div className="space-y-1 border-t border-slate-100 pt-2">
+          {(effectiveRole === 'FAMILY' || effectiveRole === 'PATIENT') &&
+            (() => {
+              const homeLinkEl = (
+                <Link
+                  href="/"
+                  onClick={() => setMobileMenuOpen(false)}
+                  title={isCollapsedState ? 'Về trang chủ' : undefined}
+                  aria-label="Về trang chủ"
+                  className={cn(
+                    'group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/30 outline-hidden sm:text-sm',
+                    isCollapsedState && 'justify-center px-2'
+                  )}
+                >
+                  <span className="material-symbols-outlined shrink-0 text-[20px] text-slate-600 transition-colors group-hover:text-primary">
+                    home
+                  </span>
+                  {!isCollapsedState && <span className="leading-snug">Về trang chủ</span>}
+                </Link>
+              );
+
+              return isCollapsedState ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>{homeLinkEl}</TooltipTrigger>
+                  <TooltipContent side="right">Về trang chủ</TooltipContent>
+                </Tooltip>
+              ) : (
+                homeLinkEl
+              );
+            })()}
           {(() => {
             const logoutEl = (
               <button
