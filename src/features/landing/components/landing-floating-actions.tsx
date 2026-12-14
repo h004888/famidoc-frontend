@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { ArrowUp } from 'lucide-react';
 
 export function LandingFloatingActions() {
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -33,9 +34,9 @@ export function LandingFloatingActions() {
           type="button"
           onClick={scrollToTop}
           aria-label="Cuộn lên đầu trang"
-          className="pointer-events-auto w-11 h-11 rounded-full bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 hover:text-[#0046c0] shadow-md hover:shadow-lg flex items-center justify-center transition-all duration-200 hover:-translate-y-1 active:scale-95 cursor-pointer animate-fade-in"
+          className="pointer-events-auto w-11 h-11 rounded-full bg-background hover:bg-surface-subtle border border-border-strong text-foreground-secondary hover:text-primary shadow-md hover:shadow-lg flex items-center justify-center transition-all duration-200 hover:-translate-y-1 active:scale-95 cursor-pointer animate-fade-in"
         >
-          <span className="material-symbols-outlined text-xl">arrow_upward</span>
+          <ArrowUp className="size-5" strokeWidth={2} aria-hidden="true" />
         </button>
       )}
     </div>

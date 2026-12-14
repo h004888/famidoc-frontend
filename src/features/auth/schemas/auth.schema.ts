@@ -35,7 +35,10 @@ export const registerFamilySchema = z.object({
     .regex(/^[\p{L}\s]+$/u, 'Họ và tên chỉ được chứa chữ cái và khoảng trắng'),
   phone: z
     .string()
-    .transform((val) => val.replace(/\s+/g, ''))
+    .transform((val) => {
+      const stripped = val.replace(/\s+/g, '');
+      return /^[35789][0-9]{8}$/.test(stripped) ? `0${stripped}` : stripped;
+    })
     .refine(
       (val) => /^(\+84|0)[35789][0-9]{8}$/.test(val),
       'Số điện thoại không đúng định dạng Việt Nam'
@@ -43,9 +46,8 @@ export const registerFamilySchema = z.object({
   email: z
     .string()
     .trim()
-    .email('Email không đúng định dạng')
-    .optional()
-    .or(z.literal('')),
+    .min(1, 'Vui lòng nhập địa chỉ email đăng nhập')
+    .email('Email không đúng định dạng'),
   identityCard: z
     .string()
     .length(12, 'Số CCCD phải có đúng 12 chữ số')
@@ -54,7 +56,8 @@ export const registerFamilySchema = z.object({
     .or(z.literal('')),
   relationship: z
     .string()
-    .min(1, 'Vui lòng chọn vai trò quan hệ trong gia đình'),
+    .min(1, 'Vui lòng chọn vai trò quan hệ trong gia đình')
+    .optional(),
   password: z
     .string()
     .min(8, 'Mật khẩu phải có ít nhất 8 ký tự')

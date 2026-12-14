@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
+import { AlertCircle, ArrowRight, BadgeCheck, CheckCircle2, Clock } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { submitConsultationLeadAction } from '../actions/submit-consultation-lead';
 import type { LandingPackageItem } from '../types';
 
@@ -15,11 +17,13 @@ export function LandingCtaBanner({ packages = [] }: LandingCtaBannerProps = {}) 
   const [preferredPackageId, setPreferredPackageId] = useState<string>('');
   const [healthNeeds, setHealthNeeds] = useState('');
   const [isPending, setIsPending] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[] | undefined>>({});
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setMessage(null);
+    setFieldErrors({});
 
     const cleanPhone = phone.replace(/[\s.-]/g, '');
     setIsPending(true);
@@ -45,56 +49,51 @@ export function LandingCtaBanner({ packages = [] }: LandingCtaBannerProps = {}) 
       setEmail('');
       setHealthNeeds('');
     } else {
-      const firstFieldError = res.errors
-        ? Object.values(res.errors).flat().find(Boolean)
-        : undefined;
-      setMessage({
-        text:
-          firstFieldError ||
-          res.message ||
-          'Vui lòng kiểm tra lại thông tin gửi tới bác sĩ.',
-        isError: true,
-      });
+      if (res.errors) {
+        setFieldErrors(res.errors);
+      } else {
+        setMessage({
+          text:
+            res.message ||
+            'Vui lòng kiểm tra lại thông tin gửi tới bác sĩ.',
+          isError: true,
+        });
+      }
     }
   };
 
   return (
-    <section className="relative py-20 bg-gradient-to-br from-[#00258b] via-[#0037c1] to-[#0046c0] text-white overflow-hidden">
-      <div className="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-white/10 blur-3xl pointer-events-none" />
-      <div className="absolute -left-24 -bottom-24 w-96 h-96 rounded-full bg-teal-400/15 blur-3xl pointer-events-none" />
-
+    <section className="relative py-20 bg-primary-soft border-t border-border text-foreground overflow-hidden">
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           {/* Left Text */}
           <div className="lg:col-span-6 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 text-blue-100 text-xs font-semibold">
-              <span className="material-symbols-outlined text-sm text-blue-200">verified</span>
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-background border border-primary/20 text-primary text-xs font-semibold">
+              <BadgeCheck className="size-4 text-success shrink-0" strokeWidth={2} aria-hidden="true" />
               <span>Đồng Hành Sức Khỏe Y Học Gia Đình 24/7</span>
             </div>
 
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight text-white drop-shadow-xs">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight text-foreground text-balance">
               Trao Gửi Sức Khỏe Gia Đình Cho Bác Sĩ Tận Tâm Hôm Nay
             </h2>
 
-            <p className="text-base text-blue-100 leading-relaxed font-normal">
-              Đăng ký để nhận tư vấn từ Bác sĩ Trưởng ban chuyên môn. Chúng tôi sẽ phân bổ bác sĩ gia đình phù hợp nhất với vị trí và tiền sử sức khỏe của gia đình bạn.
+            <p className="text-base text-muted-foreground leading-relaxed font-normal text-pretty">
+              Đăng ký để nhận tư vấn từ Bác sĩ Trưởng ban chuyên môn. Chúng tôi sẽ phân bổ bác sĩ gia đình phù hợp nhất với vị trí và tiền sử sức khỏe của{' '}
+              gia đình&nbsp;bạn.
             </p>
 
             <div className="flex flex-wrap items-center gap-4 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  window.location.href = 'tel:19008821';
-                }}
-                className="px-6 py-3.5 rounded-lg bg-white hover:bg-slate-100 text-[#0037c1] font-bold text-sm shadow-lg hover:shadow-xl hover:-translate-y-0.5 flex items-center gap-2.5 transition-all cursor-pointer"
+              <a
+                href="tel:19008821"
+                className="px-6 py-3.5 rounded-md bg-background hover:bg-surface-subtle border border-border-strong text-primary font-bold text-sm shadow-xs flex items-center gap-2.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 aria-label="Hotline: 1900 8821"
               >
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-600 animate-pulse" />
+                <span className="w-2.5 h-2.5 rounded-full bg-destructive" />
                 <span>Hotline: 1900 8821</span>
-              </button>
+              </a>
 
-              <div className="text-xs text-blue-100 flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 backdrop-blur-sm border border-white/15">
-                <span className="material-symbols-outlined text-emerald-300 text-base">timer</span>
+              <div className="text-xs text-foreground-secondary flex items-center gap-1.5 px-3 py-2 rounded-md bg-background border border-border">
+                <Clock className="size-4 text-success shrink-0" strokeWidth={2} aria-hidden="true" />
                 <span>Phản hồi nhanh trong 15 phút</span>
               </div>
             </div>
@@ -102,12 +101,12 @@ export function LandingCtaBanner({ packages = [] }: LandingCtaBannerProps = {}) 
 
           {/* Right: Clean Clinical Intake Form */}
           <div className="lg:col-span-6">
-            <div className="bg-white text-slate-900 rounded-2xl p-6 sm:p-8 border border-white/60 shadow-2xl">
+            <div className="bg-background text-foreground rounded-xl p-6 sm:p-8 border border-border shadow-xl">
               <div className="mb-6 space-y-1">
-                <h3 className="text-xl font-bold text-slate-900">
+                <h3 className="text-xl font-bold text-foreground text-balance">
                   Đăng Ký Tư Vấn Bác Sĩ Miễn Phí
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground">
                   Điền thông tin bên dưới, Bác sĩ gia đình sẽ liên hệ trực tiếp hỗ trợ bạn.
                 </p>
               </div>
@@ -115,80 +114,119 @@ export function LandingCtaBanner({ packages = [] }: LandingCtaBannerProps = {}) 
               {message && (
                 <div
                   role="status"
-                  className={`p-3 rounded mb-4 text-xs font-medium flex items-center gap-2 ${
+                  className={`p-3 rounded-md mb-4 text-xs font-medium flex items-center gap-2 ${
                     message.isError
-                      ? 'bg-rose-50 border border-rose-200 text-rose-700'
-                      : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                      ? 'bg-destructive-subtle border border-destructive/20 text-destructive'
+                      : 'bg-success-subtle border border-success/20 text-success'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-base">
-                    {message.isError ? 'error' : 'check_circle'}
-                  </span>
+                  {message.isError ? (
+                    <AlertCircle className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  )}
                   <span>{message.text}</span>
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} noValidate className="space-y-4">
                 <div>
                   <label
                     htmlFor="cta-fullname"
-                    className="block text-xs font-semibold text-slate-700 mb-1"
+                    className="block text-xs font-semibold text-foreground-secondary mb-1"
                   >
-                    Họ và tên người đại diện
+                    Họ và tên người đại diện <span className="text-destructive" aria-hidden="true">*</span>{' '}
+                    <span className="font-normal text-muted-foreground">(bắt buộc)</span>
                   </label>
                   <input
                     id="cta-fullname"
                     type="text"
+                    autoComplete="name"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
+                    aria-invalid={Boolean(fieldErrors.fullName?.[0])}
+                    aria-describedby={fieldErrors.fullName?.[0] ? 'cta-fullname-error' : undefined}
                     placeholder="Ví dụ: Nguyễn Văn An"
-                    className="w-full h-11 px-3.5 rounded-lg border border-slate-300 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 text-sm focus:border-[#0037c1] focus:ring-2 focus:ring-[#0037c1]/20 transition-all outline-none"
+                    className={`w-full h-11 px-3.5 rounded-md border bg-background text-foreground placeholder:text-placeholder text-sm focus:ring-[3px] transition-all outline-none ${
+                      fieldErrors.fullName?.[0]
+                        ? 'border-destructive focus:border-destructive focus:ring-destructive/20'
+                        : 'border-border-strong focus:border-ring focus:ring-ring/20'
+                    }`}
                   />
+                  {fieldErrors.fullName?.[0] && (
+                    <p id="cta-fullname-error" role="alert" className="mt-1 text-xs text-destructive">
+                      {fieldErrors.fullName[0]}
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label
                       htmlFor="cta-phone"
-                      className="block text-xs font-semibold text-slate-700 mb-1"
+                      className="block text-xs font-semibold text-foreground-secondary mb-1"
                     >
-                      Số điện thoại liên hệ
+                      Số điện thoại liên hệ <span className="text-destructive" aria-hidden="true">*</span>{' '}
+                      <span className="font-normal text-muted-foreground">(bắt buộc)</span>
                     </label>
                     <input
                       id="cta-phone"
                       type="tel"
+                      autoComplete="tel"
                       required
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
+                      aria-invalid={Boolean(fieldErrors.phone?.[0])}
+                      aria-describedby={fieldErrors.phone?.[0] ? 'cta-phone-error' : undefined}
                       placeholder="Ví dụ: 0912345678"
-                      className="w-full h-11 px-3.5 rounded-lg border border-slate-300 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 text-sm focus:border-[#0037c1] focus:ring-2 focus:ring-[#0037c1]/20 transition-all outline-none"
+                      className={`w-full h-11 px-3.5 rounded-md border bg-background text-foreground placeholder:text-placeholder text-sm focus:ring-[3px] transition-all outline-none ${
+                        fieldErrors.phone?.[0]
+                          ? 'border-destructive focus:border-destructive focus:ring-destructive/20'
+                          : 'border-border-strong focus:border-ring focus:ring-ring/20'
+                      }`}
                     />
+                    {fieldErrors.phone?.[0] && (
+                      <p id="cta-phone-error" role="alert" className="mt-1 text-xs text-destructive">
+                        {fieldErrors.phone[0]}
+                      </p>
+                    )}
                   </div>
 
                   <div>
                     <label
                       htmlFor="cta-email"
-                      className="block text-xs font-semibold text-slate-700 mb-1"
+                      className="block text-xs font-semibold text-foreground-secondary mb-1"
                     >
-                      Email nhận phản hồi
+                      Email nhận phản hồi <span className="font-normal text-muted-foreground">(tùy chọn)</span>
                     </label>
                     <input
                       id="cta-email"
                       type="email"
-                      required
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
+                      aria-invalid={Boolean(fieldErrors.email?.[0])}
+                      aria-describedby={fieldErrors.email?.[0] ? 'cta-email-error' : undefined}
                       placeholder="Ví dụ: an.nguyen@famidoc.vn"
-                      className="w-full h-11 px-3.5 rounded-lg border border-slate-300 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 text-sm focus:border-[#0037c1] focus:ring-2 focus:ring-[#0037c1]/20 transition-all outline-none"
+                      className={`w-full h-11 px-3.5 rounded-md border bg-background text-foreground placeholder:text-placeholder text-sm focus:ring-[3px] transition-all outline-none ${
+                        fieldErrors.email?.[0]
+                          ? 'border-destructive focus:border-destructive focus:ring-destructive/20'
+                          : 'border-border-strong focus:border-ring focus:ring-ring/20'
+                      }`}
                     />
+                    {fieldErrors.email?.[0] && (
+                      <p id="cta-email-error" role="alert" className="mt-1 text-xs text-destructive">
+                        {fieldErrors.email[0]}
+                      </p>
+                    )}
                   </div>
                 </div>
 
                 <div>
                   <label
                     htmlFor="cta-package"
-                    className="block text-xs font-semibold text-slate-700 mb-1"
+                    className="block text-xs font-semibold text-foreground-secondary mb-1"
                   >
                     Gói dịch vụ quan tâm
                   </label>
@@ -196,7 +234,7 @@ export function LandingCtaBanner({ packages = [] }: LandingCtaBannerProps = {}) 
                     id="cta-package"
                     value={preferredPackageId}
                     onChange={(e) => setPreferredPackageId(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-lg border border-slate-300 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 text-sm focus:border-[#0037c1] focus:ring-2 focus:ring-[#0037c1]/20 transition-all outline-none"
+                    className="w-full h-11 px-3.5 rounded-md border border-border-strong bg-surface-subtle hover:bg-background focus:bg-background text-foreground text-sm focus:border-ring focus:ring-[3px] focus:ring-ring/20 transition-all outline-none"
                   >
                     <option value="">Tư vấn chọn gói phù hợp nhất</option>
                     {packages.map((pkg) => (
@@ -210,36 +248,47 @@ export function LandingCtaBanner({ packages = [] }: LandingCtaBannerProps = {}) 
                 <div>
                   <label
                     htmlFor="cta-health-needs"
-                    className="block text-xs font-semibold text-slate-700 mb-1"
+                    className="block text-xs font-semibold text-foreground-secondary mb-1"
                   >
-                    Nhu cầu chăm sóc sức khỏe gia đình
+                    Nhu cầu chăm sóc sức khỏe gia đình <span className="font-normal text-muted-foreground">(tùy chọn)</span>
                   </label>
                   <textarea
                     id="cta-health-needs"
-                    required
                     rows={2}
                     value={healthNeeds}
                     onChange={(e) => setHealthNeeds(e.target.value)}
+                    aria-invalid={Boolean(fieldErrors.healthNeeds?.[0])}
+                    aria-describedby={fieldErrors.healthNeeds?.[0] ? 'cta-health-needs-error' : undefined}
                     placeholder="Ví dụ: Gia đình có bố mẹ lớn tuổi cần theo dõi huyết áp định kỳ tại nhà."
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 text-sm focus:border-[#0037c1] focus:ring-2 focus:ring-[#0037c1]/20 transition-all outline-none resize-none"
+                    className={`w-full px-3.5 py-2.5 rounded-md border bg-background text-foreground placeholder:text-placeholder text-sm focus:ring-[3px] transition-all outline-none resize-none ${
+                      fieldErrors.healthNeeds?.[0]
+                        ? 'border-destructive focus:border-destructive focus:ring-destructive/20'
+                        : 'border-border-strong focus:border-ring focus:ring-ring/20'
+                    }`}
                   />
+                  {fieldErrors.healthNeeds?.[0] && (
+                    <p id="cta-health-needs-error" role="alert" className="mt-1 text-xs text-destructive">
+                      {fieldErrors.healthNeeds[0]}
+                    </p>
+                  )}
                 </div>
 
                 <div className="pt-2">
-                  <button
+                  <Button
                     type="submit"
+                    size="xl"
                     disabled={isPending}
-                    className="w-full py-3.5 rounded-lg bg-[#0037c1] hover:bg-[#00258b] text-white font-semibold text-sm transition-all duration-200 shadow-md hover:shadow-lg active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
+                    className="w-full bg-primary hover:bg-primary-hover text-on-primary shadow-glow-cobalt cursor-pointer"
                   >
                     {isPending ? (
                       <span>Đang gửi thông tin...</span>
                     ) : (
                       <>
                         <span>Đăng ký tư vấn miễn phí</span>
-                        <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+                        <ArrowRight className="size-4" strokeWidth={2} aria-hidden="true" />
                       </>
                     )}
-                  </button>
+                  </Button>
                 </div>
               </form>
             </div>

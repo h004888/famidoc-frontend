@@ -267,8 +267,8 @@ describe('DoctorDetailView (API-only rendering)', () => {
       screen.getByText('Chưa có chứng chỉ được công bố.')
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Chưa có ca bệnh tiêu biểu được công bố.')
-    ).toBeInTheDocument();
+      screen.queryByText('Chưa có ca bệnh tiêu biểu được công bố.')
+    ).not.toBeInTheDocument();
     expect(
       screen.getByText('Chưa có thông tin phạm vi chăm sóc.')
     ).toBeInTheDocument();

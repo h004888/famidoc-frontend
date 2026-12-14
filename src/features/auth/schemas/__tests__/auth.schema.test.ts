@@ -59,6 +59,7 @@ describe('UT-SCH-01..05: Auth Schemas & Contracts Validation', () => {
       const result = registerFamilySchema.safeParse({
         fullName: 'Nguyễn Văn An',
         phone: '0912345678',
+        email: 'an.nguyen@famidoc.vn',
         identityCard: '123', // not 12 digits
         relationship: 'Chủ hộ',
         password: 'Password123',
@@ -106,6 +107,21 @@ describe('UT-SCH-01..05: Auth Schemas & Contracts Validation', () => {
         if (result.success) {
           // giữ nguyên tiền tố +84 sau khi đã xóa khoảng trắng
           expect(result.data.phone).toBe('+84912345678');
+        }
+      });
+
+      it('normalizes 9-digit Vietnam mobile number without leading 0', () => {
+        const result = registerFamilySchema.safeParse({
+          fullName: 'Nguyễn Văn An',
+          phone: '912 345 678',
+          email: 'an.nguyen@famidoc.vn',
+          password: 'Password@123',
+          confirmPassword: 'Password@123',
+          acceptTerms: true,
+        });
+        expect(result.success).toBe(true);
+        if (result.success) {
+          expect(result.data.phone).toBe('0912345678');
         }
       });
     });
