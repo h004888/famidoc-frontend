@@ -162,7 +162,48 @@ export function DoctorPackageSelector({
     setQuoteRetry((n) => n + 1);
   }, [quoteBasePrice, quotePackageId, tierQuote]);
 
-  if (carePackages.length === 0 || !initialPackage) {
+  const selectedPackage = initialPackage ?? null;
+  const clampedMembers = selectedPackage
+    ? clampSelectorMemberCount(
+        memberCount,
+        selectedPackage.includedMembers,
+        selectedPackage.maxMembers
+      )
+    : 1;
+  const localPrice = selectedPackage
+    ? calculatePackagePrice(selectedPackage, clampedMembers)
+    : null;
+  // Chỉ dùng báo giá backend khi khớp đúng gói + số người đang chọn (tránh nháy số cũ).
+  const quote =
+    selectedPackage &&
+    tierQuote &&
+    tierQuote.members.requestedCount === clampedMembers &&
+    tierQuote.pricing.basePriceVnd === selectedPackage.basePrice
+      ? tierQuote
+      : null;
+  const totalPrice = quote ? quote.pricing.totalPriceVnd : null;
+
+  useEffect(() => {
+    if (!onSelectionChange || carePackages.length === 0 || !selectedPackage || !localPrice) {
+      return;
+    }
+    const displayAmount = totalPrice !== null ? totalPrice : localPrice.totalPrice;
+    onSelectionChange({
+      packageName: selectedPackage.packageName,
+      durationMonths: selectedPackage.durationMonths,
+      memberCount: clampedMembers,
+      formattedTotal: `${displayAmount.toLocaleString('vi-VN')}đ`,
+    });
+  }, [
+    carePackages.length,
+    clampedMembers,
+    localPrice,
+    onSelectionChange,
+    selectedPackage,
+    totalPrice,
+  ]);
+
+  if (carePackages.length === 0 || !selectedPackage || !localPrice) {
     return (
       <Card className="bg-background rounded-xl border-border p-5 shadow-xs gap-0">
         <h2 className="text-sm font-bold text-foreground">
@@ -175,47 +216,15 @@ export function DoctorPackageSelector({
     );
   }
 
-  const selectedPackage = initialPackage;
   const minMembers = Math.min(
     Math.max(1, selectedPackage.includedMembers),
     Math.max(1, selectedPackage.maxMembers)
   );
-  const clampedMembers = clampSelectorMemberCount(
-    memberCount,
-    selectedPackage.includedMembers,
-    selectedPackage.maxMembers
-  );
-  const localPrice = calculatePackagePrice(selectedPackage, clampedMembers);
-  // Chỉ dùng báo giá backend khi khớp đúng gói + số người đang chọn (tránh nháy số cũ).
-  const quote =
-    tierQuote &&
-    tierQuote.members.requestedCount === clampedMembers &&
-    tierQuote.pricing.basePriceVnd === selectedPackage.basePrice
-      ? tierQuote
-      : null;
   const quoteLoading = quoteStatus === 'loading' || (quoteStatus === 'ready' && !quote);
   const quoteFailed = quoteStatus === 'error';
   const extraMembers = quote ? quote.members.additionalCount : localPrice.extraMembers;
   const additionalCost = quote ? quote.pricing.additionalMembersTotalVnd : localPrice.additionalCost;
-  const totalPrice = quote ? quote.pricing.totalPriceVnd : null;
   const tierTotal = quote?.pricing.doctorSurchargeTotalVnd ?? 0;
-
-  useEffect(() => {
-    if (!onSelectionChange || !selectedPackage) return;
-    const displayAmount = totalPrice !== null ? totalPrice : localPrice.totalPrice;
-    onSelectionChange({
-      packageName: selectedPackage.packageName,
-      durationMonths: selectedPackage.durationMonths,
-      memberCount: clampedMembers,
-      formattedTotal: `${displayAmount.toLocaleString('vi-VN')}đ`,
-    });
-  }, [
-    clampedMembers,
-    localPrice.totalPrice,
-    onSelectionChange,
-    selectedPackage,
-    totalPrice,
-  ]);
 
   const handleSelectPackage = (pkg: PublicDoctorCarePackageDto) => {
     setSelectedPackageId(pkg.id);
