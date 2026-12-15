@@ -755,7 +755,7 @@ export function FacilityContractsView() {
                     Ngày 15 hằng tháng
                   </div>
                   <p className="mt-2 text-xs text-[#4a4f63] tabular-nums">
-                    Chốt doanh thu trọn tháng trước vào ngày 15 tháng kế tiếp
+                    Chốt doanh thu trọn tháng trước vào ngày 22 và chi trả vào ngày 25 tháng kế tiếp
                   </p>
                 </div>
 

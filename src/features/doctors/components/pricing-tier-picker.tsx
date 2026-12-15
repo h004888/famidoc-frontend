@@ -53,54 +53,77 @@ function OptionGrid<T extends string>({
   countOf,
   onChange,
 }: OptionGridProps<T>) {
+  const availableOptions = options.filter((o) => {
+    const badge = formatAvailabilityBadge(countOf?.(o.value));
+    return !badge?.disabled || value === o.value;
+  });
+  const unavailableOptions = options.filter((o) => {
+    const badge = formatAvailabilityBadge(countOf?.(o.value));
+    return Boolean(badge?.disabled) && value !== o.value;
+  });
+
+  const renderOption = (o: { value: T; label: string; hint: string }) => {
+    const active = value === o.value;
+    const badge = formatAvailabilityBadge(countOf?.(o.value));
+    const isDisabled = badge?.disabled ?? false;
+    return (
+      <label
+        key={o.value}
+        className={`rounded-xl border p-3.5 transition-all has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50 ${
+          isDisabled
+            ? 'cursor-not-allowed border-border bg-surface-subtle'
+            : active
+              ? 'cursor-pointer border-primary bg-background ring-2 ring-primary/25'
+              : 'cursor-pointer border-border bg-background hover:border-border-strong'
+        }`}
+      >
+        <input
+          type="radio"
+          name={name}
+          value={o.value}
+          checked={active}
+          disabled={isDisabled}
+          onChange={() => {
+            if (!isDisabled) onChange(o.value);
+          }}
+          className="sr-only"
+        />
+        <span className="block text-xs font-bold text-foreground sm:text-sm">{o.label}</span>
+        {o.hint && <span className="block text-xs text-muted-foreground mt-0.5">{o.hint}</span>}
+        <span className="mt-1 block text-xs font-medium tabular-nums text-primary">
+          {surchargeText(rateOf(o.value))}
+        </span>
+        {badge && (
+          <span
+            className={`mt-1 block text-xs font-medium ${
+              badge.disabled ? 'text-warning-text' : 'text-success'
+            }`}
+          >
+            {badge.text}
+          </span>
+        )}
+      </label>
+    );
+  };
+
   return (
-    <fieldset className="space-y-2">
-      <legend className="text-xs font-semibold text-slate-700">{legend}</legend>
+    <fieldset className="space-y-2.5">
+      <legend className="text-xs font-semibold text-foreground-secondary">{legend}</legend>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        {options.map((o) => {
-          const active = value === o.value;
-          const badge = formatAvailabilityBadge(countOf?.(o.value));
-          const isDisabled = badge?.disabled ?? false;
-          return (
-            <label
-              key={o.value}
-              className={`rounded-xl border p-3 transition-all ${
-                isDisabled
-                  ? 'cursor-not-allowed border-slate-200 bg-slate-50 opacity-60'
-                  : active
-                    ? 'cursor-pointer border-[#0037c1] bg-blue-50/60 ring-1 ring-[#0037c1]'
-                    : 'cursor-pointer border-slate-200 bg-white hover:border-slate-300'
-              }`}
-            >
-              <input
-                type="radio"
-                name={name}
-                value={o.value}
-                checked={active}
-                disabled={isDisabled}
-                onChange={() => {
-                  if (!isDisabled) onChange(o.value);
-                }}
-                className="sr-only"
-              />
-              <span className="block text-xs font-bold text-slate-900 sm:text-sm">{o.label}</span>
-              {o.hint && <span className="block text-[11px] text-slate-500">{o.hint}</span>}
-              <span className="mt-1 block text-[11px] font-medium tabular-nums text-[#0037c1]">
-                {surchargeText(rateOf(o.value))}
-              </span>
-              {badge && (
-                <span
-                  className={`mt-1 block text-[11px] font-medium ${
-                    badge.disabled ? 'text-amber-700' : 'text-emerald-700'
-                  }`}
-                >
-                  {badge.text}
-                </span>
-              )}
-            </label>
-          );
-        })}
+        {availableOptions.map(renderOption)}
       </div>
+      {unavailableOptions.length > 0 && (
+        <details className="group pt-1">
+          <summary className="text-xs font-medium text-warning-text cursor-pointer select-none hover:underline list-none inline-flex items-center gap-1">
+            <span>
+              Các hạng nâng cao hiện tạm hết lịch — xem chi tiết ({unavailableOptions.length})
+            </span>
+          </summary>
+          <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {unavailableOptions.map(renderOption)}
+          </div>
+        </details>
+      )}
     </fieldset>
   );
 }
@@ -163,14 +186,14 @@ export function PricingTierPicker({
       />
       <p
         data-testid="pricing-tier-estimate"
-        className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700"
+        className="pt-3 border-t border-border text-xs text-foreground-secondary leading-relaxed"
       >
         {!policy ? (
           'Chưa tải được bảng giá phụ thu hạng. Vui lòng thử lại sau ít phút — giá chính xác sẽ hiển thị ở bước hợp đồng.'
         ) : estimatedGrandTotal !== undefined ? (
           <>
             Tổng chi phí dự kiến:{' '}
-            <span className="font-bold tabular-nums text-slate-900">{vnd(estimatedGrandTotal)}</span> (
+            <span className="font-bold tabular-nums text-foreground">{vnd(estimatedGrandTotal)}</span> (
             {total > 0
               ? `gói cơ bản ${vnd(packageTotalBaseVnd!)} + phụ thu hạng ${vnd(total)}`
               : `Mức cơ bản: gói ${vnd(packageTotalBaseVnd!)}, không phụ thu hạng`}

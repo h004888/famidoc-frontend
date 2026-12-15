@@ -3,7 +3,7 @@ import { httpClient } from '../http-client';
 import {
   publicApi,
   PublicDoctorDetailDto,
-  PublicDoctorReviewsResponse,
+  
 } from '../public.api';
 
 describe('publicApi - Doctor Detail and Reviews', () => {
@@ -121,78 +121,8 @@ describe('publicApi - Doctor Detail and Reviews', () => {
     });
   });
 
-  describe('getDoctorReviews', () => {
-    it('calls GET /api/v1/public/doctors/:id/reviews and maps the paginated envelope', async () => {
-      const mockReviewsEnvelope = {
-        success: true,
-        code: 200,
-        data: [
-          {
-            id: 'rev-1',
-            patientDisplayName: 'Nguyễn V. A.',
-            ratingStars: 5,
-            comment: 'Bác sĩ khám rất tận tâm và kỹ lưỡng!',
-            packageName: 'Gói Đồng Hành',
-            district: 'Quận 7',
-            reviewedAt: '2026-10-15T08:30:00.000Z',
-          },
-        ],
-        meta: {
-          pagination: {
-            page: 1,
-            pageSize: 5,
-            totalRecords: 28,
-            totalPages: 6,
-            hasNextPage: true,
-          },
-        },
-      };
-
-      const getSpy = vi
-        .spyOn(httpClient, 'get')
-        .mockResolvedValueOnce(mockReviewsEnvelope);
-
-      const result: PublicDoctorReviewsResponse = await publicApi.getDoctorReviews(
-        'doc-01',
-        { page: 1, limit: 5 }
-      );
-
-      expect(getSpy).toHaveBeenCalledWith(
-        '/api/v1/public/doctors/doc-01/reviews',
-        { page: 1, limit: 5 }
-      );
-      expect(result.items).toHaveLength(1);
-      expect(result.items[0].patientDisplayName).toBe('Nguyễn V. A.');
-      expect(result.pagination?.totalRecords).toBe(28);
-      expect(result.pagination?.hasNextPage).toBe(true);
-    });
-
-    it('returns empty items when the response data is empty', async () => {
-      vi.spyOn(httpClient, 'get').mockResolvedValueOnce({
-        success: true,
-        data: null,
-      });
-
-      const result = await publicApi.getDoctorReviews('doc-none');
-      expect(result.items).toEqual([]);
-      expect(result.pagination).toBeUndefined();
-    });
-
-    it('handles a direct array response without an envelope', async () => {
-      const rawReviews = [
-        {
-          id: 'rev-2',
-          patientDisplayName: 'Lê H.',
-          ratingStars: 5,
-          reviewedAt: '2026-10-20T10:00:00.000Z',
-        },
-      ];
-      vi.spyOn(httpClient, 'get').mockResolvedValueOnce(rawReviews);
-
-      const result = await publicApi.getDoctorReviews('doc-01');
-      expect(result.items).toEqual(rawReviews);
-      expect(result.pagination).toBeUndefined();
-    });
+  it('no longer exposes the public doctor reviews client', () => {
+    expect('getDoctorReviews' in publicApi).toBe(false);
   });
 
   it('no longer exposes the consultation request client', () => {

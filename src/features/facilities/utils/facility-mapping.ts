@@ -106,22 +106,23 @@ export function resolveFacilityTierLabel(
   return 'Cơ sở y tế đối tác';
 }
 
-function resolveFacilityImageUrl(rawUrl: unknown, fallbackIndex = 0): string {
+function resolveFacilityImageUrl(rawUrl: unknown): string {
   if (
     typeof rawUrl === 'string' &&
     rawUrl.trim() &&
     !rawUrl.includes('unsplash.com') &&
     !rawUrl.includes('facility-placeholder') &&
-    !rawUrl.includes('doctor-placeholder')
+    !rawUrl.includes('doctor-placeholder') &&
+    !rawUrl.includes('/images/medsev/')
   ) {
     return rawUrl.trim();
   }
-  return FACILITY_LOCAL_IMAGES[fallbackIndex % FACILITY_LOCAL_IMAGES.length];
+  return '';
 }
 
 export function mapPublicFacilityToCardItem(
   dto: PublicFacilityDto,
-  index = 0
+  _index = 0
 ): MappedFacilityCardItem {
   const name =
     dto.facilityName || dto.facility_name || dto.name || 'Cơ sở y tế đối tác';
@@ -148,7 +149,7 @@ export function mapPublicFacilityToCardItem(
     hasValidPhone: Boolean(rawPhone && /\d/.test(rawPhone)),
     licenseNumber: typeof licenseNumber === 'string' ? licenseNumber : undefined,
     taxCode: typeof taxCode === 'string' ? taxCode : undefined,
-    imageUrl: resolveFacilityImageUrl(dto.imageUrl ?? dto.image_url, index),
+    imageUrl: resolveFacilityImageUrl(dto.imageUrl ?? dto.image_url),
   };
 }
 
@@ -182,7 +183,7 @@ export function mapPublicFacilityToDetail(dto: PublicFacilityDto): Facility {
     hotline: rawHotline,
     email,
     websiteUrl: dto.websiteUrl || dto.website,
-    imageUrl: resolveFacilityImageUrl(dto.imageUrl ?? dto.image_url, 0),
+    imageUrl: resolveFacilityImageUrl(dto.imageUrl ?? dto.image_url),
     logoUrl: (dto.logoUrl as string) || (dto.logo_url as string) || undefined,
     specialties: Array.isArray(dto.specialties) ? dto.specialties : [],
     bedCount: '',

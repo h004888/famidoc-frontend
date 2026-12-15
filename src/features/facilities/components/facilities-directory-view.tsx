@@ -1,9 +1,31 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import {
+  AlertCircle,
+  ArrowRight,
+  BriefcaseMedical,
+  Building2,
+  Home,
+  MapPin,
+  Navigation,
+  Phone,
+  Search,
+  Stethoscope,
+  X,
+} from 'lucide-react';
 import { LandingHeader, LandingFooter } from '@/features/landing';
+import { Button } from '@/components/ui/button';
 import { Pagination } from '@/components/ui/pagination';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { publicApi } from '@/lib/api';
 import { matchingApi } from '@/lib/api/matching.api';
 import {
@@ -11,7 +33,6 @@ import {
   type FacilityTier,
 } from '@/lib/api/pricing-policy.api';
 import {
-  FACILITY_FALLBACK_IMAGE,
   mapPublicFacilityToCardItem,
   type MappedFacilityCardItem,
 } from '../utils/facility-mapping';
@@ -33,13 +54,26 @@ function validateFacilitySearch(raw: string): string | null {
 }
 
 export function FacilitiesDirectoryView() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const initialSearch = searchParams.get('search') ?? '';
+  const initialCity = searchParams.get('city') ?? 'all';
+  const initialTier = searchParams.get('tier') ?? 'all';
+  const initialHasDoctors = searchParams.get('hasDoctors') === '1';
+  const parsedPage = Number(searchParams.get('page') ?? '1');
+  const initialPage = Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1;
+
   const [cityOptions, setCityOptions] = useState<string[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [selectedCity, setSelectedCity] = useState<string>('all');
-  const [selectedTier, setSelectedTier] = useState<string>('all');
-  const [onlyWithDoctors, setOnlyWithDoctors] = useState<boolean>(false);
-  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(
+    validateFacilitySearch(initialSearch) ? '' : initialSearch.trim().replace(/\s+/g, ' ')
+  );
+  const [selectedCity, setSelectedCity] = useState<string>(initialCity);
+  const [selectedTier, setSelectedTier] = useState<string>(initialTier);
+  const [onlyWithDoctors, setOnlyWithDoctors] = useState<boolean>(initialHasDoctors);
+  const [currentPage, setCurrentPage] = useState<number>(initialPage);
   const [reloadTick, setReloadTick] = useState<number>(0);
 
   const [facilitiesList, setFacilitiesList] = useState<MappedFacilityCardItem[]>([]);
@@ -47,6 +81,7 @@ export function FacilitiesDirectoryView() {
   const [totalPages, setTotalPages] = useState<number>(1);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   const listSectionRef = useRef<HTMLElement | null>(null);
 
@@ -69,11 +104,39 @@ export function FacilitiesDirectoryView() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (validateFacilitySearch(searchQuery)) return;
+      if (validateFacilitySearch(searchQuery)) {
+        setDebouncedSearch('');
+        return;
+      }
       setDebouncedSearch(searchQuery.trim().replace(/\s+/g, ' '));
     }, 300);
     return () => clearTimeout(timer);
   }, [searchQuery]);
+
+  // Đồng bộ bộ lọc và trang hiện tại lên URL để giữ trạng thái khi quay lại hoặc chia sẻ
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (debouncedSearch) params.set('search', debouncedSearch);
+    if (selectedCity !== 'all') params.set('city', selectedCity);
+    if (selectedTier !== 'all') params.set('tier', selectedTier);
+    if (onlyWithDoctors) params.set('hasDoctors', '1');
+    if (currentPage > 1) params.set('page', String(currentPage));
+
+    const nextQuery = params.toString();
+    const currentQuery = searchParams.toString();
+    if (nextQuery !== currentQuery) {
+      router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
+    }
+  }, [
+    debouncedSearch,
+    selectedCity,
+    selectedTier,
+    onlyWithDoctors,
+    currentPage,
+    pathname,
+    router,
+    searchParams,
+  ]);
 
   const handleSearchChange = (value: string) => {
     setSearchQuery(value);
@@ -156,6 +219,14 @@ export function FacilitiesDirectoryView() {
     };
   }, [debouncedSearch, selectedCity, selectedTier, onlyWithDoctors, currentPage, reloadTick]);
 
+  const effectiveCityOptions = useMemo(() => {
+    if (cityOptions.length > 0) return cityOptions;
+    const derived = facilitiesList
+      .map((fac) => fac.city)
+      .filter((city) => city && city !== 'Toàn quốc');
+    return Array.from(new Set(derived));
+  }, [cityOptions, facilitiesList]);
+
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
     listSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
@@ -168,80 +239,75 @@ export function FacilitiesDirectoryView() {
     onlyWithDoctors;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased flex flex-col justify-between">
+    <div className="min-h-screen bg-canvas text-foreground font-sans antialiased flex flex-col justify-between pb-20 md:pb-0">
       {/* 1. Header */}
       <LandingHeader />
 
       <main className="flex-1 pb-16">
         {/* 2. Hero Title Area */}
-        <section
-          className="relative bg-cover bg-center py-20 sm:py-28 text-center text-white"
-          style={{ backgroundImage: `url('${FACILITY_FALLBACK_IMAGE}')` }}
-        >
-          <div className="absolute inset-0 bg-[#0046c0]/75 backdrop-brightness-90" />
-
+        <section className="relative bg-gradient-to-b from-primary-soft/80 via-surface-subtle to-background border-b border-border pt-12 pb-20 sm:pt-16 sm:pb-24 text-center text-foreground">
           <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/20 text-white backdrop-blur-xs border border-white/30">
-              <span className="material-symbols-outlined text-sm">apartment</span>
-              <span>Mạng Lưới Bệnh Viện &amp; Cơ Sở Y Tế Đối Tác</span>
-            </span>
-
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white drop-shadow-xs">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-foreground text-balance">
               Mạng Lưới Cơ Sở Y Tế Bảo Trợ
             </h1>
 
-            <p className="text-sm sm:text-base text-blue-100 max-w-3xl mx-auto leading-relaxed text-balance">
-              Mạng lưới bệnh viện và phòng khám đa khoa đối tác trên hệ thống FamiDoc, cam kết phân luồng đón tiếp ưu tiên Fast-Track và liên thông dữ liệu hồ sơ sức khỏe cho hội viên.
+            <p className="text-sm sm:text-base text-muted-foreground max-w-2xl mx-auto leading-relaxed text-pretty">
+              Bệnh viện và phòng khám đối tác liên kết FamiDoc, hỗ trợ đón tiếp ưu tiên và liên thông hồ sơ sức khỏe gia đình.
             </p>
 
-            <nav aria-label="Breadcrumb" className="inline-flex items-center justify-center gap-2 text-xs sm:text-sm text-blue-200 font-medium pt-2">
-              <Link href="/" className="hover:text-white transition-colors flex items-center gap-1">
-                <span className="material-symbols-outlined text-base">home</span>
-                Trang chủ
+            <nav aria-label="Breadcrumb" className="inline-flex items-center justify-center gap-1.5 text-sm text-muted-foreground font-medium">
+              <Link
+                href="/"
+                className="hover:text-primary transition-colors inline-flex items-center gap-1.5 min-h-11 px-2 rounded-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                <Home className="size-4" aria-hidden="true" />
+                <span>Trang chủ</span>
               </Link>
-              <span>/</span>
-              <span className="text-white font-semibold">Cơ sở y tế</span>
+              <span className="text-border-strong" aria-hidden="true">/</span>
+              <span aria-current="page" className="text-primary font-semibold">Cơ sở y tế</span>
             </nav>
           </div>
         </section>
 
         {/* 3. Search & Filter Bar */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-20">
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200/80 p-4 sm:p-6 space-y-4">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-10 relative z-20">
+          <div className="bg-background rounded-2xl shadow-sm border border-border p-4 sm:p-6 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 items-center">
               {/* Search keyword input */}
               <div className="md:col-span-6">
                 <div className="relative">
-                  <span className="material-symbols-outlined text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-xl">
-                    search
-                  </span>
+                  <Search
+                    className="size-5 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
                   <input
                     type="text"
                     aria-label="Tìm kiếm cơ sở y tế"
                     aria-invalid={Boolean(searchError)}
                     aria-describedby={searchError ? 'facility-search-error' : undefined}
-                    maxLength={MAX_SEARCH_LENGTH + 1}
+                    maxLength={MAX_SEARCH_LENGTH}
                     value={searchQuery}
                     onChange={(e) => handleSearchChange(e.target.value)}
                     placeholder="Tìm theo tên cơ sở y tế..."
-                    className={`w-full pl-11 pr-9 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 bg-slate-50/60 ${searchError
-                        ? 'border-red-400 focus:border-red-500 focus:ring-red-500'
-                        : 'border-slate-200 focus:border-[#0046c0] focus:ring-[#0046c0]'
-                      }`}
+                    className={`w-full min-h-11 sm:min-h-10 pl-11 pr-11 py-2.5 rounded-xl border text-sm font-medium text-foreground placeholder:text-muted-foreground bg-background transition-colors focus-visible:outline-none focus-visible:ring-[3px] ${
+                      searchError
+                        ? 'border-destructive focus-visible:border-destructive focus-visible:ring-destructive/25'
+                        : 'border-border focus-visible:border-ring focus-visible:ring-ring/50'
+                    }`}
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       aria-label="Xóa từ khóa tìm kiếm"
                       onClick={() => handleSearchChange('')}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      className="absolute right-0.5 top-1/2 -translate-y-1/2 min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     >
-                      <span className="material-symbols-outlined text-lg">close</span>
+                      <X className="size-4" aria-hidden="true" />
                     </button>
                   )}
                 </div>
                 {searchError && (
-                  <p id="facility-search-error" role="alert" className="text-[11px] text-red-600 font-medium mt-1 pl-1">
+                  <p id="facility-search-error" role="alert" className="text-xs text-destructive font-medium mt-1.5 pl-1">
                     {searchError}
                   </p>
                 )}
@@ -249,64 +315,77 @@ export function FacilitiesDirectoryView() {
 
               {/* City Filter */}
               <div className="md:col-span-3">
-                <select
-                  aria-label="Lọc theo tỉnh thành"
-                  value={selectedCity}
-                  onChange={(e) => handleCityChange(e.target.value)}
-                  className="w-full py-2.5 px-3 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-50/60 focus:outline-none focus:border-[#0046c0] cursor-pointer"
-                >
-                  <option value="all">Tất cả tỉnh thành</option>
-                  {cityOptions.map((city) => (
-                    <option key={city} value={city}>
-                      {city}
-                    </option>
-                  ))}
-                </select>
+                <Select value={selectedCity} onValueChange={handleCityChange}>
+                  <SelectTrigger
+                    aria-label="Lọc theo tỉnh thành"
+                    className="w-full min-h-11 sm:min-h-10 rounded-xl border-border bg-background text-sm font-medium text-foreground"
+                  >
+                    <SelectValue placeholder="Tất cả tỉnh thành" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tất cả tỉnh thành</SelectItem>
+                    {effectiveCityOptions.map((city) => (
+                      <SelectItem key={city} value={city}>
+                        {city}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               {/* Facility Tier Filter */}
               <div className="md:col-span-3">
-                <select
-                  aria-label="Lọc theo hạng cơ sở y tế"
-                  value={selectedTier}
-                  onChange={(e) => handleTierChange(e.target.value)}
-                  className="w-full py-2.5 px-3 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-50/60 focus:outline-none focus:border-[#0046c0] cursor-pointer"
-                >
-                  <option value="all">Tất cả hạng cơ sở y tế</option>
-                  {FACILITY_TIER_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                <Select value={selectedTier} onValueChange={handleTierChange}>
+                  <SelectTrigger
+                    aria-label="Lọc theo hạng cơ sở y tế"
+                    className="w-full min-h-11 sm:min-h-10 rounded-xl border-border bg-background text-sm font-medium text-foreground"
+                  >
+                    <SelectValue placeholder="Tất cả hạng cơ sở y tế" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tất cả hạng cơ sở y tế</SelectItem>
+                    {FACILITY_TIER_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
             {/* Quick Filter summary bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs text-slate-500">
-              <div className="flex items-center gap-2">
-                <span>
-                  Tìm thấy:{' '}
-                  <strong className="text-slate-900 font-semibold">{totalRecords}</strong> cơ sở y tế
-                </span>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border text-xs sm:text-sm text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-2" aria-live="polite">
+                {isLoading ? (
+                  <span>Đang tải danh sách cơ sở y tế...</span>
+                ) : (
+                  <span>
+                    Tìm thấy:{' '}
+                    <strong className="text-foreground font-semibold tabular-nums">
+                      {totalRecords}
+                    </strong>{' '}
+                    cơ sở y tế
+                  </span>
+                )}
                 {hasActiveFilters && (
                   <button
                     type="button"
                     onClick={handleResetFilters}
-                    className="text-[#0046c0] hover:underline font-semibold cursor-pointer ml-2"
+                    className="min-h-11 sm:min-h-8 px-2 inline-flex items-center text-primary hover:text-primary-hover hover:underline font-semibold cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   >
                     Xóa bộ lọc
                   </button>
                 )}
               </div>
 
-              <label className="inline-flex items-center gap-2 cursor-pointer select-none text-slate-700 font-medium">
+              <label className="min-h-11 sm:min-h-9 inline-flex items-center gap-2.5 cursor-pointer select-none text-foreground-secondary font-medium">
                 <input
                   type="checkbox"
                   aria-label="Chỉ hiện cơ sở có bác sĩ gia đình"
                   checked={onlyWithDoctors}
                   onChange={(e) => handleOnlyWithDoctorsChange(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-[#0046c0] focus:ring-[#0046c0]"
+                  className="size-4 rounded border-border-strong text-primary accent-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 />
                 <span>Chỉ hiện cơ sở có bác sĩ gia đình</span>
               </label>
@@ -315,204 +394,209 @@ export function FacilitiesDirectoryView() {
         </section>
 
         {/* 4. Facilities Grid */}
-        <section ref={listSectionRef} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10">
+        <section ref={listSectionRef} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10">
+          <h2 className="sr-only">Danh sách cơ sở y tế bảo trợ</h2>
+
           {isLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
               {[1, 2, 3, 4].map((n) => (
-                <div key={n} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 animate-pulse">
-                  <div className="h-52 bg-slate-100 rounded-xl" />
-                  <div className="h-6 bg-slate-100 rounded w-3/4" />
-                  <div className="h-4 bg-slate-100 rounded w-1/2" />
-                  <div className="h-10 bg-slate-100 rounded" />
+                <div key={n} className="bg-background rounded-2xl border border-border p-6 space-y-4 animate-pulse">
+                  <div className="h-52 bg-muted rounded-xl" />
+                  <div className="h-6 bg-muted rounded w-3/4" />
+                  <div className="h-4 bg-muted rounded w-1/2" />
+                  <div className="h-10 bg-muted rounded" />
                 </div>
               ))}
             </div>
           ) : errorMessage ? (
             <div
               role="alert"
-              className="bg-white rounded-2xl border border-red-200 p-10 text-center space-y-4 max-w-lg mx-auto shadow-xs"
+              className="bg-destructive-subtle rounded-2xl border border-destructive/20 p-8 sm:p-10 text-center space-y-4 max-w-lg mx-auto"
             >
-              <div className="w-14 h-14 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto">
-                <span className="material-symbols-outlined text-3xl">error_outline</span>
+              <div className="size-14 bg-background text-destructive rounded-full flex items-center justify-center mx-auto border border-destructive/20">
+                <AlertCircle className="size-7" aria-hidden="true" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900">
+              <h3 className="text-lg font-bold text-foreground">
                 Đã xảy ra sự cố kết nối
               </h3>
-              <p className="text-xs sm:text-sm text-slate-600">{errorMessage}</p>
-              <button
-                type="button"
-                onClick={reload}
-                className="px-5 py-2.5 bg-[#0046c0] hover:bg-[#003899] text-white rounded-lg text-xs font-semibold transition-all cursor-pointer shadow-xs"
-              >
+              <p className="text-sm text-foreground-secondary">{errorMessage}</p>
+              <Button type="button" onClick={reload} size="lg">
                 Thử lại
-              </button>
+              </Button>
             </div>
           ) : facilitiesList.length === 0 ? (
-            <div role="status" className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-4 max-w-lg mx-auto shadow-xs">
-              <div className="w-14 h-14 bg-blue-50 text-[#0046c0] rounded-full flex items-center justify-center mx-auto">
-                <span className="material-symbols-outlined text-3xl">apartment</span>
+            <div role="status" className="bg-background rounded-2xl border border-border p-8 sm:p-12 text-center space-y-4 max-w-lg mx-auto shadow-xs">
+              <div className="size-14 bg-primary-soft text-primary rounded-full flex items-center justify-center mx-auto">
+                <Building2 className="size-7" aria-hidden="true" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900">
+              <h3 className="text-lg font-bold text-foreground">
                 Không tìm thấy cơ sở y tế phù hợp
               </h3>
-              <p className="text-xs sm:text-sm text-slate-500">
+              <p className="text-sm text-muted-foreground">
                 Vui lòng thử lại với từ khóa, hạng cơ sở y tế hoặc khu vực tỉnh thành khác.
               </p>
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="px-5 py-2.5 bg-[#0046c0] hover:bg-[#003899] text-white rounded-lg text-xs font-semibold transition-all cursor-pointer shadow-xs"
-              >
+              <Button type="button" onClick={handleResetFilters} size="lg">
                 Xem toàn bộ danh sách cơ sở y tế
-              </button>
+              </Button>
             </div>
           ) : (
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
-                {facilitiesList.map((fac) => (
-                  <article
-                    key={fac.id}
-                    className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_4px_25px_0_rgba(0,0,0,0.05)] hover:shadow-[0_15px_35px_0_rgba(0,70,192,0.12)] hover:-translate-y-1 transition-all duration-300 overflow-hidden flex flex-col justify-between group"
-                  >
-                    <div>
-                      {/* Image banner */}
-                      <Link
-                        href={`/facilities/${fac.id}`}
-                        className="relative h-52 w-full overflow-hidden bg-slate-100 block"
-                      >
-                        <img
-                          src={fac.imageUrl}
-                          alt={fac.name}
-                          onError={(e) => {
-                            const img = e.currentTarget;
-                            if (!img.src.endsWith(FACILITY_FALLBACK_IMAGE)) {
-                              img.src = FACILITY_FALLBACK_IMAGE;
-                            }
-                          }}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
-                        <div className="absolute top-3 left-3 bg-white/95 text-slate-900 text-[11px] font-bold px-3 py-1 rounded-lg border border-slate-200 shadow-xs max-w-[75%] truncate">
-                          {fac.tierLabel}
-                        </div>
-                        <div
-                          className={`absolute bottom-3 right-3 text-[11px] font-semibold px-2.5 py-1 rounded-md flex items-center gap-1 backdrop-blur-xs ${fac.totalActiveDoctors > 0
-                              ? 'bg-[#0046c0]/90 text-white'
-                              : 'bg-slate-900/75 text-slate-100'
-                            }`}
+                {facilitiesList.map((fac) => {
+                  const showImage = Boolean(fac.imageUrl) && !failedImages[fac.id];
+                  return (
+                    <article
+                      key={fac.id}
+                      className="bg-background rounded-2xl border border-border shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300 motion-reduce:transition-none motion-reduce:hover:translate-y-0 overflow-hidden flex flex-col justify-between group"
+                    >
+                      <div>
+                        {/* Image banner */}
+                        <Link
+                          href={`/facilities/${fac.id}`}
+                          className="relative h-52 w-full overflow-hidden bg-surface-subtle block focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                         >
-                          <span className="material-symbols-outlined text-xs">stethoscope</span>
-                          <span>
-                            {fac.totalActiveDoctors > 0
-                              ? `${fac.totalActiveDoctors} bác sĩ`
-                              : 'chưa có bác sĩ'}
-                          </span>
-                        </div>
-                      </Link>
-
-                      {/* Content */}
-                      <div className="p-6 space-y-4">
-                        <div>
-                          <Link
-                            href={`/facilities/${fac.id}`}
-                            className="text-lg font-bold text-slate-900 group-hover:text-[#0046c0] transition-colors block leading-snug"
-                          >
-                            {fac.name}
-                          </Link>
-                          {(fac.licenseNumber || fac.technicalLevelLabel) && (
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[11px] text-slate-500 font-medium">
-                              {fac.licenseNumber && (
-                                <span>GPHĐ: {fac.licenseNumber}</span>
-                              )}
-                              {fac.technicalLevelLabel && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-[#0046c0] font-semibold">
-                                  {fac.technicalLevelLabel}
-                                </span>
-                              )}
-                            </div>
-                          )}
-                          <p className="text-xs text-slate-500 flex items-start gap-1.5 mt-2.5">
-                            <span className="material-symbols-outlined text-base text-slate-400 shrink-0">location_on</span>
-                            <span>{fac.address}</span>
-                          </p>
-                        </div>
-
-                        {/* Real Specialties from active doctors */}
-                        <div className="bg-slate-50/80 p-3.5 rounded-xl border border-slate-100 space-y-2">
-                          <h4 className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
-                            <span className="material-symbols-outlined text-sm text-[#0046c0]">medical_services</span>
-                            <span>Chuyên khoa hiện có</span>
-                          </h4>
-                          {fac.specialties.length > 0 ? (
-                            <div className="flex flex-wrap gap-1.5">
-                              {fac.specialties.slice(0, 3).map((spec) => (
-                                <span
-                                  key={spec}
-                                  className="px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 text-[11px] font-medium text-slate-700"
-                                >
-                                  {spec}
-                                </span>
-                              ))}
-                              {fac.specialties.length > 3 && (
-                                <span className="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-100 text-[11px] font-semibold text-[#0046c0]">
-                                  +{fac.specialties.length - 3} chuyên khoa
-                                </span>
-                              )}
-                            </div>
+                          {showImage ? (
+                            <img
+                              src={fac.imageUrl}
+                              alt={fac.name}
+                              onError={() =>
+                                setFailedImages((prev) => ({ ...prev, [fac.id]: true }))
+                              }
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                            />
                           ) : (
-                            <p className="text-xs text-slate-500">
-                              Chưa có chuyên khoa cập nhật (chưa có bác sĩ).
-                            </p>
+                            <div className="w-full h-full bg-gradient-to-br from-primary-soft via-surface-subtle to-muted flex flex-col items-center justify-center gap-2 text-primary/50">
+                              <Building2 className="size-12" aria-hidden="true" />
+                            </div>
                           )}
+                          <div className="absolute top-3 left-3 bg-background/95 text-foreground text-xs font-bold px-3 py-1 rounded-lg border border-border shadow-xs max-w-[75%] truncate">
+                            {fac.tierLabel}
+                          </div>
+                          <div
+                            className={`absolute bottom-3 right-3 text-xs font-semibold px-2.5 py-1 rounded-md flex items-center gap-1.5 backdrop-blur-xs tabular-nums ${
+                              fac.totalActiveDoctors > 0
+                                ? 'bg-primary text-on-primary'
+                                : 'bg-foreground/85 text-background'
+                            }`}
+                          >
+                            <Stethoscope className="size-3.5" aria-hidden="true" />
+                            <span>
+                              {fac.totalActiveDoctors > 0
+                                ? `${fac.totalActiveDoctors} bác sĩ`
+                                : 'Chưa có bác sĩ'}
+                            </span>
+                          </div>
+                        </Link>
+
+                        {/* Content */}
+                        <div className="p-6 space-y-4">
+                          <div>
+                            <h3 className="text-lg font-bold leading-snug">
+                              <Link
+                                href={`/facilities/${fac.id}`}
+                                className="text-foreground group-hover:text-primary transition-colors block rounded-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                              >
+                                {fac.name}
+                              </Link>
+                            </h3>
+                            {(fac.licenseNumber || fac.technicalLevelLabel) && (
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs text-muted-foreground font-medium">
+                                {fac.licenseNumber && (
+                                  <span className="tabular-nums">GPHĐ: {fac.licenseNumber}</span>
+                                )}
+                                {fac.technicalLevelLabel && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-soft text-primary font-semibold">
+                                    {fac.technicalLevelLabel}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            <p className="text-sm text-muted-foreground flex items-start gap-1.5 mt-2.5">
+                              <MapPin className="size-4 text-muted-foreground shrink-0 mt-0.5" aria-hidden="true" />
+                              <span>{fac.address}</span>
+                            </p>
+                          </div>
+
+                          {/* Real Specialties from active doctors */}
+                          <div className="pt-3 border-t border-border space-y-2">
+                            <h4 className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
+                              <BriefcaseMedical className="size-4 text-primary shrink-0" aria-hidden="true" />
+                              <span>Chuyên khoa hiện có</span>
+                            </h4>
+                            {fac.specialties.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5">
+                                {fac.specialties.slice(0, 3).map((spec) => (
+                                  <span
+                                    key={spec}
+                                    className="px-2.5 py-1 rounded-md bg-surface-subtle border border-border text-xs font-medium text-foreground-secondary"
+                                  >
+                                    {spec}
+                                  </span>
+                                ))}
+                                {fac.specialties.length > 3 && (
+                                  <span className="px-2.5 py-1 rounded-md bg-primary-soft border border-primary/15 text-xs font-semibold text-primary tabular-nums">
+                                    +{fac.specialties.length - 3} chuyên khoa
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <p className="text-xs text-muted-foreground">
+                                Chưa có chuyên khoa cập nhật (chưa có bác sĩ).
+                              </p>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    {/* Footer Actions */}
-                    <div className="p-4 bg-slate-50 border-t border-slate-100 space-y-2">
-                      <Link
-                        href={`/facilities/${fac.id}`}
-                        className="w-full py-2.5 px-3 rounded-lg bg-[#0046c0] hover:bg-[#003899] text-white text-xs font-semibold text-center transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
-                      >
-                        <span>Xem chi tiết cơ sở</span>
-                        <span className="material-symbols-outlined text-base">arrow_forward</span>
-                      </Link>
-
-                      <div className="flex items-center gap-2">
-                        {fac.hasValidPhone ? (
-                          <a
-                            href={`tel:${fac.phone.replace(/[^0-9+]/g, '')}`}
-                            className="flex-1 py-2 px-2.5 rounded-lg border border-slate-300 hover:bg-slate-100 bg-white text-[11px] font-semibold text-slate-700 text-center transition-all duration-200 cursor-pointer flex items-center justify-center gap-1 shadow-2xs truncate"
-                          >
-                            <span className="material-symbols-outlined text-sm text-emerald-600">call</span>
-                            <span className="truncate">{fac.phone}</span>
-                          </a>
-                        ) : (
-                          <span className="flex-1 py-2 px-2.5 rounded-lg border border-slate-200 bg-slate-100 text-[11px] font-medium text-slate-400 text-center flex items-center justify-center gap-1 truncate">
-                            <span className="material-symbols-outlined text-sm">call</span>
-                            <span className="truncate">Hotline đang cập nhật</span>
-                          </span>
-                        )}
-                        <a
-                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fac.name + ' ' + fac.address)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex-1 py-2 px-2.5 rounded-lg border border-slate-300 hover:bg-slate-100 bg-white text-[11px] font-semibold text-slate-700 text-center transition-all duration-200 cursor-pointer flex items-center justify-center gap-1 shadow-2xs"
+                      {/* Footer Actions */}
+                      <div className="p-4 bg-surface-subtle border-t border-border space-y-2">
+                        <Link
+                          href={`/facilities/${fac.id}`}
+                          className="w-full min-h-11 sm:min-h-10 px-3 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-xs sm:text-sm font-semibold text-center transition-colors flex items-center justify-center gap-1.5 shadow-xs focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                         >
-                          <span className="material-symbols-outlined text-sm text-[#0046c0]">near_me</span>
-                          <span>Chỉ đường</span>
-                        </a>
+                          <span>Xem chi tiết cơ sở</span>
+                          <ArrowRight className="size-4" aria-hidden="true" />
+                        </Link>
+
+                        <div className="flex items-center gap-2">
+                          {fac.hasValidPhone ? (
+                            <a
+                              href={`tel:${fac.phone.replace(/[^0-9+]/g, '')}`}
+                              className="flex-1 min-h-11 sm:min-h-9 px-2.5 rounded-lg border border-border-strong hover:bg-muted bg-background text-xs font-semibold text-foreground-secondary text-center transition-colors flex items-center justify-center gap-1.5 truncate tabular-nums focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                            >
+                              <Phone className="size-3.5 text-success shrink-0" aria-hidden="true" />
+                              <span className="truncate">{fac.phone}</span>
+                            </a>
+                          ) : (
+                            <span className="flex-1 min-h-11 sm:min-h-9 px-2.5 text-xs font-medium text-muted-foreground flex items-center justify-center gap-1.5 truncate">
+                              <Phone className="size-3.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate">Hotline đang cập nhật</span>
+                            </span>
+                          )}
+                          <a
+                            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fac.name + ' ' + fac.address)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex-1 min-h-11 sm:min-h-9 px-2.5 rounded-lg border border-border-strong hover:bg-muted bg-background text-xs font-semibold text-foreground-secondary text-center transition-colors flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                          >
+                            <Navigation className="size-3.5 text-primary shrink-0" aria-hidden="true" />
+                            <span>Chỉ đường</span>
+                          </a>
+                        </div>
                       </div>
-                    </div>
-                  </article>
-                ))}
+                    </article>
+                  );
+                })}
               </div>
 
               {/* Thông tin & Thanh phân trang server-side */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-10 text-xs text-slate-500">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-10 text-xs sm:text-sm text-muted-foreground tabular-nums">
                 <span>
                   Hiển thị {facilitiesList.length} trong tổng {totalRecords} cơ sở y tế
                 </span>
-                <span className="font-semibold text-slate-700">Trang {currentPage} / {totalPages}</span>
+                <span className="font-semibold text-foreground-secondary">
+                  Trang {currentPage} / {totalPages}
+                </span>
               </div>
 
               <div className="mt-6">

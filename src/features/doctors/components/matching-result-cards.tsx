@@ -2,6 +2,13 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import {
+  AlertTriangle,
+  Building2,
+  CheckCircle2,
+  MapPin,
+  Star,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type {
   DoctorPriceGroup,
@@ -27,6 +34,49 @@ interface MatchingResultTopCardProps {
   onReset: () => void;
 }
 
+function getQualitativeFitLabel(score: number): string {
+  if (score >= 0.85) return 'Rất phù hợp';
+  if (score >= 0.7) return 'Phù hợp tốt';
+  return 'Gợi ý phù hợp nhất';
+}
+
+function sanitizeSlotJargon(text: string): string {
+  return text.replace(/\bslot\b/gi, 'chỗ nhận');
+}
+
+function extractDistrictCity(address: string): string {
+  const parts = address
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length >= 2) {
+    return parts.slice(-2).join(', ');
+  }
+  return address;
+}
+
+function isSpecialtyDirectlyMatched(
+  careCategories: string[],
+  doctorSpecialtyText: string
+): boolean {
+  const specificCategories = careCategories.filter(
+    (cat) => !cat.toLowerCase().includes('khám định kỳ')
+  );
+  if (specificCategories.length === 0) return true;
+  const specLower = doctorSpecialtyText.toLowerCase();
+  if (specLower.includes('y học gia đình') || specLower.includes('đa khoa')) {
+    return true;
+  }
+  return specificCategories.some((cat) => {
+    const tokens = cat
+      .toLowerCase()
+      .split(/[·,/]+/)
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 3);
+    return tokens.some((token) => specLower.includes(token));
+  });
+}
+
 export function MatchingResultTopCard({
   matchedResult,
   careCategories,
@@ -36,38 +86,91 @@ export function MatchingResultTopCard({
   onReset,
 }: MatchingResultTopCardProps) {
   const topTierSurcharge = topQuote?.pricing.doctorSurchargeTotalVnd ?? 0;
-  const fitPercent = Math.round(matchedResult.scores.jevFitScore * 100);
+  const fitLabel = getQualitativeFitLabel(matchedResult.scores.jevFitScore);
+  const doctorSpecialtiesText = formatDoctorSpecialties(matchedResult.doctor);
+  const specialtyMatched = isSpecialtyDirectlyMatched(
+    careCategories,
+    doctorSpecialtiesText
+  );
+
+  const rawRows =
+    matchedResult.comparisonRows && matchedResult.comparisonRows.length > 0
+      ? matchedResult.comparisonRows
+      : [
+          {
+            criterion: 'Nhu cầu sức khỏe',
+            familyNeed: careCategories.join(', ') || 'Chăm sóc gia đình',
+            doctorMatch: `Chuyên khoa ${doctorSpecialtiesText}`,
+            isMatched: specialtyMatched,
+          },
+          {
+            criterion: 'Khu vực sống',
+            familyNeed: effectiveDistrictArea || 'Mọi khu vực',
+            doctorMatch: extractDistrictCity(matchedResult.facility.address),
+            isMatched: true,
+          },
+          {
+            criterion: 'Học hàm / Học vị',
+            familyNeed:
+              matchedResult.requestedAcademicTitle || 'Linh hoạt phù hợp nhất',
+            doctorMatch: matchedResult.doctor.academicTitle || 'Bác sĩ',
+            isMatched: !matchedResult.relaxedAcademicTitle,
+          },
+          {
+            criterion: 'Lịch nhận hộ',
+            familyNeed: 'Cần tiếp nhận ngay',
+            doctorMatch: 'Đang còn lịch trống',
+            isMatched: true,
+          },
+        ];
+
+  const comparisonRows = rawRows.map((row) => {
+    if (row.criterion === 'Nhu cầu sức khỏe' && !specialtyMatched) {
+      return {
+        ...row,
+        isMatched: false,
+        doctorMatch: row.doctorMatch.includes('liên quan')
+          ? row.doctorMatch
+          : `${row.doctorMatch} (chuyên khoa liên quan hỗ trợ theo dõi)`,
+      };
+    }
+    if (row.criterion === 'Khu vực sống') {
+      return {
+        ...row,
+        doctorMatch: extractDistrictCity(row.doctorMatch),
+      };
+    }
+    return row;
+  });
 
   return (
     <div
       data-testid="matching-top1-card"
-      className="bg-white rounded-2xl border-2 border-[#0037c1]/25 p-6 sm:p-8 shadow-md space-y-5"
+      className="bg-background rounded-xl border-2 border-primary/25 p-6 sm:p-8 shadow-md space-y-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0037c1]">
-          <span className="material-symbols-outlined text-base material-symbols-filled">
-            star
-          </span>
+        <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
+          <Star className="size-4 fill-primary text-primary" strokeWidth={2} aria-hidden="true" />
           <span>Bác sĩ phù hợp nhất với gia đình bạn (Top 1)</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge
             variant="outline"
-            className="bg-blue-50 text-[#0037c1] border-blue-200 text-xs font-semibold tabular-nums"
+            className="bg-primary-soft text-primary border-border text-xs font-semibold"
           >
-            {fitPercent}% phù hợp
+            {fitLabel}
           </Badge>
           <Badge
             variant="outline"
-            className="bg-emerald-50 text-[#03864b] border-emerald-200 text-xs font-semibold"
+            className="bg-success-subtle text-success border-success/20 text-xs font-semibold tabular-nums"
           >
-            Còn {matchedResult.doctor.remainingSlots}/{matchedResult.doctor.maxPanelCapacity} chỗ
+            Còn {matchedResult.doctor.remainingSlots}/{matchedResult.doctor.maxPanelCapacity} chỗ nhận
           </Badge>
         </div>
       </div>
 
       <div className="flex flex-col sm:flex-row items-start gap-5">
-        <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-slate-100 ring-1 ring-slate-200 shrink-0">
+        <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-muted ring-1 ring-border shrink-0">
           {matchedResult.doctor.avatarUrl ? (
             <img
               src={matchedResult.doctor.avatarUrl}
@@ -76,41 +179,42 @@ export function MatchingResultTopCard({
               className="w-full h-full object-cover object-top"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-2xl font-bold text-slate-500">
+            <div className="w-full h-full flex items-center justify-center text-2xl font-bold text-muted-foreground">
               {matchedResult.doctor.doctorName.charAt(0)}
             </div>
           )}
         </div>
 
         <div className="flex-1 min-w-0 space-y-2">
-          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
+          <h2 className="text-xl sm:text-2xl font-bold text-foreground leading-snug">
             {matchedResult.doctor.academicTitle
               ? `${matchedResult.doctor.academicTitle} `
               : ''}
             {matchedResult.doctor.doctorName}
           </h2>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <p className="font-semibold text-[#0037c1]">
-              {formatDoctorSpecialties(matchedResult.doctor)} · {matchedResult.doctor.experienceYears} năm
-              kinh nghiệm
+            <p className="font-semibold text-primary">
+              {doctorSpecialtiesText} · {matchedResult.doctor.experienceYears} năm kinh nghiệm
             </p>
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 tabular-nums">
-              ★ {matchedResult.doctor.ratingAvg.toFixed(1)} ({matchedResult.doctor.totalReviews} đánh giá)
-            </span>
-          </div>
-          <div className="text-xs sm:text-sm text-slate-600 space-y-1">
-            <p className="flex items-start gap-1.5">
-              <span className="material-symbols-outlined text-base text-slate-400 shrink-0 mt-0.5">
-                domain
+            {matchedResult.doctor.totalReviews > 0 ? (
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-warning-text bg-warning-subtle px-2 py-0.5 rounded-full border border-warning/30 tabular-nums">
+                ★ {matchedResult.doctor.ratingAvg.toFixed(1)} ({matchedResult.doctor.totalReviews} đánh giá)
               </span>
-              <span className="font-medium text-slate-800">
+            ) : (
+              <span className="inline-flex items-center text-xs font-semibold text-foreground-secondary bg-surface-subtle px-2 py-0.5 rounded-full border border-border">
+                Bác sĩ mới tham gia
+              </span>
+            )}
+          </div>
+          <div className="text-xs sm:text-sm text-foreground-secondary space-y-1">
+            <p className="flex items-start gap-1.5">
+              <Building2 className="size-4 text-muted-foreground shrink-0 mt-0.5" strokeWidth={2} aria-hidden="true" />
+              <span className="font-medium text-foreground">
                 {matchedResult.facility.facilityName}
               </span>
             </p>
             <p className="flex items-start gap-1.5">
-              <span className="material-symbols-outlined text-base text-slate-400 shrink-0 mt-0.5">
-                location_on
-              </span>
+              <MapPin className="size-4 text-muted-foreground shrink-0 mt-0.5" strokeWidth={2} aria-hidden="true" />
               <span>{matchedResult.facility.address}</span>
             </p>
           </div>
@@ -118,73 +222,61 @@ export function MatchingResultTopCard({
       </div>
 
       {matchedResult.rationale && (
-        <div className="rounded-xl bg-blue-50/60 border border-blue-100 px-4 py-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
-          <span className="font-semibold text-[#0037c1]">Lý do gợi ý: </span>
-          {matchedResult.rationale}
+        <div className="rounded-xl bg-primary-soft/60 border border-border px-4 py-3 text-xs sm:text-sm text-foreground-secondary leading-relaxed">
+          <span className="font-semibold text-primary">Lý do gợi ý: </span>
+          {sanitizeSlotJargon(matchedResult.rationale)}
         </div>
       )}
 
       <div className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
+        <p className="text-xs font-bold uppercase tracking-wider text-foreground-secondary">
           So sánh độ phù hợp với nhu cầu gia đình
         </p>
-        <div className="overflow-x-auto rounded-xl border border-slate-200">
+
+        {/* Mobile stacked comparison */}
+        <div className="md:hidden rounded-xl border border-border divide-y divide-border bg-background">
+          {comparisonRows.map((row) => (
+            <div key={row.criterion} className="p-3.5 space-y-1.5 text-xs">
+              <div className="font-semibold text-foreground">{row.criterion}</div>
+              <div className="text-muted-foreground">Gia đình cần: {row.familyNeed}</div>
+              <div className="flex items-start gap-1.5 font-medium text-foreground">
+                {row.isMatched ? (
+                  <CheckCircle2 className="size-4 text-success shrink-0 mt-0.5" strokeWidth={2} aria-hidden="true" />
+                ) : (
+                  <AlertTriangle className="size-4 text-warning-text shrink-0 mt-0.5" strokeWidth={2} aria-hidden="true" />
+                )}
+                <span>{row.doctorMatch}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop table comparison */}
+        <div className="hidden md:block overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-left text-xs sm:text-sm border-collapse">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-700">
+            <thead className="bg-surface-subtle border-b border-border text-foreground-secondary">
               <tr>
                 <th className="py-2.5 px-3.5 font-semibold w-[28%]">Tiêu chí</th>
                 <th className="py-2.5 px-3.5 font-semibold w-[36%]">Gia đình bạn cần</th>
                 <th className="py-2.5 px-3.5 font-semibold w-[36%]">Bác sĩ đáp ứng</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
-              {(matchedResult.comparisonRows && matchedResult.comparisonRows.length > 0
-                ? matchedResult.comparisonRows
-                : [
-                    {
-                      criterion: 'Nhu cầu sức khỏe',
-                      familyNeed: careCategories.join(', ') || 'Chăm sóc gia đình',
-                      doctorMatch: `Chuyên khoa ${formatDoctorSpecialties(matchedResult.doctor)}`,
-                      isMatched: true,
-                    },
-                    {
-                      criterion: 'Khu vực sống',
-                      familyNeed: effectiveDistrictArea || 'Mọi khu vực',
-                      doctorMatch: matchedResult.facility.address,
-                      isMatched: true,
-                    },
-                    {
-                      criterion: 'Học hàm / Học vị',
-                      familyNeed:
-                        matchedResult.requestedAcademicTitle || 'Linh hoạt phù hợp nhất',
-                      doctorMatch: matchedResult.doctor.academicTitle || 'Bác sĩ',
-                      isMatched: !matchedResult.relaxedAcademicTitle,
-                    },
-                    {
-                      criterion: 'Lịch nhận hộ',
-                      familyNeed: 'Cần tiếp nhận ngay',
-                      doctorMatch: 'Đang còn lịch trống',
-                      isMatched: true,
-                    },
-                  ]
-              ).map((row) => (
+            <tbody className="divide-y divide-border bg-background">
+              {comparisonRows.map((row) => (
                 <tr key={row.criterion}>
-                  <td className="py-2.5 px-3.5 font-semibold text-slate-800 align-top">
+                  <td className="py-2.5 px-3.5 font-semibold text-foreground align-top">
                     {row.criterion}
                   </td>
-                  <td className="py-2.5 px-3.5 text-slate-600 align-top">
+                  <td className="py-2.5 px-3.5 text-foreground-secondary align-top">
                     {row.familyNeed}
                   </td>
                   <td className="py-2.5 px-3.5 align-top">
-                    <span className="inline-flex items-start gap-1.5 font-medium text-slate-900">
-                      <span
-                        className={`material-symbols-outlined text-base shrink-0 mt-0.5 ${
-                          row.isMatched ? 'text-[#03864b]' : 'text-amber-600'
-                        }`}
-                        aria-hidden="true"
-                      >
-                        {row.isMatched ? 'check_circle' : 'info'}
-                      </span>
+                    <span className="inline-flex items-start gap-1.5 font-medium text-foreground">
+                      {row.isMatched ? (
+                        <CheckCircle2 className="size-4 text-success shrink-0 mt-0.5" strokeWidth={2} aria-hidden="true" />
+                      ) : (
+                        <AlertTriangle className="size-4 text-warning-text shrink-0 mt-0.5" strokeWidth={2} aria-hidden="true" />
+                      )}
                       <span>{row.doctorMatch}</span>
                     </span>
                   </td>
@@ -197,27 +289,27 @@ export function MatchingResultTopCard({
 
       <div
         data-testid="matching-top1-price"
-        className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 space-y-1 text-xs text-slate-700"
+        className="pt-4 border-t border-border space-y-1 text-xs text-foreground-secondary"
       >
         {topQuoteStatus === 'loading' ? (
-          <span className="text-slate-500">Đang tính giá theo hạng của bác sĩ…</span>
+          <span className="text-muted-foreground">Đang tính giá theo hạng của bác sĩ…</span>
         ) : topQuoteStatus === 'error' || !topQuote ? (
-          <span className="font-semibold text-rose-700">
+          <span className="font-semibold text-destructive">
             Không tính được giá cho bác sĩ này. Vui lòng chọn bác sĩ khác hoặc thử lại.
           </span>
         ) : (
           <>
             <p>
               Tổng dự kiến gói {topQuote.members.requestedCount} thành viên:{' '}
-              <span className="font-bold tabular-nums text-primary">
+              <span className="font-bold tabular-nums text-primary text-sm">
                 {topQuote.pricing.totalPriceVnd.toLocaleString('vi-VN')}đ
               </span>
             </p>
             {topTierSurcharge > 0 && (
-              <p className="text-slate-600">
+              <p className="text-foreground-secondary">
                 Phụ thu hạng ({facilityTierLabel(topQuote.pricing.facilityTier)} ·{' '}
                 {doctorGroupLabel(topQuote.pricing.doctorGroup)}):{' '}
-                <span className="font-semibold tabular-nums text-slate-800">
+                <span className="font-semibold tabular-nums text-foreground">
                   +{topTierSurcharge.toLocaleString('vi-VN')}đ
                 </span>
               </p>
@@ -226,17 +318,17 @@ export function MatchingResultTopCard({
         )}
       </div>
 
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-border">
         <button
           type="button"
           onClick={onReset}
-          className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold cursor-pointer transition-colors"
+          className="px-4 py-2.5 min-h-11 rounded-xl border border-border bg-background hover:bg-surface-subtle text-foreground-secondary text-xs sm:text-sm font-semibold cursor-pointer transition-colors"
         >
           ← Chỉnh lại nhu cầu
         </button>
         <Link
           href={`/booking?matchSessionId=${encodeURIComponent(matchedResult.matchingSessionId)}`}
-          className="px-6 py-3 rounded-xl bg-[#0037c1] hover:bg-[#002c9a] text-white text-xs sm:text-sm font-semibold text-center transition-colors shadow-xs"
+          className="px-6 py-3 min-h-11 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-xs sm:text-sm font-semibold text-center flex items-center justify-center transition-colors shadow-xs"
         >
           Chọn bác sĩ này &amp; Tiếp tục đặt gói →
         </Link>
@@ -263,9 +355,11 @@ export function MatchingAlternativeCard({
   doctorGroup,
 }: MatchingAlternativeCardProps) {
   const [altQuote, setAltQuote] = useState<CarePackageQuoteDto | null>(null);
+  const [altQuoteStatus, setAltQuoteStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
   useEffect(() => {
     let cancelled = false;
+    setAltQuoteStatus('loading');
     quoteCarePackage(packageId, {
       doctorId: alt.doctor.id,
       facilityTier,
@@ -273,9 +367,14 @@ export function MatchingAlternativeCard({
       memberCount,
     })
       .then((q) => {
-        if (!cancelled) setAltQuote(q);
+        if (!cancelled) {
+          setAltQuote(q);
+          setAltQuoteStatus(q ? 'ready' : 'error');
+        }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setAltQuoteStatus('error');
+      });
     return () => {
       cancelled = true;
     };
@@ -284,20 +383,20 @@ export function MatchingAlternativeCard({
   return (
     <div
       data-testid={`matching-alt-card-${alt.rank}`}
-      className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col h-full gap-3.5 shadow-xs"
+      className="bg-background rounded-xl border border-border p-5 flex flex-col h-full gap-3.5 shadow-xs"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-[#0037c1]">
+        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-soft text-primary">
           #{alt.rank}
         </span>
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-[#03864b] border border-emerald-200 tabular-nums">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#03864b]" />
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-success-subtle text-success border border-success/20 tabular-nums">
+          <span className="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true" />
           Còn {alt.doctor.remainingSlots} chỗ
         </span>
       </div>
 
       <div className="flex items-center gap-3 min-h-[3.5rem]">
-        <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-100 ring-1 ring-slate-200 shrink-0">
+        <div className="w-12 h-12 rounded-xl overflow-hidden bg-muted ring-1 ring-border shrink-0">
           {alt.doctor.avatarUrl ? (
             <img
               src={alt.doctor.avatarUrl}
@@ -306,55 +405,67 @@ export function MatchingAlternativeCard({
               className="w-full h-full object-cover object-top"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-base font-bold text-slate-500">
+            <div className="w-full h-full flex items-center justify-center text-base font-bold text-muted-foreground">
               {alt.doctor.doctorName.charAt(0)}
             </div>
           )}
         </div>
         <div className="min-w-0">
           {alt.doctor.academicTitle && (
-            <p className="text-[11px] font-semibold text-[#0037c1] uppercase tracking-wide truncate">
+            <p className="text-xs font-semibold text-primary uppercase tracking-wide truncate">
               {alt.doctor.academicTitle}
             </p>
           )}
-          <h4 className="text-sm sm:text-base font-bold text-slate-900 leading-snug line-clamp-2">
+          <h4 className="text-sm sm:text-base font-bold text-foreground leading-snug line-clamp-2">
             {alt.doctor.doctorName}
           </h4>
         </div>
       </div>
 
       <div className="space-y-1 text-xs min-h-[4.5rem]">
-        <p className="font-semibold text-[#0037c1] line-clamp-2 leading-snug">
-          {formatDoctorSpecialties(alt.doctor)} · {alt.doctor.experienceYears} năm KN · ★{' '}
-          {alt.doctor.ratingAvg.toFixed(1)}
+        <p className="font-semibold text-primary line-clamp-2 leading-snug">
+          {formatDoctorSpecialties(alt.doctor)} · {alt.doctor.experienceYears} năm KN
+          {alt.doctor.totalReviews > 0
+            ? ` · ★ ${alt.doctor.ratingAvg.toFixed(1)}`
+            : ' · Bác sĩ mới'}
         </p>
-        <p className="text-slate-700 font-medium truncate">{alt.facility.facilityName}</p>
-        <p className="text-slate-500 truncate">{alt.facility.address}</p>
+        <p className="text-foreground-secondary font-medium truncate">{alt.facility.facilityName}</p>
+        <p className="text-muted-foreground truncate">{alt.facility.address}</p>
       </div>
 
-      <div className="flex-1 rounded-xl bg-slate-50 border border-slate-200/70 p-3 text-xs text-slate-600 leading-relaxed">
-        <span className="font-semibold text-slate-800 block mb-1">Vì sao xếp sau:</span>
-        {alt.shortReason ||
-          (alt.rationale.startsWith('Độ phù hợp')
-            ? `Bác sĩ ${formatDoctorSpecialties(alt.doctor)} (${alt.doctor.experienceYears} năm kinh nghiệm) tại ${alt.facility.facilityName}, hiện vẫn còn lịch trống nhận gia đình.`
-            : alt.rationale)}
+      <div className="flex-1 pt-3 border-t border-border text-xs text-foreground-secondary leading-relaxed">
+        <span className="font-semibold text-foreground block mb-1">Vì sao xếp sau:</span>
+        {sanitizeSlotJargon(
+          alt.shortReason ||
+            (alt.rationale.startsWith('Độ phù hợp')
+              ? `Bác sĩ ${formatDoctorSpecialties(alt.doctor)} (${alt.doctor.experienceYears} năm kinh nghiệm) tại ${alt.facility.facilityName}, hiện vẫn còn lịch trống nhận gia đình.`
+              : alt.rationale)
+        )}
       </div>
 
-      {altQuote && (
-        <p
-          data-testid={`matching-alt-price-${alt.rank}`}
-          className="text-xs font-semibold text-slate-800 tabular-nums"
-        >
-          Tổng gói dự kiến:{' '}
-          <span className="text-[#0037c1] font-bold">
-            {altQuote.pricing.totalPriceVnd.toLocaleString('vi-VN')}đ
-          </span>
-        </p>
-      )}
+      <div className="min-h-[1.25rem]">
+        {altQuoteStatus === 'ready' && altQuote ? (
+          <p
+            data-testid={`matching-alt-price-${alt.rank}`}
+            className="text-xs font-semibold text-foreground-secondary tabular-nums"
+          >
+            Tổng gói dự kiến:{' '}
+            <span className="text-primary font-bold">
+              {altQuote.pricing.totalPriceVnd.toLocaleString('vi-VN')}đ
+            </span>
+          </p>
+        ) : altQuoteStatus === 'error' ? (
+          <p className="text-xs text-muted-foreground">
+            Giá chính xác hiển thị ở bước đặt gói
+          </p>
+        ) : (
+          <div className="h-4 w-36 rounded bg-muted animate-pulse" aria-hidden="true" />
+        )}
+      </div>
 
       <Link
         href={`/booking?packageId=${encodeURIComponent(packageId)}&doctorId=${encodeURIComponent(alt.doctor.id)}&facilityId=${encodeURIComponent(alt.facility.id)}&members=${memberCount}&matchSessionId=${encodeURIComponent(matchingSessionId)}`}
-        className="mt-auto w-full py-2.5 px-3 rounded-xl border border-[#0037c1] bg-blue-50 hover:bg-blue-100 text-[#0037c1] text-xs font-semibold text-center transition-colors"
+        className="mt-auto w-full py-2.5 min-h-11 px-3 rounded-xl border border-primary bg-primary-soft hover:bg-primary/15 text-primary text-xs font-semibold text-center flex items-center justify-center transition-colors"
       >
         Chọn bác sĩ này
       </Link>

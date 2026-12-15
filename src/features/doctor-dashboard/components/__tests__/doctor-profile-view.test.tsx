@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { DoctorProfileView } from '../doctor-profile-view';
-import { doctorsApi, publicApi } from '@/lib/api';
+import { doctorsApi } from '@/lib/api';
 
 vi.mock('@/features/auth/context/auth-context', () => ({
   useAuth: () => ({
@@ -17,17 +17,14 @@ vi.mock('@/lib/api', () => ({
     getDoctorMe: vi.fn(),
     getCredentialSignedUrl: vi.fn(),
   },
-  publicApi: {
-    getDoctorReviews: vi.fn(),
-  },
 }));
 
-describe('DoctorProfileView Reviews Section', () => {
+describe('DoctorProfileView Reviews Section (chỉ xem trung bình)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('displays doctor rating summary and anonymized family reviews on /doctor/profile', async () => {
+  it('shows only the average rating summary (no review content) on /doctor/profile', async () => {
     vi.mocked(doctorsApi.getDoctorMe).mockResolvedValue({
       id: 'doc-profile-1',
       doctorName: 'BS. Nguyễn Minh Khoa',
@@ -48,30 +45,16 @@ describe('DoctorProfileView Reviews Section', () => {
       credentials: [],
     });
 
-    vi.mocked(publicApi.getDoctorReviews).mockResolvedValue({
-      items: [
-        {
-          id: 'rev-d1',
-          patientDisplayName: 'Phạm V. B.',
-          ratingStars: 4,
-          comment: 'Bác sĩ giải thích dễ hiểu và rất kiên nhẫn với người lớn tuổi.',
-          packageName: 'Gói Chăm Sóc Toàn Diện',
-          district: 'Quận 3',
-          reviewedAt: '2026-11-18T14:20:00.000Z',
-        },
-      ],
-      pagination: { page: 1, pageSize: 5, totalRecords: 15, totalPages: 3 },
-    });
 
     render(<DoctorProfileView />);
 
     expect(await screen.findByText('BS. Nguyễn Minh Khoa')).toBeInTheDocument();
     expect(screen.getByText('4.8 / 5.0 (15)')).toBeInTheDocument();
-    expect(screen.getByText('Đánh giá từ hộ gia đình')).toBeInTheDocument();
-    expect(await screen.findByText('Phạm V. B.')).toBeInTheDocument();
+    expect(screen.getByText('Điểm đánh giá trung bình')).toBeInTheDocument();
+    // Bác sĩ chỉ xem điểm trung bình, không xem nội dung từng đánh giá.
+    expect(screen.queryByText('Phạm V. B.')).not.toBeInTheDocument();
     expect(
-      screen.getByText(/Bác sĩ giải thích dễ hiểu và rất kiên nhẫn với người lớn tuổi\./i),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Trang 1 \/ 3/i)).toBeInTheDocument();
+      screen.queryByText(/Bác sĩ giải thích dễ hiểu và rất kiên nhẫn/i),
+    ).not.toBeInTheDocument();
   });
 });

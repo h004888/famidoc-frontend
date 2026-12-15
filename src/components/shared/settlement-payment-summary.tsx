@@ -128,7 +128,7 @@ export function SettlementPaymentSummary({ item }: { item: FacilitySettlementDto
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600">
             <CalendarClock aria-hidden="true" className="size-4 text-primary" />
-            <span>Kỳ chi trả hàng tháng · Chốt ngày 15 tháng kế tiếp</span>
+            <span>Kỳ chi trả hàng tháng · Chốt ngày 22, chi trả ngày 25 tháng kế tiếp</span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="rounded-full bg-white px-3 py-0.5 text-xs font-bold text-slate-900 ring-1 ring-slate-200">
@@ -163,7 +163,7 @@ export function SettlementPaymentSummary({ item }: { item: FacilitySettlementDto
               </dd>
             </div>
             <p className="mt-1 text-[11px] text-blue-900/90">
-              Chốt {feePct}% nền tảng / {payoutPct}% quỹ CSYT ngay khi thu tiền, chia đều theo số tháng của gói và chi trả vào ngày 15 tháng kế tiếp · Chưa khấu trừ thuế của CSYT và bác sĩ.
+              Chốt {feePct}% nền tảng / {payoutPct}% quỹ CSYT ngay khi thu tiền, chia đều theo số tháng của gói và chốt vào ngày 22 và chi trả vào ngày 25 tháng kế tiếp · Chưa khấu trừ thuế của CSYT và bác sĩ.
             </p>
             <div className="mt-2.5 space-y-1">
               <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-200">

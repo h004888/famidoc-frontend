@@ -1,4 +1,7 @@
-export const SETTLEMENT_RELEASE_DAY = 15;
+// Ngày 22 hằng tháng: chốt số liệu và lập bảng quyết toán cho tháng trước.
+export const SETTLEMENT_RELEASE_DAY = 22;
+// Ngày 25 hằng tháng: Admin thực hiện chi trả cho CSYT.
+export const SETTLEMENT_PAYOUT_DAY = 25;
 
 export function getSettlementReleaseDateParts(year: number, month: number) {
   const releaseYear = month === 12 ? year + 1 : year;

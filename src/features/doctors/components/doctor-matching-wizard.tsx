@@ -1,9 +1,15 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Badge } from '@/components/ui/badge';
+import {
+  CalendarX,
+  ChevronDown,
+  Info,
+  Phone,
+  RefreshCw,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LandingHeader, LandingFooter } from '@/features/landing';
 import {
@@ -22,6 +28,7 @@ import {
 } from '@/lib/api';
 import { PricingTierPicker } from './pricing-tier-picker';
 import {
+  combineSurcharge,
   quoteCarePackage,
   type CarePackageQuoteDto,
 } from '@/lib/api/pricing-policy.api';
@@ -55,6 +62,27 @@ const FALLBACK_AREAS: Array<{ city: string; districts: string[] }> = [
   { city: 'Đà Nẵng', districts: ['Hải Châu'] },
 ];
 
+const PINNED_CITY_KEYWORDS = ['hà nội', 'hồ chí minh', 'đà nẵng'];
+const MATCHING_SESSION_KEY = 'famidoc_matching_state_v1';
+
+function getPinnedCityRank(city: string): number {
+  const lower = city.toLowerCase();
+  return PINNED_CITY_KEYWORDS.findIndex((kw) => lower.includes(kw));
+}
+
+function sortAreasWithPinned(
+  areas: Array<{ city: string; districts: string[] }>
+): Array<{ city: string; districts: string[] }> {
+  return [...areas].sort((a, b) => {
+    const idxA = getPinnedCityRank(a.city);
+    const idxB = getPinnedCityRank(b.city);
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    return a.city.localeCompare(b.city, 'vi');
+  });
+}
+
 function toggleTag(list: string[], value: string): string[] {
   return list.includes(value)
     ? list.filter((item) => item !== value)
@@ -85,6 +113,7 @@ export function DoctorMatchingWizard() {
 
   const [packages, setPackages] = useState<PublicPackageItemDto[]>([]);
   const [isLoadingPackages, setIsLoadingPackages] = useState(true);
+  const [packagesError, setPackagesError] = useState<string | null>(null);
   const [selectedPackageId, setSelectedPackageId] = useState<string>('');
   const [memberCount, setMemberCount] = useState<number>(1);
   const [facilityTier, setFacilityTier] = useState<FacilityTier>('STANDARD_CLINIC');
@@ -105,49 +134,118 @@ export function DoctorMatchingWizard() {
   const [matchedResult, setMatchedResult] = useState<MatchedDoctorPreviewDto | null>(null);
   const [platformFullResult, setPlatformFullResult] =
     useState<PlatformFullMatchingResultDto | null>(null);
+  const alertRef = useRef<HTMLDivElement>(null);
+  const hasRestoredSessionRef = useRef(false);
 
   useEffect(() => {
-    let active = true;
-    async function loadPackages() {
-      setIsLoadingPackages(true);
-      try {
-        const res = await publicApi.getPackages({ limit: 50 });
-        if (!active) return;
-        const list = res.items ?? [];
-        setPackages(list);
-        if (list.length > 0) {
-          const wanted = initialPackageParam.trim().toLowerCase();
-          const matched =
-            (wanted &&
-              list.find(
-                (p) =>
-                  p.id.toLowerCase() === wanted ||
-                  p.packageCode.toLowerCase() === wanted
-              )) ||
-            list[0]!;
-          setSelectedPackageId(matched.id);
-          const minM = Math.min(
-            Math.max(1, matched.includedMembers),
-            Math.max(1, matched.maxMembers)
-          );
-          const defaultM =
-            Number.isFinite(initialMembersParam) && initialMembersParam >= 1
-              ? Math.min(Math.max(minM, Math.trunc(initialMembersParam)), matched.maxMembers)
-              : minM;
-          setMemberCount(defaultM);
-        }
-      } catch {
-        if (!active) return;
-        setPackages([]);
-      } finally {
-        if (active) setIsLoadingPackages(false);
+    if (hasRestoredSessionRef.current || typeof window === 'undefined') return;
+    hasRestoredSessionRef.current = true;
+    try {
+      const raw = window.sessionStorage.getItem(MATCHING_SESSION_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as {
+        packageId?: string;
+        memberCount?: number;
+        facilityTier?: FacilityTier;
+        doctorGroup?: DoctorPriceGroup;
+        ageGroups?: string[];
+        careCategories?: string[];
+        selectedCity?: string;
+        selectedDistrict?: string;
+        careDescription?: string;
+        matchedResult?: MatchedDoctorPreviewDto | null;
+      };
+      if (initialPackageParam && saved.packageId && saved.packageId !== initialPackageParam) {
+        return;
       }
+      if (saved.facilityTier) setFacilityTier(saved.facilityTier);
+      if (saved.doctorGroup) setDoctorGroup(saved.doctorGroup);
+      if (Array.isArray(saved.ageGroups)) setAgeGroups(saved.ageGroups);
+      if (Array.isArray(saved.careCategories)) setCareCategories(saved.careCategories);
+      if (typeof saved.selectedCity === 'string') setSelectedCity(saved.selectedCity);
+      if (typeof saved.selectedDistrict === 'string') setSelectedDistrict(saved.selectedDistrict);
+      if (typeof saved.careDescription === 'string') setCareDescription(saved.careDescription);
+      if (saved.matchedResult?.outcome === 'MATCHED') {
+        setMatchedResult(saved.matchedResult);
+      }
+    } catch {
+      // Bỏ qua lỗi đọc sessionStorage
     }
-    void loadPackages();
-    return () => {
-      active = false;
-    };
+  }, [initialPackageParam]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !selectedPackageId) return;
+    try {
+      window.sessionStorage.setItem(
+        MATCHING_SESSION_KEY,
+        JSON.stringify({
+          packageId: selectedPackageId,
+          memberCount,
+          facilityTier,
+          doctorGroup,
+          ageGroups,
+          careCategories,
+          selectedCity,
+          selectedDistrict,
+          careDescription,
+          matchedResult,
+        })
+      );
+    } catch {
+      // Bỏ qua lỗi ghi sessionStorage
+    }
+  }, [
+    selectedPackageId,
+    memberCount,
+    facilityTier,
+    doctorGroup,
+    ageGroups,
+    careCategories,
+    selectedCity,
+    selectedDistrict,
+    careDescription,
+    matchedResult,
+  ]);
+
+  const loadPackages = useCallback(async () => {
+    setIsLoadingPackages(true);
+    setPackagesError(null);
+    try {
+      const res = await publicApi.getPackages({ limit: 50 });
+      const list = res.items ?? [];
+      setPackages(list);
+      if (list.length > 0) {
+        const wanted = initialPackageParam.trim().toLowerCase();
+        const matched =
+          (wanted &&
+            list.find(
+              (p) =>
+                p.id.toLowerCase() === wanted ||
+                p.packageCode.toLowerCase() === wanted
+            )) ||
+          list[0]!;
+        setSelectedPackageId(matched.id);
+        const minM = Math.min(
+          Math.max(1, matched.includedMembers),
+          Math.max(1, matched.maxMembers)
+        );
+        const defaultM =
+          Number.isFinite(initialMembersParam) && initialMembersParam >= 1
+            ? Math.min(Math.max(minM, Math.trunc(initialMembersParam)), matched.maxMembers)
+            : minM;
+        setMemberCount(defaultM);
+      }
+    } catch {
+      setPackages([]);
+      setPackagesError('Không thể tải danh sách gói chăm sóc. Vui lòng thử lại.');
+    } finally {
+      setIsLoadingPackages(false);
+    }
   }, [initialPackageParam, initialMembersParam]);
+
+  useEffect(() => {
+    void loadPackages();
+  }, [loadPackages]);
 
   useEffect(() => {
     let active = true;
@@ -202,7 +300,10 @@ export function DoctorMatchingWizard() {
   }, [initialMembersParam]);
 
   const areaOptions = useMemo(
-    () => (matchingOptions?.areas?.length ? matchingOptions.areas : FALLBACK_AREAS),
+    () =>
+      sortAreasWithPinned(
+        matchingOptions?.areas?.length ? matchingOptions.areas : FALLBACK_AREAS
+      ),
     [matchingOptions]
   );
 
@@ -266,6 +367,19 @@ export function DoctorMatchingWizard() {
         selectedPackage.durationMonths
     : undefined;
 
+  const estimatedGrandTotalVnd = useMemo(() => {
+    if (packageTotalBaseVnd === undefined || !selectedPackage) return undefined;
+    const perVisit = combineSurcharge(pricingPolicy, facilityTier, doctorGroup);
+    const videoCount =
+      selectedPackage.videoQuotaPolicy === 'CONTRACT'
+        ? 0
+        : selectedPackage.telehealthQuota;
+    const surcharge =
+      perVisit.homeVisitVnd * selectedPackage.periodicVisitsQuota +
+      perVisit.videoVnd * videoCount;
+    return packageTotalBaseVnd + surcharge;
+  }, [packageTotalBaseVnd, selectedPackage, pricingPolicy, facilityTier, doctorGroup]);
+
   // Giá của bác sĩ Top-1 luôn hỏi backend theo đúng phiên ghép nối (matchingSessionId).
   const [topQuote, setTopQuote] = useState<CarePackageQuoteDto | null>(null);
   const [topQuoteStatus, setTopQuoteStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -306,10 +420,20 @@ export function DoctorMatchingWizard() {
     );
   };
 
+  const showValidationError = (message: string) => {
+    setSubmitError(message);
+    if (typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => {
+        alertRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        alertRef.current?.focus();
+      });
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPackage) {
-      setSubmitError('Vui lòng chọn gói chăm sóc sức khỏe trước khi ghép nối.');
+      showValidationError('Vui lòng chọn gói chăm sóc sức khỏe trước khi ghép nối.');
       return;
     }
 
@@ -319,7 +443,7 @@ export function DoctorMatchingWizard() {
       !effectiveDistrictArea &&
       !careDescription.trim()
     ) {
-      setSubmitError(
+      showValidationError(
         'Vui lòng chọn ít nhất một thẻ nhu cầu nhanh hoặc nhập mô tả nhu cầu gia đình.'
       );
       return;
@@ -356,9 +480,9 @@ export function DoctorMatchingWizard() {
         return;
       }
 
-      setSubmitError('Không thể tải kết quả gợi ý bác sĩ lúc này. Vui lòng thử lại.');
+      showValidationError('Không thể tải kết quả gợi ý bác sĩ lúc này. Vui lòng thử lại.');
     } catch (err) {
-      setSubmitError(
+      showValidationError(
         extractErrorMessage(
           err,
           'Không thể thực hiện ghép nối bác sĩ lúc này. Vui lòng thử lại.'
@@ -370,55 +494,71 @@ export function DoctorMatchingWizard() {
   };
 
   return (
-    <div className="min-h-screen bg-[#faf8ff] flex flex-col font-sans text-[#20283d] antialiased">
+    <div className="min-h-screen bg-canvas flex flex-col font-sans text-foreground antialiased">
       <LandingHeader />
 
-      <main className="flex-1 pb-20">
-        <section
-          className="relative bg-cover bg-center py-16 sm:py-20 text-center text-white"
-          style={{ backgroundImage: "url('/images/medsev/doctor/1.jpg')" }}
-        >
-          <div className="absolute inset-0 bg-[#0037c1]/85" />
+      <main className="flex-1 pb-28 md:pb-20">
+        <section className="relative overflow-hidden bg-gradient-to-b from-primary-soft/80 via-surface-subtle to-background border-b border-border py-12 sm:py-16 text-center text-foreground">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(0,55,193,0.08),transparent_55%)]"
+          />
           <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-xs font-semibold">
-              <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
-              <span>Gợi ý bác sĩ phù hợp cho gia đình</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-              Hệ Thống Gợi Ý Bác Sĩ Gia Đình Phù Hợp
-            </h1>
-            <p className="text-sm sm:text-base text-blue-100 max-w-2xl mx-auto">
-              Chọn gói chăm sóc, trình độ bác sĩ và nhu cầu sức khỏe. Hệ thống cân bằng độ phù hợp chuyên môn và tải hộ gia đình để gợi ý 1 bác sĩ tối ưu nhất cho bạn xác nhận.
-            </p>
             <nav
               aria-label="Breadcrumb"
-              className="inline-flex items-center justify-center gap-2 text-xs text-blue-100 font-medium pt-1"
+              className="inline-flex items-center justify-center gap-2 text-xs text-foreground-secondary font-medium"
             >
-              <Link href="/" className="hover:text-white">
+              <Link href="/" className="hover:text-primary transition-colors">
                 Trang chủ
               </Link>
-              <span>/</span>
-              <Link href="/packages" className="hover:text-white">
-                Gói dịch vụ
+              <span aria-hidden="true">/</span>
+              <Link href="/packages" className="hover:text-primary transition-colors">
+                Gói chăm sóc
               </Link>
-              <span>/</span>
-              <span className="text-white font-semibold">Gợi ý bác sĩ</span>
+              <span aria-hidden="true">/</span>
+              <span className="text-foreground font-semibold">Gợi ý bác sĩ</span>
             </nav>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground text-balance">
+              Hệ Thống Gợi Ý Bác Sĩ Gia Đình Phù Hợp
+            </h1>
+            <p className="text-sm sm:text-base text-foreground-secondary max-w-2xl mx-auto leading-relaxed text-pretty">
+              Chọn gói chăm sóc, trình độ bác sĩ và nhu cầu sức khỏe. Hệ thống cân bằng độ phù hợp chuyên môn và tải hộ gia đình để gợi ý 1 bác sĩ tối ưu nhất cho bạn xác nhận.
+            </p>
           </div>
         </section>
 
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-20 space-y-6">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 relative z-20 space-y-6">
           <FamilyMatchingQueuePanel enabled={hasFamilySession} />
           {matchedResult ? (
-            <div data-testid="matching-results-screen" className="space-y-6">
+            <div data-testid="matching-results-screen" className="max-w-4xl mx-auto space-y-6">
+              <div className="rounded-xl border border-border bg-background px-4 py-3 flex flex-wrap items-center gap-2 text-xs text-foreground-secondary">
+                <span className="font-semibold text-foreground">Tiêu chí đã gửi:</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-primary-soft text-primary font-medium">
+                  {matchedResult.package.packageName} · {matchedResult.memberCount} người
+                </span>
+                {ageGroups.map((item) => (
+                  <span key={item} className="px-2.5 py-0.5 rounded-full bg-surface-subtle border border-border">
+                    {item}
+                  </span>
+                ))}
+                {careCategories.map((item) => (
+                  <span key={item} className="px-2.5 py-0.5 rounded-full bg-surface-subtle border border-border">
+                    {item}
+                  </span>
+                ))}
+                {effectiveDistrictArea && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-surface-subtle border border-border">
+                    {effectiveDistrictArea}
+                  </span>
+                )}
+              </div>
+
               {matchedResult.relaxedAcademicTitle && (
                 <div
                   data-testid="matching-relaxed-banner"
-                  className="rounded-2xl border border-blue-200 bg-blue-50 px-5 py-4 text-xs sm:text-sm text-[#0037c1] flex items-start gap-3 shadow-xs"
+                  className="rounded-xl border border-border bg-primary-soft px-5 py-4 text-xs sm:text-sm text-primary flex items-start gap-3 shadow-xs"
                 >
-                  <span className="material-symbols-outlined text-lg shrink-0 mt-0.5">
-                    info
-                  </span>
+                  <Info className="size-5 shrink-0 mt-0.5" strokeWidth={2} aria-hidden="true" />
                   <p className="leading-relaxed">
                     Hiện chưa còn bác sĩ{' '}
                     {matchedResult.requestedAcademicTitle
@@ -443,7 +583,7 @@ export function DoctorMatchingWizard() {
               {/* Top 2 - 4 Alternatives */}
               {matchedResult.alternatives && matchedResult.alternatives.length > 0 && (
                 <div className="space-y-3">
-                  <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700">
+                  <h3 className="text-sm font-bold uppercase tracking-wider text-foreground-secondary">
                     Các bác sĩ phù hợp tiếp theo (Xếp hạng 2 – {matchedResult.alternatives.length + 1})
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -465,7 +605,7 @@ export function DoctorMatchingWizard() {
               <div className="text-center pt-2">
                 <Link
                   href="/doctors"
-                  className="text-xs sm:text-sm font-semibold text-[#0037c1] hover:underline"
+                  className="text-xs sm:text-sm font-semibold text-primary hover:underline"
                 >
                   Xem toàn bộ danh sách bác sĩ →
                 </Link>
@@ -474,16 +614,16 @@ export function DoctorMatchingWizard() {
           ) : platformFullResult ? (
             <div
               data-testid="matching-platform-full-banner"
-              className="bg-white rounded-2xl border border-amber-200 p-8 sm:p-10 shadow-md text-center space-y-5"
+              className="max-w-4xl mx-auto bg-background rounded-xl border border-warning/30 p-8 sm:p-10 shadow-md text-center space-y-5"
             >
-              <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center mx-auto">
-                <span className="material-symbols-outlined text-3xl">event_busy</span>
+              <div className="w-14 h-14 rounded-2xl bg-warning-subtle text-warning-text flex items-center justify-center mx-auto">
+                <CalendarX className="size-7" strokeWidth={2} aria-hidden="true" />
               </div>
               <div className="space-y-2 max-w-xl mx-auto">
-                <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
+                <h2 className="text-xl sm:text-2xl font-bold text-foreground">
                   Hiện toàn bộ bác sĩ đều đã kín lịch nhận gia đình
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                <p className="text-xs sm:text-sm text-foreground-secondary leading-relaxed">
                   {platformFullResult.message}
                 </p>
               </div>
@@ -491,21 +631,21 @@ export function DoctorMatchingWizard() {
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                 <a
                   href={`tel:${platformFullResult.hotline.replace(/\s+/g, '')}`}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0037c1] hover:bg-[#002c9a] text-white text-xs sm:text-sm font-semibold transition-colors"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 min-h-11 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-xs sm:text-sm font-semibold transition-colors"
                 >
-                  <span className="material-symbols-outlined text-base">call</span>
+                  <Phone className="size-4" strokeWidth={2} aria-hidden="true" />
                   <span>Gọi Hotline: {platformFullResult.hotline}</span>
                 </a>
                 <Link
                   href="/doctors"
-                  className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors"
+                  className="px-5 py-2.5 min-h-11 rounded-xl border border-border bg-background hover:bg-surface-subtle text-foreground-secondary text-xs sm:text-sm font-semibold flex items-center transition-colors"
                 >
                   Xem danh sách bác sĩ
                 </Link>
                 <button
                   type="button"
                   onClick={() => setPlatformFullResult(null)}
-                  className="px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-600 hover:text-[#0037c1] cursor-pointer"
+                  className="px-4 py-2.5 min-h-11 text-xs sm:text-sm font-semibold text-foreground-secondary hover:text-primary cursor-pointer"
                 >
                   ← Chỉnh lại nhu cầu
                 </button>
@@ -514,12 +654,15 @@ export function DoctorMatchingWizard() {
           ) : (
             <form
               onSubmit={handleSubmit}
-              className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-7"
+              className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
             >
+              <div className="lg:col-span-7 bg-background rounded-xl border border-border p-6 sm:p-8 shadow-sm space-y-7">
               {submitError && (
                 <div
+                  ref={alertRef}
+                  tabIndex={-1}
                   role="alert"
-                  className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs sm:text-sm text-rose-800"
+                  className="rounded-xl border border-destructive/30 bg-destructive-subtle px-4 py-3 text-xs sm:text-sm text-destructive font-medium focus:outline-none focus:ring-2 focus:ring-destructive/40"
                 >
                   {submitError}
                 </div>
@@ -528,22 +671,22 @@ export function DoctorMatchingWizard() {
               {familyContext?.hasFamilyProfile && (
                 <div
                   data-testid="family-context-banner"
-                  className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 space-y-2 text-xs sm:text-sm text-slate-800"
+                  className="rounded-xl border border-border bg-primary-soft/70 p-4 space-y-2 text-xs sm:text-sm text-foreground"
                 >
-                  <p className="font-semibold text-[#0037c1]">
+                  <p className="font-semibold text-primary">
                     Đã nhận diện hồ sơ gia đình ({familyContext.memberCount} thành viên)
                   </p>
                   {familyContext.chronicConditionLabels.length > 0 && (
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-foreground-secondary">
                       Bệnh nền đang theo dõi: {familyContext.chronicConditionLabels.join(', ')}
                     </p>
                   )}
-                  <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs text-foreground-secondary cursor-pointer">
                     <input
                       type="checkbox"
                       checked={useFamilyHealthProfile}
                       onChange={(e) => setUseFamilyHealthProfile(e.target.checked)}
-                      className="rounded border-slate-300 text-[#0037c1] focus:ring-[#0037c1]"
+                      className="rounded border-border-strong text-primary focus:ring-primary"
                     />
                     <span>Sử dụng hồ sơ sức khỏe gia đình đã ẩn danh để gợi ý chính xác hơn</span>
                   </label>
@@ -552,16 +695,31 @@ export function DoctorMatchingWizard() {
 
               {/* Step 1: Service Package + Member Count */}
               <div className="space-y-3">
-                <h2 className="text-sm font-bold text-slate-900 uppercase">
+                <h2 className="text-sm font-bold text-foreground uppercase leading-snug text-balance">
                   1. Chọn gói chăm sóc &amp; Số lượng thành viên
                 </h2>
 
                 {isLoadingPackages ? (
-                  <div className="py-6 text-xs text-slate-500">
-                    Đang tải danh sách gói chăm sóc...
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" aria-busy="true">
+                    <div className="h-20 rounded-xl bg-muted animate-pulse" />
+                    <div className="h-20 rounded-xl bg-muted animate-pulse" />
+                  </div>
+                ) : packagesError ? (
+                  <div className="rounded-xl border border-destructive/30 bg-destructive-subtle p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-destructive">
+                    <span>{packagesError}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void loadPackages()}
+                      className="cursor-pointer"
+                    >
+                      <RefreshCw className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                      <span>Thử lại</span>
+                    </Button>
                   </div>
                 ) : packages.length === 0 ? (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
+                  <div className="rounded-xl border border-warning/30 bg-warning-subtle p-4 text-xs text-warning-text">
                     Hiện chưa có gói dịch vụ hoạt động. Vui lòng quay lại{' '}
                     <Link href="/packages" className="font-bold underline">
                       danh mục gói
@@ -579,19 +737,19 @@ export function DoctorMatchingWizard() {
                           onClick={() => handleSelectPackage(pkg)}
                           className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
                             active
-                              ? 'border-[#0037c1] bg-blue-50/60 ring-2 ring-[#0037c1]/20'
-                              : 'border-slate-200 hover:border-slate-300 bg-white'
+                              ? 'border-primary bg-primary-soft/70 ring-2 ring-primary/20'
+                              : 'border-border hover:border-border-strong bg-background'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-sm text-slate-900">
+                            <span className="font-bold text-sm text-foreground">
                               {pkg.packageName}
                             </span>
-                            <span className="text-xs font-bold text-[#0037c1] tabular-nums">
+                            <span className="text-xs font-bold text-primary tabular-nums">
                               {pkg.basePrice.toLocaleString('vi-VN')}đ
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                          <p className="text-xs text-muted-foreground mt-1 tabular-nums">
                             {pkg.durationMonths} tháng · {pkg.includedMembers}–{pkg.maxMembers} thành viên · {pkg.periodicVisitsQuota} lượt tại nhà
                           </p>
                         </button>
@@ -601,16 +759,16 @@ export function DoctorMatchingWizard() {
                 )}
 
                 {selectedPackage && (
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 flex items-center justify-between gap-4">
+                  <div className="pt-4 border-t border-border flex items-center justify-between gap-4">
                     <div>
-                      <p className="text-xs font-bold text-slate-900">
+                      <p className="text-xs font-bold text-foreground">
                         Số thành viên đăng ký
                       </p>
-                      <p className="text-[11px] text-slate-500 tabular-nums">
+                      <p className="text-xs text-muted-foreground tabular-nums">
                         Giới hạn gói {selectedPackage.packageName}: {minMembers} – {maxMembers} người
                       </p>
                     </div>
-                    <div className="inline-flex items-center gap-2 bg-white border border-slate-200 rounded-lg p-1">
+                    <div className="inline-flex items-center gap-1.5 bg-surface-subtle border border-border rounded-lg p-1">
                       <button
                         type="button"
                         aria-label="Giảm số thành viên"
@@ -618,13 +776,13 @@ export function DoctorMatchingWizard() {
                         onClick={() =>
                           setMemberCount(Math.max(minMembers, clampedMembers - 1))
                         }
-                        className="w-8 h-8 rounded flex items-center justify-center font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                        className="w-11 h-11 sm:w-10 sm:h-10 rounded flex items-center justify-center font-bold text-foreground-secondary hover:bg-background disabled:opacity-40 cursor-pointer"
                       >
                         -
                       </button>
                       <span
                         data-testid="matching-member-count"
-                        className="min-w-[3.5rem] text-center text-xs font-bold text-slate-900 tabular-nums"
+                        className="min-w-[3.5rem] text-center text-xs font-bold text-foreground tabular-nums"
                       >
                         {clampedMembers} người
                       </span>
@@ -635,7 +793,7 @@ export function DoctorMatchingWizard() {
                         onClick={() =>
                           setMemberCount(Math.min(maxMembers, clampedMembers + 1))
                         }
-                        className="w-8 h-8 rounded flex items-center justify-center font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                        className="w-11 h-11 sm:w-10 sm:h-10 rounded flex items-center justify-center font-bold text-foreground-secondary hover:bg-background disabled:opacity-40 cursor-pointer"
                       >
                         +
                       </button>
@@ -645,13 +803,14 @@ export function DoctorMatchingWizard() {
               </div>
 
               {/* Step 2: Hạng CSYT + trình độ bác sĩ (tính vào giá) */}
-              <div className="space-y-3">
-                <h2 className="text-sm font-bold text-slate-900 uppercase">
+              <div className="space-y-3 pt-4 border-t border-border">
+                <h2 className="text-sm font-bold text-foreground uppercase leading-snug text-balance">
                   2. Hạng cơ sở y tế &amp; Trình độ bác sĩ
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground leading-relaxed text-pretty max-w-lg">
                   Mặc định là mức cơ bản (phòng khám thông thường, bác sĩ đa khoa). Chọn hạng cao hơn sẽ cộng phụ thu
-                  cho mỗi lượt khám trong gói; hệ thống chỉ ghép bác sĩ đạt đúng hạng bạn chọn.
+                  cho mỗi lượt khám trong gói. Nếu hạng chọn tạm hết lịch, hệ thống vẫn có thể ghép bác sĩ hạng cao
+                  hơn đang còn chỗ (áp dụng đơn giá tương ứng).
                 </p>
                 <PricingTierPicker
                   policy={pricingPolicy}
@@ -668,15 +827,20 @@ export function DoctorMatchingWizard() {
               </div>
 
               {/* Step 3: Quick-Select Tags */}
-              <div className="space-y-4">
-                <h2 className="text-sm font-bold text-slate-900 uppercase">
-                  3. Nhu cầu chăm sóc &amp; Khu vực sinh sống
-                </h2>
+              <div className="space-y-4 pt-4 border-t border-border">
+                <div>
+                  <h2 className="text-sm font-bold text-foreground uppercase leading-snug text-balance">
+                    3. Nhu cầu chăm sóc &amp; Khu vực sinh sống
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Chọn ít nhất 1 thẻ nhu cầu, khu vực hoặc nhập mô tả bên dưới.
+                  </p>
+                </div>
 
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-slate-700 block">
+                <fieldset className="space-y-2">
+                  <legend className="text-xs font-semibold text-foreground-secondary">
                     Thành viên trong gia đình
-                  </label>
+                  </legend>
                   <div className="flex flex-wrap gap-2">
                     {ageGroupOptions.map((item) => {
                       const active = ageGroups.includes(item);
@@ -686,10 +850,10 @@ export function DoctorMatchingWizard() {
                           type="button"
                           aria-pressed={active}
                           onClick={() => setAgeGroups((prev) => toggleTag(prev, item))}
-                          className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                          className={`px-3.5 py-2.5 min-h-11 sm:min-h-9 sm:py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[#0037c1] text-white border-[#0037c1]'
-                              : 'bg-white text-slate-700 border-slate-300 hover:border-[#0037c1]'
+                              ? 'bg-primary text-on-primary border-primary'
+                              : 'bg-background text-foreground-secondary border-border-strong hover:border-primary'
                           }`}
                         >
                           {item}
@@ -697,12 +861,12 @@ export function DoctorMatchingWizard() {
                       );
                     })}
                   </div>
-                </div>
+                </fieldset>
 
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-slate-700 block">
+                <fieldset className="space-y-2">
+                  <legend className="text-xs font-semibold text-foreground-secondary">
                     Nhu cầu chăm sóc chính
-                  </label>
+                  </legend>
                   <div className="flex flex-wrap gap-2">
                     {careCategoryOptions.map((item) => {
                       const active = careCategories.includes(item);
@@ -714,10 +878,10 @@ export function DoctorMatchingWizard() {
                           onClick={() =>
                             setCareCategories((prev) => toggleTag(prev, item))
                           }
-                          className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                          className={`px-3.5 py-2.5 min-h-11 sm:min-h-9 sm:py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[#0037c1] text-white border-[#0037c1]'
-                              : 'bg-white text-slate-700 border-slate-300 hover:border-[#0037c1]'
+                              ? 'bg-primary text-on-primary border-primary'
+                              : 'bg-background text-foreground-secondary border-border-strong hover:border-primary'
                           }`}
                         >
                           {item}
@@ -725,13 +889,13 @@ export function DoctorMatchingWizard() {
                       );
                     })}
                   </div>
-                </div>
+                </fieldset>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label
                       htmlFor="matching-city-select"
-                      className="text-xs font-semibold text-slate-700 block"
+                      className="text-xs font-semibold text-foreground-secondary block"
                     >
                       Tỉnh / Thành phố
                     </label>
@@ -743,7 +907,7 @@ export function DoctorMatchingWizard() {
                           setSelectedCity(e.target.value);
                           setSelectedDistrict('');
                         }}
-                        className="w-full h-11 pl-3.5 pr-10 appearance-none rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-hidden focus:border-[#0037c1] cursor-pointer"
+                        className="w-full h-11 pl-3.5 pr-10 appearance-none rounded-xl border border-border-strong bg-background text-sm text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:border-ring cursor-pointer"
                       >
                         <option value="">Tất cả khu vực đang hoạt động</option>
                         {areaOptions.map((area) => (
@@ -752,19 +916,18 @@ export function DoctorMatchingWizard() {
                           </option>
                         ))}
                       </select>
-                      <span
+                      <ChevronDown
                         aria-hidden="true"
-                        className="material-symbols-outlined pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-xl"
-                      >
-                        keyboard_arrow_down
-                      </span>
+                        strokeWidth={2}
+                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground size-5"
+                      />
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
                     <label
                       htmlFor="matching-district-select"
-                      className="text-xs font-semibold text-slate-700 block"
+                      className="text-xs font-semibold text-foreground-secondary block"
                     >
                       Phường / Xã
                     </label>
@@ -774,7 +937,7 @@ export function DoctorMatchingWizard() {
                         disabled={!selectedCity || availableDistricts.length === 0}
                         value={selectedDistrict}
                         onChange={(e) => setSelectedDistrict(e.target.value)}
-                        className="w-full h-11 pl-3.5 pr-10 appearance-none rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-hidden focus:border-[#0037c1] disabled:bg-slate-100 disabled:text-slate-400 cursor-pointer disabled:cursor-not-allowed"
+                        className="w-full h-11 pl-3.5 pr-10 appearance-none rounded-xl border border-border-strong bg-background text-sm text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:border-ring disabled:bg-muted disabled:text-placeholder cursor-pointer disabled:cursor-not-allowed"
                       >
                         <option value="">
                           {selectedCity ? 'Toàn tỉnh / thành phố' : 'Chọn Tỉnh / TP trước'}
@@ -785,32 +948,31 @@ export function DoctorMatchingWizard() {
                           </option>
                         ))}
                       </select>
-                      <span
+                      <ChevronDown
                         aria-hidden="true"
-                        className="material-symbols-outlined pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-xl"
-                      >
-                        keyboard_arrow_down
-                      </span>
+                        strokeWidth={2}
+                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground size-5"
+                      />
                     </div>
                   </div>
                 </div>
 
-                <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-foreground-secondary cursor-pointer min-h-11 sm:min-h-0">
                   <input
                     type="checkbox"
                     checked={includeNearbyAreas}
                     onChange={(e) => setIncludeNearbyAreas(e.target.checked)}
-                    className="rounded border-slate-300 text-[#0037c1] focus:ring-[#0037c1]"
+                    className="rounded border-border-strong text-primary focus:ring-primary"
                   />
                   <span>Gợi ý thêm bác sĩ ở quận/phường lân cận trong cùng thành phố</span>
                 </label>
               </div>
 
               {/* Step 4: Care Description */}
-              <div className="space-y-2">
+              <div className="space-y-2 pt-4 border-t border-border">
                 <label
                   htmlFor="matching-care-description"
-                  className="text-xs font-semibold text-slate-700 block"
+                  className="text-xs font-semibold text-foreground-secondary block"
                 >
                   Mô tả thêm nhu cầu chăm sóc (tùy chọn)
                 </label>
@@ -820,30 +982,73 @@ export function DoctorMatchingWizard() {
                   value={careDescription}
                   onChange={(e) => setCareDescription(e.target.value)}
                   placeholder="VD: Gia đình có người cao tuổi tăng huyết áp nhẹ, cần bác sĩ theo dõi định kỳ tại nhà vào cuối tuần..."
-                  className="w-full rounded-xl border border-slate-300 p-3.5 text-sm text-slate-900 focus:outline-hidden focus:border-[#0037c1]"
+                  className="w-full rounded-xl border border-border-strong p-3.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:border-ring"
                 />
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   Lưu ý bảo mật: Vui lòng không nhập họ tên thật, số điện thoại, email, CCCD hoặc số nhà cụ thể vào ô mô tả.
                 </p>
               </div>
-
-              <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <Link
-                  href="/doctors"
-                  className="text-xs font-semibold text-slate-600 hover:text-[#0037c1]"
-                >
-                  ← Chuyển sang tự chọn bác sĩ
-                </Link>
-                <Button
-                  type="submit"
-                  disabled={isSubmitting || !selectedPackage}
-                  className="w-full sm:w-auto px-6 py-3 h-auto rounded-xl bg-[#0037c1] hover:bg-[#002c9a] text-white text-sm font-semibold cursor-pointer"
-                >
-                  {isSubmitting
-                    ? 'Đang phân tích bác sĩ phù hợp...'
-                    : 'Tìm bác sĩ phù hợp ngay'}
-                </Button>
               </div>
+
+              {/* Right Sticky Summary & CTA Column (static on mobile, sticky on desktop) */}
+              <aside className="lg:col-span-5 bg-background rounded-xl border border-border p-6 shadow-sm space-y-5 lg:sticky lg:top-6">
+                <div className="space-y-1.5" aria-live="polite">
+                  <h2 className="text-xs font-bold text-primary uppercase tracking-wide">
+                    Tóm Tắt Yêu Cầu Ghép Bác Sĩ
+                  </h2>
+                  {selectedPackage ? (
+                    <>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-base font-bold text-foreground">
+                          Gói: {selectedPackage.packageName}
+                        </span>
+                        {estimatedGrandTotalVnd !== undefined && (
+                          <span className="text-xl font-bold text-primary tabular-nums">
+                            {estimatedGrandTotalVnd.toLocaleString('vi-VN')}đ
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-foreground-secondary tabular-nums">
+                        {clampedMembers} thành viên · {selectedPackage.durationMonths} tháng ·{' '}
+                        {selectedPackage.periodicVisitsQuota} lượt tại nhà ·{' '}
+                        {selectedPackage.telehealthQuota} lượt Telehealth
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Đang tải thông tin gói chăm sóc...
+                    </p>
+                  )}
+                </div>
+
+                {isSubmitting && (
+                  <div className="space-y-2 pt-2 border-t border-border" aria-busy="true">
+                    <div className="h-4 w-3/4 rounded bg-muted animate-pulse" />
+                    <div className="h-3 w-1/2 rounded bg-muted animate-pulse" />
+                  </div>
+                )}
+
+                <div className="space-y-3 pt-3 border-t border-border">
+                  <Button
+                    type="submit"
+                    size="xl"
+                    disabled={isSubmitting || !selectedPackage}
+                    className="w-full cursor-pointer"
+                  >
+                    {isSubmitting
+                      ? 'Đang phân tích bác sĩ phù hợp...'
+                      : 'Tìm bác sĩ phù hợp ngay'}
+                  </Button>
+                  <div className="text-center">
+                    <Link
+                      href="/doctors"
+                      className="text-xs font-semibold text-foreground-secondary hover:text-primary"
+                    >
+                      ← Chuyển sang tự chọn bác sĩ
+                    </Link>
+                  </div>
+                </div>
+              </aside>
             </form>
           )}
         </div>

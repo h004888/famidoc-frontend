@@ -135,13 +135,13 @@ describe('FacilityDetailView Component with Full DTO', () => {
 });
 
 describe('Ảnh đại diện cơ sở y tế', () => {
-  it('dùng ảnh thật từ imageUrl, thiếu thì dùng ảnh dự phòng', () => {
+  it('dùng ảnh thật từ imageUrl, thiếu thì trả rỗng để hiển thị biểu tượng thay ảnh mẫu', () => {
     const url = 'https://media.example/facility.webp';
     expect(
       mapPublicFacilityToCardItem({ ...SAMPLE_FACILITY_DTO, imageUrl: url }).imageUrl,
     ).toBe(url);
     expect(
       mapPublicFacilityToCardItem({ ...SAMPLE_FACILITY_DTO, imageUrl: undefined }).imageUrl,
-    ).toMatch(/^\/images\//);
+    ).toBe('');
   });
 });

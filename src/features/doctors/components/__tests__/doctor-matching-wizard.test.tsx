@@ -88,6 +88,7 @@ describe('DoctorMatchingWizard (/doctors/matching - Task 6.1)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
+    window.sessionStorage.clear();
     vi.mocked(quoteCarePackage).mockResolvedValue({
       members: { requestedCount: 4, includedCount: 3, additionalCount: 1, maxCount: 6 },
       pricing: {
@@ -275,7 +276,7 @@ describe('DoctorMatchingWizard (/doctors/matching - Task 6.1)', () => {
       // Kiểm tra thông tin độ tin cậy ở Top 1
       expect(top1).toHaveTextContent('4.9');
       expect(top1).toHaveTextContent('40 đánh giá');
-      expect(top1).toHaveTextContent('88% phù hợp');
+      expect(top1).toHaveTextContent('Rất phù hợp');
       expect(top1).toHaveTextContent('Phù hợp chuyên môn lão khoa');
 
       // Kiểm tra thông tin & báo giá ở Top 2-4

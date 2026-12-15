@@ -27,6 +27,9 @@ vi.mock('@/features/landing', () => ({
 describe('DoctorDirectoryView Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', '/doctors');
+    }
     if (!Element.prototype.scrollIntoView) {
       Element.prototype.scrollIntoView = vi.fn();
     }
@@ -168,7 +171,7 @@ describe('DoctorDirectoryView Component', () => {
       expect(matchingWizardLink).toBeNull();
 
       // Verify 4 search/filter fields are present and integrated into form
-      expect(screen.getByPlaceholderText(/Nhập tên bác sĩ hoặc bệnh viện/i)).toBeInTheDocument();
+      expect(screen.getByPlaceholderText(/Nhập tên bác sĩ hoặc cơ sở y tế/i)).toBeInTheDocument();
       expect(screen.getAllByRole('combobox').length).toBe(3);
       expect(screen.getAllByText('Tất cả học hàm, học vị').length).toBeGreaterThanOrEqual(1);
       expect(screen.getAllByText('Tất cả chuyên khoa').length).toBeGreaterThanOrEqual(1);
@@ -218,12 +221,13 @@ describe('DoctorDirectoryView Component', () => {
       expect(screen.getByText('4.9')).toBeInTheDocument();
       expect(screen.getByText('(25)')).toBeInTheDocument();
       expect(screen.getByText('12 năm KN')).toBeInTheDocument();
-      expect(screen.getByTestId('doctor-slot-status-doc-1')).toHaveTextContent('Còn 3/5 chỗ');
+      expect(screen.getByTestId('doctor-slot-status-doc-1')).toHaveTextContent('Còn 3/5 suất gia đình');
       expect(screen.getByTestId('doctor-slot-status-doc-2')).toHaveTextContent('Đã kín lịch');
     });
 
-    const img = screen.getByAltText('BS. Nguyễn An') as HTMLImageElement;
-    expect(img.getAttribute('src')).toMatch(/^\/images\/medsev\/home-one\/doctor\/\d+\.jpg$/);
+    const fallbackAvatar = screen.getByLabelText('BS. Nguyễn An');
+    expect(fallbackAvatar).toHaveTextContent('NA');
+    expect(document.querySelector('img[src*="/images/medsev/"]')).toBeNull();
   });
 
   it('toggles onlyAvailable filter and calls publicApi.getDoctors with onlyAvailable=true', async () => {
@@ -297,5 +301,42 @@ describe('DoctorDirectoryView Component', () => {
     expect(
       screen.queryByText(/chăm sóc sức khỏe ban đầu\./),
     ).not.toBeInTheDocument();
+  });
+
+  it('hiển thị link /doctors/matching khi danh sách trống hoặc bác sĩ đã kín lịch', async () => {
+    vi.mocked(publicApi.getDoctors).mockResolvedValueOnce({
+      items: [],
+      pagination: { page: 1, pageSize: 6, totalRecords: 0, totalPages: 1 },
+    });
+
+    const { unmount } = render(<DoctorDirectoryView packageId="GOLD" initialMembers={4} />);
+
+    const emptyMatchingLink = await screen.findByRole('link', {
+      name: /Ghép đôi bác sĩ tự động/i,
+    });
+    expect(emptyMatchingLink).toHaveAttribute('href', '/doctors/matching?packageId=GOLD&members=4');
+
+    unmount();
+
+    vi.mocked(publicApi.getDoctors).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'doc-full',
+          doctorName: 'BS. Kín Lịch',
+          specialty: 'Nội tổng quát',
+          isQuotaFull: true,
+          remainingSlots: 0,
+          maxPanelCapacity: 5,
+        },
+      ],
+      pagination: { page: 1, pageSize: 6, totalRecords: 1, totalPages: 1 },
+    });
+
+    render(<DoctorDirectoryView packageId="GOLD" initialMembers={4} />);
+
+    const quotaMatchingLink = await screen.findByRole('link', {
+      name: /Hoặc ghép đôi tự động ngay/i,
+    });
+    expect(quotaMatchingLink).toHaveAttribute('href', '/doctors/matching?packageId=GOLD&members=4');
   });
 });

@@ -114,7 +114,7 @@ describe('LandingPackages', () => {
     expect(screen.queryByText(/\+50k/i)).toBeNull();
     expect(screen.queryByText(/\+200k/i)).toBeNull();
     expect(
-      screen.getByText(/Giá gói \+ phí thành viên thêm \+ phụ thu hạng CSYT\/trình độ bác sĩ/i)
+      screen.getByText(/chỉ cộng thêm phí khi bạn thêm thành viên hoặc chọn bác sĩ và cơ sở y tế hạng cao hơn/i)
     ).toBeInTheDocument();
 
     unmount();

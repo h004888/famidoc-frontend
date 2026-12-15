@@ -282,7 +282,16 @@ export function resolveLogoutRedirectUrl(
   currentHost?: string | null,
   currentProto?: string | null,
 ): string {
+  const targetPortal = normalizeToPortalRole(role || 'FAMILY');
   const activeSubdomain = getSubdomainPortal(currentHost);
+
+  if (targetPortal === 'FAMILY') {
+    if (activeSubdomain && supportsSubdomainRouting(currentHost)) {
+      return `${getPortalOrigin('FAMILY', currentHost, currentProto)}/`;
+    }
+    return '/';
+  }
+
   if (activeSubdomain) {
     return '/login';
   }

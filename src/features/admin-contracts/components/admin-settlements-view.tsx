@@ -133,6 +133,7 @@ function isAllowedEvidenceFile(file: File): boolean {
 import {
   formatSettlementReleaseDateVi,
   isSettlementPeriodEligible,
+  SETTLEMENT_PAYOUT_DAY,
   SETTLEMENT_RELEASE_DAY,
 } from '@/lib/utils/settlement-schedule';
 
@@ -511,11 +512,11 @@ export function AdminSettlementsView() {
             <h2 id="facility-payouts" className="text-xl font-bold text-slate-900">Chi trả cơ sở y tế</h2>
             <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-800">
               <CalendarClock aria-hidden="true" className="mr-1 size-3.5" />
-              Quyết toán ngày {SETTLEMENT_RELEASE_DAY} hàng tháng
+              Chốt ngày {SETTLEMENT_RELEASE_DAY}, chi trả ngày {SETTLEMENT_PAYOUT_DAY} hàng tháng
             </Badge>
           </div>
           <p className="text-sm text-slate-600">
-            Khi nhận tiền gói dịch vụ, nền tảng chốt luôn <strong>15% phí nền tảng / 85% quỹ CSYT</strong>, sau đó chia đều quỹ 85% theo số tháng của gói và mở chốt chi trả từ <strong>ngày {SETTLEMENT_RELEASE_DAY} tháng kế tiếp</strong> (mua trong tháng này, Kỳ 1 giải ngân ngày {SETTLEMENT_RELEASE_DAY} tháng sau).
+            Khi nhận tiền gói dịch vụ, nền tảng chốt luôn <strong>15% phí nền tảng / 85% quỹ CSYT</strong>, sau đó chia đều quỹ 85% theo số tháng của gói, chốt bảng quyết toán từ <strong>ngày {SETTLEMENT_RELEASE_DAY} tháng kế tiếp</strong> và chi trả vào <strong>ngày {SETTLEMENT_PAYOUT_DAY}</strong> (mua trong tháng này, Kỳ 1 chốt ngày {SETTLEMENT_RELEASE_DAY} và giải ngân ngày {SETTLEMENT_PAYOUT_DAY} tháng sau).
           </p>
         </div>
       </header>

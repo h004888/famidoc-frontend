@@ -140,4 +140,30 @@ describe('PackagesCatalogView & PackageDetailView (Task 5.1 Live API)', () => {
       expect(source).not.toMatch(/\bfont-(mono|black|extrabold)\b/);
     }
   });
+
+  it('filters packages by duration/size and links from Estimator CTA with ?members=N', async () => {
+    vi.spyOn(publicApi, 'getPackages').mockResolvedValue({ items: LIVE_PACKAGES });
+
+    render(<PackagesCatalogView />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 3, name: 'Gói Đồng Hành' })).toBeInTheDocument();
+    });
+
+    // Bộ lọc quy mô 6+ người chỉ giữ lại Gói Đồng Hành (maxMembers: 6)
+    await userEvent.click(screen.getByRole('button', { name: '6+ người' }));
+    expect(screen.queryByTestId('package-card-TRAI_NGHIEM')).toBeNull();
+    expect(screen.getByTestId('package-card-DONG_HANH')).toBeInTheDocument();
+
+    // Đặt lại bộ lọc
+    await userEvent.click(screen.getByRole('button', { name: 'Tất cả' }));
+    expect(screen.getByTestId('package-card-TRAI_NGHIEM')).toBeInTheDocument();
+
+    // Tăng số thành viên trong Estimator (mặc định 2 -> 3) và kiểm tra CTA link
+    await userEvent.click(screen.getByRole('button', { name: 'Tăng số thành viên gia đình' }));
+    const estimatorCta = screen.getByRole('link', {
+      name: /Xem chi tiết Gói Trải Nghiệm \(3 người\)/i,
+    });
+    expect(estimatorCta).toHaveAttribute('href', '/packages/pkg-live-1?members=3');
+  });
 });

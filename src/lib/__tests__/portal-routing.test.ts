@@ -121,6 +121,11 @@ describe('portal-routing', () => {
       'http://bacsi.localhost:3000/login',
     );
     expect(resolveLogoutRedirectUrl('ADMIN', '127.0.0.1:3000', 'http')).toBe('/admin/login');
-    expect(resolveLogoutRedirectUrl('FAMILY', 'localhost:3000', 'http')).toBe('/login');
+    expect(resolveLogoutRedirectUrl('FAMILY', 'localhost:3000', 'http')).toBe('/');
+    expect(resolveLogoutRedirectUrl('FAMILY_REP', 'famidoc.online', 'https')).toBe('/');
+    expect(resolveLogoutRedirectUrl('PATIENT', '127.0.0.1:3000', 'http')).toBe('/');
+    expect(resolveLogoutRedirectUrl('FAMILY', 'admin.famidoc.online', 'https')).toBe(
+      'https://famidoc.online/',
+    );
   });
 });

@@ -43,6 +43,7 @@ import {
 import { SettlementPaymentSummary } from '@/components/shared/settlement-payment-summary';
 import {
   formatSettlementReleaseDateVi,
+  SETTLEMENT_PAYOUT_DAY,
   SETTLEMENT_RELEASE_DAY,
 } from '@/lib/utils/settlement-schedule';
 import {
@@ -331,12 +332,12 @@ export function FacilityRevenueView() {
                 Đối soát doanh thu
               </h1>
               <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-800">
-                Chi trả ngày {SETTLEMENT_RELEASE_DAY} hàng tháng
+                Chốt ngày {SETTLEMENT_RELEASE_DAY}, chi trả ngày {SETTLEMENT_PAYOUT_DAY} hàng tháng
               </Badge>
             </div>
             <p className="text-xs text-slate-600 sm:text-sm">
-              Chốt 15% phí nền tảng / 85% quỹ CSYT ngay khi thu tiền, chia đều theo số tháng của gói và chi trả vào{' '}
-              <strong>ngày {SETTLEMENT_RELEASE_DAY} hàng tháng</strong> (kỳ tháng {activePeriod.month}/{activePeriod.year} chốt từ{' '}
+              Chốt 15% phí nền tảng / 85% quỹ CSYT ngay khi thu tiền, chia đều theo số tháng của gói, chốt bảng quyết toán vào ngày {SETTLEMENT_RELEASE_DAY} và chi trả vào{' '}
+              <strong>ngày {SETTLEMENT_PAYOUT_DAY} hàng tháng</strong> (kỳ tháng {activePeriod.month}/{activePeriod.year} chốt từ{' '}
               <strong className="tabular-nums">
                 {formatSettlementReleaseDateVi(activePeriod.year, activePeriod.month)}
               </strong>
