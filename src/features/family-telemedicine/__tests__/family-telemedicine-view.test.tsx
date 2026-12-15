@@ -35,8 +35,8 @@ vi.mock('@/lib/api/patients.api', () => ({
   },
 }));
 
-vi.mock('@/features/telehealth-shared', () => ({
-  useLivekitTelehealthRoom: () => ({
+const { mockUseLivekitTelehealthRoom } = vi.hoisted(() => ({
+  mockUseLivekitTelehealthRoom: vi.fn((_opts?: any) => ({
     connectionState: 'disconnected',
     networkQuality: 'GOOD',
     isFallbackChat: false,
@@ -72,7 +72,11 @@ vi.mock('@/features/telehealth-shared', () => ({
     startAudio: vi.fn(),
     retry: vi.fn(),
     endCall: vi.fn(),
-  }),
+  })),
+}));
+
+vi.mock('@/features/telehealth-shared', () => ({
+  useLivekitTelehealthRoom: (opts: any) => mockUseLivekitTelehealthRoom(opts),
   TelehealthVideoStage: () => <div data-testid="video-stage" />,
   TelehealthChatPanel: () => <div data-testid="chat-panel" />,
   ConsultNoteCard: ({ note }: any) => <div data-testid="note-card">{note.medicationAdvice}</div>,
@@ -259,5 +263,43 @@ describe('FamilyTelemedicineView', () => {
         }),
       );
     });
+  });
+
+  it('kích hoạt kết nối phòng LiveKit ngay khi gia đình bấm Vào phòng chờ trước khi bác sĩ mở', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-12-15T01:00:00.000Z')); // 08:00 VN
+      mockSearchParams = 'encounterId=enc-fam-waiting-join';
+      (encountersApi.getEncounterDetail as any).mockResolvedValue({
+        id: 'enc-fam-waiting-join',
+        contractId: 'ctr-vid-1',
+        encounterType: 'TELEHEALTH',
+        encounterStatus: 'CONFIRMED',
+        scheduledDate: '2026-12-15',
+        scheduledTime: '08:00',
+        slotWindow: 'MORNING',
+        doctor: { doctorName: 'BS. Minh' },
+        telehealthSession: null,
+      });
+
+      render(<FamilyTelemedicineView />);
+
+      const joinWaitingBtn = await screen.findByRole('button', { name: 'Vào phòng chờ' });
+      expect(joinWaitingBtn).toBeEnabled();
+
+      fireEvent.click(joinWaitingBtn);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('video-stage')).toBeTruthy();
+      });
+      expect(mockUseLivekitTelehealthRoom).toHaveBeenCalledWith(
+        expect.objectContaining({
+          encounterId: 'enc-fam-waiting-join',
+          enabled: true,
+        }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -164,7 +164,7 @@ export function FamilyTelemedicineView() {
   const roomState = useLivekitTelehealthRoom({
     encounterId: activeEncounterId,
     enabled: Boolean(
-      activeEncounterId && isJoinable && !isBeforeOpenWindow && !waitingDoctorToOpen && hasJoined,
+      activeEncounterId && isJoinable && !isBeforeOpenWindow && hasJoined,
     ),
     onConsultNoteShared: handleNoteShared,
   });
