@@ -20,8 +20,15 @@ vi.mock('@/lib/api/admin.api', () => ({
 }));
 
 vi.mock('@/features/pricing-tiers', () => ({
-  FacilityTierAdminCard: ({ facilityId }: { facilityId: string }) => (
-    <div data-testid="facility-tier-admin-card">Hạng đối tác ({facilityId})</div>
+  FacilityTierAdminCard: ({
+    facilityTierName,
+  }: {
+    facilityTierName?: string | null;
+    technicalLevel?: string | null;
+  }) => (
+    <div data-testid="facility-tier-admin-card">
+      Hạng đối tác ({facilityTierName ?? 'Chưa phân hạng'})
+    </div>
   ),
 }));
 

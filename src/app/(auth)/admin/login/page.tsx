@@ -4,7 +4,7 @@ import { RoleAuthShell, RoleLoginForm } from '@/features/auth';
 
 export const metadata: Metadata = {
   title: 'Đăng nhập Cổng Quản Trị Hệ Thống | FamiDoc Admin Portal',
-  description: 'Cổng điều hành và thẩm định hệ thống FamiDoc dành cho Quản trị viên và Kiểm định viên.',
+  description: 'Cổng điều hành và thẩm định hệ thống FamiDoc dành cho Admin và Kiểm định viên.',
 };
 
 export default function AdminLoginPage() {

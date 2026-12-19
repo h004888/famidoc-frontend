@@ -98,11 +98,11 @@ const MOCK_DOCTOR_CONTRACTS: FourPartyContract[] = [
 describe('Màn hình Bác sĩ: DoctorContractsInboundView (/doctor/contracts)', () => {
   it('renders assigned contracts list with proper metadata and contract number', () => {
     render(<DoctorContractsInboundView initialContracts={MOCK_DOCTOR_CONTRACTS} />);
-    expect(screen.getByText('HĐ-4B-2026-0088')).toBeInTheDocument();
+    expect(screen.queryByText('HĐ-4B-2026-0088')).not.toBeInTheDocument();
     expect(screen.getByText('Trần Văn Mạnh')).toBeInTheDocument();
     expect(screen.getAllByText('Gói Chăm Sóc Sức Khỏe Tam Đại').length).toBeGreaterThan(0);
 
-    expect(screen.getByText('HĐ-4B-2026-0099')).toBeInTheDocument();
+    expect(screen.queryByText('HĐ-4B-2026-0099')).not.toBeInTheDocument();
     expect(screen.getByText('Lê Thị Thu')).toBeInTheDocument();
   });
 

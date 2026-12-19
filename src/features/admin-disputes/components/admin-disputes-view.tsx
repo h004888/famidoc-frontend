@@ -26,6 +26,13 @@ import { DualLaneReconciliationTable } from './dual-lane-reconciliation-table';
 import { ComplaintDialog } from './complaint-dialog';
 import { ComplaintSupportCaseList } from './complaint-support-case-list';
 import { TechnicalIssuesPanel } from './technical-issues-panel';
+import { AdminEncounterDetailDialog } from '@/features/admin-telehealth/components/admin-encounter-detail-dialog';
+import {
+  telehealthApi,
+  type AdminEncounterDetailDto,
+  type EncounterStatus,
+  type TelehealthEncounterItem,
+} from '@/lib/api/telehealth.api';
 import { FacilityB2bComplaintModal } from './facility-b2b-complaint-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -147,16 +154,44 @@ const VALID_DISPUTE_TABS = new Set([
   'TECHNICAL_ISSUES',
 ]);
 
+const ENCOUNTER_STATUS_BADGE_MAP: Record<string, { label: string; className: string }> = {
+  REQUESTED: { label: 'Chờ xác nhận', className: 'border-purple-200 bg-purple-50 text-purple-800' },
+  PROPOSED: { label: 'Đang đề xuất', className: 'border-purple-200 bg-purple-50 text-purple-800' },
+  CONFIRMED: { label: 'Đã xác nhận', className: 'border-blue-200 bg-blue-50 text-blue-800' },
+  ON_THE_WAY: { label: 'Bác sĩ đang đến', className: 'border-sky-200 bg-sky-50 text-sky-800' },
+  ARRIVED: { label: 'Bác sĩ đã đến', className: 'border-sky-200 bg-sky-50 text-sky-800' },
+  IN_PROGRESS: { label: 'Đang khám', className: 'border-emerald-300 bg-emerald-50 text-emerald-800' },
+  WRAP_UP: { label: 'Hoàn thiện hồ sơ', className: 'border-indigo-200 bg-indigo-50 text-indigo-800' },
+  COMPLETED: { label: 'Đã hoàn thành', className: 'border-slate-200 bg-slate-100 text-slate-700' },
+  RESCHEDULE_REQUESTED: { label: 'Yêu cầu dời lịch', className: 'border-amber-300 bg-amber-50 text-amber-800' },
+  CANCELLED: { label: 'Đã hủy', className: 'border-rose-200 bg-rose-50 text-rose-800' },
+  NO_SHOW: { label: 'Vắng mặt', className: 'border-rose-200 bg-rose-50 text-rose-800' },
+};
+
+function renderEncounterStatusBadge(status: EncounterStatus) {
+  const meta = ENCOUNTER_STATUS_BADGE_MAP[status] ?? {
+    label: status,
+    className: 'border-slate-200 bg-slate-100 text-slate-700',
+  };
+  return (
+    <Badge variant="outline" className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold', meta.className)}>
+      {meta.label}
+    </Badge>
+  );
+}
+
 function DisputesTabsFromQuery({
   listVersion,
   activeTab,
   onTabChange,
   onInspectDispute,
+  onViewDetail,
 }: {
   listVersion: number;
   activeTab: string;
   onTabChange: (tab: string) => void;
   onInspectDispute: (encounter: EncounterItem) => void;
+  onViewDetail: (encounter: EncounterItem) => void;
 }) {
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab')?.trim() || '';
@@ -223,7 +258,10 @@ function DisputesTabsFromQuery({
         <TechnicalIssuesPanel initialIssueId={issueId} />
       </TabsContent>
       <TabsContent value="DUAL_LANE">
-        <DualLaneReconciliationTable onInspectDispute={onInspectDispute} />
+        <DualLaneReconciliationTable
+          onInspectDispute={onInspectDispute}
+          onViewDetail={onViewDetail}
+        />
       </TabsContent>
     </Tabs>
   );
@@ -317,6 +355,52 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
   const [listVersion, setListVersion] = useState(0);
   const [activeTab, setActiveTab] = useState('FAMILY_REP');
   const [inspectedComplaint, setInspectedComplaint] = useState<AdminComplaint | null>(null);
+  const [selectedEncounter, setSelectedEncounter] = useState<TelehealthEncounterItem | null>(null);
+  const [isEncounterDetailOpen, setIsEncounterDetailOpen] = useState(false);
+  const [encounterDetailData, setEncounterDetailData] = useState<AdminEncounterDetailDto | null>(null);
+  const [isEncounterDetailLoading, setIsEncounterDetailLoading] = useState(false);
+  const [encounterDetailError, setEncounterDetailError] = useState<string | null>(null);
+
+  const loadEncounterDetail = useCallback(async (encounterId: string) => {
+    setIsEncounterDetailLoading(true);
+    setEncounterDetailError(null);
+    try {
+      const detail = await telehealthApi.getAdminEncounterDetail(encounterId);
+      setEncounterDetailData(detail);
+    } catch (error: unknown) {
+      setEncounterDetailError(
+        extractErrorMessage(error, 'Không thể tải thông tin chi tiết ca khám.'),
+      );
+    } finally {
+      setIsEncounterDetailLoading(false);
+    }
+  }, []);
+
+  const handleViewEncounterDetail = useCallback(
+    (encounter: EncounterItem) => {
+      setSelectedEncounter(encounter as unknown as TelehealthEncounterItem);
+      setEncounterDetailData(null);
+      setEncounterDetailError(null);
+      setIsEncounterDetailOpen(true);
+      void loadEncounterDetail(encounter.id);
+    },
+    [loadEncounterDetail],
+  );
+
+  const handleCopyMeetingLink = useCallback((url?: string | null) => {
+    if (!url) {
+      toast.error('Chưa có liên kết phòng khám');
+      return;
+    }
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(url).then(
+        () => toast.success('Đã sao chép liên kết phòng khám'),
+        () => toast.error('Không thể sao chép liên kết'),
+      );
+    } else {
+      toast.info(`Liên kết phòng: ${url}`);
+    }
+  }, []);
 
   const handleInspectDispute = useCallback(async (encounter: EncounterItem) => {
     try {
@@ -366,8 +450,31 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
               activeTab={activeTab}
               onTabChange={setActiveTab}
               onInspectDispute={handleInspectDispute}
+              onViewDetail={handleViewEncounterDetail}
             />
           </Suspense>
+
+          <AdminEncounterDetailDialog
+            open={isEncounterDetailOpen}
+            onOpenChange={setIsEncounterDetailOpen}
+            encounter={selectedEncounter}
+            detail={encounterDetailData}
+            isLoading={isEncounterDetailLoading}
+            error={encounterDetailError}
+            onRetry={() => {
+              if (selectedEncounter) {
+                void loadEncounterDetail(selectedEncounter.id);
+              }
+            }}
+            onCopyMeetingLink={handleCopyMeetingLink}
+            renderStatusBadge={renderEncounterStatusBadge}
+            onRecovered={() => {
+              if (selectedEncounter) {
+                void loadEncounterDetail(selectedEncounter.id);
+              }
+              setListVersion((v) => v + 1);
+            }}
+          />
 
           {inspectedComplaint && (
             <ComplaintDialog
@@ -829,16 +936,22 @@ function ComplaintList({
                         {item.b2bContract?.facility?.facilityName && (
                           <span>CSYT: {item.b2bContract.facility.facilityName}</span>
                         )}
-                        {item.b2bContract?.contractCode && (
+                        {!facility && item.b2bContract?.contractCode && (
                           <span className="tabular-nums text-indigo-700 font-medium">
                             HĐ 2 bên: #{item.b2bContract.contractCode}
                           </span>
                         )}
-                        {item.contract?.contractNumber && (
+                        {!facility && item.contract?.contractNumber ? (
                           <span className="tabular-nums text-slate-400">
                             HĐ: {item.contract.contractNumber}
                             {item.contract.careGroupName ? ` (${item.contract.careGroupName})` : ''}
                           </span>
+                        ) : (
+                          item.contract?.careGroupName && (
+                            <span className="text-slate-400">
+                              {item.contract.careGroupName}
+                            </span>
+                          )
                         )}
                         <time dateTime={item.createdAt} className="tabular-nums text-slate-400">
                           {dateFormat.format(new Date(item.createdAt))}

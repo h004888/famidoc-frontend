@@ -71,8 +71,8 @@ export interface RoleMenuConfig {
 
 export const ROLE_MENUS: Record<LoginRole, RoleMenuConfig> = {
   ADMIN: {
-    title: 'Phân Hệ Quản Trị Viên',
-    roleLabel: 'Quản trị viên',
+    title: 'Phân Hệ Admin',
+    roleLabel: 'Admin',
     badge: 'Quản trị hệ thống',
     badgeColor: 'bg-indigo-50 text-indigo-800 border border-indigo-200/80',
     items: [

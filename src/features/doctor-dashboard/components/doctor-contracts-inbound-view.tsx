@@ -521,7 +521,7 @@ export function DoctorContractsInboundView({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                placeholder="Tìm mã HĐ, tên chủ hộ, gói..."
+                placeholder="Tìm tên chủ hộ, gói..."
                 aria-label="Tìm kiếm hợp đồng"
                 className="h-9 w-full rounded-xl border-slate-200 bg-slate-50/70 pl-9 text-xs focus-visible:bg-white"
               />
@@ -602,7 +602,6 @@ export function DoctorContractsInboundView({
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-500">
                     <th className="px-4 py-3">Hộ gia đình</th>
-                    <th className="px-3 py-3">Mã hợp đồng</th>
                     <th className="px-3 py-3">Gói chăm sóc</th>
                     <th className="px-3 py-3">Giá trị hợp đồng</th>
                     <th className="hidden px-3 py-3 lg:table-cell">Ngày tạo</th>
@@ -627,14 +626,6 @@ export function DoctorContractsInboundView({
                               {contract.membersCount ?? 1} thành viên
                             </p>
                           </div>
-                        </td>
-                        <td className="px-3 py-3">
-                          <span
-                            title={contract.contractNumber}
-                            className="block max-w-[130px] truncate text-xs font-medium tabular-nums text-slate-600"
-                          >
-                            {contract.contractNumber}
-                          </span>
                         </td>
                         <td className="px-3 py-3 text-xs font-medium text-slate-800">
                           {contract.packageName}

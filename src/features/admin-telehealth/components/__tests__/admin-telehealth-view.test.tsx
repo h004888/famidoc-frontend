@@ -130,7 +130,8 @@ describe('AdminTelehealthView - Giám sát lịch khám', () => {
       'Hộ gia đình',
       'Bác sĩ phụ trách & CSYT',
       'Gói đã mua & Lượt còn lại',
-      'Lịch khám (Online / Trực tiếp)',
+      'Lịch khám',
+      'Trạng thái',
       'Thao tác',
     ]);
 
@@ -148,7 +149,8 @@ describe('AdminTelehealthView - Giám sát lịch khám', () => {
     expect(telehealthApi.getEncounters).toHaveBeenNthCalledWith(2, { page: 2, pageSize: 100 });
 
     // Mở chi tiết hộ gia đình -> chia rõ phần Khám Online & Khám trực tiếp + số lượt còn lại
-    fireEvent.click(within(cells[4]).getByRole('button', { name: 'Xem chi tiết' }));
+    expect(cells[4]).toHaveTextContent('Đang khám');
+    fireEvent.click(within(cells[5]).getByRole('button', { name: 'Xem chi tiết' }));
     const familyDialog = within(await screen.findByRole('dialog'));
     expect(familyDialog.getByText('Lịch khám Online (1 ca)')).toBeInTheDocument();
     expect(familyDialog.getByText('Lịch khám trực tiếp (1 ca)')).toBeInTheDocument();

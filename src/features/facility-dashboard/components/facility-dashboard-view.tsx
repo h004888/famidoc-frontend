@@ -195,7 +195,7 @@ export function FacilityDashboardView() {
         {
           title: 'Tỷ lệ hoàn thành lịch khám',
           value: `${overview.encounters.completionRatePercent}%`,
-          subtitle: `Hạn mức hộ ${overview.doctors.panelUtilizationPercent}% (${overview.doctors.activePanelCount}/${overview.doctors.maxPanelCapacity} hộ)`,
+          subtitle: `Hạn mức hộ (${overview.doctors.activePanelCount}/${overview.doctors.maxPanelCapacity} hộ)`,
           href: '/facility/contracts?type=FOUR_PARTY',
           icon: 'vital_signs',
           iconBg: 'bg-violet-50 text-violet-600',
@@ -286,7 +286,7 @@ export function FacilityDashboardView() {
                   <span>Hồ sơ pháp lý đã nộp · Đang chờ Admin FamiDoc thẩm định</span>
                 </div>
                 <p className="text-xs sm:text-sm text-indigo-900 leading-relaxed">
-                  Hệ thống đã tiếp nhận hồ sơ pháp lý của cơ sở y tế và đang chờ Quản trị viên đối soát CSDL Quốc gia. Các chức năng B2B &amp; quản lý bác sĩ sẽ tự động mở khóa ngay khi được kích hoạt ACTIVE.
+                  Hệ thống đã tiếp nhận hồ sơ pháp lý của cơ sở y tế và đang chờ Admin đối soát CSDL Quốc gia. Các chức năng B2B &amp; quản lý bác sĩ sẽ tự động mở khóa ngay khi được kích hoạt ACTIVE.
                 </p>
               </div>
               <Link
@@ -332,10 +332,10 @@ export function FacilityDashboardView() {
                 </span>
               </div>
               <h3 className="text-sm sm:text-base font-bold text-white">
-                {pendingContract.contractNumber} ({pendingContract.facilitySharePercent}% Doanh thu CSYT)
+                Hợp đồng B2B ({pendingContract.facilitySharePercent}% Doanh thu CSYT)
               </h3>
               <p className="text-xs text-slate-300">
-                Quản trị viên FamiDoc đã phát hành dự thảo hợp đồng B2B. Cơ sở y tế vui lòng xem xét và ký số Bước 1 để hoàn tất kích hoạt với FamiDoc.
+                Admin FamiDoc đã phát hành dự thảo hợp đồng B2B. Cơ sở y tế vui lòng xem xét và ký số Bước 1 để hoàn tất kích hoạt với FamiDoc.
               </p>
             </div>
 
@@ -578,14 +578,14 @@ export function FacilityDashboardView() {
 
                     <div>
                       <div className="mb-1.5 flex justify-between font-semibold">
-                        <span className="text-slate-600">Công suất Panel Cap (Bác sĩ/Hộ)</span>
+                        <span className="text-slate-600">Công suất bác sĩ / hộ gia đình</span>
                         <span className="font-bold text-emerald-600 tabular-nums">
                           {overview.doctors.panelUtilizationPercent}% ({overview.doctors.activePanelCount}/{overview.doctors.maxPanelCapacity} hộ)
                         </span>
                       </div>
                       <Progress
                         value={overview.doctors.panelUtilizationPercent}
-                        aria-label="Công suất Panel Cap"
+                        aria-label="Công suất bác sĩ / hộ gia đình"
                         className="h-2 bg-slate-100 [&_[data-slot=progress-indicator]]:bg-primary"
                       />
                     </div>

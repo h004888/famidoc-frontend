@@ -4,6 +4,29 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import {
+  AlertCircle,
+  AlertTriangle,
+  CloudUpload,
+  Download,
+  ExternalLink,
+  FileCheck2,
+  FileText,
+  Hourglass,
+  Image as ImageIcon,
+  Landmark,
+  Lock,
+  Send,
+  ShieldCheck,
+  Upload,
+  X,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { facilitiesApi, type AdminFacilityItem, type FacilityLegalDocumentItem } from '@/lib/api/facilities.api';
 import { FACILITY_GATE_REFRESH_EVENT } from '@/components/layout/facility-verification-gate';
 import { extractErrorMessage } from '@/lib/api';
@@ -126,6 +149,8 @@ export function FacilityLegalView() {
   const MAX_LEGAL_FILES_PER_TYPE = 5;
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [profileFetchError, setProfileFetchError] = useState<string | null>(null);
+  const [docsFetchError, setDocsFetchError] = useState<string | null>(null);
   const [noChangeError, setNoChangeError] = useState<string | null>(null);
   const initialDocsRef = useRef<{ operatingIds: string[]; businessIds: string[] } | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
@@ -145,8 +170,28 @@ export function FacilityLegalView() {
     url: string;
     isImage: boolean;
   } | null>(null);
-  const [isLoadingPreview, setIsLoadingPreview] = useState<'operating' | 'business' | null>(null);
+  const [isLoadingPreview, setIsLoadingPreview] = useState<string | null>(null);
   const previewUrlRef = useRef<string | null>(null);
+
+  const applyFacilityData = (data: AdminFacilityItem) => {
+    setFacility(data);
+    setFacilityName(data.facilityName || '');
+    setRepresentativeName(data.representativeName || '');
+    setLicenseNumber(data.operatingLicense || '');
+    setTaxCode(data.taxCode || '');
+    setAddress(data.address && data.address !== 'Chưa cập nhật địa chỉ' ? facilityStreetAddress(data) : '');
+    setArea({ provinceName: data.provinceName || '', wardName: data.wardName || '' });
+    setBankName(data.bankName || '');
+    setBankBin(data.bankBin || '');
+    setBankCode(data.bankCode || '');
+    setBankAccountNumber(data.bankAccount || '');
+    setBankAccountHolder(data.bankAccountHolder || '');
+    if (data.licenseIssuer) setLicenseIssuer(data.licenseIssuer);
+    if (data.licenseDate) {
+      setLicenseDate(formatIsoDateToVnDisplay(data.licenseDate));
+    }
+    if (data.phone) setHotline(data.phone);
+  };
 
   useEffect(() => {
     return () => {
@@ -163,28 +208,13 @@ export function FacilityLegalView() {
       .getMyFacilityProfile()
       .then((data) => {
         if (!isMounted) return;
-        if (data) {
-          setFacility(data);
-          setFacilityName(data.facilityName || '');
-          setRepresentativeName(data.representativeName || '');
-          setLicenseNumber(data.operatingLicense || '');
-          setTaxCode(data.taxCode || '');
-          setAddress(data.address && data.address !== 'Chưa cập nhật địa chỉ' ? facilityStreetAddress(data) : '');
-          setArea({ provinceName: data.provinceName || '', wardName: data.wardName || '' });
-          setBankName(data.bankName || '');
-          setBankBin(data.bankBin || '');
-          setBankCode(data.bankCode || '');
-          setBankAccountNumber(data.bankAccount || '');
-          setBankAccountHolder(data.bankAccountHolder || '');
-          if (data.licenseIssuer) setLicenseIssuer(data.licenseIssuer);
-          if (data.licenseDate) {
-            setLicenseDate(formatIsoDateToVnDisplay(data.licenseDate));
-          }
-          if (data.phone) setHotline(data.phone);
-        }
+        if (data) applyFacilityData(data);
       })
       .catch((err) => {
-        console.warn('Lỗi khi tải hồ sơ cơ sở y tế:', err);
+        if (!isMounted) return;
+        setProfileFetchError(
+          extractErrorMessage(err, 'Không thể tải hồ sơ cơ sở y tế. Vui lòng thử lại.'),
+        );
       })
       .finally(() => {
         if (isMounted) setLoading(false);
@@ -194,6 +224,7 @@ export function FacilityLegalView() {
       .getMyLegalDocuments()
       .then((docs) => {
         if (!isMounted) return;
+        setDocsFetchError(null);
         setOperatingDocs(docs.operating);
         setBusinessDocs(docs.business);
         initialDocsRef.current = {
@@ -201,8 +232,11 @@ export function FacilityLegalView() {
           businessIds: docs.business.map((d) => d.id).sort(),
         };
       })
-      .catch(() => {
-        // Không chặn form nếu API danh sách tệp lỗi; người dùng vẫn thêm tệp mới được.
+      .catch((err) => {
+        if (!isMounted) return;
+        setDocsFetchError(
+          extractErrorMessage(err, 'Không thể tải danh sách tệp scan pháp lý. Vui lòng thử lại.'),
+        );
       });
 
     return () => {
@@ -334,9 +368,8 @@ export function FacilityLegalView() {
   const handlePreviewExistingDoc = async (
     doc: FacilityLegalDocumentItem,
     fallbackName: string,
-    docType: 'operating' | 'business',
   ) => {
-    setIsLoadingPreview(docType);
+    setIsLoadingPreview(doc.id);
     try {
       const url = await facilitiesApi.fetchLegalDocumentBlobUrlFromPath(
         doc.fileUrl,
@@ -652,7 +685,7 @@ export function FacilityLegalView() {
         window.dispatchEvent(new Event(FACILITY_GATE_REFRESH_EVENT));
       }
       toast.success(
-        'Nộp hồ sơ pháp lý chuyên sâu thành công! Hồ sơ đã được chuyển tới Quản Trị Viên để thẩm định.'
+        'Nộp hồ sơ pháp lý chuyên sâu thành công! Hồ sơ đã được chuyển tới Admin để thẩm định.'
       );
       router.replace('/facility');
     } catch (err) {
@@ -733,88 +766,180 @@ export function FacilityLegalView() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-8">
-        <div className="w-9 h-9 border-3 border-primary/20 border-t-primary rounded-full animate-spin" />
-        <span className="text-xs font-medium text-slate-500 mt-3">Đang tải hồ sơ pháp lý cơ sở y tế...</span>
+      <div className="min-h-screen bg-canvas">
+        <main className="max-w-6xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6" aria-busy="true" aria-label="Đang tải hồ sơ pháp lý cơ sở y tế">
+          <div className="bg-background rounded-xl p-6 sm:p-7 border border-border shadow-xs space-y-3">
+            <div className="h-7 w-80 max-w-full rounded-md bg-muted animate-pulse" />
+            <div className="h-4 w-56 rounded-md bg-muted animate-pulse" />
+          </div>
+          <div className="bg-background rounded-xl p-6 sm:p-7 border border-border shadow-xs space-y-4">
+            <div className="h-5 w-64 rounded-md bg-muted animate-pulse" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="h-11 rounded-md bg-muted animate-pulse" />
+              <div className="h-11 rounded-md bg-muted animate-pulse" />
+              <div className="h-11 rounded-md bg-muted animate-pulse" />
+              <div className="h-11 rounded-md bg-muted animate-pulse" />
+            </div>
+          </div>
+          <div className="bg-background rounded-xl p-6 sm:p-7 border border-border shadow-xs space-y-4">
+            <div className="h-5 w-52 rounded-md bg-muted animate-pulse" />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="h-11 rounded-md bg-muted animate-pulse" />
+              <div className="h-11 rounded-md bg-muted animate-pulse" />
+              <div className="h-11 rounded-md bg-muted animate-pulse" />
+            </div>
+          </div>
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased">
+    <div className="min-h-screen bg-canvas text-foreground font-sans antialiased">
       <main className="max-w-6xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Header Title Banner */}
-        <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="bg-background rounded-xl p-6 sm:p-7 border border-border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
                 Hồ Sơ Pháp Lý &amp; Giấy Phép Hoạt Động
               </h1>
               {isVerifiedActive ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-success-subtle text-success border border-success/20">
+                  <span className="w-1.5 h-1.5 rounded-full bg-success" />
                   Đã thẩm định
                 </span>
               ) : isWaitingReview ? (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
-                  Đã nộp hồ sơ · Chờ Admin đối soát CSDL Quốc gia
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-primary-soft text-primary border border-primary/20">
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                  Đang chờ thẩm định
                 </span>
               ) : isRejected ? (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-destructive-subtle text-destructive border border-destructive/20">
                   Cần bổ sung / Từ chối
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-warning-subtle text-warning-text border border-warning/30">
                   Chờ nộp hồ sơ pháp lý
                 </span>
               )}
             </div>
-            <p className="text-xs sm:text-sm text-slate-500">
-              Cơ sở Y tế: <span className="font-semibold text-slate-800">{facility?.facilityName}</span>
+            <p className="text-sm text-muted-foreground">
+              Cơ sở Y tế: <span className="font-semibold text-foreground">{facility?.facilityName}</span>
             </p>
           </div>
         </div>
 
-        {/* Warning / Status Banners */}
+        {/* Cảnh báo / Trạng thái */}
         {isVerifiedActive && (
-          <div className="p-4 bg-emerald-50/80 border border-emerald-200 rounded-xl text-xs sm:text-sm text-emerald-950 flex items-start gap-3 shadow-2xs">
-            <span className="material-symbols-outlined text-xl text-emerald-600 shrink-0 mt-0.5">verified_user</span>
+          <div className="p-4 bg-success-subtle border border-success/20 rounded-xl text-sm text-foreground flex items-start gap-3 shadow-2xs">
+            <ShieldCheck className="size-5 text-success shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <p className="font-bold text-emerald-950">
-                Hồ sơ pháp lý đã được thẩm định và khóa chỉnh sửa
+              <p className="font-bold text-foreground">
+                Hồ sơ pháp lý đã được thẩm định
               </p>
-              <p className="text-emerald-900 text-xs leading-relaxed">
-                Hồ sơ đã được khóa chỉnh sửa sau khi thẩm định. Cần thay đổi thì dùng mục &quot;Yêu cầu chỉnh sửa hồ sơ&quot; bên dưới để gửi Admin duyệt.
+              <p className="text-muted-foreground text-xs leading-relaxed">
+                Thông tin liên hệ bên dưới được cập nhật tức thì. Thay đổi pháp lý hoặc tài khoản nhận quyết toán doanh thu từ FamiDoc (B2B) cần gửi Admin duyệt; Mã số thuế cố định theo hợp đồng đã ký.
               </p>
             </div>
           </div>
         )}
 
         {isWaitingReview && (
-          <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-xl text-xs sm:text-sm text-indigo-900 flex items-start gap-3 shadow-2xs">
-            <span className="material-symbols-outlined text-xl text-indigo-600 shrink-0 mt-0.5">hourglass_top</span>
+          <div className="p-4 bg-primary-soft border border-primary/20 rounded-xl text-sm text-foreground flex items-start gap-3 shadow-2xs">
+            <Hourglass className="size-5 text-primary shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <p className="font-bold text-indigo-950">
-                Hồ sơ pháp lý đã nộp thành công và đang chờ Quản trị viên đối soát CSDL Quốc gia
+              <p className="font-bold text-foreground">
+                Hồ sơ pháp lý đã nộp thành công và đang chờ Admin đối soát CSDL Quốc gia (tra cứu thông tin giấy phép chính thức)
               </p>
-              <p className="text-indigo-800 text-xs leading-relaxed">
-                Hệ thống đang tiến hành hậu kiểm thông tin Giấy phép hoạt động và Người đại diện pháp luật theo Nghị định 96/2023/NĐ-CP. Thời gian thẩm định tiêu chuẩn: 24 - 48 giờ làm việc. Bạn sẽ nhận được thông báo kích hoạt ngay khi hồ sơ được duyệt.
+              <p className="text-muted-foreground text-xs leading-relaxed">
+                Hệ thống đang tiến hành hậu kiểm thông tin Giấy phép hoạt động và Người đại diện pháp luật theo Nghị định 96/2023/NĐ-CP. Thời gian thẩm định tiêu chuẩn: 24 - 48 giờ làm việc. Nếu quá 48 giờ chưa có phản hồi, vui lòng liên hệ bộ phận hỗ trợ đối tác FamiDoc.
               </p>
             </div>
           </div>
         )}
 
         {isRejected && (
-          <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-xs sm:text-sm text-rose-900 space-y-1">
-            <div className="flex items-center gap-2 font-bold text-rose-800">
-              <span className="material-symbols-outlined text-base">warning</span>
-              <span>Hồ sơ pháp lý bị từ chối / Yêu cầu bổ sung từ Quản trị viên:</span>
+          <div className="p-4 bg-destructive-subtle border border-destructive/20 rounded-xl text-sm text-destructive space-y-1">
+            <div className="flex items-center gap-2 font-bold">
+              <AlertTriangle className="size-4 shrink-0" />
+              <span>Hồ sơ pháp lý bị từ chối / Yêu cầu bổ sung từ Admin:</span>
             </div>
-            <p className="pl-6 text-rose-900 font-medium">
+            <p className="pl-6 text-foreground font-medium">
               {facility?.legalRejectionReason ||
                 'Hồ sơ giấy phép hoạt động hoặc mã số thuế chưa khớp với Giấy phép kinh doanh. Vui lòng cập nhật lại thông tin chính xác và đính kèm file scan rõ nét để Admin thẩm định lại.'}
             </p>
+          </div>
+        )}
+
+        {profileFetchError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive-subtle px-4 py-3 text-xs text-destructive"
+          >
+            <span className="inline-flex items-center gap-2 font-medium">
+              <AlertCircle className="size-4 shrink-0" />
+              {profileFetchError}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setProfileFetchError(null);
+                setLoading(true);
+                facilitiesApi
+                  .getMyFacilityProfile()
+                  .then((data) => {
+                    if (data) applyFacilityData(data);
+                  })
+                  .catch((err) => {
+                    setProfileFetchError(
+                      extractErrorMessage(err, 'Không thể tải hồ sơ cơ sở y tế. Vui lòng thử lại.'),
+                    );
+                  })
+                  .finally(() => setLoading(false));
+              }}
+            >
+              Thử lại
+            </Button>
+          </div>
+        )}
+
+        {docsFetchError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive-subtle px-4 py-3 text-xs text-destructive"
+          >
+            <span className="inline-flex items-center gap-2 font-medium">
+              <AlertCircle className="size-4 shrink-0" />
+              {docsFetchError}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setDocsFetchError(null);
+                facilitiesApi
+                  .getMyLegalDocuments()
+                  .then((docs) => {
+                    setOperatingDocs(docs.operating);
+                    setBusinessDocs(docs.business);
+                    initialDocsRef.current = {
+                      operatingIds: docs.operating.map((d) => d.id).sort(),
+                      businessIds: docs.business.map((d) => d.id).sort(),
+                    };
+                  })
+                  .catch((err) => {
+                    setDocsFetchError(
+                      extractErrorMessage(err, 'Không thể tải danh sách tệp scan pháp lý. Vui lòng thử lại.'),
+                    );
+                  });
+              }}
+            >
+              Thử lại
+            </Button>
           </div>
         )}
 
@@ -838,17 +963,236 @@ export function FacilityLegalView() {
         {isVerifiedActive && facility && (
           <OwnRevisionSection
             owner="facilities"
+            useSheet
+            sheetTitle="Yêu cầu chỉnh sửa hồ sơ pháp lý"
             description="Thông tin pháp lý, giấy phép và tài khoản ngân hàng cần Admin duyệt. Cơ sở vẫn hoạt động bình thường trong lúc chờ."
-            renderForm={(onSubmitted) => (
-              <FacilityRevisionForm facility={facility} onSubmitted={onSubmitted} />
+            renderForm={(onSubmitted, onCancel, onDirtyChange) => (
+              <FacilityRevisionForm
+                facility={facility}
+                onSubmitted={onSubmitted}
+                onCancel={onCancel}
+                onDirtyChange={onDirtyChange}
+                existingOperatingDocs={operatingDocs}
+                existingBusinessDocs={businessDocs}
+              />
             )}
           />
         )}
 
-        {/* Form chính */}
+        {isVerifiedActive ? (
+          <div className="space-y-6">
+            {/* 1. Giấy phép hoạt động & Pháp nhân (Chế độ đọc + MST bất biến) */}
+            <section className="bg-background rounded-xl p-6 sm:p-7 border border-border shadow-xs space-y-5">
+              <div className="border-b border-border pb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                  <FileCheck2 className="size-5 text-primary" />
+                  <span>1. Giấy Phép Hoạt Động Khám Bệnh, Chữa Bệnh &amp; Thuế</span>
+                </h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-surface-subtle border border-border px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                  Cần Admin duyệt khi thay đổi
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 text-sm">
+                <div className="md:col-span-2 rounded-lg border border-border bg-surface-subtle p-3.5 space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-muted-foreground">Mã Số Thuế Doanh Nghiệp (MST)</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-foreground">
+                      <Lock className="size-3" />
+                      Bất biến theo hợp đồng
+                    </span>
+                  </div>
+                  <p className="font-bold text-foreground tabular-nums">{taxCode || '—'}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Đổi MST đồng nghĩa đổi pháp nhân, cần thanh lý hợp đồng cũ và tạo hồ sơ mới.
+                  </p>
+                </div>
+
+                <div className="rounded-lg border border-border bg-background p-3.5 space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground">Tên Cơ Sở Y Tế</span>
+                  <p className="font-semibold text-foreground">{facilityName || '—'}</p>
+                </div>
+
+                <div className="rounded-lg border border-border bg-background p-3.5 space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground">Người Đại Diện Pháp Luật</span>
+                  <p className="font-semibold text-foreground">{representativeName || '—'}</p>
+                </div>
+
+                <div className="rounded-lg border border-border bg-background p-3.5 space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground">Số Giấy Phép Hoạt Động (GPHĐ)</span>
+                  <p className="font-semibold text-foreground">{licenseNumber || '—'}</p>
+                </div>
+
+                <div className="rounded-lg border border-border bg-background p-3.5 space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground">Cơ Quan Cấp Phép GPHĐ</span>
+                  <p className="font-semibold text-foreground">{licenseIssuer || '—'}</p>
+                </div>
+
+                <div className="rounded-lg border border-border bg-background p-3.5 space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground">Ngày Cấp Phép GPHĐ</span>
+                  <p className="font-semibold text-foreground tabular-nums">{licenseDate || '—'}</p>
+                </div>
+
+                <div className="md:col-span-2 rounded-lg border border-border bg-background p-3.5 space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground">Địa Chỉ Trụ Sở Khám Chữa Bệnh Chính Thức (Theo Giấy Phép)</span>
+                  <p className="font-semibold text-foreground">
+                    {area.wardName && area.provinceName
+                      ? composeFacilityAddress(address, area.wardName, area.provinceName)
+                      : address || '—'}
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* 2. Tài khoản Ngân hàng Quyết toán B2B */}
+            <section className="bg-background rounded-xl p-6 sm:p-7 border border-border shadow-xs space-y-5">
+              <div className="border-b border-border pb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                  <Landmark className="size-5 text-success" />
+                  <span>2. Tài Khoản Nhận Quyết Toán Doanh Thu Từ FamiDoc (B2B)</span>
+                </h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-surface-subtle border border-border px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                  Cần Admin duyệt khi thay đổi
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 text-sm">
+                <div className="rounded-lg border border-border bg-background p-3.5 space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground">Ngân Hàng (Chuẩn VietQR)</span>
+                  <p className="font-semibold text-foreground">
+                    {selectedBank ? `${selectedBank.shortName} (${selectedBank.name})` : bankName || '—'}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border bg-background p-3.5 space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground">Số Tài Khoản Thụ Hưởng</span>
+                  <p className="font-semibold text-foreground tabular-nums">{bankAccountNumber || '—'}</p>
+                </div>
+                <div className="rounded-lg border border-border bg-background p-3.5 space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground">Tên Chủ Tài Khoản</span>
+                  <p className="font-semibold text-foreground uppercase">{bankAccountHolder || '—'}</p>
+                </div>
+              </div>
+
+              <VietQrPreviewCard
+                qrUrl={previewQrUrl}
+                title="Xem trước mã VietQR động"
+                subtitle="Mã QR được tạo tự động theo chuẩn NAPAS / VietQR từ tài khoản quyết toán đang hiệu lực."
+                bankLabel={selectedBank ? `${selectedBank.shortName} (${selectedBank.name})` : bankName}
+                bankBin={selectedBank?.bin || bankBin || null}
+                bankCode={selectedBank?.code || bankCode || null}
+                accountNumber={bankAccountNumber}
+                accountHolder={bankAccountHolder}
+              />
+            </section>
+
+            {/* 3. Tệp đính kèm (Chỉ xem / tải) */}
+            <section className="bg-background rounded-xl p-6 sm:p-7 border border-border shadow-xs space-y-5">
+              <div className="border-b border-border pb-3">
+                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                  <Upload className="size-5 text-primary" />
+                  <span>3. Tệp Đính Kèm Hồ Sơ Pháp Lý (2 Tài Liệu Bắt Buộc)</span>
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div className="rounded-xl border border-border bg-surface-subtle p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-foreground">
+                        1. Giấy phép hoạt động KBCB (GPHĐ)
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Tối đa {MAX_LEGAL_FILES_PER_TYPE} tệp (PDF, PNG, JPG/JPEG), mỗi tệp ≤ 10MB.
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-background border border-border px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+                      {operatingDocs.length}/{MAX_LEGAL_FILES_PER_TYPE}
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    {operatingDocs.map((doc) => (
+                      <div
+                        key={doc.id}
+                        className="flex items-center justify-between gap-2 p-2.5 bg-background border border-border rounded-lg text-xs"
+                      >
+                        <div className="flex items-center gap-2 truncate">
+                          {doc.mimeType.startsWith('image/') ? (
+                            <ImageIcon className="size-4 text-primary shrink-0" />
+                          ) : (
+                            <FileText className="size-4 text-primary shrink-0" />
+                          )}
+                          <span className="font-medium text-foreground truncate" title={doc.fileName}>{doc.fileName}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handlePreviewExistingDoc(doc, 'Giấy phép hoạt động KBCB')
+                          }
+                          disabled={isLoadingPreview === doc.id}
+                          className="min-h-11 sm:min-h-0 px-2 sm:px-0 text-xs font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          {isLoadingPreview === doc.id ? 'Đang mở...' : 'Xem'}
+                        </button>
+                      </div>
+                    ))}
+                    {operatingDocs.length === 0 && (
+                      <p className="text-xs text-muted-foreground italic">Chưa có tệp nào.</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border bg-surface-subtle p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-foreground">
+                        2. Giấy phép kinh doanh
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Tối đa {MAX_LEGAL_FILES_PER_TYPE} tệp (PDF, PNG, JPG/JPEG), mỗi tệp ≤ 10MB.
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-background border border-border px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+                      {businessDocs.length}/{MAX_LEGAL_FILES_PER_TYPE}
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    {businessDocs.map((doc) => (
+                      <div
+                        key={doc.id}
+                        className="flex items-center justify-between gap-2 p-2.5 bg-background border border-border rounded-lg text-xs"
+                      >
+                        <div className="flex items-center gap-2 truncate">
+                          {doc.mimeType.startsWith('image/') ? (
+                            <ImageIcon className="size-4 text-primary shrink-0" />
+                          ) : (
+                            <FileText className="size-4 text-primary shrink-0" />
+                          )}
+                          <span className="font-medium text-foreground truncate" title={doc.fileName}>{doc.fileName}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handlePreviewExistingDoc(doc, 'Giấy phép kinh doanh')
+                          }
+                          disabled={isLoadingPreview === doc.id}
+                          className="min-h-11 sm:min-h-0 px-2 sm:px-0 text-xs font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          {isLoadingPreview === doc.id ? 'Đang mở...' : 'Xem'}
+                        </button>
+                      </div>
+                    ))}
+                    {businessDocs.length === 0 && (
+                      <p className="text-xs text-muted-foreground italic">Chưa có tệp nào.</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-6">
           {!isVerifiedActive && (
-            <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs">
+            <div className="bg-background rounded-xl p-6 border border-border shadow-xs">
               <AvatarUploadField
                 currentUrl={facility?.avatarUrl}
                 name={facility?.facilityName}
@@ -866,11 +1210,11 @@ export function FacilityLegalView() {
           )}
 
           {/* Nhóm 1: Thông tin pháp lý hành nghề & Giấy phép */}
-          <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/80 shadow-xs space-y-5">
-            <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
+          <div className="bg-background rounded-xl p-6 sm:p-7 border border-border shadow-xs space-y-5">
+            <div className="border-b border-border pb-3 flex items-center justify-between">
               <div>
-                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <span className="material-symbols-outlined text-primary text-lg">policy</span>
+                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                  <FileCheck2 className="size-5 text-primary" />
                   <span>1. Giấy Phép Hoạt Động Khám Bệnh, Chữa Bệnh &amp; Thuế</span>
                 </h2>
               </div>
@@ -878,14 +1222,15 @@ export function FacilityLegalView() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Tên Cơ Sở Y Tế <span className="text-rose-500">*</span>
+                <label htmlFor={legalFieldDomId('facilityName')} className="block text-xs font-semibold text-foreground">
+                  Tên Cơ Sở Y Tế <span className="text-destructive">*</span>
                 </label>
                 <input
                   type="text"
                   id={legalFieldDomId('facilityName')}
                   onBlur={() => validateFieldOnBlur('facilityName')}
                   aria-invalid={Boolean(errors.facilityName)}
+                  aria-describedby={errors.facilityName ? `${legalFieldDomId('facilityName')}-error` : undefined}
                   maxLength={LEGAL_LIMITS.facilityNameMax}
                   disabled={isFormLocked}
                   value={facilityName}
@@ -893,21 +1238,22 @@ export function FacilityLegalView() {
                     setFacilityName(e.target.value.replace(/\s{2,}/g, ' '));
                     clearFieldError('facilityName');
                   }}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.facilityName ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-md border text-sm text-foreground focus:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed ${errors.facilityName ? 'border-destructive bg-destructive-subtle/30' : 'border-border'
                     }`}
                   placeholder="Ví dụ: Bệnh viện Đa khoa Quốc tế FamiCare"
                 />
-                {errors.facilityName && <p className="text-xs text-rose-600 font-medium">{errors.facilityName}</p>}
+                {errors.facilityName && <p id={`${legalFieldDomId('facilityName')}-error`} role="alert" className="text-xs text-destructive font-medium">{errors.facilityName}</p>}
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Người Đại Diện Pháp Luật <span className="text-rose-500">*</span>
+                <label htmlFor={legalFieldDomId('representativeName')} className="block text-xs font-semibold text-foreground">
+                  Người Đại Diện Pháp Luật <span className="text-destructive">*</span>
                 </label>
                 <input
                   type="text"
                   id={legalFieldDomId('representativeName')}
                   aria-invalid={Boolean(errors.representativeName)}
+                  aria-describedby={errors.representativeName ? `${legalFieldDomId('representativeName')}-error` : undefined}
                   maxLength={LEGAL_LIMITS.representativeNameMax}
                   disabled={isFormLocked}
                   value={representativeName}
@@ -923,24 +1269,25 @@ export function FacilityLegalView() {
                     setRepresentativeName((prev) => prev.trim());
                     validateFieldOnBlur('representativeName');
                   }}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.representativeName ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-md border text-sm text-foreground focus:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed ${errors.representativeName ? 'border-destructive bg-destructive-subtle/30' : 'border-border'
                     }`}
                   placeholder="Ví dụ: Nguyễn Văn Tuấn"
                 />
                 {errors.representativeName && (
-                  <p className="text-xs text-rose-600 font-medium">{errors.representativeName}</p>
+                  <p id={`${legalFieldDomId('representativeName')}-error`} role="alert" className="text-xs text-destructive font-medium">{errors.representativeName}</p>
                 )}
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Số Giấy Phép Hoạt Động (GPHĐ) <span className="text-rose-500">*</span>
+                <label htmlFor={legalFieldDomId('licenseNumber')} className="block text-xs font-semibold text-foreground">
+                  Số Giấy Phép Hoạt Động (GPHĐ) <span className="text-destructive">*</span>
                 </label>
                 <input
                   type="text"
                   id={legalFieldDomId('licenseNumber')}
                   onBlur={() => validateFieldOnBlur('licenseNumber')}
                   aria-invalid={Boolean(errors.licenseNumber)}
+                  aria-describedby={errors.licenseNumber ? `${legalFieldDomId('licenseNumber')}-error` : undefined}
                   maxLength={LEGAL_LIMITS.licenseNumberMax}
                   disabled={isFormLocked}
                   value={licenseNumber}
@@ -948,22 +1295,23 @@ export function FacilityLegalView() {
                     setLicenseNumber(e.target.value.toLocaleUpperCase('vi-VN'));
                     clearFieldError('licenseNumber');
                   }}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.licenseNumber ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-md border text-sm text-foreground focus:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed ${errors.licenseNumber ? 'border-destructive bg-destructive-subtle/30' : 'border-border'
                     }`}
                   placeholder="Ví dụ: 08921/BYT-GPHĐ"
                 />
-                {errors.licenseNumber && <p className="text-xs text-rose-600 font-medium">{errors.licenseNumber}</p>}
+                {errors.licenseNumber && <p id={`${legalFieldDomId('licenseNumber')}-error`} role="alert" className="text-xs text-destructive font-medium">{errors.licenseNumber}</p>}
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Cơ Quan Cấp Phép GPHĐ <span className="text-rose-500">*</span>
+                <label htmlFor={legalFieldDomId('licenseIssuer')} className="block text-xs font-semibold text-foreground">
+                  Cơ Quan Cấp Phép GPHĐ <span className="text-destructive">*</span>
                 </label>
                 <input
                   type="text"
                   id={legalFieldDomId('licenseIssuer')}
                   onBlur={() => validateFieldOnBlur('licenseIssuer')}
                   aria-invalid={Boolean(errors.licenseIssuer)}
+                  aria-describedby={errors.licenseIssuer ? `${legalFieldDomId('licenseIssuer')}-error` : undefined}
                   maxLength={LEGAL_LIMITS.licenseIssuerMax}
                   disabled={isFormLocked}
                   value={licenseIssuer}
@@ -971,16 +1319,16 @@ export function FacilityLegalView() {
                     setLicenseIssuer(e.target.value.replace(/\s{2,}/g, ' '));
                     clearFieldError('licenseIssuer');
                   }}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.licenseIssuer ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-md border text-sm text-foreground focus:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed ${errors.licenseIssuer ? 'border-destructive bg-destructive-subtle/30' : 'border-border'
                     }`}
                   placeholder="Ví dụ: Bộ Y Tế - Cục Quản lý Khám chữa bệnh"
                 />
-                {errors.licenseIssuer && <p className="text-xs text-rose-600 font-medium">{errors.licenseIssuer}</p>}
+                {errors.licenseIssuer && <p id={`${legalFieldDomId('licenseIssuer')}-error`} role="alert" className="text-xs text-destructive font-medium">{errors.licenseIssuer}</p>}
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Ngày Cấp Phép GPHĐ <span className="text-rose-500">*</span>
+                <label htmlFor={legalFieldDomId('licenseDate')} className="block text-xs font-semibold text-foreground">
+                  Ngày Cấp Phép GPHĐ <span className="text-destructive">*</span>
                 </label>
                 <div className="relative">
                   <input
@@ -993,6 +1341,7 @@ export function FacilityLegalView() {
                       validateFieldOnBlur('licenseDate');
                     }}
                     aria-invalid={Boolean(errors.licenseDate)}
+                    aria-describedby={errors.licenseDate ? `${legalFieldDomId('licenseDate')}-error` : undefined}
                     inputMode="numeric"
                     maxLength={10}
                     disabled={isFormLocked}
@@ -1001,7 +1350,7 @@ export function FacilityLegalView() {
                       setLicenseDate(formatVnDateMask(e.target.value));
                       clearFieldError('licenseDate');
                     }}
-                    className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 tabular-nums focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.licenseDate ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                    className={`w-full pl-3.5 pr-10 py-2.5 rounded-md border text-sm text-foreground tabular-nums focus:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed ${errors.licenseDate ? 'border-destructive bg-destructive-subtle/30' : 'border-border'
                       }`}
                     placeholder="dd/mm/yyyy"
                   />
@@ -1016,18 +1365,19 @@ export function FacilityLegalView() {
                     }}
                   />
                 </div>
-                {errors.licenseDate && <p className="text-xs text-rose-600 font-medium">{errors.licenseDate}</p>}
+                {errors.licenseDate && <p id={`${legalFieldDomId('licenseDate')}-error`} role="alert" className="text-xs text-destructive font-medium">{errors.licenseDate}</p>}
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Mã Số Thuế Doanh Nghiệp (MST) <span className="text-rose-500">*</span>
+                <label htmlFor={legalFieldDomId('taxCode')} className="block text-xs font-semibold text-foreground">
+                  Mã Số Thuế Doanh Nghiệp (MST) <span className="text-destructive">*</span>
                 </label>
                 <input
                   type="text"
                   id={legalFieldDomId('taxCode')}
                   onBlur={() => validateFieldOnBlur('taxCode')}
                   aria-invalid={Boolean(errors.taxCode)}
+                  aria-describedby={errors.taxCode ? `${legalFieldDomId('taxCode')}-error` : undefined}
                   inputMode="numeric"
                   maxLength={LEGAL_LIMITS.taxCodeMax}
                   disabled={isFormLocked}
@@ -1036,22 +1386,23 @@ export function FacilityLegalView() {
                     setTaxCode(e.target.value.replace(/[^\d-]/g, ''));
                     clearFieldError('taxCode');
                   }}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.taxCode ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-md border text-sm text-foreground focus:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed ${errors.taxCode ? 'border-destructive bg-destructive-subtle/30' : 'border-border'
                     }`}
                   placeholder="Ví dụ: 0102030405"
                 />
-                {errors.taxCode && <p className="text-xs text-rose-600 font-medium">{errors.taxCode}</p>}
+                {errors.taxCode && <p id={`${legalFieldDomId('taxCode')}-error`} role="alert" className="text-xs text-destructive font-medium">{errors.taxCode}</p>}
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Đường Dây Nóng / Hotline Y Tế (24/7) <span className="text-rose-500">*</span>
+                <label htmlFor={legalFieldDomId('hotline')} className="block text-xs font-semibold text-foreground">
+                  Đường Dây Nóng / Hotline Y Tế (24/7) <span className="text-destructive">*</span>
                 </label>
                 <input
                   type="text"
                   id={legalFieldDomId('hotline')}
                   onBlur={() => validateFieldOnBlur('hotline')}
                   aria-invalid={Boolean(errors.hotline)}
+                  aria-describedby={errors.hotline ? `${legalFieldDomId('hotline')}-error` : undefined}
                   inputMode="tel"
                   maxLength={LEGAL_LIMITS.hotlineMax}
                   disabled={isFormLocked}
@@ -1060,11 +1411,11 @@ export function FacilityLegalView() {
                     setHotline(e.target.value.replace(/[^\d+\s.-]/g, ''));
                     clearFieldError('hotline');
                   }}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.hotline ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-md border text-sm text-foreground focus:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed ${errors.hotline ? 'border-destructive bg-destructive-subtle/30' : 'border-border'
                     }`}
                   placeholder="Ví dụ: 1900 8821 hoặc 028 3822 9999"
                 />
-                {errors.hotline && <p className="text-xs text-rose-600 font-medium">{errors.hotline}</p>}
+                {errors.hotline && <p id={`${legalFieldDomId('hotline')}-error`} role="alert" className="text-xs text-destructive font-medium">{errors.hotline}</p>}
               </div>
 
               <FacilityAreaFields
@@ -1086,14 +1437,15 @@ export function FacilityLegalView() {
               />
 
               <div className="md:col-span-2 space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Địa Chỉ Trụ Sở Khám Chữa Bệnh Chính Thức (Theo Giấy Phép) <span className="text-rose-500">*</span>
+                <label htmlFor={legalFieldDomId('address')} className="block text-xs font-semibold text-foreground">
+                  Địa Chỉ Trụ Sở Khám Chữa Bệnh Chính Thức (Theo Giấy Phép) <span className="text-destructive">*</span>
                 </label>
                 <input
                   type="text"
                   id={legalFieldDomId('address')}
                   onBlur={() => validateFieldOnBlur('address')}
                   aria-invalid={Boolean(errors.address)}
+                  aria-describedby={errors.address ? `${legalFieldDomId('address')}-error` : undefined}
                   maxLength={LEGAL_LIMITS.addressMax}
                   disabled={isFormLocked}
                   value={address}
@@ -1101,33 +1453,33 @@ export function FacilityLegalView() {
                     setAddress(e.target.value.replace(/\s{2,}/g, ' '));
                     clearFieldError('address');
                   }}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.address ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-md border text-sm text-foreground focus:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed ${errors.address ? 'border-destructive bg-destructive-subtle/30' : 'border-border'
                     }`}
                   placeholder="Số nhà, tên đường"
                 />
                 {area.wardName && area.provinceName && (
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-muted-foreground">
                     Địa chỉ đầy đủ: {composeFacilityAddress(address, area.wardName, area.provinceName)}
                   </p>
                 )}
-                {errors.address && <p className="text-xs text-rose-600 font-medium">{errors.address}</p>}
+                {errors.address && <p id={`${legalFieldDomId('address')}-error`} role="alert" className="text-xs text-destructive font-medium">{errors.address}</p>}
               </div>
             </div>
           </div>
 
           {/* Nhóm 2: Tài khoản Ngân hàng Quyết toán B2B */}
-          <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/80 shadow-xs space-y-5">
-            <div className="border-b border-slate-100 pb-3">
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <span className="material-symbols-outlined text-emerald-600 text-lg">account_balance</span>
-                <span>2. Tài Khoản Ngân Hàng Thụ Hưởng Quyết Toán Doanh Thu B2B</span>
+          <div className="bg-background rounded-xl p-6 sm:p-7 border border-border shadow-xs space-y-5">
+            <div className="border-b border-border pb-3">
+              <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                <Landmark className="size-5 text-success" />
+                <span>2. Tài Khoản Nhận Quyết Toán Doanh Thu Từ FamiDoc (B2B)</span>
               </h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Ngân Hàng (Chuẩn VietQR) <span className="text-rose-500">*</span>
+                <label htmlFor={legalFieldDomId('bankName')} className="block text-xs font-semibold text-foreground">
+                  Ngân Hàng (Chuẩn VietQR) <span className="text-destructive">*</span>
                 </label>
                 <div id={legalFieldDomId('bankName')}>
                   <BankSelectorCombobox
@@ -1145,18 +1497,19 @@ export function FacilityLegalView() {
                     }}
                   />
                 </div>
-                {errors.bankName && <p className="text-xs text-rose-600 font-medium">{errors.bankName}</p>}
+                {errors.bankName && <p id={`${legalFieldDomId('bankName')}-error`} role="alert" className="text-xs text-destructive font-medium">{errors.bankName}</p>}
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Số Tài Khoản Thụ Hưởng <span className="text-rose-500">*</span>
+                <label htmlFor={legalFieldDomId('bankAccountNumber')} className="block text-xs font-semibold text-foreground">
+                  Số Tài Khoản Thụ Hưởng <span className="text-destructive">*</span>
                 </label>
                 <input
                   type="text"
                   id={legalFieldDomId('bankAccountNumber')}
                   onBlur={() => validateFieldOnBlur('bankAccountNumber')}
                   aria-invalid={Boolean(errors.bankAccountNumber)}
+                  aria-describedby={errors.bankAccountNumber ? `${legalFieldDomId('bankAccountNumber')}-error` : undefined}
                   inputMode="numeric"
                   disabled={isFormLocked}
                   value={bankAccountNumber}
@@ -1164,21 +1517,22 @@ export function FacilityLegalView() {
                     setBankAccountNumber(e.target.value.replace(/\D/g, '').slice(0, LEGAL_LIMITS.bankAccountMax));
                     clearFieldError('bankAccountNumber');
                   }}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 tracking-wide focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.bankAccountNumber ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-md border text-sm text-foreground tracking-wide focus:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed ${errors.bankAccountNumber ? 'border-destructive bg-destructive-subtle/30' : 'border-border'
                     }`}
                   placeholder="Ví dụ: 0071000889922"
                 />
-                {errors.bankAccountNumber && <p className="text-xs text-rose-600 font-medium">{errors.bankAccountNumber}</p>}
+                {errors.bankAccountNumber && <p id={`${legalFieldDomId('bankAccountNumber')}-error`} role="alert" className="text-xs text-destructive font-medium">{errors.bankAccountNumber}</p>}
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Tên Chủ Tài Khoản <span className="text-rose-500">*</span>
+                <label htmlFor={legalFieldDomId('bankAccountHolder')} className="block text-xs font-semibold text-foreground">
+                  Tên Chủ Tài Khoản <span className="text-destructive">*</span>
                 </label>
                 <input
                   type="text" 
                   id={legalFieldDomId('bankAccountHolder')}
                   aria-invalid={Boolean(errors.bankAccountHolder)}
+                  aria-describedby={errors.bankAccountHolder ? `${legalFieldDomId('bankAccountHolder')}-error` : undefined}
                   disabled={isFormLocked}
                   value={bankAccountHolder}
                   onChange={(e) => {
@@ -1189,23 +1543,23 @@ export function FacilityLegalView() {
                     setBankAccountHolder((prev) => normalizeVietQrAccountHolder(prev));
                     validateFieldOnBlur('bankAccountHolder');
                   }}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 uppercase focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-slate-100 disabled:cursor-not-allowed ${errors.bankAccountHolder ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'
+                  className={`w-full px-3.5 py-2.5 rounded-md border text-sm text-foreground uppercase focus:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed ${errors.bankAccountHolder ? 'border-destructive bg-destructive-subtle/30' : 'border-border'
                     }`}
                   placeholder="Ví dụ: CTCP BENH VIEN QUOC TE FAMICARE"
                 />
                 {hasNonAsciiCharacters(bankAccountHolder) && (
-                  <p className="text-[11px] text-amber-700">
+                  <p className="text-xs text-warning-text">
                     Tên chủ tài khoản nên viết IN HOA KHÔNG DẤU để đồng bộ với VietQR (sẽ tự chuẩn hóa khi nộp).
                   </p>
                 )}
-                {errors.bankAccountHolder && <p className="text-xs text-rose-600 font-medium">{errors.bankAccountHolder}</p>}
+                {errors.bankAccountHolder && <p id={`${legalFieldDomId('bankAccountHolder')}-error`} role="alert" className="text-xs text-destructive font-medium">{errors.bankAccountHolder}</p>}
               </div>
             </div>
 
             {selectedBank && (selectedBank.transferSupported === 0 || selectedBank.lookupSupported === 0) && (
               <div
                 role="alert"
-                className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
+                className="rounded-xl border border-warning/30 bg-warning-subtle px-3.5 py-2.5 text-xs text-warning-text"
               >
                 Cảnh báo VietQR: Ngân hàng <strong>{selectedBank.shortName}</strong> hiện hạn chế tính năng chuyển khoản nhanh hoặc tra cứu qua VietQR. Vui lòng kiểm tra kỹ số tài khoản thụ hưởng trước khi nộp.
               </div>
@@ -1224,27 +1578,30 @@ export function FacilityLegalView() {
           </div>
 
           {/* Nhóm 3: Tài liệu đính kèm (2 tệp riêng: GPHĐ KBCB & Giấy phép kinh doanh) */}
-          <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/80 shadow-xs space-y-5">
-            <div className="border-b border-slate-100 pb-3">
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <span className="material-symbols-outlined text-indigo-600 text-lg">upload_file</span>
+          <div className="bg-background rounded-xl p-6 sm:p-7 border border-border shadow-xs space-y-5">
+            <div className="border-b border-border pb-3 space-y-1.5">
+              <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                <Upload className="size-5 text-primary" />
                 <span>3. Tệp Đính Kèm Hồ Sơ Pháp Lý (2 Tài Liệu Bắt Buộc)</span>
               </h2>
+              <p className="text-xs text-muted-foreground">
+                Yêu cầu ảnh scan/PDF hợp lệ: đủ các trang, rõ nét, nhìn thấy đầy đủ dấu mộc đỏ và chữ ký người có thẩm quyền.
+              </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Slot 1: Giấy phép hoạt động KBCB */}
-              <div id={legalFieldDomId('operatingLicenseFile')} className="rounded-2xl border border-slate-200 bg-slate-50/40 p-4 space-y-3">
+              <div id={legalFieldDomId('operatingLicenseFile')} className="rounded-xl border border-border bg-surface-subtle p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-xs sm:text-sm font-bold text-slate-900">
-                      1. Giấy phép hoạt động KBCB (GPHĐ) <span className="text-rose-500">*</span>
+                    <h3 className="text-sm font-bold text-foreground">
+                      1. Giấy phép hoạt động KBCB (GPHĐ) <span className="text-destructive">*</span>
                     </h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Tối đa {MAX_LEGAL_FILES_PER_TYPE} tệp (PDF, PNG, JPG/JPEG), mỗi tệp ≤ 10MB.
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                  <span className="shrink-0 rounded-full bg-muted border border-border px-2 py-0.5 text-xs font-semibold text-muted-foreground">
                     {operatingDocs.length + newOperatingFiles.length}/{MAX_LEGAL_FILES_PER_TYPE}
                   </span>
                 </div>
@@ -1252,7 +1609,7 @@ export function FacilityLegalView() {
                 {!isFormLocked &&
                   operatingDocs.length + newOperatingFiles.length <
                   MAX_LEGAL_FILES_PER_TYPE && (
-                    <div className="border-2 border-dashed border-slate-200 hover:border-blue-400 rounded-xl p-4 text-center bg-white transition-colors">
+                    <div className="border-2 border-dashed border-border hover:border-primary rounded-xl p-4 text-center bg-background transition-colors">
                       <input
                         type="file"
                         id="operatingLicenseInput"
@@ -1260,62 +1617,66 @@ export function FacilityLegalView() {
                         accept=".pdf,.jpg,.jpeg,.png"
                         multiple
                         onChange={(e) => handleSelectLegalFile('operating', e)}
-                        className="hidden"
+                        className="sr-only peer"
                       />
-                      <label htmlFor="operatingLicenseInput" className="cursor-pointer space-y-1.5 block">
-                        <span className="material-symbols-outlined text-2xl text-primary">cloud_upload</span>
-                        <div className="text-xs font-semibold text-slate-800">
+                      <label htmlFor="operatingLicenseInput" className="cursor-pointer space-y-1.5 block rounded-lg peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50">
+                        <CloudUpload className="size-6 text-primary mx-auto" />
+                        <div className="text-xs font-semibold text-foreground">
                           Thêm tệp scan GPHĐ KBCB
                         </div>
-                        <p className="text-[11px] text-slate-400">Chọn một hoặc nhiều tệp</p>
+                        <p className="text-xs text-muted-foreground">Chọn một hoặc nhiều tệp</p>
                       </label>
                     </div>
                   )}
 
                 {errors.operatingLicenseFile && (
-                  <p className="text-xs text-rose-600 font-medium">{errors.operatingLicenseFile}</p>
+                  <p id={`${legalFieldDomId('operatingLicenseFile')}-error`} role="alert" className="text-xs text-destructive font-medium">{errors.operatingLicenseFile}</p>
                 )}
 
                 <div className="space-y-2">
                   {operatingDocs.map((doc) => (
                     <div
                       key={doc.id}
-                      className="flex items-center justify-between gap-2 p-2.5 bg-white border border-slate-200 rounded-xl text-xs"
+                      className="flex items-center justify-between gap-2 p-2.5 bg-background border border-border rounded-xl text-xs"
                     >
                       <div className="flex items-center gap-2 truncate">
-                        <span className="material-symbols-outlined text-primary text-base">
-                          {doc.mimeType.startsWith('image/') ? 'image' : 'picture_as_pdf'}
-                        </span>
-                        <span className="font-medium text-slate-800 truncate">
-                          {doc.fileName}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void handlePreviewExistingDoc(
-                              doc,
-                              'Giấy phép hoạt động KBCB',
-                              'operating',
-                            )
-                          }
-                          disabled={isLoadingPreview === 'operating'}
-                          className="text-xs font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
-                        >
-                          {isLoadingPreview === 'operating' ? 'Đang mở...' : 'Xem'}
-                        </button>
-                        {!isFormLocked && (
+                        {doc.mimeType.startsWith('image/') ? (
+                          <ImageIcon className="size-4 text-primary shrink-0" />
+                        ) : (
+                          <FileText className="size-4 text-primary shrink-0" />
+                        )}
+                          <span className="font-medium text-foreground truncate" title={doc.fileName}>
+                            {doc.fileName}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
                           <button
                             type="button"
                             onClick={() =>
+                              void handlePreviewExistingDoc(
+                                doc,
+                                'Giấy phép hoạt động KBCB',
+                              )
+                            }
+                            disabled={isLoadingPreview === doc.id}
+                            className="min-h-11 sm:min-h-0 px-2 sm:px-0 text-xs font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
+                          >
+                            {isLoadingPreview === doc.id ? 'Đang mở...' : 'Xem'}
+                          </button>
+                        {!isFormLocked && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() =>
                               handleRemoveExistingDoc('operating', doc)
                             }
-                            className="text-slate-400 hover:text-rose-600 p-0.5 transition-colors"
+                            className="size-11 sm:size-8 text-muted-foreground hover:text-destructive"
+                            aria-label={`Xoá tệp GPHĐ ${doc.fileName}`}
                             title="Xoá tệp GPHĐ"
                           >
-                            ✕
-                          </button>
+                            <X className="size-4" />
+                          </Button>
                         )}
                       </div>
                     </div>
@@ -1324,13 +1685,15 @@ export function FacilityLegalView() {
                   {newOperatingFiles.map((file, index) => (
                     <div
                       key={`${file.name}-${index}`}
-                      className="flex items-center justify-between gap-2 p-2.5 bg-white border border-dashed border-slate-300 rounded-xl text-xs"
+                      className="flex items-center justify-between gap-2 p-2.5 bg-background border border-dashed border-border-strong rounded-xl text-xs"
                     >
                       <div className="flex items-center gap-2 truncate">
-                        <span className="material-symbols-outlined text-primary text-base">
-                          {file.type.startsWith('image/') ? 'image' : 'picture_as_pdf'}
-                        </span>
-                        <span className="font-medium text-slate-800 truncate">
+                        {file.type.startsWith('image/') ? (
+                          <ImageIcon className="size-4 text-primary shrink-0" />
+                        ) : (
+                          <FileText className="size-4 text-primary shrink-0" />
+                        )}
+                        <span className="font-medium text-foreground truncate">
                           {file.name}
                         </span>
                       </div>
@@ -1345,37 +1708,40 @@ export function FacilityLegalView() {
                           Xem
                         </button>
                         {!isFormLocked && (
-                          <button
+                          <Button
                             type="button"
+                            variant="ghost"
+                            size="icon"
                             onClick={() => handleRemoveNewFile('operating', index)}
-                            className="text-slate-400 hover:text-rose-600 p-0.5 transition-colors"
+                            className="size-11 sm:size-8 text-muted-foreground hover:text-destructive"
+                            aria-label={`Bỏ tệp GPHĐ vừa chọn ${file.name}`}
                             title="Bỏ tệp vừa chọn"
                           >
-                            ✕
-                          </button>
+                            <X className="size-4" />
+                          </Button>
                         )}
                       </div>
                     </div>
                   ))}
 
                   {operatingDocs.length === 0 && newOperatingFiles.length === 0 && (
-                    <p className="text-xs text-slate-400 italic">Chưa có tệp nào.</p>
+                    <p className="text-xs text-muted-foreground italic">Chưa có tệp nào.</p>
                   )}
                 </div>
               </div>
 
               {/* Slot 2: Giấy phép kinh doanh */}
-              <div id={legalFieldDomId('businessLicenseFile')} className="rounded-2xl border border-slate-200 bg-slate-50/40 p-4 space-y-3">
+              <div id={legalFieldDomId('businessLicenseFile')} className="rounded-xl border border-border bg-surface-subtle p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-xs sm:text-sm font-bold text-slate-900">
-                      2. Giấy phép kinh doanh <span className="text-rose-500">*</span>
+                    <h3 className="text-sm font-bold text-foreground">
+                      2. Giấy phép kinh doanh <span className="text-destructive">*</span>
                     </h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Tối đa {MAX_LEGAL_FILES_PER_TYPE} tệp (PDF, PNG, JPG/JPEG), mỗi tệp ≤ 10MB.
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                  <span className="shrink-0 rounded-full bg-muted border border-border px-2 py-0.5 text-xs font-semibold text-muted-foreground">
                     {businessDocs.length + newBusinessFiles.length}/{MAX_LEGAL_FILES_PER_TYPE}
                   </span>
                 </div>
@@ -1383,7 +1749,7 @@ export function FacilityLegalView() {
                 {!isFormLocked &&
                   businessDocs.length + newBusinessFiles.length <
                   MAX_LEGAL_FILES_PER_TYPE && (
-                    <div className="border-2 border-dashed border-slate-200 hover:border-blue-400 rounded-xl p-4 text-center bg-white transition-colors">
+                    <div className="border-2 border-dashed border-border hover:border-primary rounded-xl p-4 text-center bg-background transition-colors">
                       <input
                         type="file"
                         id="businessLicenseInput"
@@ -1391,62 +1757,66 @@ export function FacilityLegalView() {
                         accept=".pdf,.jpg,.jpeg,.png"
                         multiple
                         onChange={(e) => handleSelectLegalFile('business', e)}
-                        className="hidden"
+                        className="sr-only peer"
                       />
-                      <label htmlFor="businessLicenseInput" className="cursor-pointer space-y-1.5 block">
-                        <span className="material-symbols-outlined text-2xl text-primary">cloud_upload</span>
-                        <div className="text-xs font-semibold text-slate-800">
+                      <label htmlFor="businessLicenseInput" className="cursor-pointer space-y-1.5 block rounded-lg peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50">
+                        <CloudUpload className="size-6 text-primary mx-auto" />
+                        <div className="text-xs font-semibold text-foreground">
                           Thêm tệp scan Giấy phép kinh doanh
                         </div>
-                        <p className="text-[11px] text-slate-400">Chọn một hoặc nhiều tệp</p>
+                        <p className="text-xs text-muted-foreground">Chọn một hoặc nhiều tệp</p>
                       </label>
                     </div>
                   )}
 
                 {errors.businessLicenseFile && (
-                  <p className="text-xs text-rose-600 font-medium">{errors.businessLicenseFile}</p>
+                  <p id={`${legalFieldDomId('businessLicenseFile')}-error`} role="alert" className="text-xs text-destructive font-medium">{errors.businessLicenseFile}</p>
                 )}
 
                 <div className="space-y-2">
                   {businessDocs.map((doc) => (
                     <div
                       key={doc.id}
-                      className="flex items-center justify-between gap-2 p-2.5 bg-white border border-slate-200 rounded-xl text-xs"
+                      className="flex items-center justify-between gap-2 p-2.5 bg-background border border-border rounded-xl text-xs"
                     >
                       <div className="flex items-center gap-2 truncate">
-                        <span className="material-symbols-outlined text-primary text-base">
-                          {doc.mimeType.startsWith('image/') ? 'image' : 'picture_as_pdf'}
-                        </span>
-                        <span className="font-medium text-slate-800 truncate">
-                          {doc.fileName}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void handlePreviewExistingDoc(
-                              doc,
-                              'Giấy phép kinh doanh',
-                              'business',
-                            )
-                          }
-                          disabled={isLoadingPreview === 'business'}
-                          className="text-xs font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
-                        >
-                          {isLoadingPreview === 'business' ? 'Đang mở...' : 'Xem'}
-                        </button>
-                        {!isFormLocked && (
+                        {doc.mimeType.startsWith('image/') ? (
+                          <ImageIcon className="size-4 text-primary shrink-0" />
+                        ) : (
+                          <FileText className="size-4 text-primary shrink-0" />
+                        )}
+                          <span className="font-medium text-foreground truncate" title={doc.fileName}>
+                            {doc.fileName}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
                           <button
                             type="button"
                             onClick={() =>
+                              void handlePreviewExistingDoc(
+                                doc,
+                                'Giấy phép kinh doanh',
+                              )
+                            }
+                            disabled={isLoadingPreview === doc.id}
+                            className="min-h-11 sm:min-h-0 px-2 sm:px-0 text-xs font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
+                          >
+                            {isLoadingPreview === doc.id ? 'Đang mở...' : 'Xem'}
+                          </button>
+                        {!isFormLocked && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() =>
                               handleRemoveExistingDoc('business', doc)
                             }
-                            className="text-slate-400 hover:text-rose-600 p-0.5 transition-colors"
+                            className="size-11 sm:size-8 text-muted-foreground hover:text-destructive"
+                            aria-label={`Xoá tệp Giấy phép kinh doanh ${doc.fileName}`}
                             title="Xoá tệp Giấy phép kinh doanh"
                           >
-                            ✕
-                          </button>
+                            <X className="size-4" />
+                          </Button>
                         )}
                       </div>
                     </div>
@@ -1455,13 +1825,15 @@ export function FacilityLegalView() {
                   {newBusinessFiles.map((file, index) => (
                     <div
                       key={`${file.name}-${index}`}
-                      className="flex items-center justify-between gap-2 p-2.5 bg-white border border-dashed border-slate-300 rounded-xl text-xs"
+                      className="flex items-center justify-between gap-2 p-2.5 bg-background border border-dashed border-border-strong rounded-xl text-xs"
                     >
                       <div className="flex items-center gap-2 truncate">
-                        <span className="material-symbols-outlined text-primary text-base">
-                          {file.type.startsWith('image/') ? 'image' : 'picture_as_pdf'}
-                        </span>
-                        <span className="font-medium text-slate-800 truncate">
+                        {file.type.startsWith('image/') ? (
+                          <ImageIcon className="size-4 text-primary shrink-0" />
+                        ) : (
+                          <FileText className="size-4 text-primary shrink-0" />
+                        )}
+                        <span className="font-medium text-foreground truncate">
                           {file.name}
                         </span>
                       </div>
@@ -1476,21 +1848,24 @@ export function FacilityLegalView() {
                           Xem
                         </button>
                         {!isFormLocked && (
-                          <button
+                          <Button
                             type="button"
+                            variant="ghost"
+                            size="icon"
                             onClick={() => handleRemoveNewFile('business', index)}
-                            className="text-slate-400 hover:text-rose-600 p-0.5 transition-colors"
+                            className="size-11 sm:size-8 text-muted-foreground hover:text-destructive"
+                            aria-label={`Bỏ tệp Giấy phép kinh doanh vừa chọn ${file.name}`}
                             title="Bỏ tệp vừa chọn"
                           >
-                            ✕
-                          </button>
+                            <X className="size-4" />
+                          </Button>
                         )}
                       </div>
                     </div>
                   ))}
 
                   {businessDocs.length === 0 && newBusinessFiles.length === 0 && (
-                    <p className="text-xs text-slate-400 italic">Chưa có tệp nào.</p>
+                    <p className="text-xs text-muted-foreground italic">Chưa có tệp nào.</p>
                   )}
                 </div>
               </div>
@@ -1501,10 +1876,19 @@ export function FacilityLegalView() {
             <div
               role="alert"
               data-testid="no-change-error-banner"
-              className="p-4 bg-rose-50 border border-rose-300 rounded-xl text-xs sm:text-sm text-rose-900 flex items-start gap-2.5"
+              className="p-4 bg-destructive-subtle border border-destructive/30 rounded-xl text-sm text-destructive flex items-start gap-2.5"
             >
-              <span className="material-symbols-outlined text-base text-rose-600 shrink-0 mt-0.5">error</span>
+              <AlertCircle className="size-4 text-destructive shrink-0 mt-0.5" />
               <p className="font-medium">{noChangeError}</p>
+            </div>
+          )}
+
+          {isRejected && facility?.legalRejectionReason && !isFormLocked && (
+            <div className="p-3.5 bg-destructive-subtle border border-destructive/20 rounded-lg text-xs text-destructive flex items-start gap-2">
+              <AlertTriangle className="size-4 shrink-0 mt-0.5" />
+              <span>
+                <strong>Nhắc lý do từ chối:</strong> {facility.legalRejectionReason}
+              </span>
             </div>
           )}
 
@@ -1513,14 +1897,15 @@ export function FacilityLegalView() {
             <div className="flex flex-col sm:flex-row items-center justify-end gap-3 pt-2">
               <Link
                 href="/facility"
-                className="w-full sm:w-auto px-5 py-2.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl text-xs sm:text-sm font-semibold transition-colors text-center"
+                className="w-full sm:w-auto px-5 py-2.5 bg-background border border-border text-foreground hover:bg-surface-subtle rounded-md text-sm font-semibold transition-colors text-center"
               >
                 Hủy bỏ
               </Link>
-              <button
+              <Button
                 type="submit"
+                size="lg"
                 disabled={isSubmitting}
-                className="w-full sm:w-auto px-6 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-primary/20 transition-all flex items-center justify-center gap-2 disabled:bg-slate-400 disabled:cursor-not-allowed"
+                className="w-full sm:w-auto gap-2 font-bold"
               >
                 {isSubmitting ? (
                   <>
@@ -1530,13 +1915,14 @@ export function FacilityLegalView() {
                 ) : (
                   <>
                     <span>Gửi Hồ Sơ Pháp Lý Thẩm Định</span>
-                    <span className="material-symbols-outlined text-sm">send</span>
+                    <Send className="size-4" />
                   </>
                 )}
-              </button>
+              </Button>
             </div>
           )}
         </form>
+        )}
       </main>
 
       <SubmissionConfirmDialog
@@ -1545,13 +1931,26 @@ export function FacilityLegalView() {
           if (!open && !isSubmitting) setPendingSubmission(null);
         }}
         title="Xác nhận gửi hồ sơ pháp lý thẩm định"
-        description="Vui lòng kiểm tra lại thông tin pháp lý và các tệp giấy phép trước khi gửi lên Quản trị viên."
+        description="Vui lòng kiểm tra lại thông tin pháp lý và các tệp giấy phép trước khi gửi lên Admin."
         summaryItems={
           pendingSubmission
             ? [
                 { label: 'Cơ sở y tế', value: pendingSubmission.facilityName || '—' },
+                { label: 'Người đại diện pháp luật', value: pendingSubmission.representativeName || '—' },
                 { label: 'Số GPHĐ KBCB', value: pendingSubmission.licenseNumber },
+                { label: 'Ngày cấp GPHĐ', value: licenseDate || '—' },
                 { label: 'Mã số thuế', value: pendingSubmission.taxCode },
+                { label: 'Hotline', value: pendingSubmission.hotline || '—' },
+                {
+                  label: 'Địa chỉ trụ sở',
+                  value:
+                    area.wardName && area.provinceName
+                      ? composeFacilityAddress(address, area.wardName, area.provinceName)
+                      : address || '—',
+                },
+                { label: 'Ngân hàng thụ hưởng', value: pendingSubmission.bankName || '—' },
+                { label: 'Số tài khoản', value: pendingSubmission.bankAccountNumber || '—' },
+                { label: 'Chủ tài khoản', value: pendingSubmission.bankAccountHolder || '—' },
                 {
                   label: 'Giấy phép hoạt động KBCB',
                   value: `${operatingDocs.length + newOperatingFiles.length} tệp`,
@@ -1594,7 +1993,7 @@ export function FacilityLegalView() {
                 event.preventDefault();
                 void confirmRemoveExistingDoc();
               }}
-              className="bg-rose-600 hover:bg-rose-700"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {isDeletingDoc ? 'Đang xoá...' : 'Xoá tệp'}
             </AlertDialogAction>
@@ -1602,71 +2001,78 @@ export function FacilityLegalView() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {previewDoc && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Xem lại ${previewDoc.title}`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
-          onClick={closePreviewModal}
+      <Dialog
+        open={previewDoc !== null}
+        onOpenChange={(open) => {
+          if (!open) closePreviewModal();
+        }}
+      >
+        <DialogContent
+          showCloseButton={false}
+          aria-label={previewDoc ? `Xem lại ${previewDoc.title}` : undefined}
+          className="flex w-full max-w-4xl sm:max-w-4xl flex-col gap-0 overflow-hidden rounded-xl border border-border bg-background p-0 shadow-2xl"
         >
-          <div
-            className="flex w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
-              <div className="min-w-0">
-                <h3 className="truncate text-sm font-bold text-slate-900">{previewDoc.title}</h3>
-                <p className="truncate text-xs text-slate-500">{previewDoc.fileName}</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <a
-                  href={previewDoc.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <span className="material-symbols-outlined text-sm">open_in_new</span>
-                  <span>Mở tab mới</span>
-                </a>
-                <a
-                  href={previewDoc.url}
-                  download={previewDoc.fileName}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <span className="material-symbols-outlined text-sm">download</span>
-                  <span>Tải xuống</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={closePreviewModal}
-                  aria-label="Đóng xem trước"
-                  className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
-                >
-                  <span>Đóng</span>
-                </button>
-              </div>
-            </div>
-            <div className="bg-slate-100 p-4">
-              {previewDoc.isImage ? (
-                <div className="flex max-h-[75vh] items-center justify-center overflow-auto">
-                  <img
-                    src={previewDoc.url}
-                    alt={previewDoc.title}
-                    className="max-h-[72vh] w-auto rounded-lg object-contain shadow-xs"
-                  />
+          {previewDoc && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
+                <div className="min-w-0">
+                  <DialogTitle className="truncate text-sm font-bold text-foreground">
+                    <span className="sr-only">Xem lại</span>{' '}
+                    {previewDoc.title}
+                  </DialogTitle>
+                  <p className="truncate text-xs text-muted-foreground">{previewDoc.fileName}</p>
                 </div>
-              ) : (
-                <iframe
-                  src={previewDoc.url}
-                  title={previewDoc.title}
-                  className="h-[75vh] w-full rounded-xl border border-slate-200 bg-white"
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+                <div className="flex items-center gap-2">
+                  <Button asChild variant="outline" size="sm" className="gap-1">
+                    <a
+                      href={previewDoc.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <ExternalLink className="size-3.5" />
+                      <span>Mở tab mới</span>
+                    </a>
+                  </Button>
+                  <Button asChild variant="outline" size="sm" className="gap-1">
+                    <a
+                      href={previewDoc.url}
+                      download={previewDoc.fileName}
+                    >
+                      <Download className="size-3.5" />
+                      <span>Tải xuống</span>
+                    </a>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={closePreviewModal}
+                    aria-label="Đóng xem trước"
+                  >
+                    Đóng
+                  </Button>
+                </div>
+              </div>
+              <div className="bg-muted p-4">
+                {previewDoc.isImage ? (
+                  <div className="flex max-h-[75vh] items-center justify-center overflow-auto">
+                    <img
+                      src={previewDoc.url}
+                      alt={previewDoc.title}
+                      className="max-h-[72vh] w-auto rounded-lg object-contain shadow-xs"
+                    />
+                  </div>
+                ) : (
+                  <iframe
+                    src={previewDoc.url}
+                    title={previewDoc.title}
+                    className="h-[75vh] w-full rounded-xl border border-border bg-background"
+                  />
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

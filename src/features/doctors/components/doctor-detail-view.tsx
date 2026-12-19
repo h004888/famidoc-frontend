@@ -700,29 +700,6 @@ function FacilityDetailViewInner({
                       <MapPin className="size-4 text-muted-foreground shrink-0 mt-0.5" aria-hidden="true" />
                       <span>{facility.address}</span>
                     </p>
-                    {(facility.license_number || facility.tax_code) && (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs text-muted-foreground">
-                        {facility.license_number && (
-                          <span>
-                            Giấy phép KCB:{' '}
-                            <strong className="text-foreground font-medium">
-                              {facility.license_number}
-                            </strong>
-                          </span>
-                        )}
-                        {facility.license_number && facility.tax_code && (
-                          <span aria-hidden="true">•</span>
-                        )}
-                        {facility.tax_code && (
-                          <span>
-                            Mã số thuế:{' '}
-                            <strong className="text-foreground font-medium tabular-nums">
-                              {facility.tax_code}
-                            </strong>
-                          </span>
-                        )}
-                      </div>
-                    )}
                   </div>
                 </div>
 

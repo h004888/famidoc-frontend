@@ -340,9 +340,6 @@ export function DoctorContractsView() {
                         <span className="font-bold text-slate-900 block truncate text-sm">
                           Hộ {c.familyRepresentativeName || 'Gia đình'}
                         </span>
-                        <span className="text-[11px] text-slate-500 tabular-nums">
-                          {c.contractNumber}
-                        </span>
                       </div>
                       <span
                         className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase shrink-0 border ${statusBadge.className}`}
@@ -375,7 +372,7 @@ export function DoctorContractsView() {
                       Tiến trình Ký số 4 Bên
                     </span>
                     <h3 className="text-base font-bold text-slate-900 mt-0.5">
-                      Hợp đồng số: <span className="font-bold text-primary tabular-nums">{selectedContract.contractNumber}</span>
+                      Hộ {selectedContract.familyRepresentativeName || 'Gia đình'}
                     </h3>
                   </div>
 
@@ -567,7 +564,7 @@ export function DoctorContractsView() {
               <div className="font-bold text-slate-900 text-sm">{doctorDisplayName}</div>
               <div className="text-slate-600 text-[11px]">Chứng chỉ hành nghề số: <strong>{doctorCchn}</strong></div>
               <div className="text-slate-600 text-[11px]">
-                Hộ tiếp nhận: <strong>{selectedContract?.familyRepresentativeName} ({selectedContract?.contractNumber})</strong>
+                Hộ tiếp nhận: <strong>{selectedContract?.familyRepresentativeName}</strong>
               </div>
             </Card>
 

@@ -138,7 +138,7 @@ describe('SubscriptionContractView (table) & SubscriptionContractDetailView (PDF
     render(<SubscriptionContractDetailView contractId="ctr-real-1" />);
 
     expect(await screen.findByText('Đồng hành 124')).toBeInTheDocument();
-    expect(screen.getByText(/#MCFDA0E65/)).toBeInTheDocument();
+    expect(screen.queryByText(/#MCFDA0E65/)).not.toBeInTheDocument();
     expect(screen.getByText(/150\.000 đ/)).toBeInTheDocument();
     expect(screen.getByText(/Còn 2 \/ 3 lượt/)).toBeInTheDocument();
     expect(screen.getByText(/Còn 8 \/ 10 lượt/)).toBeInTheDocument();

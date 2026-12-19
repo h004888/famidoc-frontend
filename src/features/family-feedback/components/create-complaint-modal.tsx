@@ -101,7 +101,7 @@ export function CreateComplaintModal({
                   {eligibleContracts.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.careGroupName ? `${item.careGroupName} · ` : ''}
-                      {item.contractNumber} · {item.packageName}
+                      {item.packageName}
                       {item.assignedDoctorName || item.doctorName
                         ? ` · ${item.assignedDoctorName || item.doctorName}`
                         : ''}

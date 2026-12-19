@@ -186,7 +186,7 @@ describe('PreActivationFamilyHub (/onboarding)', () => {
         screen.getByRole('link', { name: /Tiếp tục ký hợp đồng/i })
       ).toHaveAttribute('href', '/booking/tracking?contractId=mc-pending-42');
     });
-    expect(screen.getByText(/HD-4P-2026-0042/)).toBeInTheDocument();
+    expect(screen.queryByText(/HD-4P-2026-0042/)).not.toBeInTheDocument();
     const currentStep = screen.getByText('Ký Hợp đồng 4 bên').closest('li');
     expect(currentStep).toHaveAttribute('data-step-state', 'current');
   });

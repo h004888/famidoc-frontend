@@ -12,6 +12,7 @@ import {
 } from '@/lib/api/facility-oversight.api';
 import {
   attendanceStatusLabel,
+  cleanScheduleReason,
   complaintStatusText,
   doctorDisplayName,
   encounterStatusClass,
@@ -20,6 +21,7 @@ import {
   formatDate,
   formatDateTime,
   recordStateMeta,
+  slotWindowLabel,
 } from '../oversight-labels';
 import { ClinicalRecordPanel } from './clinical-record-panel';
 
@@ -52,7 +54,7 @@ function TimelineBlock({ detail }: { detail: OversightEncounterDetail }) {
   return (
     <section aria-label="Diễn biến buổi khám" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
       <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700">
-        Diễn biến buổi khám (Khám như nào)
+        Diễn biến buổi khám
       </h2>
 
       {steps.length > 0 ? (
@@ -236,7 +238,7 @@ export function FacilityEncounterDetailView({
             <InfoRow label="Thời gian hẹn">
               <span className="tabular-nums">
                 {formatDate(data.scheduledDate)} · {data.scheduledTime}
-                {data.slotWindow ? ` (${data.slotWindow})` : ''}
+                {data.slotWindow ? ` (${slotWindowLabel[data.slotWindow.toUpperCase()] ?? data.slotWindow})` : ''}
               </span>
             </InfoRow>
             <InfoRow label="Bác sĩ phụ trách">
@@ -244,13 +246,14 @@ export function FacilityEncounterDetailView({
                 {doctorDisplayName(data.doctor)}
               </Link>
             </InfoRow>
-            <InfoRow label="Gia đình / Hợp đồng">
+            <InfoRow label="Gia đình">
               {data.familyRepresentative}
-              <span className="block text-xs font-normal text-slate-500">HĐ {data.contract.contractNumber}</span>
             </InfoRow>
             <InfoRow label="Số lần đổi lịch">{data.rescheduleCount ?? 0}</InfoRow>
             {data.lateCompletionReason && <InfoRow label="Lý do nộp trễ">{data.lateCompletionReason}</InfoRow>}
-            {data.cancelReason && <InfoRow label="Lý do hủy">{data.cancelReason}</InfoRow>}
+            {data.cancelReason && cleanScheduleReason(data.cancelReason) && (
+              <InfoRow label="Lý do hủy">{cleanScheduleReason(data.cancelReason)}</InfoRow>
+            )}
             <InfoRow label="Tổng hợp hồ sơ">
               <span className="tabular-nums">
                 {data.medicalRecordCount} bệnh án · {data.prescriptionCount} đơn thuốc · {data.consultNoteCount} ghi chú tư vấn
@@ -307,7 +310,7 @@ export function FacilityEncounterDetailView({
 
       <section aria-label="Kết quả chuyên môn" className="space-y-3">
         <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700">
-          Kết quả chuyên môn & Kê đơn (Khám ra sao)
+          Kết quả chuyên môn & Kê đơn
         </h2>
         <ClinicalRecordPanel
           record={{

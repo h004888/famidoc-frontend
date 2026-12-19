@@ -59,9 +59,23 @@ export const accessBasisLabel: Record<string, string> = {
 export const attendanceStatusLabel: Record<string, string> = {
   PLANNED: 'Dự kiến khám',
   ATTENDED: 'Có mặt khám',
+  PRESENT: 'Có mặt',
+  EXAMINED: 'Đã khám',
   ABSENT: 'Vắng mặt',
   EXCUSED: 'Xin vắng',
 };
+
+export const slotWindowLabel: Record<string, string> = {
+  MORNING: 'Sáng',
+  AFTERNOON: 'Chiều',
+  EVENING: 'Tối',
+};
+
+/** Loại bỏ tiền tố metadata nội bộ `[SCHEDULE_META:{...}]` nếu còn sót từ backend. */
+export function cleanScheduleReason(value: string | null | undefined): string {
+  if (!value) return '';
+  return value.replace(/^\[SCHEDULE_META:\{.*?\}\]\s*/i, '').trim();
+}
 
 export const progressionLabel: Record<string, string> = {
   IMPROVED: 'Tiến triển tốt',

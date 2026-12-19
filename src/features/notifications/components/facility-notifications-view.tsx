@@ -8,6 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { NotificationItemActions } from './notification-item-actions';
 import { NotificationPagination } from './notification-pagination';
+import {
+  NotificationFiltersBar,
+  type NotificationFilterValues,
+} from './notification-filters-bar';
 import { getNotificationSeverityBadgeClass } from '../hooks/notification-detail-links';
 import {
   getFacilityNotificationAction,
@@ -22,9 +26,15 @@ const filters = [
   { id: 'unread', label: 'Chưa đọc' },
 ];
 const DEFAULT_PAGE_LIMIT = 10;
+const EMPTY_FILTER_VALUES: NotificationFilterValues = {
+  type: '',
+  from: '',
+  to: '',
+};
 
 export function FacilityNotificationsView({ userId }: { userId: string }) {
   const [filter, setFilter] = useState('all');
+  const [extraFilters, setExtraFilters] = useState<NotificationFilterValues>(EMPTY_FILTER_VALUES);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(DEFAULT_PAGE_LIMIT);
   const [readError, setReadError] = useState('');
@@ -34,6 +44,7 @@ export function FacilityNotificationsView({ userId }: { userId: string }) {
     page,
     limit,
     filter,
+    extraFilters,
   );
   const items = data?.items ?? [];
   const unreadCount = data?.unreadCount ?? 0;
@@ -137,6 +148,17 @@ export function FacilityNotificationsView({ userId }: { userId: string }) {
             </Button>
           )}
         </div>
+        <NotificationFiltersBar
+          values={extraFilters}
+          onChange={(next) => {
+            setPage(1);
+            setExtraFilters((current) => ({ ...current, ...next }));
+          }}
+          onReset={() => {
+            setPage(1);
+            setExtraFilters(EMPTY_FILTER_VALUES);
+          }}
+        />
         {error && (
           <div className="flex items-center justify-between gap-3 p-4">
             <p role="alert" className="text-sm text-red-700">

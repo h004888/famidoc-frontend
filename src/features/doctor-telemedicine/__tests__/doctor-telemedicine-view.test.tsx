@@ -105,6 +105,8 @@ describe('DoctorTelemedicineView', () => {
 
     expect(screen.queryByText(/Bệnh nhân:/i)).toBeNull();
     expect(screen.getAllByText(/Hộ gia đình: Gia đình Trần Minh Tuấn/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/MC-261124-TEST01/i)).toBeNull();
+    expect(screen.queryByText(/Mã ca:/i)).toBeNull();
 
     expect(screen.queryByText('REC')).toBeNull();
     expect(screen.queryByText('00:14:32')).toBeNull();

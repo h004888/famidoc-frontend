@@ -74,7 +74,7 @@ describe('DashboardTopbarNotifications - Nút thông báo tiếp nhận 2 loại
     fireEvent.click(bellBtn);
 
     expect(screen.getByRole('menu')).toBeInTheDocument();
-    expect(screen.getByText('Thông báo Quản trị viên')).toBeInTheDocument();
+    expect(screen.getByText('Thông báo Admin')).toBeInTheDocument();
     expect(screen.queryByText(/FAM-88219/)).not.toBeInTheDocument();
   });
 

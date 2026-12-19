@@ -7,6 +7,7 @@ const mockListIncidents = vi.fn();
 const mockReportIncident = vi.fn();
 const mockDecideDoctorHandover = vi.fn();
 const mockGetCareNeedsSummary = vi.fn();
+const mockGetDoctorMe = vi.fn();
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api')>();
@@ -24,6 +25,10 @@ vi.mock('@/lib/api', async (importOriginal) => {
       getCareSummary: (...args: unknown[]) =>
         mockGetCareNeedsSummary(...args),
     },
+    doctorsApi: {
+      ...actual.doctorsApi,
+      getDoctorMe: (...args: unknown[]) => mockGetDoctorMe(...args),
+    },
   };
 });
 
@@ -38,6 +43,12 @@ vi.mock('sonner', () => ({
 describe('DoctorContinuityPanel (Task 4.2)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetDoctorMe.mockResolvedValue({
+      id: 'doc-me',
+      doctorName: 'BS Tôi',
+      specialty: 'Y học gia đình',
+      acceptingNewContracts: true,
+    });
     mockListIncidents.mockResolvedValue({
       items: [
         {
@@ -244,5 +255,30 @@ describe('DoctorContinuityPanel (Task 4.2)', () => {
     fireEvent.click(screen.getByTestId('btn-confirm-reject-handover'));
     expect(screen.getByRole('alert')).toHaveTextContent(/tối thiểu 5 ký tự/i);
     expect(mockDecideDoctorHandover).not.toHaveBeenCalled();
+  });
+
+  it('hiển thị banner tạm ngưng nhận gia đình và vô hiệu hóa nút báo sự cố khi 0 HĐ hiệu lực và đã tạm ngưng', async () => {
+    mockGetDoctorMe.mockResolvedValue({
+      id: 'doc-me',
+      doctorName: 'BS Tôi',
+      specialty: 'Y học gia đình',
+      acceptingNewContracts: false,
+      unavailableReason: 'Nghỉ ốm đột xuất',
+      unavailableSince: '2026-12-19T07:20:00Z',
+    });
+    mockListIncidents.mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 50,
+      totalPages: 1,
+    });
+
+    render(<DoctorContinuityPanel activeContracts={[]} />);
+
+    const banner = await screen.findByTestId('doctor-paused-banner');
+    expect(banner).toHaveTextContent('Tài khoản đang tạm ngưng nhận gia đình mới');
+    expect(banner).toHaveTextContent('Nghỉ ốm đột xuất');
+    expect(screen.getByTestId('btn-open-report-incident')).toBeDisabled();
   });
 });

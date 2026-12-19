@@ -329,11 +329,11 @@ export function FacilityContractsView() {
             <h1 className="text-2xl font-semibold tracking-tight text-[#20283d]">
               Quản lý Hợp đồng
             </h1>
-            <p className="mt-1 text-sm text-[#4a4f63]">
-              {activeTab === 'B2B'
-                ? 'Hợp đồng khung 2 bên về phân chia doanh thu và cung ứng dịch vụ bác sĩ gia đình giữa Cơ sở Y tế và FamiDoc.'
-                : 'Danh sách Hợp đồng 4 bên giữa Hộ gia đình, Bác sĩ, Cơ sở Y tế và FamiDoc thuộc phạm vi cơ sở.'}
-            </p>
+            {activeTab === 'B2B' && (
+              <p className="mt-1 text-sm text-[#4a4f63]">
+                Hợp đồng khung 2 bên về phân chia doanh thu và cung ứng dịch vụ bác sĩ gia đình giữa Cơ sở Y tế và FamiDoc.
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -433,7 +433,7 @@ export function FacilityContractsView() {
                       setFourPartySearch(e.target.value);
                       setFourPartyPage(1);
                     }}
-                    placeholder="Tìm mã HĐ, chủ hộ, bác sĩ, gói..."
+                    placeholder="Tìm chủ hộ, bác sĩ, gói..."
                     aria-label="Tìm hợp đồng 4 bên"
                     className="h-9 rounded-xl pl-9 text-xs"
                   />
@@ -469,9 +469,6 @@ export function FacilityContractsView() {
                       <TableHeader>
                         <TableRow className="bg-slate-50/90 hover:bg-slate-50/90">
                           <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
-                            Mã hợp đồng
-                          </TableHead>
-                          <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
                             Hộ gia đình
                           </TableHead>
                           <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
@@ -497,12 +494,6 @@ export function FacilityContractsView() {
                             contract.status !== 'CANCELLED';
                           return (
                             <TableRow key={contract.id} className="hover:bg-slate-50/70">
-                              <TableCell className="border-r border-slate-200 px-4 py-3 text-left text-xs font-bold text-[#00258b] tabular-nums">
-                                <div>{contract.contractNumber}</div>
-                                <div className="mt-0.5 text-[11px] font-normal text-slate-500">
-                                  {formatDateVi(contract.createdAt)}
-                                </div>
-                              </TableCell>
                               <TableCell className="border-r border-slate-200 px-4 py-3 text-left text-xs">
                                 <div className="font-semibold text-[#20283d]">
                                   {contract.familyRepresentativeName || 'Hộ gia đình'}
@@ -656,9 +647,6 @@ export function FacilityContractsView() {
               <div className="flex flex-col justify-between gap-4 border-b border-[#e4e8ed] bg-[#faf8ff] px-6 py-5 md:flex-row md:items-start">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="rounded-md bg-[#eaeffa] px-2.5 py-0.5 text-xs font-bold text-[#0037c1] tabular-nums">
-                      {currentContract.contractNumber}
-                    </span>
                     {getB2bStatusBadge(currentContract)}
                   </div>
                   <h2 className="text-xl font-semibold text-[#20283d]">
@@ -895,7 +883,7 @@ export function FacilityContractsView() {
                       {currentContract.revisionReason || currentContract.rejectionReason
                         ? `Lý do đề xuất điều chỉnh: ${currentContract.revisionReason || currentContract.rejectionReason}`
                         : currentContract.terminatedReason ||
-                          'Vui lòng liên hệ Quản trị viên FamiDoc để phát hành lại bản dự thảo mới.'}
+                          'Vui lòng liên hệ Admin FamiDoc để phát hành lại bản dự thảo mới.'}
                     </p>
                   </div>
                 </div>
@@ -937,9 +925,6 @@ export function FacilityContractsView() {
                     <TableHeader>
                       <TableRow className="border-b border-slate-200 bg-slate-50/90 hover:bg-slate-50/90">
                         <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
-                          Mã hợp đồng
-                        </TableHead>
-                        <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
                           Phân chia doanh thu
                         </TableHead>
                         <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
@@ -962,9 +947,6 @@ export function FacilityContractsView() {
                           key={item.id}
                           className="hover:bg-slate-50/70"
                         >
-                          <TableCell className="border-r border-slate-200 px-4 py-3 text-left font-bold text-[#00258b] tabular-nums">
-                            {item.contractNumber}
-                          </TableCell>
                           <TableCell className="border-r border-slate-200 px-4 py-3 text-left text-[#2f364a] tabular-nums">
                             <span className="font-semibold text-[#20283d]">
                               {item.facilitySharePercent}% CSYT
@@ -1018,10 +1000,7 @@ export function FacilityContractsView() {
                     <div key={item.id} className="space-y-3 p-4 text-sm">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="font-bold text-[#00258b] tabular-nums">
-                            {item.contractNumber}
-                          </div>
-                          <div className="mt-0.5 text-xs text-[#4a4f63] tabular-nums">
+                          <div className="text-xs font-medium text-[#4a4f63] tabular-nums">
                             {formatDateVi(item.validFrom)} –{' '}
                             {formatDateVi(item.validTo)}
                           </div>

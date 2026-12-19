@@ -56,8 +56,8 @@ describe('BachMaiPrescriptionSheet (Task 7)', () => {
     expect(screen.getByText(/Bệnh viện Bạch Mai/i)).toBeInTheDocument();
     expect(screen.getByText(/Mã đơn thuốc điện tử:/i)).toBeInTheDocument();
     expect(screen.getByText('0192900R1SZC-C')).toBeInTheDocument();
-    expect(screen.getByText('Mã Bệnh Nhân')).toBeInTheDocument();
-    expect(screen.getByText('Mã Y Lệnh')).toBeInTheDocument();
+    expect(screen.queryByText('Mã Bệnh Nhân')).not.toBeInTheDocument();
+    expect(screen.queryByText('Mã Y Lệnh')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'ĐƠN THUỐC' })).toBeInTheDocument();
 
     // 2. I. THÔNG TIN BỆNH NHÂN

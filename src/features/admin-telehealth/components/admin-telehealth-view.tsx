@@ -189,6 +189,20 @@ function groupEncountersByFamily(encounters: TelehealthEncounterItem[]): FamilyS
     });
 }
 
+function getAggregatedFamilyStatus(group: FamilyScheduleGroup): EncounterStatus {
+  if (group.inProgressCount > 0) return 'IN_PROGRESS';
+  if (group.rescheduleCount > 0) return 'RESCHEDULE_REQUESTED';
+  if (group.allEncounters.some((e) => e.encounterStatus === 'CONFIRMED')) return 'CONFIRMED';
+  if (group.allEncounters.some((e) => e.encounterStatus === 'ON_THE_WAY')) return 'ON_THE_WAY';
+  if (group.allEncounters.some((e) => e.encounterStatus === 'ARRIVED')) return 'ARRIVED';
+  if (group.allEncounters.some((e) => e.encounterStatus === 'REQUESTED')) return 'REQUESTED';
+  if (group.allEncounters.some((e) => e.encounterStatus === 'PROPOSED')) return 'PROPOSED';
+  if (group.allEncounters.some((e) => e.encounterStatus === 'WRAP_UP')) return 'WRAP_UP';
+  if (group.allEncounters.some((e) => e.encounterStatus === 'COMPLETED')) return 'COMPLETED';
+  if (group.allEncounters.some((e) => e.encounterStatus === 'NO_SHOW')) return 'NO_SHOW';
+  return group.allEncounters[0]?.encounterStatus ?? 'CANCELLED';
+}
+
 function StatusBadge({ status }: { status: EncounterStatus }) {
   switch (status) {
     case 'IN_PROGRESS':
@@ -767,11 +781,12 @@ export function AdminTelehealthView() {
             <Table aria-label="Danh sách lịch khám theo hộ gia đình" className="min-w-[820px] table-fixed text-sm">
               <TableHeader>
                 <TableRow className="bg-slate-50 text-slate-700 hover:bg-slate-50">
-                  <TableHead scope="col" className="w-[21%] px-4 py-3">Hộ gia đình</TableHead>
-                  <TableHead scope="col" className="w-[24%] px-4 py-3">Bác sĩ phụ trách &amp; CSYT</TableHead>
-                  <TableHead scope="col" className="w-[24%] px-4 py-3">Gói đã mua &amp; Lượt còn lại</TableHead>
-                  <TableHead scope="col" className="w-[18%] px-4 py-3">Lịch khám (Online / Trực tiếp)</TableHead>
-                  <TableHead scope="col" className="w-[13%] px-4 py-3 text-right">Thao tác</TableHead>
+                  <TableHead scope="col" className="w-[18%] px-4 py-3">Hộ gia đình</TableHead>
+                  <TableHead scope="col" className="w-[21%] px-4 py-3">Bác sĩ phụ trách &amp; CSYT</TableHead>
+                  <TableHead scope="col" className="w-[22%] px-4 py-3">Gói đã mua &amp; Lượt còn lại</TableHead>
+                  <TableHead scope="col" className="w-[14%] px-4 py-3">Lịch khám</TableHead>
+                  <TableHead scope="col" className="w-[13%] px-4 py-3">Trạng thái</TableHead>
+                  <TableHead scope="col" className="w-[12%] px-4 py-3 text-right">Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -901,6 +916,10 @@ export function AdminTelehealthView() {
                             )}
                           </div>
                         )}
+                      </TableCell>
+
+                      <TableCell className="px-4 py-3.5 align-top">
+                        <StatusBadge status={getAggregatedFamilyStatus(group)} />
                       </TableCell>
 
                       <TableCell className="px-4 py-3.5 text-right align-top">

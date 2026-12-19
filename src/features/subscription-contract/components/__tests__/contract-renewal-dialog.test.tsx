@@ -293,12 +293,12 @@ describe('ContractRenewalDialog & SubscriptionContractDetailView (R1–R10)', ()
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/#HD-TERM/)).toBeTruthy();
+      expect(screen.getByRole('link', { name: /Mua gói mới/i })).toBeTruthy();
     });
+    expect(screen.queryByText(/#HD-TERM/)).toBeNull();
     expect(
       screen.queryByRole('button', { name: /Gia hạn hợp đồng/i }),
     ).toBeNull();
-    expect(screen.getByRole('link', { name: /Mua gói mới/i })).toBeTruthy();
     unmount();
     vi.mocked(contractsApi.downloadSignedPdf).mockClear();
 

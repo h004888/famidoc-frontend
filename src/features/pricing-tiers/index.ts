@@ -1,1 +1,1 @@
-export { FacilityTierAdminCard, FacilityTierDeclareCard } from './components/facility-tier-cards';
+export { FacilityTierAdminCard } from './components/facility-tier-cards';

@@ -157,7 +157,7 @@ export function FacilityContractDetailView({
           : null
       );
       toast.success(
-        'Đã gửi đề nghị chấm dứt hợp đồng B2B tới Quản trị viên.'
+        'Đã gửi đề nghị chấm dứt hợp đồng B2B tới Admin.'
       );
       setShowTermReqModal(false);
       setTermReqReason('');
@@ -456,7 +456,7 @@ export function FacilityContractDetailView({
             {contract.terminationRequestStatus === 'PENDING' && (
               <div className="rounded-xl border border-warning/30 bg-warning-subtle px-4 py-3 text-xs text-warning-text">
                 <strong>Đã gửi đề nghị chấm dứt hợp đồng</strong> — Đang chờ
-                Quản trị viên xem xét bàn giao. Lý do:{' '}
+                Admin xem xét bàn giao. Lý do:{' '}
                 {contract.terminationRequestReason}
               </div>
             )}
@@ -604,7 +604,7 @@ export function FacilityContractDetailView({
                     {contract.terminationRequestStatus === 'PENDING' && (
                       <div className="rounded-xl border border-warning/30 bg-warning-subtle px-4 py-3 text-xs text-warning-text">
                         <strong>Đã gửi đề nghị chấm dứt hợp đồng</strong> — Đang
-                        chờ Quản trị viên xem xét bàn giao. Lý do:{' '}
+                        chờ Admin xem xét bàn giao. Lý do:{' '}
                         {contract.terminationRequestReason}
                       </div>
                     )}
@@ -756,7 +756,7 @@ export function FacilityContractDetailView({
                 Đề nghị chấm dứt Hợp đồng B2B
               </DialogTitle>
               <DialogDescription className="text-sm text-muted-foreground">
-                Hợp đồng vẫn tiếp tục có hiệu lực cho tới khi Quản trị viên
+                Hợp đồng vẫn tiếp tục có hiệu lực cho tới khi Admin
                 FamiDoc kiểm tra ràng buộc và phê duyệt chấm dứt.
               </DialogDescription>
             </DialogHeader>

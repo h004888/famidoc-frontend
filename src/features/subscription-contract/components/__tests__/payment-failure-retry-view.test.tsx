@@ -34,7 +34,7 @@ describe('Màn 8: PaymentFailureRetryView (Báo lỗi thanh toán & Hướng d�
 
     expect(screen.getByText(/Giao dịch thanh toán chưa được ghi nhận/i)).toBeInTheDocument();
     expect(screen.getAllByText(/TXN-882910/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/FMD-2026-REGR821/i)).toBeInTheDocument();
+    expect(screen.queryByText(/FMD-2026-REGR821/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Cú pháp chuyển khoản ngân hàng không trùng khớp/i)).toBeInTheDocument();
     expect(screen.getAllByText(/9\.600\.000/i).length).toBeGreaterThanOrEqual(1);
   });

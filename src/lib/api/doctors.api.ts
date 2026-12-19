@@ -84,6 +84,10 @@ export interface DoctorProfileDto {
   doctorName: string;
   email?: string;
   phone?: string;
+  acceptingNewContracts?: boolean;
+  unavailableReason?: string | null;
+  unavailableSince?: string | null;
+  pendingContractCount?: number;
   specialty: string;
   specialties?: DoctorSpecialtyItemDto[];
   academicTitle?: string | null;
@@ -624,6 +628,7 @@ export const doctorsApi = {
     search?: string;
     facilityId?: string;
     onboardingStatus?: string;
+    acceptingNewContracts?: boolean;
   }): Promise<AdminDoctorsPagedResult> => {
     const cleanParams: Record<string, string | number> = {};
     if (params?.page) cleanParams.page = params.page;
@@ -632,6 +637,9 @@ export const doctorsApi = {
     if (params?.facilityId) cleanParams.facilityId = params.facilityId;
     if (params?.onboardingStatus && params.onboardingStatus !== 'ALL') {
       cleanParams.onboardingStatus = params.onboardingStatus;
+    }
+    if (typeof params?.acceptingNewContracts === 'boolean') {
+      cleanParams.acceptingNewContracts = String(params.acceptingNewContracts);
     }
 
     const res = await httpClient.get<any>('/api/v1/doctors', cleanParams, {

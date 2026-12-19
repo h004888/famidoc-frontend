@@ -57,14 +57,14 @@ export function validateSettings(
     errors.gateway =
       "Nhập tên ngân hàng chuẩn SePay (1–100 ký tự, chỉ chữ, số, khoảng trắng, gạch ngang).";
   } else if (draft.environment === "LIVE" && /test/i.test(trimmedGateway)) {
-    errors.gateway = "Môi trường THẬT (LIVE) không chấp nhận ngân hàng thử nghiệm.";
+    errors.gateway = "Không chấp nhận ngân hàng thử nghiệm.";
   }
 
   if (!ACCOUNT_NUMBER_REGEX.test(draft.accountNumber)) {
     errors.accountNumber =
       "Nhập đúng 5–19 chữ số (0–9), giữ số 0 ở đầu, không chứa khoảng trắng hoặc ký tự đặc biệt.";
   } else if (draft.environment === "LIVE" && /^0+$/.test(draft.accountNumber)) {
-    errors.accountNumber = "Môi trường THẬT (LIVE) cần số tài khoản thật.";
+    errors.accountNumber = "Vui lòng nhập số tài khoản hợp lệ.";
   }
 
   if (!UUID_REGEX.test(draft.bankAccountId.trim())) {

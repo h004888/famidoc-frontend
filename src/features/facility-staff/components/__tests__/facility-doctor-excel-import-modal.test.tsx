@@ -133,10 +133,10 @@ describe('FacilityDoctorExcelImportModal', () => {
     });
 
     // Switch tabs to inspect existing and invalid rows
-    fireEvent.click(screen.getByRole('button', { name: /Đã có tại CSYT \(1\)/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Đã có tại CSYT \(1\)/i }));
     expect(screen.getByText('BS. Trần Văn Cũ')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Lỗi cần sửa \(1\)/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Lỗi cần sửa \(1\)/i }));
     expect(screen.getByText(/Email không đúng định dạng hợp lệ/i)).toBeInTheDocument();
 
     // Confirm partial import for 1 valid doctor

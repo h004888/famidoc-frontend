@@ -263,6 +263,7 @@ export function useDoctorNotifications(
   page = 1,
   limit = 20,
   filter = 'all',
+  extra?: { type?: string; from?: string; to?: string },
 ) {
   return useNotificationFeed<DoctorNotification>({
     refreshEvent,
@@ -271,6 +272,9 @@ export function useDoctorNotifications(
     page,
     limit,
     filter,
+    type: extra?.type,
+    from: extra?.from,
+    to: extra?.to,
   });
 }
 

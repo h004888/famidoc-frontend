@@ -1,10 +1,19 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPageNavigation } from '@/components/shared/admin-page-navigation';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -44,6 +53,21 @@ export function AdminDrugCatalogView() {
     unit: '',
   });
   const [createErrors, setCreateErrors] = useState<Record<string, string>>({});
+
+  const [editingItem, setEditingItem] = useState<DrugCatalogItem | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editForm, setEditForm] = useState({
+    registrationNumber: '',
+    brandName: '',
+    activeIngredient: '',
+    strength: '',
+    dosageForm: '',
+    unit: '',
+  });
+  const [editErrors, setEditErrors] = useState<Record<string, string>>({});
+
+  const [deletingItem, setDeletingItem] = useState<DrugCatalogItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (tab !== 'catalog') return;
@@ -206,6 +230,71 @@ export function AdminDrugCatalogView() {
       notifyApiError(err, 'Không thể thêm thuốc.');
     } finally {
       setCreating(false);
+    }
+  };
+
+  const openEditDialog = (item: DrugCatalogItem) => {
+    setEditingItem(item);
+    setEditForm({
+      registrationNumber: item.registrationNumber ?? '',
+      brandName: item.brandName,
+      activeIngredient: item.activeIngredient,
+      strength: item.strength,
+      dosageForm: item.dosageForm,
+      unit: item.unit,
+    });
+    setEditErrors({});
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingItem) return;
+    const errs: Record<string, string> = {};
+    if (!editForm.brandName.trim()) errs.brandName = 'Vui lòng nhập tên thuốc.';
+    if (!editForm.activeIngredient.trim()) errs.activeIngredient = 'Vui lòng nhập hoạt chất.';
+    if (!editForm.strength.trim()) errs.strength = 'Vui lòng nhập hàm lượng.';
+    if (!editForm.dosageForm.trim()) errs.dosageForm = 'Vui lòng nhập dạng bào chế.';
+    if (!editForm.unit.trim()) errs.unit = 'Vui lòng nhập đơn vị.';
+    setEditErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    setSavingEdit(true);
+    try {
+      const updated = await drugCatalogApi.update(editingItem.id, {
+        registrationNumber: editForm.registrationNumber.trim()
+          ? editForm.registrationNumber.trim().toUpperCase()
+          : undefined,
+        brandName: editForm.brandName.trim(),
+        activeIngredient: editForm.activeIngredient.trim(),
+        strength: editForm.strength.trim(),
+        dosageForm: editForm.dosageForm.trim(),
+        unit: editForm.unit.trim(),
+      });
+      setItems((prev) => prev.map((it) => (it.id === updated.id ? updated : it)));
+      setEditingItem(null);
+      toast.success('Đã cập nhật thông tin thuốc.');
+    } catch (err) {
+      notifyApiError(err, 'Không thể cập nhật thuốc.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingItem) return;
+    setDeleting(true);
+    try {
+      const res = await drugCatalogApi.remove(deletingItem.id);
+      setItems((prev) => prev.filter((it) => it.id !== deletingItem.id));
+      toast.success(
+        res?.deactivated || res?.status === 'INACTIVE'
+          ? 'Thuốc đã được ngừng sử dụng để bảo toàn lịch sử đơn thuốc.'
+          : 'Đã xóa thuốc khỏi danh mục.',
+      );
+      setDeletingItem(null);
+    } catch (err) {
+      notifyApiError(err, 'Không thể xóa thuốc.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -455,7 +544,8 @@ export function AdminDrugCatalogView() {
                           <th className="py-2 pr-3 whitespace-nowrap">Hoạt chất</th>
                           <th className="py-2 pr-3 whitespace-nowrap">Hàm lượng</th>
                           <th className="py-2 pr-3 whitespace-nowrap">Dạng bào chế</th>
-                          <th className="py-2 whitespace-nowrap">Trạng thái</th>
+                          <th className="py-2 pr-3 whitespace-nowrap">Trạng thái</th>
+                          <th className="py-2 whitespace-nowrap text-right">Thao tác</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -466,7 +556,31 @@ export function AdminDrugCatalogView() {
                             <td className="py-2 pr-3">{item.activeIngredient}</td>
                             <td className="py-2 pr-3">{item.strength}</td>
                             <td className="py-2 pr-3">{item.dosageForm}</td>
-                            <td className="py-2 whitespace-nowrap">{item.status}</td>
+                            <td className="py-2 pr-3 whitespace-nowrap">{item.status}</td>
+                            <td className="py-2 whitespace-nowrap text-right">
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => openEditDialog(item)}
+                                  className="h-7 gap-1 px-2 text-xs"
+                                >
+                                  <Pencil className="h-3 w-3" aria-hidden="true" />
+                                  <span>Sửa</span>
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setDeletingItem(item)}
+                                  className="h-7 gap-1 border-rose-200 px-2 text-xs text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                                >
+                                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                  <span>Xóa</span>
+                                </Button>
+                              </div>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -623,6 +737,145 @@ export function AdminDrugCatalogView() {
           )}
         </Card>
       )}
+
+      <Dialog
+        open={editingItem !== null}
+        onOpenChange={(open) => {
+          if (!open && !savingEdit) setEditingItem(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Chỉnh sửa thông tin thuốc</DialogTitle>
+            <DialogDescription>
+              Cập nhật thông tin thuốc trong danh mục chuẩn.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="edit-drug-reg" className="text-xs">Số GPLH</Label>
+              <Input
+                id="edit-drug-reg"
+                value={editForm.registrationNumber}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, registrationNumber: e.target.value }))}
+                placeholder="VD-12345-20"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="edit-drug-name" className="text-xs">Tên thuốc *</Label>
+              <Input
+                id="edit-drug-name"
+                aria-invalid={Boolean(editErrors.brandName)}
+                value={editForm.brandName}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, brandName: e.target.value }))}
+              />
+              {editErrors.brandName && (
+                <p role="alert" className="text-xs text-rose-600">{editErrors.brandName}</p>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="edit-drug-ing" className="text-xs">Hoạt chất *</Label>
+              <Input
+                id="edit-drug-ing"
+                aria-invalid={Boolean(editErrors.activeIngredient)}
+                value={editForm.activeIngredient}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, activeIngredient: e.target.value }))}
+              />
+              {editErrors.activeIngredient && (
+                <p role="alert" className="text-xs text-rose-600">{editErrors.activeIngredient}</p>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="edit-drug-str" className="text-xs">Hàm lượng *</Label>
+              <Input
+                id="edit-drug-str"
+                aria-invalid={Boolean(editErrors.strength)}
+                value={editForm.strength}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, strength: e.target.value }))}
+              />
+              {editErrors.strength && (
+                <p role="alert" className="text-xs text-rose-600">{editErrors.strength}</p>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="edit-drug-form" className="text-xs">Dạng bào chế *</Label>
+              <Input
+                id="edit-drug-form"
+                aria-invalid={Boolean(editErrors.dosageForm)}
+                value={editForm.dosageForm}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, dosageForm: e.target.value }))}
+              />
+              {editErrors.dosageForm && (
+                <p role="alert" className="text-xs text-rose-600">{editErrors.dosageForm}</p>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="edit-drug-unit" className="text-xs">Đơn vị *</Label>
+              <Input
+                id="edit-drug-unit"
+                aria-invalid={Boolean(editErrors.unit)}
+                value={editForm.unit}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, unit: e.target.value }))}
+              />
+              {editErrors.unit && (
+                <p role="alert" className="text-xs text-rose-600">{editErrors.unit}</p>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={savingEdit}
+              onClick={() => setEditingItem(null)}
+            >
+              Hủy
+            </Button>
+            <Button
+              type="button"
+              disabled={savingEdit}
+              onClick={() => void handleSaveEdit()}
+            >
+              {savingEdit ? 'Đang lưu…' : 'Lưu thay đổi'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deletingItem !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeletingItem(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Xóa thuốc khỏi danh mục</DialogTitle>
+            <DialogDescription>
+              Bạn có chắc muốn xóa thuốc <strong>{deletingItem?.brandName}</strong> ({deletingItem?.strength})?
+              Nếu thuốc đã từng xuất hiện trong đơn thuốc, hệ thống sẽ chuyển sang ngừng sử dụng để bảo toàn lịch sử.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={deleting}
+              onClick={() => setDeletingItem(null)}
+            >
+              Hủy
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deleting}
+              onClick={() => void handleConfirmDelete()}
+            >
+              {deleting ? 'Đang xóa…' : 'Xác nhận xóa'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

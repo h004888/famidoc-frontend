@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { AdminFinanceReportCard } from '@/features/admin-dashboard/components/admin-finance-report-card';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAdminQuery } from '@/hooks/use-admin-query';
 import { adminApi } from '@/lib/api/admin.api';
 import { paymentsApi } from '@/lib/api/payments.api';
@@ -22,13 +22,12 @@ const vietnamYear = new Intl.DateTimeFormat('en-US', {
 });
 
 export function AdminFinanceOverviewTab() {
-  const [environment, setEnvironment] = useState<'LIVE' | 'TEST'>('LIVE');
   const currentYear = Number(vietnamYear.format(new Date()));
   const [year, setYear] = useState(currentYear);
 
   const loadFinanceReport = useCallback(
-    () => adminApi.financeReport(year, environment),
-    [year, environment],
+    () => adminApi.financeReport(year, 'LIVE'),
+    [year],
   );
   const finance = useAdminQuery(loadFinanceReport);
 
@@ -55,18 +54,6 @@ export function AdminFinanceOverviewTab() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Môi trường báo cáo tài chính"
-            value={environment}
-            onChange={(event) =>
-              setEnvironment(event.target.value as 'LIVE' | 'TEST')
-            }
-            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm font-medium text-slate-700"
-          >
-            <option value="LIVE">LIVE · Dữ liệu thật</option>
-            <option value="TEST">TEST · Dữ liệu thử</option>
-          </select>
-
           <Button
             type="button"
             variant="outline"
@@ -94,9 +81,6 @@ export function AdminFinanceOverviewTab() {
             <Landmark className="size-4 text-primary" aria-hidden="true" />
             <span>Đối soát dòng tiền ngân hàng (SePay)</span>
           </CardTitle>
-          <CardDescription>
-            Tổng hợp giao dịch tiền vào từ khách hàng và tiền ra chi trả ghi nhận trên tài khoản ngân hàng của nền tảng.
-          </CardDescription>
         </CardHeader>
         <CardContent className="px-4 sm:px-5">
           {bankTx.loading && !bankSummary ? (

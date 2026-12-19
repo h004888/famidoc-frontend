@@ -89,12 +89,6 @@ export function PaymentHistorySheet({
             <History className="size-4 text-primary" aria-hidden="true" />
             Lịch sử cập nhật gần nhất
           </DialogTitle>
-          <DialogDescription className="text-sm text-slate-600">
-            Môi trường:{" "}
-            <span className="font-semibold text-slate-900">
-              {environment === "LIVE" ? "THẬT (LIVE)" : "THỬ (TEST)"}
-            </span>
-          </DialogDescription>
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-4">

@@ -748,10 +748,7 @@ export function FamilyDashboardView() {
           >
             <div className="space-y-1.5 max-w-2xl">
               <div className="flex items-center gap-2">
-                <span className="px-3 py-0.5 rounded-full text-xs font-bold bg-white/15 text-emerald-100 border border-white/20 inline-block">
-                  Hợp đồng #{activeContract.contractNumber}
-                </span>
-                <span className="text-xs text-emerald-200">· Chờ thanh toán kích hoạt</span>
+                <span className="text-xs text-emerald-200">Chờ thanh toán kích hoạt</span>
               </div>
               <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">
                 Thanh Toán VietQR Để Kích Hoạt Quyền Lợi Chăm Sóc Sức Khỏe

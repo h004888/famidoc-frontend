@@ -106,7 +106,7 @@ describe('Dashboard Shell Navigation (Sidebar + SiteHeader)', () => {
     const user = userEvent.setup();
     const { container } = renderShell();
 
-    expect(screen.getByText('Quản trị viên')).toBeInTheDocument();
+    expect(screen.getByText('Admin')).toBeInTheDocument();
     expect(screen.getAllByText('Xử lý phản ánh').length).toBeGreaterThan(0);
 
     // Breadcrumb "Trang chủ" for Admin links to actual landing page "/" instead of platform overview "/admin"

@@ -366,7 +366,6 @@ export function RescheduleEncounterScreen({ role }: { role: 'FAMILY' | 'DOCTOR' 
               {isDoctor ? (
                 <>
                   Nhóm chăm sóc: <strong>{familyName}</strong>
-                  {encounter.contract?.contractNumber ? ` · #${encounter.contract.contractNumber}` : ''}
                   {' · Lịch hiện tại: '}
                   <strong>{currentScheduleLabel}</strong>
                   {visitAddress ? ` · Địa chỉ: ${visitAddress}` : ''}

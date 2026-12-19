@@ -70,7 +70,7 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
           : null
       );
       toast.success(
-        `Đã hoàn tất duyệt Tầng 1! Hồ sơ của BS. ${doctor.doctorName} đã được chuyển lên Quản trị viên FamiDoc thẩm định Tầng 2.`
+        `Đã hoàn tất duyệt Tầng 1! Hồ sơ của BS. ${doctor.doctorName} đã được chuyển lên Admin FamiDoc thẩm định Tầng 2.`
       );
     } catch (err) {
       toast.error(extractErrorMessage(err, 'Không thể duyệt cấp 1 cho bác sĩ.'));
@@ -199,7 +199,7 @@ export function FacilityDoctorDetailView({ doctorId }: FacilityDoctorDetailViewP
             </p>
             <p className="text-sm text-slate-600 leading-relaxed">
               {doctor.onboardingStatus === 'FACILITY_VERIFIED'
-                ? 'Cơ sở Y tế đã duyệt sơ bộ thành công. Hồ sơ đang nằm ở hàng đợi thẩm định của Quản trị viên FamiDoc.'
+                ? 'Cơ sở Y tế đã duyệt sơ bộ thành công. Hồ sơ đang nằm ở hàng đợi thẩm định của Admin FamiDoc.'
                 : doctor.onboardingStatus === 'ACTIVE'
                 ? 'Bác sĩ đã hoàn tất cả 2 cấp thẩm định và sẵn sàng nhận phân công hợp đồng gia đình.'
                 : isReadyForFacilityReview

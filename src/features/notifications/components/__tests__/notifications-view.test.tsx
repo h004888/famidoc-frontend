@@ -103,7 +103,7 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
 
     const { container } = render(<NotificationsView />);
 
-    expect(screen.getByRole('heading', { level: 1, name: /Thông báo Quản trị viên/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Thông báo Admin/i })).toBeInTheDocument();
     expect(await screen.findByText('Phản ánh mới từ gia đình')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Xem chi tiết: Phản ánh mới từ gia đình' })).toHaveAttribute(
       'href',
@@ -141,7 +141,7 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
     vi.mocked(httpClient.get).mockRejectedValueOnce(new Error('network'));
 
     render(<NotificationsView />);
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Chưa tải được thông báo quản trị/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Chưa tải được thông báo Admin/i);
     const retryBtn = screen.getByRole('button', { name: 'Tải lại' });
     expect(retryBtn).toBeInTheDocument();
 
@@ -396,6 +396,64 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
     await waitFor(() => {
       expect(httpClient.patch).toHaveBeenCalledWith(
         '/api/v1/notifications/read-all?type=PRESCRIPTION_SHARED',
+      );
+    });
+  });
+
+  it('sends type, from, and to query parameters when filtering ADMIN notifications by category and date range', async () => {
+    mockAdminAuth();
+    vi.mocked(httpClient.get).mockResolvedValue({
+      items: adminItems,
+      total: 3,
+      unreadCount: 2,
+    });
+
+    render(<NotificationsView />);
+    expect(await screen.findByText('Phản ánh mới từ gia đình')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Loại thông báo'), {
+      target: { value: 'CONTRACT_' },
+    });
+    await waitFor(() => {
+      expect(httpClient.get).toHaveBeenLastCalledWith(
+        '/api/v1/notifications',
+        expect.objectContaining({ page: 1, limit: 10, type: 'CONTRACT_' }),
+        expect.any(Object),
+      );
+    });
+
+    fireEvent.change(screen.getByLabelText('Từ ngày'), {
+      target: { value: '2026-12-01' },
+    });
+    fireEvent.change(screen.getByLabelText('Đến ngày'), {
+      target: { value: '2026-12-19' },
+    });
+    await waitFor(() => {
+      expect(httpClient.get).toHaveBeenLastCalledWith(
+        '/api/v1/notifications',
+        expect.objectContaining({
+          page: 1,
+          limit: 10,
+          type: 'CONTRACT_',
+          from: '2026-12-01',
+          to: '2026-12-19',
+        }),
+        expect.any(Object),
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
+    await waitFor(() => {
+      expect(httpClient.get).toHaveBeenLastCalledWith(
+        '/api/v1/notifications',
+        expect.objectContaining({
+          page: 1,
+          limit: 10,
+          type: undefined,
+          from: undefined,
+          to: undefined,
+        }),
+        expect.any(Object),
       );
     });
   });

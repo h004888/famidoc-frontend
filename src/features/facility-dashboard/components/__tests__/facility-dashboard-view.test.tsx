@@ -100,7 +100,7 @@ describe('FacilityDashboardView', () => {
     expect(screen.getByText('1 đổi lịch chờ duyệt')).toBeInTheDocument();
 
     expect(screen.getByRole('progressbar', { name: 'Tỷ lệ hoàn thành lịch khám' })).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Công suất Panel Cap' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Công suất bác sĩ / hộ gia đình' })).toBeInTheDocument();
 
     expect(screen.getByText('Phân Bổ Kênh Dịch Vụ Y Tế')).toBeInTheDocument();
     expect(container.querySelector('[data-slot="chart"]')).toBeTruthy();
@@ -199,7 +199,8 @@ describe('FacilityDashboardView', () => {
     });
 
     const { unmount } = render(<FacilityDashboardView />);
-    expect(await screen.findByText(/STF-2026-082 \(82% Doanh thu CSYT\)/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Hợp đồng B2B \(82% Doanh thu CSYT\)/i)).toBeInTheDocument();
+    expect(screen.queryByText(/STF-2026-082/i)).not.toBeInTheDocument();
     expect(screen.getByText(/ký số Bước 1/i)).toBeInTheDocument();
     unmount();
 

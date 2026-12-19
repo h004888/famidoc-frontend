@@ -48,4 +48,15 @@ describe('Thông báo xếp lịch tự động sau thanh toán (referenceId = m
     expect(action?.href).toBe('/family/appointments?contractId=contract-1');
     expect(action?.type).toBe(label);
   });
+
+  it('gia đình: REFERRAL_ORDER_REMINDER_5D mở Sổ y bạ theo encounterId', () => {
+    const action = getNotificationAction({
+      ...base,
+      type: 'REFERRAL_ORDER_REMINDER_5D',
+      referenceId: 'enc-99',
+    });
+    expect(action?.href).toBe('/family/medical-book?encounterId=enc-99');
+    expect(action?.label).toBe('Cập nhật kết quả');
+    expect(action?.type).toBe('Nhắc chỉ định khám');
+  });
 });

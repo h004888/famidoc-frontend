@@ -127,7 +127,7 @@ describe('SubscriptionContractDetailView (X-case 8)', () => {
 
     const first = render(<SubscriptionContractDetailView contractId="ctr-1" />);
     const card1 = await screen.findByTestId('active-child-renewal-card');
-    expect(card1).toHaveTextContent('#FMD-REN-001');
+    expect(card1).not.toHaveTextContent('#FMD-REN-001');
     expect(card1).toHaveTextContent('Kỳ gia hạn chờ thanh toán');
     expect(screen.getByRole('button', { name: /Tiếp tục thanh toán/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Hủy gia hạn/i })).toBeInTheDocument();
@@ -147,7 +147,7 @@ describe('SubscriptionContractDetailView (X-case 8)', () => {
 
     render(<SubscriptionContractDetailView contractId="ctr-1" />);
     const card2 = await screen.findByTestId('active-child-renewal-card');
-    expect(card2).toHaveTextContent('#FMD-REN-002');
+    expect(card2).not.toHaveTextContent('#FMD-REN-002');
     expect(card2).toHaveTextContent('Kỳ gia hạn đã thanh toán – chờ hiệu lực');
     expect(screen.queryByRole('button', { name: /Tiếp tục thanh toán/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Hủy kỳ gia hạn/i })).toBeInTheDocument();

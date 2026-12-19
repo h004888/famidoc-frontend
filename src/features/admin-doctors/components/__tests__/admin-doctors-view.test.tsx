@@ -4,6 +4,22 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AdminDoctorsView } from '../admin-doctors-view';
 import { doctorsApi } from '@/lib/api/doctors.api';
 import { facilitiesApi } from '@/lib/api/facilities.api';
+import { doctorContinuityApi } from '@/lib/api';
+
+vi.mock('@/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api')>();
+  return {
+    ...actual,
+    doctorContinuityApi: {
+      ...actual.doctorContinuityApi,
+      listIncidents: vi.fn().mockResolvedValue({ items: [] }),
+      updateDoctorAvailability: vi.fn().mockResolvedValue({
+        id: 'doc-paused',
+        acceptingNewContracts: true,
+      }),
+    },
+  };
+});
 
 vi.mock('@/components/shared', () => ({
   DashboardPageShell: ({ children }: { children: React.ReactNode }) => (
@@ -277,6 +293,69 @@ describe('AdminDoctorsView (Page IA + ASCII Mockup)', () => {
     await waitFor(() => {
       expect(screen.getByRole('alert')).toBeInTheDocument();
       expect(screen.getByText('Không thể tải danh sách bác sĩ')).toBeInTheDocument();
+    });
+  });
+
+  it('hiển thị badge Tạm ngưng nhận HĐ, cho phép mở lại khi không có sự cố mở và khóa nút khi có sự cố mở', async () => {
+    vi.mocked(doctorsApi.getAdminDoctorsPaged).mockResolvedValueOnce({
+      items: [
+        {
+          ...pendingDoctor,
+          id: 'doc-paused-free',
+          doctorName: 'BS Không Sự Cố',
+          onboardingStatus: 'ACTIVE',
+          acceptingNewContracts: false,
+          unavailableReason: 'Nghỉ phép',
+          rejectionReason: null,
+        },
+        {
+          ...pendingDoctor,
+          id: 'doc-paused-busy',
+          doctorName: 'BS Có Sự Cố Mở',
+          onboardingStatus: 'ACTIVE',
+          acceptingNewContracts: false,
+          unavailableReason: 'Ốm nặng',
+          rejectionReason: null,
+        },
+      ],
+      total: 2,
+      page: 1,
+      limit: 10,
+      statusCounts: sampleStatusCounts,
+    });
+    vi.mocked(doctorContinuityApi.listIncidents).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'inc-open-1',
+          originalDoctorId: 'doc-paused-busy',
+          status: 'OPEN',
+        } as any,
+      ],
+      total: 1,
+      page: 1,
+      limit: 50,
+      totalPages: 1,
+    });
+
+    render(<AdminDoctorsView />);
+
+    expect((await screen.findAllByText('Tạm ngưng nhận HĐ')).length).toBeGreaterThanOrEqual(2);
+    const freeDesktopBtn = await screen.findByTestId('btn-admin-reopen-availability-doc-paused-free');
+    const freeMobileBtn = screen.getByTestId('btn-admin-reopen-availability-mobile-doc-paused-free');
+    const busyDesktopBtn = screen.getByTestId('btn-admin-reopen-availability-doc-paused-busy');
+    const busyMobileBtn = screen.getByTestId('btn-admin-reopen-availability-mobile-doc-paused-busy');
+
+    expect(freeDesktopBtn).not.toBeDisabled();
+    expect(freeMobileBtn).not.toBeDisabled();
+    expect(busyDesktopBtn).toBeDisabled();
+    expect(busyMobileBtn).toBeDisabled();
+
+    fireEvent.click(freeDesktopBtn);
+    await waitFor(() => {
+      expect(doctorContinuityApi.updateDoctorAvailability).toHaveBeenCalledWith(
+        'doc-paused-free',
+        expect.objectContaining({ acceptingNewContracts: true }),
+      );
     });
   });
 });

@@ -48,6 +48,10 @@ interface NotificationFeedOptions {
   filter: string;
   /** Lọc theo loại thông báo (query `type`); bỏ qua khi `undefined`. */
   type?: string;
+  /** Ngày bắt đầu lọc (ISO yyyy-mm-dd, query `from`). */
+  from?: string;
+  /** Ngày kết thúc lọc (ISO yyyy-mm-dd, query `to`). */
+  to?: string;
 }
 
 export function useNotificationFeed<T extends NotificationItem>({
@@ -58,8 +62,15 @@ export function useNotificationFeed<T extends NotificationItem>({
   limit,
   filter,
   type,
+  from,
+  to,
 }: NotificationFeedOptions) {
-  const key = userId ? `${userId}:${page}:${limit}:${filter}` : '';
+  const normalizedType = type || undefined;
+  const normalizedFrom = from || undefined;
+  const normalizedTo = to || undefined;
+  const key = userId
+    ? `${userId}:${page}:${limit}:${filter}:${normalizedType ?? ''}:${normalizedFrom ?? ''}:${normalizedTo ?? ''}`
+    : '';
   const [result, setResult] = useState<{
     key: string;
     data?: NotificationPage<T>;
@@ -81,7 +92,9 @@ export function useNotificationFeed<T extends NotificationItem>({
             page,
             limit,
             unreadOnly: filter === 'unread' ? 'true' : undefined,
-            type,
+            type: normalizedType,
+            from: normalizedFrom,
+            to: normalizedTo,
           },
           { signal: request.signal, cache: 'no-store' },
         )
@@ -117,7 +130,18 @@ export function useNotificationFeed<T extends NotificationItem>({
       window.removeEventListener('focus', load);
       window.removeEventListener(refreshEvent, load);
     };
-  }, [errorMessage, filter, key, limit, page, refreshEvent, type, version]);
+  }, [
+    errorMessage,
+    filter,
+    key,
+    limit,
+    normalizedFrom,
+    normalizedTo,
+    normalizedType,
+    page,
+    refreshEvent,
+    version,
+  ]);
 
   const visible = result?.key === key ? result : undefined;
   return { ...visible, reload: () => setVersion((value) => value + 1) };

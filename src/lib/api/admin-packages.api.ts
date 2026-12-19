@@ -45,6 +45,8 @@ export interface PackageValidationResult {
   maxContractVideoConsultations: number | null;
 }
 
+export type PackageSortOption = 'price_asc' | 'price_desc';
+
 const base = '/api/v1/admin/care-packages';
 export const adminPackagesApi = {
   listPackages: async (params?: {
@@ -52,6 +54,7 @@ export const adminPackagesApi = {
     limit?: number;
     status?: PackageStatus;
     excludeDrafts?: boolean;
+    sortBy?: PackageSortOption;
   }): Promise<AdminPage<AdminCarePackageItem>> =>
     unwrapApiEnvelope(await httpClient.get(base, params, { cache: 'no-store' })),
   getPackageById: async (id: string): Promise<AdminCarePackageItem> =>

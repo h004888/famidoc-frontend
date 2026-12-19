@@ -2,6 +2,22 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { FacilityStaffView } from '../facility-staff-view';
 import { doctorsApi } from '@/lib/api/doctors.api';
+import { doctorContinuityApi } from '@/lib/api';
+
+vi.mock('@/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api')>();
+  return {
+    ...actual,
+    doctorContinuityApi: {
+      ...actual.doctorContinuityApi,
+      listIncidents: vi.fn().mockResolvedValue({ items: [] }),
+      updateDoctorAvailability: vi.fn().mockResolvedValue({
+        id: 'doc-paused-free',
+        acceptingNewContracts: true,
+      }),
+    },
+  };
+});
 
 const mockFacilityGateState = {
   facilityProfile: {
@@ -141,7 +157,7 @@ describe('FacilityStaffView - Quản lý Đội ngũ Bác sĩ Trực thuộc (Fl
 
     // Verify doctor is added to the table
     expect(screen.getAllByText('BS. Phan Văn Minh').length).toBeGreaterThan(0);
-    expect(screen.getByText('minh.phan@ansinhhospital.vn')).toBeInTheDocument();
+    expect(screen.getAllByText('minh.phan@ansinhhospital.vn').length).toBeGreaterThan(0);
 
     // Verify localStorage does not store mock doctor
     expect(localStorage.getItem('famidoc_facility_doctors')).toBeNull();
@@ -671,6 +687,65 @@ describe('FacilityStaffView - Quản lý Đội ngũ Bác sĩ Trực thuộc (Fl
       );
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(screen.getAllByText('Ngừng công tác').length).toBeGreaterThan(0);
+    });
+  });
+
+  it('hiển thị badge Tạm ngưng nhận HĐ và khóa nút Mở nhận HĐ khi bác sĩ đang có sự cố mở', async () => {
+    vi.mocked(doctorsApi.getFacilityDoctors).mockResolvedValueOnce([
+      {
+        id: 'DOC-FREE',
+        doctorName: 'BS Mở Được',
+        specialty: 'Y học gia đình',
+        onboardingStatus: 'ACTIVE',
+        acceptingNewContracts: false,
+        unavailableReason: 'Nghỉ phép ngắn hạn',
+        activePanelCount: 0,
+        maxPanelCapacity: 5,
+      },
+      {
+        id: 'DOC-BUSY',
+        doctorName: 'BS Đang Có Sự Cố',
+        specialty: 'Nhi khoa',
+        onboardingStatus: 'ACTIVE',
+        acceptingNewContracts: false,
+        unavailableReason: 'Nằm viện',
+        activePanelCount: 1,
+        maxPanelCapacity: 5,
+      },
+    ]);
+    vi.mocked(doctorContinuityApi.listIncidents).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'inc-open-1',
+          originalDoctorId: 'DOC-BUSY',
+          status: 'OPEN',
+        } as any,
+      ],
+      total: 1,
+      page: 1,
+      limit: 50,
+      totalPages: 1,
+    });
+
+    render(<FacilityStaffView />);
+
+    const freeBtn = await screen.findByTestId('btn-reopen-availability-DOC-FREE');
+    expect(screen.getAllByText('Tạm ngưng nhận HĐ').length).toBeGreaterThanOrEqual(2);
+    const freeMobileBtn = screen.getByTestId('btn-reopen-availability-mobile-DOC-FREE');
+    const busyBtn = screen.getByTestId('btn-reopen-availability-DOC-BUSY');
+    const busyMobileBtn = screen.getByTestId('btn-reopen-availability-mobile-DOC-BUSY');
+
+    expect(freeBtn).not.toBeDisabled();
+    expect(freeMobileBtn).not.toBeDisabled();
+    expect(busyBtn).toBeDisabled();
+    expect(busyMobileBtn).toBeDisabled();
+
+    fireEvent.click(freeBtn);
+    await waitFor(() => {
+      expect(doctorContinuityApi.updateDoctorAvailability).toHaveBeenCalledWith(
+        'DOC-FREE',
+        expect.objectContaining({ acceptingNewContracts: true }),
+      );
     });
   });
 });

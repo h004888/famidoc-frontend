@@ -48,9 +48,9 @@ const ROLE_SETTINGS_META: Record<
   }
 > = {
   ADMIN: {
-    badgeLabel: 'Quản trị viên Hệ thống',
+    badgeLabel: 'Admin',
     badgeIcon: 'shield_person',
-    subtitle: 'Phân Hệ Quản Trị Viên FamiDoc',
+    subtitle: 'Phân Hệ Admin FamiDoc',
     profileHref: '/admin/users',
     profileLinkLabel: 'Quản lý Tài khoản & RBAC',
   },
@@ -303,26 +303,21 @@ export function AccountSettingsView() {
                   <h2 className="text-xl font-bold text-slate-900" suppressHydrationWarning>
                     {displayName}
                   </h2>
-                  <Badge
-                    variant="outline"
-                    className="gap-1 rounded-full border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-primary"
-                  >
-                    <span className="material-symbols-outlined text-[14px]">
-                      {roleMeta.badgeIcon}
-                    </span>
-                    {isFamilyAccount ? 'Tài khoản Hộ gia đình' : roleMeta.badgeLabel}
-                  </Badge>
+                  {effectiveRole !== 'ADMIN' && (
+                    <Badge
+                      variant="outline"
+                      className="gap-1 rounded-full border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-primary"
+                    >
+                      <span className="material-symbols-outlined text-[14px]">
+                        {roleMeta.badgeIcon}
+                      </span>
+                      {isFamilyAccount ? 'Tài khoản Hộ gia đình' : roleMeta.badgeLabel}
+                    </Badge>
+                  )}
                 </div>
                 <p className="mt-0.5 text-xs text-slate-500" suppressHydrationWarning>
                   {roleMeta.subtitle}
                   {(user?.email || profileData.email) && ` • ${user?.email || profileData.email}`}
-                  {isFamilyAccount && user?.id && (
-                    <>
-                      {' '}
-                      • Mã hồ sơ:{' '}
-                      <span className="font-bold text-primary tabular-nums">{user.id}</span>
-                    </>
-                  )}
                 </p>
               </div>
             </div>

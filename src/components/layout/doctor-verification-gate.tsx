@@ -364,7 +364,7 @@ export function DoctorVerificationGateGuard({
               {doctorProfile?.rejectionReason
                 ? `Hồ sơ cần bổ sung: "${doctorProfile.rejectionReason}". Đang chuyển bạn đến trang Xác thực CCHN để cập nhật lại.`
                 : doctorProfile?.onboardingStatus === 'FACILITY_VERIFIED'
-                  ? 'Cơ sở y tế đã duyệt Cấp 1. Hồ sơ đang chờ Quản trị viên FamiDoc hậu kiểm Cấp 2 để kích hoạt quyền khám bệnh.'
+                  ? 'Cơ sở y tế đã duyệt Cấp 1. Hồ sơ đang chờ Admin FamiDoc hậu kiểm Cấp 2 để kích hoạt quyền khám bệnh.'
                   : doctorProfile?.onboardingStatus === 'PENDING_FACILITY_REVIEW'
                     ? 'Hồ sơ 3 chứng chỉ đã nộp và đang chờ Cơ sở y tế thẩm định Cấp 1.'
                     : 'Vui lòng tải lên đủ 3 chứng chỉ bắt buộc (CCHN, Bằng chuyên môn, Chứng chỉ Y học gia đình) để mở khóa cổng lâm sàng.'}

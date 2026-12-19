@@ -52,7 +52,7 @@ export function ChronicCareView() {
         (selectedContractId ? null : (activeContracts[0] ?? null));
       if (currentContract) {
         setContractLabel(
-          currentContract.careGroupName || `HĐ #${currentContract.contractNumber}`
+          currentContract.careGroupName || 'Gói chăm sóc gia đình'
         );
       }
 

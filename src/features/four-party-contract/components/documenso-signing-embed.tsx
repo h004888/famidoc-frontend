@@ -320,7 +320,7 @@ export function DocumensoSigningEmbed({
               {ROLE_LABELS[session.signerRole]} đã hoàn tất ký số trên Documenso
             </h3>
             <p className="text-xs text-emerald-900">
-              Hợp đồng {session.contractNumber} đã ghi nhận chữ ký điện tử của bạn (
+              Hợp đồng đã ghi nhận chữ ký điện tử của bạn (
               {session.signedRoles.length}/4 bên đã ký).
             </p>
           </div>
@@ -464,7 +464,7 @@ export function DocumensoSigningEmbed({
             Ký kết trực tiếp trên Documenso — {ROLE_LABELS[session.signerRole]}
           </p>
           <p className="text-xs text-slate-600">
-            Hợp đồng {session.contractNumber} • Đã có {session.signedRoles.length}/4 chữ ký
+            Đã có {session.signedRoles.length}/4 chữ ký
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -89,8 +89,8 @@ describe('FacilityRevenueView', () => {
     expect(overviewSection).toHaveTextContent(/850[.,]000/);
     expect(overviewSection).toHaveTextContent(/150[.,]000/);
 
-    // Chuyển sang tab Tổng hợp theo gói
-    fireEvent.click(screen.getByRole('tab', { name: /Tổng hợp theo gói/ }));
+    // Chuyển sang tab Tổng hợp & Quyết toán (đã gộp 2 tab)
+    fireEvent.click(screen.getByRole('tab', { name: /Tổng hợp & Quyết toán/ }));
     const sales = within(screen.getByRole('table', { name: 'Gói đã thanh toán trong tháng' }));
     expect(sales.getByRole('columnheader', { name: 'Phí nền tảng (15%)' })).toBeInTheDocument();
     expect(sales.getByRole('row', { name: /Gói cơ bản/ })).toBeInTheDocument();
@@ -100,8 +100,6 @@ describe('FacilityRevenueView', () => {
     expect(totals.getByText(/300\.000/)).toBeInTheDocument();
     expect(totals.getByText(/1\.700\.000/)).toBeInTheDocument();
 
-    // Chuyển sang tab Quyết toán kỳ
-    fireEvent.click(screen.getByRole('tab', { name: /Quyết toán kỳ/ }));
     expect(
       screen.getByRole('table', { name: 'Bảng quyết toán của kỳ' }),
     ).toBeInTheDocument();
@@ -186,39 +184,21 @@ describe('FacilityRevenueView', () => {
     },
   );
 
-  it('falls back cleanly to LIVE when TEST environment is forbidden', async () => {
-    vi.mocked(financeApi.getAnalytics)
-      .mockResolvedValueOnce({
-        currency: 'VND',
-        environment: 'LIVE',
-        year: 2026,
-        month: 10,
-        invoiceCount: 1,
-        recognitionBasis: 'SERVICE_DAYS',
-        grossVnd: 1000000,
-        vatVnd: 0,
-        netVnd: 1000000,
-        facilityShareVnd: 800000,
-        platformFeeVnd: 200000,
-        settlements: [],
-      })
-      .mockRejectedValueOnce(
-        new Error('Dữ liệu tài chính TEST bị khóa trong môi trường production.'),
-      )
-      .mockResolvedValueOnce({
-        currency: 'VND',
-        environment: 'LIVE',
-        year: 2026,
-        month: 10,
-        invoiceCount: 1,
-        recognitionBasis: 'SERVICE_DAYS',
-        grossVnd: 1000000,
-        vatVnd: 0,
-        netVnd: 1000000,
-        facilityShareVnd: 800000,
-        platformFeeVnd: 200000,
-        settlements: [],
-      });
+  it('does not render LIVE/TEST environment selector', async () => {
+    vi.mocked(financeApi.getAnalytics).mockResolvedValueOnce({
+      currency: 'VND',
+      environment: 'LIVE',
+      year: 2026,
+      month: 10,
+      invoiceCount: 1,
+      recognitionBasis: 'SERVICE_DAYS',
+      grossVnd: 1000000,
+      vatVnd: 0,
+      netVnd: 1000000,
+      facilityShareVnd: 800000,
+      platformFeeVnd: 200000,
+      settlements: [],
+    });
 
     render(<FacilityRevenueView />);
 
@@ -226,14 +206,7 @@ describe('FacilityRevenueView', () => {
       await screen.findByRole('region', { name: 'Tổng quan doanh thu kỳ báo cáo' }),
     ).toBeInTheDocument();
 
-    const envSelect = screen.getByLabelText('Môi trường') as HTMLSelectElement;
-    fireEvent.change(envSelect, { target: { value: 'TEST' } });
-
-    await waitFor(() => {
-      expect(envSelect.value).toBe('LIVE');
-      expect(envSelect).toBeDisabled();
-      expect(envSelect.querySelector('option[value="TEST"]')).toBeNull();
-    });
+    expect(screen.queryByLabelText('Môi trường')).not.toBeInTheDocument();
   });
 
   it('drills down from package summary into family packages and into package price, platform fee % and facility payout modal', async () => {
@@ -347,11 +320,11 @@ describe('FacilityRevenueView', () => {
     expect(within(row).queryByText('Mua trong kỳ')).not.toBeInTheDocument();
     expect(within(row).queryByText('Phục vụ trong kỳ')).not.toBeInTheDocument();
     expect(within(row).queryByText('Phụ trách')).not.toBeInTheDocument();
-    expect(row).toHaveTextContent('BS. Trần Minh');
-    expect(row).toHaveTextContent('BS. Lê Thu');
+    expect(familyTable.getByRole('columnheader', { name: 'Tiền CSYT nhận' })).toBeInTheDocument();
+    expect(row).toHaveTextContent(/2\.550\.000/);
 
-    // Đi từ Tab 2 (Tổng hợp theo gói) -> bấm vào tên gói để lọc sâu vào Tab 1
-    fireEvent.click(screen.getByRole('tab', { name: /Tổng hợp theo gói/ }));
+    // Đi từ Tab 2 (Tổng hợp & Quyết toán) -> bấm vào tên gói để lọc sâu vào Tab 1
+    fireEvent.click(screen.getByRole('tab', { name: /Tổng hợp & Quyết toán/ }));
     const summaryTable = within(
       screen.getByRole('table', { name: 'Gói đã thanh toán trong tháng' }),
     );

@@ -10,8 +10,13 @@ export const metadata = {
 
 export default function FacilityDoctorsPage() {
   return (
-    <RevisionReviewTabs listLabel="Đội ngũ bác sĩ" scope={{ reviewer: 'facility' }}>
-      <FacilityStaffView />
+    <RevisionReviewTabs
+      listLabel="Đội ngũ bác sĩ"
+      scope={{ reviewer: 'facility' }}
+      pageSubtitle="Cơ sở y tế · Nhân sự trực thuộc"
+      pageTitle="Quản lý Đội ngũ Bác sĩ Trực thuộc"
+    >
+      <FacilityStaffView hidePageTitle />
     </RevisionReviewTabs>
   );
 }

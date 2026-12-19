@@ -27,7 +27,10 @@ type StatusFilter =
   | 'ALL'
   | 'ACTION_REQUIRED'
   | 'WAITING_OTHERS'
+  | 'POST_PAYMENT'
   | 'ACTIVE'
+  | 'REVISION_REQUESTED'
+  | 'EXPIRED'
   | 'CANCELLED';
 type SortOption = 'newest' | 'oldest' | 'price_desc';
 
@@ -64,18 +67,19 @@ function mapFourPartyRow(contract: FourPartyContract): UnifiedFacilityContractRo
   const isApprovalExpired = rawStatus === 'APPROVAL_EXPIRED';
   const isPaidPendingApproval = rawStatus === 'PAID_PENDING_APPROVAL';
   const isPendingActivation = rawStatus === 'PENDING_ACTIVATION';
+  const isExpired = rawStatus === 'EXPIRED';
   const isCancelled =
     contract.status === 'CANCELLED' ||
     isApprovalRejected ||
     isApprovalExpired ||
     rawStatus === 'TERMINATED' ||
-    rawStatus === 'CANCELLED' ||
-    rawStatus === 'EXPIRED';
+    rawStatus === 'CANCELLED';
   const isAllComplete =
     contract.status === 'ACTIVE' &&
     !isPendingActivation &&
     !isPendingDoctorReview &&
-    !isCancelled;
+    !isCancelled &&
+    !isExpired;
   const familySigned =
     Boolean(contract.signatures?.family) || isAllComplete;
   const facilitySigned =
@@ -104,16 +108,20 @@ function mapFourPartyRow(contract: FourPartyContract): UnifiedFacilityContractRo
     statusKey = 'CANCELLED';
     statusLabel = 'Quá hạn thẩm định';
     statusClassName = 'border-rose-200 bg-rose-50 text-rose-700';
+  } else if (isExpired) {
+    statusKey = 'EXPIRED';
+    statusLabel = 'Đã hết hạn';
+    statusClassName = 'border-slate-200 bg-slate-100 text-slate-700';
   } else if (isCancelled) {
     statusKey = 'CANCELLED';
     statusLabel = 'Đã hủy';
     statusClassName = 'border-rose-200 bg-rose-50 text-rose-700';
   } else if (isPendingActivation) {
-    statusKey = 'WAITING_OTHERS';
+    statusKey = 'POST_PAYMENT';
     statusLabel = 'Đã thanh toán – chờ hiệu lực';
     statusClassName = 'border-sky-200 bg-sky-50 text-sky-700';
   } else if (isPaidPendingApproval) {
-    statusKey = 'WAITING_OTHERS';
+    statusKey = 'POST_PAYMENT';
     statusLabel = 'Đã thanh toán – chờ duyệt';
     statusClassName = 'border-sky-200 bg-sky-50 text-sky-700';
   } else if (isAllComplete) {
@@ -153,9 +161,10 @@ function mapFourPartyRow(contract: FourPartyContract): UnifiedFacilityContractRo
 }
 
 function mapB2bRow(item: StaffingContractItem): UnifiedFacilityContractRow {
-  const isTerminated =
-    item.status === 'TERMINATED' || item.rawStatus === 'REVISION_REQUESTED';
-  const isActive = item.status === 'ACTIVE';
+  const isExpired = item.rawStatus === 'EXPIRED';
+  const isRevision = item.rawStatus === 'REVISION_REQUESTED';
+  const isTerminated = item.status === 'TERMINATED' || isRevision || isExpired;
+  const isActive = item.status === 'ACTIVE' && !isExpired;
   const isActionRequired = !isTerminated && !isActive && !item.facilitySigned;
 
   let statusKey: UnifiedFacilityContractRow['statusKey'] = 'WAITING_OTHERS';
@@ -166,10 +175,14 @@ function mapB2bRow(item: StaffingContractItem): UnifiedFacilityContractRow {
     statusKey = 'ACTIVE';
     statusLabel = 'Đang hiệu lực';
     statusClassName = 'border-emerald-200 bg-emerald-50 text-emerald-700';
-  } else if (item.rawStatus === 'REVISION_REQUESTED') {
-    statusKey = 'CANCELLED';
+  } else if (isRevision) {
+    statusKey = 'REVISION_REQUESTED';
     statusLabel = 'Yêu cầu chỉnh sửa';
     statusClassName = 'border-rose-200 bg-rose-50 text-rose-700';
+  } else if (isExpired) {
+    statusKey = 'EXPIRED';
+    statusLabel = 'Đã hết hạn';
+    statusClassName = 'border-slate-200 bg-slate-100 text-slate-700';
   } else if (item.status === 'TERMINATED') {
     statusKey = 'CANCELLED';
     statusLabel = 'Đã chấm dứt';
@@ -327,11 +340,11 @@ export function FacilityUnifiedContractsView({
           <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
             Quản lý Hợp đồng
           </h1>
-          <p className="text-xs text-slate-500 sm:text-sm">
-            {activeTab === 'FOUR_PARTY'
-              ? 'Danh sách Hợp đồng 4 bên giữa Hộ gia đình, Bác sĩ, Cơ sở Y tế và FamiDoc.'
-              : 'Hợp đồng khung 2 bên (B2B) về cung ứng bác sĩ và tỷ lệ phân chia doanh thu giữa CSYT và FamiDoc.'}
-          </p>
+          {activeTab === 'B2B' && (
+            <p className="text-xs text-slate-500 sm:text-sm">
+              Hợp đồng khung 2 bên (B2B) về cung ứng bác sĩ và tỷ lệ phân chia doanh thu giữa CSYT và FamiDoc.
+            </p>
+          )}
         </header>
 
         {/* Tabs phân tách Hợp đồng B2B (2 bên) & Hợp đồng 4 bên */}
@@ -486,7 +499,7 @@ export function FacilityUnifiedContractsView({
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                placeholder="Tìm mã HĐ, chủ hộ, đối tác, gói..."
+                placeholder="Tìm chủ hộ, đối tác, gói..."
                 aria-label="Tìm kiếm hợp đồng"
                 className="h-9 w-full rounded-xl border-slate-200 bg-slate-50/70 pl-9 text-xs focus-visible:bg-white"
               />
@@ -505,7 +518,14 @@ export function FacilityUnifiedContractsView({
                 <option value="ALL">Trạng thái: Tất cả</option>
                 <option value="ACTION_REQUIRED">Cần CSYT ký</option>
                 <option value="WAITING_OTHERS">Chờ bên khác ký</option>
+                {activeTab === 'FOUR_PARTY' && (
+                  <option value="POST_PAYMENT">Đã thanh toán – chờ hiệu lực</option>
+                )}
                 <option value="ACTIVE">Đang hiệu lực</option>
+                {activeTab === 'B2B' && (
+                  <option value="REVISION_REQUESTED">Yêu cầu chỉnh sửa</option>
+                )}
+                <option value="EXPIRED">Đã hết hạn</option>
                 <option value="CANCELLED">Đã hủy / Kết thúc</option>
               </select>
 
@@ -558,7 +578,6 @@ export function FacilityUnifiedContractsView({
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-500">
                     <th className="px-4 py-3">Loại</th>
-                    <th className="px-3 py-3">Mã hợp đồng</th>
                     <th className="px-3 py-3">Đối tác / Chủ hộ</th>
                     <th className="px-3 py-3">Nội dung / Gói</th>
                     <th className="hidden px-3 py-3 lg:table-cell">Ngày tạo</th>
@@ -584,14 +603,6 @@ export function FacilityUnifiedContractsView({
                         >
                           {row.kind === 'FOUR_PARTY' ? '4 bên' : 'B2B'}
                         </Badge>
-                      </td>
-                      <td className="px-3 py-3">
-                        <span
-                          title={row.contractNumber}
-                          className="block max-w-[130px] truncate text-xs font-medium tabular-nums text-slate-600"
-                        >
-                          {row.contractNumber}
-                        </span>
                       </td>
                       <td className="px-3 py-3">
                         <p className="text-xs font-semibold text-slate-900 sm:text-sm">

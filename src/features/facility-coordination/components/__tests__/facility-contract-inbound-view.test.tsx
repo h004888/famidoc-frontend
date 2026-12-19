@@ -116,7 +116,7 @@ describe('FacilityContractInboundView (/facility/coordination — 4-Party Queue)
     expect(screen.getByText('Chờ CSYT ký')).toBeInTheDocument();
     expect(screen.getByText('Đã ký số CSYT')).toBeInTheDocument();
 
-    expect(screen.getAllByText('HĐ4B-2026-0842').length).toBeGreaterThan(0);
+    expect(screen.queryByText('HĐ4B-2026-0842')).not.toBeInTheDocument();
     expect(screen.getAllByText('BS. CKII Trần Minh Tuấn').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/1\/4 · Đến lượt CSYT ký/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/4\/4 · Đang hiệu lực/i).length).toBeGreaterThan(0);
@@ -136,7 +136,7 @@ describe('FacilityContractInboundView (/facility/coordination — 4-Party Queue)
 
     const statusSelect = screen.getByLabelText(/Lọc theo trạng thái/i);
     fireEvent.change(statusSelect, { target: { value: 'READY_FOR_FACILITY' } });
-    expect(screen.getAllByText('HĐ4B-2026-0842').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('BS. CKII Trần Minh Tuấn').length).toBeGreaterThan(0);
     expect(screen.queryByText('HĐ4B-2026-0819')).not.toBeInTheDocument();
 
     const searchInput = screen.getByLabelText(/Tìm kiếm hồ sơ/i);
@@ -148,8 +148,9 @@ describe('FacilityContractInboundView (/facility/coordination — 4-Party Queue)
 
     fireEvent.click(screen.getAllByRole('button', { name: /Xóa bộ lọc/i })[0]);
 
-    expect(screen.getAllByText('HĐ4B-2026-0842').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('HĐ4B-2026-0819').length).toBeGreaterThan(0);
+    expect(screen.queryByText('HĐ4B-2026-0842')).not.toBeInTheDocument();
+    expect(screen.queryByText('HĐ4B-2026-0819')).not.toBeInTheDocument();
+    expect(screen.getAllByText('BS. CKII Trần Minh Tuấn').length).toBeGreaterThan(0);
   });
 
   it('renders empty queue message when getMedicalContracts returns []', async () => {
@@ -178,7 +179,7 @@ describe('FacilityContractInboundView (/facility/coordination — 4-Party Queue)
     await waitFor(() => {
       expect(getSpy).toHaveBeenCalledWith({ limit: 100 });
       expect(getSpy).toHaveBeenCalledTimes(2);
-      expect(screen.getAllByText('HĐ4B-2026-0842').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('BS. CKII Trần Minh Tuấn').length).toBeGreaterThan(0);
     });
   });
 

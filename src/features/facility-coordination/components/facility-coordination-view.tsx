@@ -411,7 +411,7 @@ export function FacilityCoordinationView() {
                 onChange={(e) => setDoctorFilter(e.target.value)}
                 className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20"
               >
-                <option value="__ALL__">Tất cả bác sĩ ({appointments.length})</option>
+                <option value="__ALL__">Tất cả bác sĩ</option>
                 {doctorOptions.map((doc) => (
                   <option key={doc} value={doc}>
                     {doc}
@@ -781,9 +781,6 @@ export function FacilityCoordinationView() {
                             <div className="min-w-0">
                               <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
                                 {apt.assignedDoctor}
-                              </div>
-                              <div className="text-[11px] text-slate-500 tabular-nums truncate">
-                                HĐ: {apt.contractNumber}
                               </div>
                             </div>
                           </div>

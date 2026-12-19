@@ -541,7 +541,7 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
       {facility.onboardingStatus === 'SUSPENDED' && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs sm:text-sm text-amber-950">
           <strong>Lý do tạm ngưng{facility.suspendedAt ? ` (từ ${formatFacilityDateTime(facility.suspendedAt)})` : ''}:</strong>{' '}
-          {facility.suspensionReason || 'Tài khoản cơ sở đang bị tạm ngưng bởi Quản trị viên.'}
+          {facility.suspensionReason || 'Tài khoản cơ sở đang bị tạm ngưng bởi Admin.'}
         </div>
       )}
 
@@ -601,27 +601,12 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
       {activeTab === 'LEGAL_CONTACT' && (
         <div className="space-y-6">
           <FacilityTierAdminCard
-            facilityId={facility.id}
-            onUpdated={(updatedTier) => {
-              setFacility((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      facilityTierId: updatedTier.facilityTierId ?? prev.facilityTierId,
-                      facilityTierCatalog: updatedTier.facilityTierCatalog
-                        ? {
-                            id: updatedTier.facilityTierCatalog.id,
-                            code: updatedTier.facilityTierCatalog.code,
-                            nameVi: updatedTier.facilityTierCatalog.nameVi,
-                            hospitalGrade: updatedTier.facilityTierCatalog.hospitalGrade,
-                            technicalLevel: updatedTier.facilityTierCatalog.technicalLevel,
-                            pricingTier: updatedTier.facilityTierCatalog.pricingTier,
-                          }
-                        : prev.facilityTierCatalog,
-                    }
-                  : null,
-              );
-            }}
+            facilityTierName={facility.facilityTierCatalog?.nameVi ?? null}
+            technicalLevel={
+              facility.technicalLevel ??
+              facility.facilityTierCatalog?.technicalLevel ??
+              null
+            }
           />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">

@@ -196,7 +196,7 @@ describe('SubscriptionContractView (/family/subscription) — FamilyDoctorReplac
     const historySection = screen.getByTestId('history-contracts-section');
 
     expect(activeSection).toHaveTextContent('Gói đang hoạt động (1)');
-    expect(activeSection).toHaveTextContent('MC8F2A1');
+    expect(activeSection).not.toHaveTextContent('MC8F2A1');
     expect(activeSection).toHaveTextContent('Còn 2 / 2 lượt');
     expect(activeSection).toHaveTextContent('Còn 3 / 3 lượt');
     expect(activeSection).toHaveTextContent('Điểm khám: Số 212, Nếnh, Bắc Ninh');

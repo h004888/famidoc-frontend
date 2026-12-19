@@ -142,7 +142,7 @@ const SETTLEMENTS_PAGE_SIZE = 10;
 export function AdminSettlementsView() {
   const [analytics, setAnalytics] = useState<FinanceAnalyticsDto | null>(null);
   const [period, setPeriod] = useState('');
-  const [environment, setEnvironment] = useState<'TEST' | 'LIVE'>('LIVE');
+  const environment = 'LIVE' as const;
   const [refresh, setRefresh] = useState(0);
   const [loadError, setLoadError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -530,16 +530,6 @@ export function AdminSettlementsView() {
                 setPeriod(event.target.value);
                 loadData();
               }} />
-            </Label>
-            <Label className="grid min-w-0 flex-1 gap-2 text-xs font-semibold text-slate-700 sm:flex-none">
-              Loại dữ liệu
-              <select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm font-normal sm:w-auto" value={environment} disabled={isPreparing} onChange={(event) => {
-                setEnvironment(event.target.value as typeof environment);
-                loadData();
-              }}>
-                <option value="LIVE">Giao dịch thật</option>
-                <option value="TEST">Dữ liệu thử</option>
-              </select>
             </Label>
           </div>
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">

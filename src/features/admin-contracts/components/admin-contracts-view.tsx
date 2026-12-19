@@ -28,6 +28,7 @@ type StatusFilter =
   | 'ALL'
   | 'READY_FOR_ADMIN'
   | 'WAITING_OTHERS'
+  | 'PAID_PENDING_EFFECT'
   | 'PENDING_PAYMENT'
   | 'ACTIVE'
   | 'CANCELLED';
@@ -109,11 +110,11 @@ function mapMedicalRow(contract: FourPartyContract): UnifiedAdminContractRow {
     statusLabel = 'Đã hủy / Hết hạn';
     statusClassName = 'border-rose-200 bg-rose-50 text-rose-700';
   } else if (isPendingActivation) {
-    statusKey = 'WAITING_OTHERS';
+    statusKey = 'PAID_PENDING_EFFECT';
     statusLabel = 'Đã thanh toán – chờ hiệu lực';
     statusClassName = 'border-sky-200 bg-sky-50 text-sky-700';
   } else if (isPaidPendingApproval) {
-    statusKey = 'WAITING_OTHERS';
+    statusKey = 'PAID_PENDING_EFFECT';
     statusLabel = 'Đã thanh toán – chờ duyệt';
     statusClassName = 'border-sky-200 bg-sky-50 text-sky-700';
   } else if (isActive) {
@@ -159,9 +160,12 @@ function mapMedicalRow(contract: FourPartyContract): UnifiedAdminContractRow {
 }
 
 function mapStaffingRow(item: StaffingContractItem): UnifiedAdminContractRow {
+  const isExpired = item.rawStatus === 'EXPIRED';
   const isTerminated =
-    item.status === 'TERMINATED' || item.rawStatus === 'REVISION_REQUESTED';
-  const isActive = item.status === 'ACTIVE';
+    item.status === 'TERMINATED' ||
+    item.rawStatus === 'REVISION_REQUESTED' ||
+    isExpired;
+  const isActive = item.status === 'ACTIVE' && !isExpired;
   const isReadyForAdmin =
     !isTerminated &&
     !isActive &&
@@ -176,6 +180,10 @@ function mapStaffingRow(item: StaffingContractItem): UnifiedAdminContractRow {
     statusKey = 'ACTIVE';
     statusLabel = 'Đang hiệu lực';
     statusClassName = 'border-emerald-200 bg-emerald-50 text-emerald-700';
+  } else if (isExpired) {
+    statusKey = 'CANCELLED';
+    statusLabel = 'Đã hết hạn';
+    statusClassName = 'border-slate-200 bg-slate-100 text-slate-600';
   } else if (item.rawStatus === 'REVISION_REQUESTED') {
     statusKey = 'CANCELLED';
     statusLabel = 'CSYT yêu cầu sửa';
@@ -198,7 +206,7 @@ function mapStaffingRow(item: StaffingContractItem): UnifiedAdminContractRow {
     partnerSub: `${formatShortDate(item.validFrom)} – ${formatShortDate(item.validTo)}`,
     contentTitle: 'Cung ứng nhân lực B2B',
     contentSub: `CSYT ${item.facilitySharePercent}% · FD ${item.platformSharePercent}%`,
-    sortPrice: 0,
+    sortPrice: Number(item.facilitySharePercent) || 0,
     createdAt: item.validFrom || '',
     statusKey,
     statusLabel,
@@ -547,9 +555,16 @@ export function AdminContractsView() {
               <option value="ALL">Trạng thái: Tất cả</option>
               <option value="READY_FOR_ADMIN">Chờ Admin ký</option>
               <option value="WAITING_OTHERS">Chờ bên khác ký</option>
-              <option value="PENDING_PAYMENT">Chờ thanh toán</option>
+              {activeTab === 'FOUR_PARTY' && (
+                <>
+                  <option value="PENDING_PAYMENT">Chờ thanh toán</option>
+                  <option value="PAID_PENDING_EFFECT">Đã thanh toán – chờ hiệu lực</option>
+                </>
+              )}
               <option value="ACTIVE">Đang hiệu lực</option>
-              <option value="CANCELLED">Đã hủy / Chấm dứt</option>
+              <option value="CANCELLED">
+                {activeTab === 'FOUR_PARTY' ? 'Đã hủy / Hết hạn' : 'Đã chấm dứt / Hết hạn / Yêu cầu sửa'}
+              </option>
             </select>
 
             <select
@@ -563,7 +578,9 @@ export function AdminContractsView() {
             >
               <option value="newest">Mới nhất</option>
               <option value="oldest">Cũ nhất</option>
-              <option value="price_desc">Giá trị cao đến thấp</option>
+              <option value="price_desc">
+                {activeTab === 'FOUR_PARTY' ? 'Giá trị cao đến thấp' : 'Tỷ lệ CSYT cao đến thấp'}
+              </option>
             </select>
 
             {hasActiveFilters && (

@@ -163,7 +163,6 @@ export function DoctorCreateComplaintView() {
                 <option key={c.id} value={c.id}>
                   {c.familyRepresentativeName || 'Hộ gia đình'}
                   {c.careGroupName ? ` (${c.careGroupName})` : ''}
-                  {c.contractNumber ? ` — HĐ ${c.contractNumber}` : ''}
                 </option>
               ))
             )}

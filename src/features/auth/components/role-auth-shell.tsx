@@ -30,10 +30,10 @@ export interface RoleAuthConfig {
 export const ROLE_AUTH_CONFIGS: Record<AuthTargetRole, RoleAuthConfig> = {
   ADMIN: {
     role: 'ADMIN',
-    badgeLabel: 'Phân Hệ Quản Trị Viên',
+    badgeLabel: 'Phân Hệ Admin',
     badgeClass: 'border-indigo-200/90 bg-indigo-50 text-indigo-800',
     badgeIcon: <ShieldCheck className="size-3.5 text-indigo-600" />,
-    loginTitle: 'Đăng nhập Quản trị viên',
+    loginTitle: 'Đăng nhập Admin',
     registerTitle: 'Cổng Quản Trị Hệ Thống',
     buttonClass: 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-600/20',
     topAccentClass: 'bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-500',

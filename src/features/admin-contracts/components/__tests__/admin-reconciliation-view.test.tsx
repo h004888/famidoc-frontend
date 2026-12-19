@@ -90,16 +90,16 @@ describe('AdminReconciliationView', () => {
 
   it('runs API reconciliation in the current environment', async () => {
     vi.mocked(financeApi.runSePayReconciliation).mockResolvedValue({
-      id: 'run-1', trigger: 'MANUAL', environment: 'TEST', status: 'SUCCEEDED',
+      id: 'run-1', trigger: 'MANUAL', environment: 'LIVE', status: 'SUCCEEDED',
       fetchedCount: 1, backfilledCount: 0, linkedCount: 1, matchedCount: 1,
       reviewRequiredCount: 0, ignoredCount: 0, localOnlyCount: 0,
       startedAt: '2026-11-16T10:00:02Z',
     });
     render(<AdminReconciliationView />);
     fireEvent.click(screen.getByRole('tab', { name: /Đồng bộ giao dịch từ SePay/ }));
-    fireEvent.change(screen.getByLabelText('Loại dữ liệu đồng bộ'), { target: { value: 'TEST' } });
+    expect(screen.queryByLabelText('Loại dữ liệu đồng bộ')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Đồng bộ ngay' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Đồng bộ ngay' }));
-    await waitFor(() => expect(financeApi.runSePayReconciliation).toHaveBeenCalledWith({ environment: 'TEST' }));
+    await waitFor(() => expect(financeApi.runSePayReconciliation).toHaveBeenCalledWith({ environment: 'LIVE' }));
   });
 });

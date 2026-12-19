@@ -75,12 +75,12 @@ describe('Thông tin cơ bản', () => {
     vi.mocked(profileApi.updateFacilityBasic).mockRejectedValue({
       details: { error: { invalidParams: [{ field: 'hotline', message: 'Hotline không hợp lệ.' }] } },
     });
-    render(<FacilityBasicProfilePanel facilityName="BV An" hotline="123" contactEmail="a@bv.vn" />);
+    render(<FacilityBasicProfilePanel facilityName="BV An" hotline="0901234567" contactEmail="a@bv.vn" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin cơ bản' }));
 
     expect(await screen.findByText('Hotline không hợp lệ.')).toBeInTheDocument();
-    expect(profileApi.updateFacilityBasic).toHaveBeenCalledWith({ hotline: '123', contactEmail: 'a@bv.vn' });
+    expect(profileApi.updateFacilityBasic).toHaveBeenCalledWith({ hotline: '0901234567', contactEmail: 'a@bv.vn' });
   });
 });
 
@@ -110,6 +110,8 @@ describe('Yêu cầu chỉnh sửa hồ sơ', () => {
     expect(screen.queryByRole('button', { name: 'Yêu cầu chỉnh sửa' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Rút lại' }));
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(dialog.querySelector('button:last-of-type') as HTMLButtonElement);
 
     expect(await screen.findByText('Đã hủy')).toBeInTheDocument();
     expect(profileApi.cancelRevision).toHaveBeenCalledWith('doctors', 'rev-1');
@@ -151,6 +153,7 @@ describe('Yêu cầu chỉnh sửa hồ sơ', () => {
     );
 
     fireEvent.change(screen.getByLabelText('Số tài khoản ngân hàng'), { target: { value: '2222333344' } });
+    expect(screen.queryByLabelText('Mã số thuế')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Gửi yêu cầu duyệt' }));
     const dialog = await screen.findByRole('alertdialog');
     fireEvent.click(dialog.querySelector('input[type="checkbox"]') as HTMLInputElement);

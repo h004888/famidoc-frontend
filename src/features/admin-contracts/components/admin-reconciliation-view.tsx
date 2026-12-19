@@ -113,7 +113,6 @@ export function AdminReconciliationView() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [ledgerError, setLedgerError] = useState('');
-  const [environment, setEnvironment] = useState<'LIVE' | 'TEST'>('LIVE');
   const [reconciliation, setReconciliation] = useState<{
     status: SePayReconciliationStatusDto;
     runs: SePayReconciliationRunDto[];
@@ -164,8 +163,8 @@ export function AdminReconciliationView() {
   useEffect(() => {
     let active = true;
     void Promise.all([
-      financeApi.getSePayReconciliationStatus(environment),
-      financeApi.listSePayReconciliations({ environment, limit: 10 }),
+      financeApi.getSePayReconciliationStatus('LIVE'),
+      financeApi.listSePayReconciliations({ environment: 'LIVE', limit: 10 }),
     ])
       .then(([status, runs]) => {
         if (active) setReconciliation({ status, runs });
@@ -178,12 +177,12 @@ export function AdminReconciliationView() {
     return () => {
       active = false;
     };
-  }, [environment, refresh]);
+  }, [refresh]);
 
   const runReconciliation = async () => {
     setRunning(true);
     try {
-      const run = await financeApi.runSePayReconciliation({ environment });
+      const run = await financeApi.runSePayReconciliation({ environment: 'LIVE' });
       setBatchResult(run);
       if (run.status === 'FAILED') {
         toast.error('Không đồng bộ được giao dịch từ SePay.');
@@ -718,22 +717,6 @@ export function AdminReconciliationView() {
                 </p>
               </div>
               <div className="flex flex-wrap items-end gap-2">
-                <label className="space-y-1 text-xs font-semibold text-slate-700">
-                  <span className="block">Loại dữ liệu đồng bộ</span>
-                  <select
-                    className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm font-normal text-slate-900"
-                    disabled={running}
-                    value={environment}
-                    onChange={(event) => {
-                      setReconciliation(null);
-                      setReconciliationError('');
-                      setEnvironment(event.target.value as typeof environment);
-                    }}
-                  >
-                    <option value="LIVE">Giao dịch thật</option>
-                    <option value="TEST">Dữ liệu thử</option>
-                  </select>
-                </label>
                 <Button
                   type="button"
                   size="sm"

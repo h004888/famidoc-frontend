@@ -1940,10 +1940,7 @@ export function PreContractHealthIntakeSection({
                 <div className="space-y-2 border-t border-slate-200 p-3">
                   {lockedMembers.map((member) => {
                     const lockedLabel =
-                      member.lockedContract?.careGroupName ||
-                      (member.lockedContract?.contractNumber
-                        ? `HĐ #${member.lockedContract.contractNumber}`
-                        : 'Gói chăm sóc khác');
+                      member.lockedContract?.careGroupName || 'Gói chăm sóc khác';
                     const statusBadge =
                       member.membershipStatus === 'LOCKED_ACTIVE'
                         ? 'Đang hiệu lực'

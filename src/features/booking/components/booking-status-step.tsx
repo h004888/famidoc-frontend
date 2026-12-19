@@ -147,7 +147,7 @@ export function BookingStatusStep({
             Gói chăm sóc {contract.servicePackage?.packageName} đã chính thức có hiệu lực
           </h1>
           <p className="text-sm text-emerald-900">
-            Hợp đồng #{contract.contractNumber} đã hoàn tất chữ ký điện tử 4 bên.
+            Hợp đồng đã hoàn tất chữ ký điện tử 4 bên.
           </p>
           <div className="flex flex-wrap gap-2.5 pt-1">
             <Link
@@ -184,7 +184,6 @@ export function BookingStatusStep({
                 : 'Bác sĩ chưa thể tiếp nhận hồ sơ sức khỏe này'}
             </h1>
             <p className="text-xs text-amber-900">
-              Mã hồ sơ: #{contract.contractNumber} •{' '}
               {status === 'APPROVAL_EXPIRED'
                 ? 'Hồ sơ đã quá thời hạn phản hồi 24 giờ từ Bác sĩ.'
                 : contract.rejectionReason ||
@@ -263,7 +262,6 @@ export function BookingStatusStep({
             Hồ sơ chưa thể kích hoạt với bác sĩ đã chọn
           </h1>
           <p className="text-xs text-amber-900">
-            Mã HĐ: #{contract.contractNumber} •{' '}
             {status === 'APPROVAL_EXPIRED'
               ? 'Hồ sơ đã quá thời hạn phản hồi 24 giờ từ Cơ sở y tế / Bác sĩ.'
               : (contract as unknown as { rejectionReason?: string }).rejectionReason ||
@@ -294,7 +292,7 @@ export function BookingStatusStep({
             className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3"
           >
             <h2 className="text-sm font-bold text-slate-900">
-              Yêu cầu hoàn tiền 100% — Hợp đồng #{contract.contractNumber}
+              Yêu cầu hoàn tiền 100%
             </h2>
             {actionError && (
               <p role="alert" className="text-xs text-rose-700">
@@ -415,7 +413,7 @@ export function BookingStatusStep({
       <section className="space-y-4">
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 space-y-2.5">
           <h1 className="text-base font-bold text-slate-900">
-            Hợp đồng #{contract.contractNumber} không còn hiệu lực
+            Hợp đồng không còn hiệu lực
           </h1>
           <p className="text-xs text-slate-600">
             Hợp đồng này đã kết thúc, bị hủy hoặc hết hạn nên không thể tiếp tục quy trình kích hoạt.
@@ -462,7 +460,7 @@ export function BookingStatusStep({
                 : 'Hợp đồng đang trong quá trình ký số 4 bên'}
           </h1>
           <p className="text-xs text-amber-900">
-            Mã HĐ: #{contract.contractNumber} • Hợp đồng chưa được thanh toán kích hoạt. Vui lòng hoàn tất bước hiện tại trước khi chuyển sang bước kích hoạt.
+            Hợp đồng chưa được thanh toán kích hoạt. Vui lòng hoàn tất bước hiện tại trước khi chuyển sang bước kích hoạt.
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
             <Link
@@ -487,7 +485,7 @@ export function BookingStatusStep({
             : 'Thanh toán thành công — Hồ sơ đang chờ phê duyệt'}
         </h1>
         <p className="text-xs text-blue-900">
-          Mã HĐ: #{contract.contractNumber} • Đã tạm giữ:{' '}
+          Đã tạm giữ:{' '}
           {Number(contract.totalAmount ?? 0).toLocaleString('vi-VN')}đ • Phản hồi tối đa trong 24 giờ
         </p>
       </div>

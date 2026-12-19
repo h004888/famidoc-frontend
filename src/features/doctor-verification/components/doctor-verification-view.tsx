@@ -809,7 +809,7 @@ export function DoctorVerificationView({
                 Hồ sơ chuyên môn đã nộp đủ và đang chờ Hội đồng chuyên môn CSYT duyệt Cấp 1
               </p>
               <p className="text-indigo-800 text-xs leading-relaxed">
-                Sau khi {selectedHospital || 'Cơ sở Y tế'} xác thực Cấp 1, hồ sơ sẽ tự động chuyển lên Quản trị viên FamiDoc hậu kiểm Cấp 2 để kích hoạt hành nghề.
+                Sau khi {selectedHospital || 'Cơ sở Y tế'} xác thực Cấp 1, hồ sơ sẽ tự động chuyển lên Admin FamiDoc hậu kiểm Cấp 2 để kích hoạt hành nghề.
               </p>
             </div>
           </div>
@@ -822,7 +822,7 @@ export function DoctorVerificationView({
             </span>
             <div className="space-y-1">
               <p className="font-bold text-blue-950">
-                CSYT đã duyệt Cấp 1! Hồ sơ đang chờ Quản trị viên FamiDoc thẩm định Cấp 2
+                CSYT đã duyệt Cấp 1! Hồ sơ đang chờ Admin FamiDoc thẩm định Cấp 2
               </p>
               <p className="text-blue-800 text-xs leading-relaxed">
                 Ngay khi Admin phê duyệt Cấp 2, bạn và Cơ sở Y tế sẽ cùng nhận được thông báo kích hoạt quyền tiếp nhận hộ gia đình.
@@ -1489,7 +1489,7 @@ export function DoctorVerificationView({
         warningText={
           isRevision
             ? 'Bản chỉnh sửa sẽ được gửi tới Cơ sở y tế thẩm định trước khi áp dụng lên hồ sơ chính thức.'
-            : 'Sau khi gửi, hồ sơ sẽ được khóa chỉnh sửa trong lúc chờ Cơ sở y tế và Quản trị viên thẩm định.'
+            : 'Sau khi gửi, hồ sơ sẽ được khóa chỉnh sửa trong lúc chờ Cơ sở y tế và Admin thẩm định.'
         }
         attestationLabel="Tôi xác nhận thông tin cá nhân và các chứng chỉ hành nghề đính kèm là chính xác, hợp pháp và đồng ý gửi duyệt."
         confirmLabel={isRevision ? 'Xác nhận gửi chỉnh sửa' : 'Xác nhận gửi hồ sơ'}

@@ -132,32 +132,10 @@ export function BachMaiPrescriptionSheet({
         )}
       </div>
 
-      {/* Hàng 2 mã vạch + Tiêu đề ĐƠN THUỐC */}
-      {hideInternalMeta ? (
-        <div className="pt-1 text-center">
-          <h2 className="text-xl font-bold tracking-wider uppercase">ĐƠN THUỐC</h2>
-        </div>
-      ) : (
-        <div className="grid grid-cols-3 items-center gap-2 pt-1">
-          <div className="text-center text-[11px]">
-            <BarcodeSvg value={patientCode || patientName} />
-            <p className="font-semibold tabular-nums mt-0.5">
-              {patientCode || '0000000000'}
-            </p>
-            <p className="text-slate-600">Mã Bệnh Nhân</p>
-          </div>
-          <div className="text-center">
-            <h2 className="text-xl font-bold tracking-wider uppercase">ĐƠN THUỐC</h2>
-          </div>
-          <div className="text-center text-[11px]">
-            <BarcodeSvg value={orderCode || prescriptionCode || '0000000000'} />
-            <p className="font-semibold tabular-nums mt-0.5">
-              {orderCode || '0000000000'}
-            </p>
-            <p className="text-slate-600">Mã Y Lệnh</p>
-          </div>
-        </div>
-      )}
+      {/* Tiêu đề ĐƠN THUỐC */}
+      <div className="pt-1 text-center">
+        <h2 className="text-xl font-bold tracking-wider uppercase">ĐƠN THUỐC</h2>
+      </div>
 
       {/* I. THÔNG TIN BỆNH NHÂN */}
       <section className="space-y-1">

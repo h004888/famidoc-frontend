@@ -713,7 +713,7 @@ export function AdminDoctorDetailView({ doctorId }: AdminDoctorDetailViewProps) 
                 </div>
                 <div>
                   <p className="font-semibold text-slate-900">
-                    Bước 2: Quản trị viên đối soát CSDL Quốc gia &amp; kích hoạt
+                    Bước 2: Admin đối soát CSDL Quốc gia &amp; kích hoạt
                   </p>
                   <p className="mt-0.5 text-slate-600">
                     {doctor.onboardingStatus === 'ACTIVE'

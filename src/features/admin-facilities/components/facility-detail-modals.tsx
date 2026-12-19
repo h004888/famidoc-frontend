@@ -78,7 +78,7 @@ export function AccountStatusDialog({
           }`}
         >
           {isSuspend
-            ? 'Cơ sở sẽ tạm dừng đăng nhập Cổng thông tin, tiếp nhận bác sĩ và ký hợp đồng mới cho đến khi Quản trị viên mở lại.'
+            ? 'Cơ sở sẽ tạm dừng đăng nhập Cổng thông tin, tiếp nhận bác sĩ và ký hợp đồng mới cho đến khi Admin mở lại.'
             : 'Cơ sở sẽ được khôi phục quyền truy cập Cổng thông tin và hoạt động bình thường trở lại.'}
         </p>
 

@@ -219,14 +219,14 @@ export function FacilityEncountersView() {
                     </td>
                     <td className="px-4 py-3">
                       <p className="text-slate-800">{item.familyRepresentative}</p>
-                      <p
-                        className="text-xs text-slate-500"
-                        title={item.patients.map((p) => p.fullName).join(', ')}
-                      >
-                        {item.patients.length > 0
-                          ? `${item.patients.length} thành viên · HĐ ${item.contract.contractNumber}`
-                          : `HĐ ${item.contract.contractNumber}`}
-                      </p>
+                      {item.patients.length > 0 && (
+                        <p
+                          className="text-xs text-slate-500"
+                          title={item.patients.map((p) => p.fullName).join(', ')}
+                        >
+                          {item.patients.length} thành viên
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3"><StatusBadges item={item} /></td>
                     <td className="whitespace-nowrap px-4 py-3">

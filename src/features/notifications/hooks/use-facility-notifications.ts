@@ -179,6 +179,7 @@ export function useFacilityNotifications(
   page = 1,
   limit = 20,
   filter = 'all',
+  extra?: { type?: string; from?: string; to?: string },
 ) {
   return useNotificationFeed<FacilityNotification>({
     refreshEvent,
@@ -187,6 +188,9 @@ export function useFacilityNotifications(
     page,
     limit,
     filter,
+    type: extra?.type,
+    from: extra?.from,
+    to: extra?.to,
   });
 }
 

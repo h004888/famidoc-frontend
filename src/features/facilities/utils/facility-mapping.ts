@@ -159,8 +159,6 @@ export function mapPublicFacilityToDetail(dto: PublicFacilityDto): Facility {
   const tierLabel = resolveFacilityTierLabel(dto);
   const rawHotline = (dto.hotline || dto.phone || '').trim();
   const rawPhone = (dto.phone || dto.hotline || '').trim();
-  const licenseNumber = dto.licenseNumber || dto.license_number || dto.operatingLicense;
-  const taxCode = dto.taxCode || dto.tax_code;
   const email = (dto.contactEmail || dto.email || '').trim() || undefined;
 
   return {
@@ -187,8 +185,6 @@ export function mapPublicFacilityToDetail(dto: PublicFacilityDto): Facility {
     logoUrl: (dto.logoUrl as string) || (dto.logo_url as string) || undefined,
     specialties: Array.isArray(dto.specialties) ? dto.specialties : [],
     bedCount: '',
-    license_number: typeof licenseNumber === 'string' ? licenseNumber : undefined,
-    tax_code: typeof taxCode === 'string' ? taxCode : undefined,
     featuredDoctors: Array.isArray(dto.featuredDoctors) ? dto.featuredDoctors : undefined,
   };
 }

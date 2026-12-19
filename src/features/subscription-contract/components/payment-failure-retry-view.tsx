@@ -124,9 +124,6 @@ export function PaymentFailureRetryView({
               <span className="px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-200">
                 {reasonMeta.title}
               </span>
-              {code && <span className="text-xs text-slate-500 tabular-nums">
-                Mã lỗi: {code}
-              </span>}
             </div>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight mt-1">
               Giao dịch thanh toán chưa được ghi nhận
@@ -143,10 +140,6 @@ export function PaymentFailureRetryView({
             Thông số đối chiếu giao dịch
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="p-3 bg-white border border-slate-200 rounded-lg">
-              <span className="text-slate-500 block mb-0.5">Mã hợp đồng 4 bên</span>
-              <span className="font-semibold text-slate-900 tabular-nums">{contractId}</span>
-            </div>
             <div className="p-3 bg-white border border-slate-200 rounded-lg">
               <span className="text-slate-500 block mb-0.5">Mã tham chiếu ngân hàng</span>
               <span className="font-semibold text-slate-900 tabular-nums">{transactionCode ?? '—'}</span>

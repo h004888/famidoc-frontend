@@ -228,14 +228,6 @@ export function PaymentIssueDialog({
                   <span className="text-slate-500">Số tiền cần thu: </span>
                   <strong className="text-primary tabular-nums">{amountLabel} đ</strong>
                 </div>
-                {displayContext.contractNumber && (
-                  <div className="min-w-0">
-                    <span className="text-slate-500">Hợp đồng: </span>
-                    <strong className="text-slate-900 tabular-nums">
-                      {displayContext.contractNumber}
-                    </strong>
-                  </div>
-                )}
                 <div className="min-w-0">
                   <span className="text-slate-500">Trạng thái hóa đơn: </span>
                   <strong className="text-slate-900">
