@@ -106,7 +106,7 @@ export function FamilyCreateComplaintView() {
     <ComplaintPageShell
       backHref={BACK_HREF}
       title="Gửi phản ánh dịch vụ y tế"
-      subtitle="Mô tả rõ thời gian, diễn biến và yêu cầu hỗ trợ để Ban quản trị và Cơ sở y tế xác minh nhanh chóng."
+      subtitle="Mô tả rõ thời gian, diễn biến và yêu cầu hỗ trợ để Admin và Cơ sở y tế xác minh nhanh chóng."
     >
       <CreateComplaintModal
         layout="page"

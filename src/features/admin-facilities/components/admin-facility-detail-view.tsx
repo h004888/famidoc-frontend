@@ -291,7 +291,7 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
   const handleAccountStatusChange = async () => {
     if (!facility || !accountStatusDialog) return;
     if (!facility.userId) {
-      toast.error('Không tìm thấy mã tài khoản Portal để cập nhật trạng thái.');
+      toast.error('Không tìm thấy mã tài khoản Cổng thông tin để cập nhật trạng thái.');
       return;
     }
     const reason = accountStatusDialog.reason.trim();
@@ -350,7 +350,7 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
   const handleCreateAndSendContract = async () => {
     if (!facility) return;
     if (facility.onboardingStatus !== 'ACTIVE' && facility.status !== 'ACTIVE') {
-      toast.error('Cơ sở Y tế cần được duyệt hồ sơ pháp lý (ACTIVE) trước khi khởi tạo hợp đồng B2B.');
+      toast.error('Cơ sở Y tế cần được duyệt hồ sơ pháp lý sang trạng thái Đang hoạt động trước khi khởi tạo hợp đồng B2B.');
       return;
     }
     if (facilityShare + platformShare !== 100) {
@@ -667,7 +667,7 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
                   <p className="text-sm font-medium text-slate-900 mt-0.5">{facility.representativeName}</p>
                 </div>
                 <div>
-                  <label className="text-xs text-slate-500 block">Email tiếp nhận tài khoản Portal</label>
+                  <label className="text-xs text-slate-500 block">Email tiếp nhận tài khoản Cổng thông tin</label>
                   <div className="flex flex-wrap items-center gap-2 mt-0.5">
                     <p className="text-sm font-medium text-slate-900">{facility.email}</p>
                     {facility.emailDeliveryStatus === 'SENT' && (
@@ -887,7 +887,7 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
                 <p>Cơ sở y tế này chưa có hợp đồng cung ứng nhân lực B2B nào.</p>
                 {!isFacilityActive && (
                   <p className="text-xs text-amber-700 font-medium">
-                    Cần duyệt hồ sơ pháp lý của cơ sở y tế sang ACTIVE trước khi thiết lập hợp đồng B2B.
+                    Cần duyệt hồ sơ pháp lý của cơ sở y tế sang trạng thái Đang hoạt động trước khi thiết lập hợp đồng B2B.
                   </p>
                 )}
               </div>
@@ -900,8 +900,8 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-5 py-3.5">
                       <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
-                        <span className="font-bold text-slate-900 tabular-nums">
-                          {activeContract.contractNumber}
+                        <span className="font-bold text-slate-900">
+                          Hợp đồng hợp tác cung ứng nhân lực
                         </span>
                         <span className="text-slate-500 tabular-nums">
                           Hiệu lực: {formatFacilityDate(activeContract.validFrom)} –{' '}
@@ -909,7 +909,7 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
                         </span>
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          Đang có hiệu lực (ACTIVE)
+                          Đang có hiệu lực
                         </span>
                       </div>
                       <button
@@ -976,8 +976,8 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
                         >
                           <div className="space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-bold text-slate-900 text-sm tabular-nums">
-                                {c.contractNumber}
+                              <span className="font-bold text-slate-900 text-sm">
+                                Hợp đồng hợp tác cung ứng nhân lực
                               </span>
                               <span
                                 className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeClass}`}
@@ -987,9 +987,7 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
                             </div>
                             <p className="text-slate-600 tabular-nums">
                               Thời hạn: {formatFacilityDate(c.validFrom)} –{' '}
-                              {formatFacilityDate(c.validTo)} • Tỷ lệ: CSYT{' '}
-                              <strong>{c.facilitySharePercent}%</strong> / FamiDoc{' '}
-                              <strong>{c.platformSharePercent}%</strong>
+                              {formatFacilityDate(c.validTo)}
                             </p>
                           </div>
                         </div>
@@ -1013,8 +1011,8 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
                           className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
                         >
                           <div className="flex flex-wrap items-center gap-2.5">
-                            <span className="font-semibold text-slate-800 tabular-nums">
-                              {c.contractNumber}
+                            <span className="font-semibold text-slate-800">
+                              Hợp đồng hợp tác cung ứng nhân lực
                             </span>
                             <span className="text-slate-500 tabular-nums">
                               {formatFacilityDate(c.validFrom)} –{' '}
@@ -1057,7 +1055,7 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
                 Bước 1: Hoàn tất · {formatFacilityDateTime(facility.createdAt)}
               </p>
               <h4 className="text-sm font-semibold text-slate-900 mt-0.5">
-                Tạo tài khoản Portal Cơ sở Y tế
+                Tạo tài khoản Cổng thông tin Cơ sở Y tế
               </h4>
               <p className="text-xs text-slate-500 mt-0.5">
                 Thông tin đăng nhập khởi tạo đã gửi tới {facility.email}.
@@ -1117,7 +1115,7 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
               >
                 Bước 3:{' '}
                 {isFacilityActive
-                  ? 'Hoàn tất (Đã kích hoạt ACTIVE)'
+                  ? 'Hoàn tất (Đã kích hoạt)'
                   : facility.onboardingStatus === 'LEGAL_SUBMITTED'
                     ? 'Chờ Admin thẩm định & kích hoạt'
                     : facility.onboardingStatus === 'REJECTED'
@@ -1134,7 +1132,7 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
                   ? `Lý do từ chối: ${facility.legalRejectionReason}`
                   : facility.onboardingStatus === 'SUSPENDED' && facility.suspensionReason
                     ? `Lý do tạm ngưng: ${facility.suspensionReason}`
-                    : 'Xác thực GPHĐ trên CSDL Quốc gia và mở quyền tiếp nhận bác sĩ.'}
+                    : 'Xác thực Giấy phép hoạt động trên Cơ sở dữ liệu Quốc gia và mở quyền tiếp nhận bác sĩ.'}
               </p>
             </div>
 

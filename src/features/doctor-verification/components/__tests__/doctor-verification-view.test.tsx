@@ -103,6 +103,17 @@ function fillCredential(label: string, values: { number: string; issuer: string;
   }
 }
 
+async function confirmDoctorModal(confirmButtonName = 'Xác nhận gửi hồ sơ') {
+  const dialog = await screen.findByRole('alertdialog');
+  const confirmBtn = screen.getByRole('button', { name: confirmButtonName });
+  expect(confirmBtn).toBeDisabled();
+  const checkbox = dialog.querySelector('input[type="checkbox"]') as HTMLInputElement;
+  expect(checkbox).toBeTruthy();
+  fireEvent.click(checkbox);
+  expect(confirmBtn).toBeEnabled();
+  fireEvent.click(confirmBtn);
+}
+
 describe('DoctorVerificationView Component (Full-Page Inline Form)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -166,6 +177,7 @@ describe('DoctorVerificationView Component (Full-Page Inline Form)', () => {
     expect(screen.getByLabelText(`Ngày cấp ${CCHN}`)).toHaveValue('15/06/2022');
 
     fireEvent.click(screen.getByRole('button', { name: /Gửi Thẩm Định/i }));
+    await confirmDoctorModal();
 
     await waitFor(() => {
       expect(doctorsApi.submitMyCredentials).toHaveBeenCalledWith(
@@ -366,6 +378,7 @@ describe('DoctorVerificationView Component (Full-Page Inline Form)', () => {
     expect(screen.queryByText('cchn-mat-truoc.jpg')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Gửi Thẩm Định/i }));
+    await confirmDoctorModal();
     await waitFor(() => {
       expect(doctorsApi.submitMyCredentials).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -418,6 +431,7 @@ describe('DoctorVerificationView Component (Full-Page Inline Form)', () => {
 
     render(<DoctorVerificationView />);
     fireEvent.click(await screen.findByRole('button', { name: /Gửi Thẩm Định/i }));
+    await confirmDoctorModal();
 
     expect(
       await screen.findByText(/"CCHN-001" đã được một bác sĩ khác đăng ký/),
@@ -497,6 +511,7 @@ describe('DoctorVerificationView Component (Full-Page Inline Form)', () => {
 
       render(<DoctorVerificationView />);
       fireEvent.click(await screen.findByRole('button', { name: /Gửi Thẩm Định/i }));
+      await confirmDoctorModal();
 
       await waitFor(() => {
         expect(doctorsApi.submitMyCredentials).toHaveBeenCalledWith(
@@ -553,6 +568,7 @@ describe('DoctorVerificationView: ảnh đại diện bắt buộc', () => {
     pickAvatar();
 
     await submit();
+    await confirmDoctorModal();
 
     expect(await screen.findByText('Ảnh đại diện không đúng định dạng.', { selector: '#avatar-input-error' })).toBeInTheDocument();
     expect(vi.mocked(doctorsApi.submitMyCredentials).mock.calls[0][0].avatarFile?.name).toBe('me.jpg');
@@ -573,22 +589,54 @@ describe('DoctorVerificationView: chế độ bản chỉnh sửa', () => {
     const submit = vi.spyOn(profileApi, 'submitRevision').mockResolvedValue({} as any);
     const onSubmitted = vi.fn();
 
-    render(<DoctorVerificationView mode="revision" onSubmitted={onSubmitted} />);
+    render(<DoctorVerificationView mode="revision" hideDegreeDescription onSubmitted={onSubmitted} />);
     await screen.findByDisplayValue('CCHN-001');
 
-    expect(screen.queryByLabelText(/Số năm kinh nghiệm/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Bằng Bác sĩ đa khoa, Thạc sĩ, Chuyên khoa I/II hoặc Tiến sĩ Y khoa.'),
+    ).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Ảnh đại diện/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Số năm kinh nghiệm/), {
+      target: { value: '8' },
+    });
     fireEvent.change(screen.getByLabelText(`Số hiệu ${CCHN}`), {
       target: { value: 'CCHN-999' },
     });
     fireEvent.change(screen.getByLabelText(/Chuyên khoa hành nghề chính/i), { target: { value: SPEC_FM } });
     fireEvent.click(screen.getByRole('button', { name: 'Gửi yêu cầu duyệt' }));
+    await confirmDoctorModal('Xác nhận gửi chỉnh sửa');
 
     await waitFor(() => expect(onSubmitted).toHaveBeenCalled());
     const [owner, form] = submit.mock.calls[0];
     expect(owner).toBe('doctors');
-    expect((form as FormData).has('experienceYears')).toBe(false);
+    expect((form as FormData).get('experienceYears')).toBe('8');
     expect((form as FormData).get('credentials')).toContain('CCHN-999');
     expect(doctorsApi.submitMyCredentials).not.toHaveBeenCalled();
+  });
+
+  it('mở modal xác nhận và giữ nguyên dữ liệu khi bấm Kiểm tra lại', async () => {
+    vi.clearAllMocks();
+    vi.mocked(catalogsApi.getCatalogs).mockResolvedValue(CATALOGS as any);
+    vi.mocked(doctorsApi.getDoctorMe).mockResolvedValue({
+      ...baseDoctor,
+      academicTitle: 'BS.CKI',
+      experienceYears: 5,
+      credentials: existingCredentials,
+    } as any);
+
+    render(<DoctorVerificationView />);
+    const cchnInput = await screen.findByDisplayValue('CCHN-001');
+    fireEvent.change(cchnInput, { target: { value: 'CCHN-888' } });
+    fireEvent.click(screen.getByRole('button', { name: /Gửi Thẩm Định/i }));
+
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('CCHN-888');
+    expect(screen.getByRole('button', { name: 'Xác nhận gửi hồ sơ' })).toBeDisabled();
+    expect(doctorsApi.submitMyCredentials).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra lại' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(doctorsApi.submitMyCredentials).not.toHaveBeenCalled();
+    expect(cchnInput).toHaveValue('CCHN-888');
   });
 });

@@ -36,7 +36,7 @@ export const FACILITY_STATUS_META: Record<FacilityOnboardingStatus, FacilityStat
     bannerClass: 'bg-slate-900 text-white border-slate-800',
     bannerTitle: 'CHỜ NỘP HỒ SƠ PHÁP LÝ',
     getDescription: () =>
-      'Tài khoản Portal đã tạo. Cơ sở y tế chưa nộp đủ số GPHĐ, Mã số thuế và 2 bản scan bắt buộc.',
+      'Tài khoản Cổng thông tin đã tạo. Cơ sở y tế chưa nộp đủ số GPHĐ, Mã số thuế và 2 bản scan bắt buộc.',
   },
   LEGAL_SUBMITTED: {
     label: 'Chờ thẩm định pháp lý',

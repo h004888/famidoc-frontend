@@ -7,29 +7,15 @@ import { DOCTOR_TITLE_CODE_MAP, isCatalogUuid } from '@/lib/constants/doctor-aca
  * Đồng bộ 1-1 với backend: famidoc-backend/src/modules/doctors/utils/doctor-provision-validation.util.ts
  */
 
-export type DoctorFormField =
-  | 'doctorName'
-  | 'email'
-  | 'phone'
-  | 'academicTitle'
-  | 'experienceYears'
-  | 'specialty';
+export type DoctorFormField = 'doctorName' | 'email' | 'phone';
 
-export const DOCTOR_FORM_FIELD_ORDER: DoctorFormField[] = [
-  'doctorName',
-  'email',
-  'phone',
-  'academicTitle',
-  'experienceYears',
-  'specialty',
-];
+export const DOCTOR_FORM_FIELD_ORDER: DoctorFormField[] = ['doctorName', 'email', 'phone'];
 
 export const DOCTOR_FORM_LIMITS = {
   nameMin: 2,
   nameMax: 100,
   emailMax: 150,
   phoneMax: 15,
-  experienceMax: 60,
 } as const;
 
 /** Họ tên: bắt đầu bằng chữ cái, chỉ gồm chữ (có dấu), khoảng trắng và . ' - ; tối thiểu 2 chữ cái. */
@@ -53,17 +39,11 @@ export interface DoctorFormValues {
   doctorName: string;
   email: string;
   phone: string;
-  academicTitle: string;
-  experienceYears: string;
-  specialty: string;
 }
 
 export type DoctorFormErrors = Partial<Record<DoctorFormField, string>>;
 
-export function validateDoctorForm(
-  values: DoctorFormValues,
-  specialtyOptions: string[],
-): DoctorFormErrors {
+export function validateDoctorForm(values: DoctorFormValues): DoctorFormErrors {
   const errors: DoctorFormErrors = {};
 
   const name = cleanDoctorName(values.doctorName);
@@ -91,25 +71,6 @@ export function validateDoctorForm(
     errors.phone = 'Số điện thoại di động Việt Nam gồm 10 số, bắt đầu 03/05/07/08/09';
   }
 
-  if (values.academicTitle && !DOCTOR_TITLE_CODE_MAP[values.academicTitle]) {
-    errors.academicTitle = 'Vui lòng chọn học hàm / học vị trong danh sách';
-  }
-
-  const exp = values.experienceYears.trim();
-  if (exp !== '') {
-    if (!/^\d+$/.test(exp)) {
-      errors.experienceYears = 'Số năm kinh nghiệm phải là số nguyên không âm';
-    } else if (Number(exp) > DOCTOR_FORM_LIMITS.experienceMax) {
-      errors.experienceYears = `Số năm kinh nghiệm tối đa ${DOCTOR_FORM_LIMITS.experienceMax}`;
-    }
-  }
-
-  if (!values.specialty) {
-    errors.specialty = 'Vui lòng chọn khoa phòng chuyên môn';
-  } else if (specialtyOptions.length > 0 && !specialtyOptions.includes(values.specialty)) {
-    errors.specialty = 'Vui lòng chọn khoa phòng chuyên môn trong danh sách';
-  }
-
   return errors;
 }
 
@@ -117,37 +78,11 @@ export function firstDoctorFormErrorField(errors: DoctorFormErrors): DoctorFormF
   return DOCTOR_FORM_FIELD_ORDER.find((f) => Boolean(errors[f])) ?? null;
 }
 
-export interface BuildDoctorPayloadParams {
-  values: DoctorFormValues;
-  specialties: CatalogItemDto[];
-  degrees: CatalogItemDto[];
-  academicTitles: CatalogItemDto[];
-}
-
-export function buildCreateDoctorPayload({
-  values,
-  specialties,
-  degrees,
-  academicTitles,
-}: BuildDoctorPayloadParams) {
-  const exp = values.experienceYears.trim();
-  const specialty = specialties.find((s) => s.nameVi === values.specialty);
-  const titleCodes = values.academicTitle ? DOCTOR_TITLE_CODE_MAP[values.academicTitle] : undefined;
-  const degree = titleCodes ? degrees.find((d) => d.code === titleCodes.degreeCode) : undefined;
-  const academic = titleCodes?.academicCode
-    ? academicTitles.find((a) => a.code === titleCodes.academicCode)
-    : undefined;
-
+export function buildCreateDoctorPayload(values: DoctorFormValues) {
   return {
     doctorName: cleanDoctorName(values.doctorName),
     email: normalizeDoctorEmail(values.email),
     phone: normalizeVietnameseMobilePhone(values.phone),
-    specialty: values.specialty,
-    ...(isCatalogUuid(specialty?.id) ? { specialtyIds: [specialty.id] } : {}),
-    ...(values.academicTitle ? { academicTitle: values.academicTitle } : {}),
-    ...(isCatalogUuid(degree?.id) ? { degreeId: degree.id } : {}),
-    ...(isCatalogUuid(academic?.id) ? { academicTitleId: academic.id } : {}),
-    ...(exp !== '' ? { experienceYears: Number(exp) } : {}),
   };
 }
 
@@ -158,13 +93,6 @@ export function mapDoctorApiFieldErrors(invalidParams: Record<string, string>): 
     doctorName: 'doctorName',
     email: 'email',
     phone: 'phone',
-    specialty: 'specialty',
-    specialtyIds: 'specialty',
-    academicTitle: 'academicTitle',
-    degreeId: 'academicTitle',
-    academicTitleId: 'academicTitle',
-    doctorDegree: 'academicTitle',
-    experienceYears: 'experienceYears',
   };
   for (const [key, message] of Object.entries(invalidParams)) {
     const field = fieldMap[key];

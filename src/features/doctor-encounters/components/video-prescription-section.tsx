@@ -71,22 +71,31 @@ function contextFromPayload(
 export function VideoPrescriptionSection({
   encounter,
   defaultPatientId,
+  initialMembers,
+  selectedPatientId,
+  onPatientChange,
+  hideMemberSelector = false,
   mode = 'immediate',
   initialDraft = null,
   onDraftChange,
 }: {
   encounter: EncounterItem;
   defaultPatientId?: string;
+  initialMembers?: TelehealthMemberDto[];
+  selectedPatientId?: string;
+  onPatientChange?: (patientId: string) => void;
+  hideMemberSelector?: boolean;
   mode?: 'immediate' | 'draft';
   initialDraft?: VideoPrescriptionDraft | null;
   onDraftChange?: (draft: VideoPrescriptionDraft | null) => void;
 }) {
   const encounterId = encounter.id;
-  const [members, setMembers] = useState<TelehealthMemberDto[]>([]);
+  const [members, setMembers] = useState<TelehealthMemberDto[]>(initialMembers ?? []);
   const [notes, setNotes] = useState<ConsultNoteDto[]>([]);
-  const [rxPatientId, setRxPatientId] = useState(
-    initialDraft?.patientId ?? defaultPatientId ?? '',
+  const [internalRxPatientId, setInternalRxPatientId] = useState(
+    selectedPatientId ?? initialDraft?.patientId ?? defaultPatientId ?? '',
   );
+  const rxPatientId = selectedPatientId ?? internalRxPatientId;
   const [includeRx, setIncludeRx] = useState(Boolean(initialDraft));
   const [drugs, setDrugs] = useState<DraftDrugLine[]>(() =>
     draftLinesFromPayload(initialDraft ?? ({} as VideoPrescriptionDraft)),
@@ -103,17 +112,26 @@ export function VideoPrescriptionSection({
   } | null>(null);
 
   useEffect(() => {
+    if (initialMembers && initialMembers.length > 0) {
+      setMembers(initialMembers);
+    }
+  }, [initialMembers]);
+
+  useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
+        const hasInitial = Boolean(initialMembers && initialMembers.length > 0);
         const [memberList, noteList] = await Promise.all([
-          telehealthApi.listMembers(encounterId),
+          hasInitial
+            ? Promise.resolve(initialMembers as TelehealthMemberDto[])
+            : telehealthApi.listMembers(encounterId),
           telehealthApi.listConsultNotes(encounterId),
         ]);
         if (cancelled) return;
         setMembers(memberList);
         setNotes(noteList);
-        setRxPatientId((prev) => {
+        setInternalRxPatientId((prev) => {
           if (prev) return prev;
           return (
             memberList.find((m) => m.isParticipant)?.id ??
@@ -353,12 +371,16 @@ export function VideoPrescriptionSection({
                 kết thúc ca khám.
               </p>
             )}
+            {!hideMemberSelector && (
             <label className="space-y-1 text-xs block">
               <span className="font-semibold text-slate-700">Thành viên nhận đơn</span>
               <select
                 value={rxPatientId}
                 disabled={rxSaving || members.length === 0}
-                onChange={(e) => setRxPatientId(e.target.value)}
+                onChange={(e) => {
+                  setInternalRxPatientId(e.target.value);
+                  onPatientChange?.(e.target.value);
+                }}
                 className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
               >
                 {members.map((m) => (
@@ -368,6 +390,7 @@ export function VideoPrescriptionSection({
                 ))}
               </select>
             </label>
+            )}
             {existingPrescription ? (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
                 Ca này đã có đơn thuốc <strong>#{existingPrescription.code}</strong>. Gia đình đã

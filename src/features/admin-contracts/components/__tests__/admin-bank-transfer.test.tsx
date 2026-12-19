@@ -148,7 +148,7 @@ it('displays Vietnamese blockingReasons from backend 409 conflict', async () => 
   await waitFor(() => {
     expect(screen.getByRole('alert')).toHaveTextContent('Hợp đồng chưa đủ điều kiện thanh toán.');
   });
-  expect(screen.getByRole('alert')).toHaveTextContent(/Ban quản trị FamiDoc chưa hoàn tất chữ ký số/);
+  expect(screen.getByRole('alert')).toHaveTextContent(/Admin FamiDoc chưa hoàn tất chữ ký số/);
   expect(screen.getByRole('alert')).toHaveTextContent(/hồ sơ bác sĩ phải được xác minh/);
 });
 

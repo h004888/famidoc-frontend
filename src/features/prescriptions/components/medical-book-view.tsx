@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { BookOpen, CalendarDays, Users } from 'lucide-react';
 import { DashboardPageShell } from '@/components/shared';
 import { useFamilySubscriptionGate } from '@/components/layout/family-subscription-gate';
@@ -130,8 +130,18 @@ function FamilyBook({
   const [visitId, setVisitId] = useState(initialVisitId ?? '');
   const [encounterFilter, setEncounterFilter] = useState<string>('ALL');
 
-  const effectivePatientId = patientId || (family.members[0]?.id ?? '');
-  const member = family.members.find((item) => item.id === effectivePatientId);
+  const sortedMembers = useMemo(
+    () =>
+      [...family.members].sort((a, b) => {
+        const aSelf = a.relationshipToHead === 'SELF' ? 0 : 1;
+        const bSelf = b.relationshipToHead === 'SELF' ? 0 : 1;
+        return aSelf - bSelf;
+      }),
+    [family.members],
+  );
+
+  const effectivePatientId = patientId || (sortedMembers[0]?.id ?? '');
+  const member = sortedMembers.find((item) => item.id === effectivePatientId);
 
   const visitsRequest = useCallback(
     (signal: AbortSignal) =>
@@ -245,9 +255,9 @@ function FamilyBook({
               </span>
             </div>
 
-            {family.members.length > 0 ? (
+            {sortedMembers.length > 0 ? (
               <ul className="flex flex-wrap gap-1.5 lg:flex-col lg:gap-1">
-                {family.members.map((item) => {
+                {sortedMembers.map((item) => {
                   const isSelected = item.id === member?.id;
                   return (
                     <li key={item.id} className="min-w-0 lg:w-full">

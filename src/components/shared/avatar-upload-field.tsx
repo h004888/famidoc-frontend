@@ -68,7 +68,7 @@ export function AvatarUploadField({
         {src && <AvatarImage src={src} alt="Xem trước ảnh đại diện" className="object-cover" />}
         <AvatarFallback className="text-lg font-semibold">{initials}</AvatarFallback>
       </Avatar>
-      <div className="min-w-0 space-y-1">
+      <div className="min-w-0 space-y-1.5">
         <label htmlFor={id} className="block text-xs font-semibold text-slate-700">
           {label} {required && <span className="text-rose-500">*</span>}
         </label>
@@ -87,10 +87,26 @@ export function AvatarUploadField({
             setLocalError(invalid);
             onSelect(invalid ? null : selected);
           }}
-          className="block text-xs text-slate-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-slate-200 file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary disabled:opacity-60"
+          className="sr-only"
         />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label
+            htmlFor={id}
+            aria-disabled={disabled ? 'true' : undefined}
+            className={`inline-flex items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-primary shadow-2xs transition-colors ${
+              disabled
+                ? 'cursor-not-allowed opacity-60'
+                : 'cursor-pointer hover:border-primary/40 hover:bg-slate-50'
+            }`}
+          >
+            Chọn ảnh
+          </label>
+          <span className="truncate text-xs text-slate-600">
+            {file ? `Đã chọn: ${file.name}` : 'Chưa chọn tệp'}
+          </span>
+        </div>
         <p className="text-[11px] text-slate-500">
-          {file ? `Đã chọn: ${file.name}` : 'JPG, PNG hoặc WebP, tối đa 5 MB.'}
+          JPG, PNG hoặc WebP, tối đa 5 MB.
         </p>
         {message && (
           <p id={`${id}-error`} role="alert" className="text-xs font-medium text-rose-600">

@@ -127,6 +127,8 @@ describe('AdminFacilityDetailView Responsive Contracts Table', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Quản lý HĐ B2B/i })).not.toBeInTheDocument();
     expect(screen.getByTestId('facility-active-signed-contract')).toBeInTheDocument();
+    expect(screen.queryByText('STAFF-2026-001')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tỷ lệ: CSYT/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Tạo Dự Thảo Hợp Đồng B2B/i })).not.toBeInTheDocument();
   });
 
@@ -316,5 +318,44 @@ describe('AdminFacilityDetailView Responsive Contracts Table', () => {
     });
     expect(await screen.findByText('Đã duyệt pháp lý — Chờ hợp đồng')).toBeInTheDocument();
     expect(screen.queryByText('Đang hoạt động chính thức')).not.toBeInTheDocument();
+  });
+
+  it('hides contractNumber and revenue share on pendingContracts cards and displays expanded Vietnamese copy in Timeline Step 3', async () => {
+    vi.mocked(contractsApi.getStaffingContracts).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'CTR-PENDING-1',
+          contractNumber: 'STF-2026-1CD5CD8D',
+          facilityId: 'FAC-1',
+          facilityName: 'Bệnh viện Kiểm Thử',
+          platformSharePercent: 15,
+          facilitySharePercent: 85,
+          validFrom: '2026-12-18',
+          validTo: '2028-12-18',
+          status: 'PENDING_SIGNATURE' as any,
+          rawStatus: 'PENDING_FACILITY_SIGNATURE',
+          adminSigned: false,
+          facilitySigned: false,
+        },
+      ],
+      total: 1,
+    });
+
+    render(<AdminFacilityDetailView facilityId="0fec16c3-f4e8-4dee-bac1-5537d408d39e" />);
+    await screen.findAllByText('Bệnh viện Kiểm Thử');
+
+    fireEvent.click(screen.getByRole('button', { name: /3\. Thương mại & Hợp đồng B2B/i }));
+    const pendingSection = screen.getByTestId('facility-pending-contracts');
+    expect(pendingSection).toBeInTheDocument();
+    expect(pendingSection).toHaveTextContent('Hợp đồng hợp tác cung ứng nhân lực');
+    expect(pendingSection).toHaveTextContent('Chờ CSYT ký (Bước 1)');
+    expect(screen.queryByText('STF-2026-1CD5CD8D')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tỷ lệ: CSYT/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /4\. Tiến trình xử lý/i }));
+    expect(screen.getByText('Tạo tài khoản Cổng thông tin Cơ sở Y tế')).toBeInTheDocument();
+    expect(
+      screen.getByText('Xác thực Giấy phép hoạt động trên Cơ sở dữ liệu Quốc gia và mở quyền tiếp nhận bác sĩ.'),
+    ).toBeInTheDocument();
   });
 });

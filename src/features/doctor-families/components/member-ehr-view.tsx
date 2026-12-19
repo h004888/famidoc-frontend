@@ -280,14 +280,6 @@ function InitialHealthBaselineCard({
             Tình trạng sức khỏe ban đầu &amp; Tiền sử nền
           </h2>
         </div>
-        {member.bloodType && (
-          <Badge
-            variant="outline"
-            className="rounded-full border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-800"
-          >
-            Nhóm máu {member.bloodType}
-          </Badge>
-        )}
       </div>
 
       {criticalAllergies.length > 0 && (

@@ -95,7 +95,7 @@ describe('DoctorComplaintsView', () => {
       status: 'RESOLVED',
       complainantUser: { fullName: 'BS. Nguyễn Văn B', role: 'DOCTOR' },
       resolutionOutcome: 'WARNING',
-      resolutionNotes: 'Ban quản trị đã nhắc nhở hộ gia đình phối hợp đúng lịch hẹn.',
+      resolutionNotes: 'Admin đã nhắc nhở hộ gia đình phối hợp đúng lịch hẹn.',
     };
     vi.mocked(reviewsApi.listComplaints).mockResolvedValue({
       items: [resolvedDoctorComplaint],

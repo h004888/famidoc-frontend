@@ -97,7 +97,7 @@ export const DEFAULT_USERS: Record<LoginRole, AuthUser> = {
   },
   ADMIN: {
     id: 'ADM-001',
-    name: 'Ban Quản Trị Hệ Thống',
+    name: 'Admin Hệ Thống',
     phone: '0901888999',
     email: 'admin.super@famidoc.pro',
     role: 'ADMIN',

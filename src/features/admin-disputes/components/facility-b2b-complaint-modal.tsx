@@ -26,6 +26,25 @@ const MAX_FILES = 5;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_EXT = /\.(pdf|png|jpe?g)$/i;
 
+function formatShortDate(raw?: string): string {
+  if (!raw) return '';
+  const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw.trim());
+  if (ymdMatch) {
+    return `${ymdMatch[3]}/${ymdMatch[2]}/${ymdMatch[1]}`;
+  }
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const [year, month, day] = parsed.toISOString().slice(0, 10).split('-');
+  return `${day}/${month}/${year}`;
+}
+
+function formatB2bContractOptionLabel(contract: StaffingContractItem): string {
+  const from = formatShortDate(contract.validFrom);
+  const to = formatShortDate(contract.validTo);
+  const period = from && to ? ` (${from} – ${to})` : '';
+  return `Hợp đồng hợp tác B2B${period} — ${b2bStatusLabel(contract.rawStatus)}`;
+}
+
 function b2bStatusLabel(status?: string): string {
   switch (status) {
     case 'REVISION_REQUESTED':
@@ -178,7 +197,7 @@ export function FacilityB2bComplaintModal({
               </DialogTitle>
             </div>
             {/* <DialogDescription className="text-xs text-slate-600">
-              Trao đổi trực tiếp với Ban quản trị FamiDoc khi có yêu cầu sửa đổi hợp đồng 2 bên,
+              Trao đổi trực tiếp với Admin FamiDoc khi có yêu cầu sửa đổi hợp đồng 2 bên,
               cần điều chỉnh phân hạng CSYT hoặc thống nhất lại mức giá &amp; phụ thu gói dịch vụ.
             </DialogDescription> */}
           </DialogHeader>
@@ -205,7 +224,7 @@ export function FacilityB2bComplaintModal({
                 >
                   {contracts.map((c) => (
                     <option key={c.id} value={c.id}>
-                      #{c.contractNumber} — {b2bStatusLabel(c.rawStatus)}
+                      {formatB2bContractOptionLabel(c)}
                     </option>
                   ))}
                 </select>

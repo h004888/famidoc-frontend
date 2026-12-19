@@ -4,6 +4,7 @@ import React, { Fragment, useState } from 'react';
 import { toast } from 'sonner';
 import { BankSelectorCombobox } from '@/components/shared/bank-selector-combobox';
 import { FacilityAreaFields } from '@/components/shared/facility-area-fields';
+import { SubmissionConfirmDialog } from '@/components/shared/submission-confirm-dialog';
 import { Button } from '@/components/ui/button';
 import {
   normalizeLegalProfile,
@@ -19,7 +20,7 @@ import { composeFacilityAddress, facilityStreetAddress, validateFacilityArea } f
 import { formatFacilityBankName, resolveBankByInput } from '@/lib/vietqr';
 
 const TEXT_FIELDS = [
-  ['facilityName', 'Tên pháp nhân cơ sở y tế'],
+  ['facilityName', 'Tên cơ sở y tế'],
   ['representativeName', 'Người đại diện pháp luật'],
   ['licenseNumber', 'Số giấy phép hoạt động'],
   ['licenseIssuer', 'Cơ quan cấp giấy phép'],
@@ -67,6 +68,12 @@ export function FacilityRevisionForm({
   const [businessFiles, setBusinessFiles] = useState<File[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    form: FormData;
+    changedCount: number;
+    operatingCount: number;
+    businessCount: number;
+  } | null>(null);
   const { banks, isLoading } = useVietQrBanks();
 
   const set = (key: FieldKey, value: string) => setValues((prev) => ({ ...prev, [key]: value }));
@@ -123,12 +130,24 @@ export function FacilityRevisionForm({
     operatingFiles.forEach((file) => form.append('operatingLicenseFiles', file));
     businessFiles.forEach((file) => form.append('businessLicenseFiles', file));
 
+    setPendingConfirm({
+      form,
+      changedCount: changed.length,
+      operatingCount: operatingFiles.length,
+      businessCount: businessFiles.length,
+    });
+  };
+
+  const executeConfirmSubmit = async () => {
+    if (!pendingConfirm) return;
     setSaving(true);
     try {
-      await profileApi.submitRevision('facilities', form);
+      await profileApi.submitRevision('facilities', pendingConfirm.form);
+      setPendingConfirm(null);
       toast.success('Đã gửi bản chỉnh sửa, đang chờ Quản trị viên duyệt.');
       onSubmitted();
     } catch (err) {
+      setPendingConfirm(null);
       setErrors(extractInvalidParams(err));
       toast.error(extractErrorMessage(err, 'Không thể gửi bản chỉnh sửa.'));
     } finally {
@@ -219,6 +238,29 @@ export function FacilityRevisionForm({
           {saving ? 'Đang gửi...' : 'Gửi yêu cầu duyệt'}
         </Button>
       </div>
+      <SubmissionConfirmDialog
+        open={pendingConfirm !== null}
+        onOpenChange={(open) => {
+          if (!open && !saving) setPendingConfirm(null);
+        }}
+        title="Xác nhận gửi yêu cầu chỉnh sửa hồ sơ"
+        description="Vui lòng kiểm tra các thông tin và tệp giấy phép thay thế trước khi gửi Quản trị viên duyệt."
+        summaryItems={
+          pendingConfirm
+            ? [
+                { label: 'Cơ sở y tế', value: values.facilityName || facility.facilityName },
+                { label: 'Số trường thông tin thay đổi', value: `${pendingConfirm.changedCount} trường` },
+                { label: 'Giấy phép hoạt động thay thế', value: `${pendingConfirm.operatingCount} tệp` },
+                { label: 'Giấy phép kinh doanh thay thế', value: `${pendingConfirm.businessCount} tệp` },
+              ]
+            : []
+        }
+        warningText="Yêu cầu chỉnh sửa sẽ được gửi tới Quản trị viên để thẩm định trước khi áp dụng lên hồ sơ chính thức."
+        attestationLabel="Tôi xác nhận thông tin chỉnh sửa và tài liệu đính kèm là chính xác và đồng ý gửi duyệt."
+        confirmLabel="Xác nhận gửi duyệt"
+        isSubmitting={saving}
+        onConfirm={() => void executeConfirmSubmit()}
+      />
     </form>
   );
 }

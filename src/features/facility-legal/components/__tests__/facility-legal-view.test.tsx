@@ -73,6 +73,17 @@ vi.mock('@/lib/api/facilities.api', () => ({
   },
 }));
 
+async function confirmFacilityModal() {
+  const dialog = await vi.waitFor(() => screen.getByRole('alertdialog'));
+  const confirmBtn = screen.getByRole('button', { name: 'Xác nhận gửi hồ sơ' });
+  expect(confirmBtn).toBeDisabled();
+  const checkbox = dialog.querySelector('input[type="checkbox"]') as HTMLInputElement;
+  expect(checkbox).toBeTruthy();
+  fireEvent.click(checkbox);
+  expect(confirmBtn).toBeEnabled();
+  fireEvent.click(confirmBtn);
+}
+
 describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -166,6 +177,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
 
     const submitBtn = screen.getByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i });
     fireEvent.click(submitBtn);
+    await confirmFacilityModal();
 
     await waitFor(() => {
       expect(facilitiesApi.updateLegalProfile).toHaveBeenCalledWith(
@@ -413,8 +425,12 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
       fireEvent.click(screen.getByRole('button', { name: /Đóng xem trước/i }));
       expect(revokeSpy).toHaveBeenCalledWith('blob:legal-doc');
 
-      // Submit với ngày cấp là hôm nay theo giờ VN (2026-11-18)
+      // Cập nhật hotline rồi submit với ngày cấp là hôm nay theo giờ VN (2026-11-18)
+      fireEvent.change(screen.getByDisplayValue('0903456789'), {
+        target: { value: '0903456788' },
+      });
       fireEvent.click(screen.getByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i }));
+      await confirmFacilityModal();
       await vi.waitFor(() => {
         expect(facilitiesApi.updateLegalProfile).toHaveBeenCalledWith(
           expect.objectContaining({ licenseDate: '2026-11-18' })
@@ -502,6 +518,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
       const firstRender = render(<FacilityLegalView />);
       const submitBtn = await screen.findByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i });
       fireEvent.click(submitBtn);
+      await confirmFacilityModal();
 
       await waitFor(() => {
         expect(facilitiesApi.updateLegalProfile).toHaveBeenCalled();
@@ -598,7 +615,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
       await screen.findByText(/Số giấy phép hoạt động phải chứa ít nhất 1 chữ số/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Cơ quan cấp giấy phép tối thiểu 2 ký tự/i),
+      screen.getByText(/Cơ quan cấp giấy phép tối thiểu 5 ký tự/i),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Ngày cấp giấy phép không hợp lệ \(dd\/mm\/yyyy\)/i),
@@ -628,6 +645,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     fireEvent.change(hotlineInput, { target: { value: '028 3927-1119' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i }));
+    await confirmFacilityModal();
     await vi.waitFor(() => {
       expect(facilitiesApi.updateLegalProfile).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -708,8 +726,10 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     });
     render(<FacilityLegalView />);
     const taxInput = await screen.findByDisplayValue('0315999888');
+    fireEvent.change(taxInput, { target: { value: '0315999889' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i }));
+    await confirmFacilityModal();
 
     expect(
       await screen.findByText('Mã số thuế doanh nghiệp đã được đăng ký bởi cơ sở y tế khác', {
@@ -733,7 +753,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     fireEvent.click(screen.getByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i }));
 
     expect(
-      await screen.findByText('Tên pháp nhân cơ sở y tế chứa ký tự không được phép'),
+      await screen.findByText('Tên cơ sở y tế chứa ký tự không được phép'),
     ).toBeInTheDocument();
     expect(screen.getByText(/không được gồm 10 chữ số giống nhau/i)).toBeInTheDocument();
     expect(screen.getByText(/Địa chỉ trụ sở phải có tên đường\/khu vực/i)).toBeInTheDocument();
@@ -767,7 +787,7 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     ).toBeInTheDocument();
 
     // Các ô khác không bị báo lỗi lan theo
-    expect(screen.queryByText(/Tên pháp nhân cơ sở y tế/i, { selector: 'p' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tên cơ sở y tế/i, { selector: 'p' })).not.toBeInTheDocument();
     expect(facilitiesApi.updateLegalProfile).not.toHaveBeenCalled();
   });
 
@@ -783,6 +803,25 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
 
     fireEvent.blur(dateInput);
     expect(await screen.findByText(/Vui lòng nhập Ngày cấp/i)).toBeInTheDocument();
+  });
+
+  it('mở modal xác nhận với tóm tắt hồ sơ và giữ nguyên dữ liệu khi hủy', async () => {
+    vi.mocked(facilitiesApi.getMyFacilityProfile).mockResolvedValue(rejectedProfile);
+    render(<FacilityLegalView />);
+    const nameInput = await screen.findByDisplayValue('Bệnh viện Đa khoa An Sinh');
+    fireEvent.change(nameInput, { target: { value: 'Phòng khám Đa khoa Bình An' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Phòng khám Đa khoa Bình An');
+    expect(dialog).toHaveTextContent('0315999888');
+    expect(screen.getByRole('button', { name: 'Xác nhận gửi hồ sơ' })).toBeDisabled();
+    expect(facilitiesApi.updateLegalProfile).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra lại' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(facilitiesApi.updateLegalProfile).not.toHaveBeenCalled();
+    expect(nameInput).toHaveValue('Phòng khám Đa khoa Bình An');
   });
 });
 
@@ -810,5 +849,184 @@ describe('FacilityLegalView: ảnh đại diện bắt buộc', () => {
       await screen.findByText(/Vui lòng tải lên ảnh đại diện/, { selector: '#avatar-input-error' }),
     ).toBeInTheDocument();
     expect(facilitiesApi.updateLegalProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe('FacilityLegalView: chặn nộp lại khi chưa thay đổi sau từ chối', () => {
+  const rejectedWithSnapshot = {
+    id: 'fac-123',
+    facilityName: 'Bệnh viện Đa khoa An Sinh',
+    representativeName: 'TS. Nguyễn Văn A',
+    email: 'ansinh@famidoc.vn',
+    phone: '0903456789',
+    address: '10 Trần Huy Liệu, TP.HCM',
+    avatarUrl: 'https://media.example/facility.webp',
+    onboardingStatus: 'REJECTED' as const,
+    legalRejectionReason: 'Ảnh GPHĐ chưa rõ nét',
+    status: 'PENDING' as const,
+    hasOperatingLicense: true,
+    hasBusinessLicense: true,
+    operatingLicense: '09988/BYT-GPHĐ',
+    licenseIssuer: 'Bộ Y tế',
+    licenseDate: '2024-01-15',
+    taxCode: '0315999888',
+    bankName: 'Vietcombank',
+    bankBin: '970436',
+    bankCode: 'VCB',
+    bankAccount: '9988776655',
+    bankAccountHolder: 'CONG TY AN SINH',
+    createdAt: '2026-11-13T10:00:00.000Z',
+    legalRejectedSnapshot: {
+      facilityName: 'Bệnh viện Đa khoa An Sinh',
+      representativeName: 'TS. Nguyễn Văn A',
+      licenseNumber: '09988/BYT-GPHĐ',
+      licenseIssuer: 'Bộ Y tế',
+      licenseDate: '2024-01-15',
+      taxCode: '0315999888',
+      hotline: '0903456789',
+      address: '10 Trần Huy Liệu, TP.HCM',
+      provinceName: null,
+      wardName: null,
+      bankName: 'Vietcombank',
+      bankBin: '970436',
+      bankCode: 'VCB',
+      bankAccountNumber: '9988776655',
+      bankAccountHolder: 'CONG TY AN SINH',
+      avatarKey: 'avatars/fac-123.webp',
+      operatingDocs: [{ id: 'legacy-operating', fileKey: 'k1' }],
+      businessDocs: [{ id: 'legacy-business', fileKey: 'k2' }],
+    },
+  };
+
+  it('chặn mở modal xác nhận và hiện banner lỗi khi chưa sửa gì', async () => {
+    vi.clearAllMocks();
+    vi.mocked(facilitiesApi.getMyFacilityProfile).mockResolvedValue(rejectedWithSnapshot as any);
+    vi.mocked(facilitiesApi.getMyLegalDocuments).mockResolvedValue({
+      operating: [
+        {
+          id: 'legacy-operating',
+          fileName: 'giay-phep-hoat-dong.pdf',
+          mimeType: 'application/pdf',
+          size: 1024,
+          uploadedAt: '2026-11-13T10:00:00.000Z',
+          fileUrl: '/api/v1/facilities/me/legal-document?type=operating',
+        },
+      ],
+      business: [
+        {
+          id: 'legacy-business',
+          fileName: 'giay-phep-kinh-doanh.pdf',
+          mimeType: 'application/pdf',
+          size: 1024,
+          uploadedAt: '2026-11-13T10:00:00.000Z',
+          fileUrl: '/api/v1/facilities/me/legal-document?type=business',
+        },
+      ],
+    });
+
+    render(<FacilityLegalView />);
+    const submitBtn = await screen.findByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i });
+    fireEvent.click(submitBtn);
+
+    expect(await screen.findByTestId('no-change-error-banner')).toHaveTextContent(
+      /chưa có thay đổi nào so với lần bị từ chối trước/i,
+    );
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(facilitiesApi.updateLegalProfile).not.toHaveBeenCalled();
+
+    // Sửa 1 trường -> xóa banner lỗi và mở modal xác nhận bình thường
+    fireEvent.change(screen.getByDisplayValue('0903456789'), {
+      target: { value: '0903456780' },
+    });
+    expect(screen.queryByTestId('no-change-error-banner')).not.toBeInTheDocument();
+
+    fireEvent.click(submitBtn);
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+  });
+
+  it('cho phép nộp lại khi danh sách tệp thay đổi so với snapshot (dù các ô chữ giữ nguyên)', async () => {
+    vi.clearAllMocks();
+    vi.mocked(facilitiesApi.getMyFacilityProfile).mockResolvedValue({
+      ...rejectedWithSnapshot,
+      legalRejectedSnapshot: {
+        ...rejectedWithSnapshot.legalRejectedSnapshot,
+        operatingDocs: [
+          { id: 'op-1', fileKey: 'k1' },
+          { id: 'op-2', fileKey: 'k2' },
+        ],
+      },
+    } as any);
+    vi.mocked(facilitiesApi.getMyLegalDocuments).mockResolvedValue({
+      operating: [
+        {
+          id: 'op-1',
+          fileName: 'gphd-moi.pdf',
+          mimeType: 'application/pdf',
+          size: 1024,
+          uploadedAt: '2026-11-13T10:00:00.000Z',
+          fileUrl: '/api/v1/facilities/me/legal-documents/op-1/file',
+        },
+      ],
+      business: [
+        {
+          id: 'legacy-business',
+          fileName: 'giay-phep-kinh-doanh.pdf',
+          mimeType: 'application/pdf',
+          size: 1024,
+          uploadedAt: '2026-11-13T10:00:00.000Z',
+          fileUrl: '/api/v1/facilities/me/legal-document?type=business',
+        },
+      ],
+    });
+
+    render(<FacilityLegalView />);
+    const submitBtn = await screen.findByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i });
+    fireEvent.click(submitBtn);
+
+    expect(screen.queryByTestId('no-change-error-banner')).not.toBeInTheDocument();
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+  });
+
+  it('hiển thị banner lỗi khi Backend trả về lỗi chưa có thay đổi nào', async () => {
+    vi.clearAllMocks();
+    vi.mocked(facilitiesApi.getMyFacilityProfile).mockResolvedValue(rejectedWithSnapshot as any);
+    vi.mocked(facilitiesApi.getMyLegalDocuments).mockResolvedValue({
+      operating: [
+        {
+          id: 'legacy-operating',
+          fileName: 'giay-phep-hoat-dong.pdf',
+          mimeType: 'application/pdf',
+          size: 1024,
+          uploadedAt: '2026-11-13T10:00:00.000Z',
+          fileUrl: '/api/v1/facilities/me/legal-document?type=operating',
+        },
+      ],
+      business: [
+        {
+          id: 'legacy-business',
+          fileName: 'giay-phep-kinh-doanh.pdf',
+          mimeType: 'application/pdf',
+          size: 1024,
+          uploadedAt: '2026-11-13T10:00:00.000Z',
+          fileUrl: '/api/v1/facilities/me/legal-document?type=business',
+        },
+      ],
+    });
+    vi.mocked(facilitiesApi.updateLegalProfile).mockRejectedValueOnce(
+      new Error(
+        'Hồ sơ pháp lý chưa có thay đổi nào so với lần bị từ chối trước. Vui lòng cập nhật ít nhất một thông tin, tệp đính kèm hoặc ảnh đại diện trước khi nộp lại.',
+      ),
+    );
+
+    render(<FacilityLegalView />);
+    fireEvent.change(await screen.findByDisplayValue('0903456789'), {
+      target: { value: '0903456780' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i }));
+    await confirmFacilityModal();
+
+    expect(await screen.findByTestId('no-change-error-banner')).toHaveTextContent(
+      /Hồ sơ pháp lý chưa có thay đổi nào so với lần bị từ chối trước/i,
+    );
   });
 });

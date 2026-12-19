@@ -65,4 +65,30 @@ describe('AdminStaffingDetailView', () => {
     ).toHaveAttribute('href', '/admin/contracts/b2b-1/edit?type=staffing');
     expect(screen.queryByTestId('documenso-panel')).not.toBeInTheDocument();
   });
+
+  it('không hiển thị nút Chấm dứt & Tạo hợp đồng mới trên HĐ ACTIVE', async () => {
+    vi.mocked(contractsApi.getStaffingContractById).mockResolvedValue({
+      id: 'b2b-active-1',
+      contractCode: 'STF-2026-ACTIVE01',
+      facilityId: 'fac-1',
+      facility: { facilityName: 'Phòng khám An Minh' },
+      status: 'ACTIVE',
+      startDate: '2026-01-01T00:00:00.000Z',
+      endDate: '2028-12-31T00:00:00.000Z',
+      facilityRevenueRate: '85',
+      platformCommissionRate: '15',
+      facilitySignedAt: '2026-01-01T01:00:00.000Z',
+      adminSignedAt: '2026-01-01T02:00:00.000Z',
+    });
+    vi.mocked(contractsApi.fetchStaffingSignedPdfBlobUrl).mockResolvedValue(
+      'blob:https://admin.localhost:3000/mock-signed.pdf',
+    );
+
+    render(<AdminStaffingDetailView contractId="b2b-active-1" />);
+
+    expect(await screen.findByText(/Đã đủ 2\/2 chữ ký/i)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Chấm dứt & Tạo hợp đồng mới/i }),
+    ).not.toBeInTheDocument();
+  });
 });

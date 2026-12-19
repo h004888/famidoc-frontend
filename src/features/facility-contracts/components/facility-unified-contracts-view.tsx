@@ -214,7 +214,7 @@ export function FacilityUnifiedContractsView({
   const [isLoading, setIsLoading] = useState<boolean>(!isControlled);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ContractKind>(
-    initialTypeFilter === 'B2B' ? 'B2B' : 'FOUR_PARTY'
+    initialTypeFilter === 'FOUR_PARTY' ? 'FOUR_PARTY' : 'B2B'
   );
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
@@ -334,34 +334,12 @@ export function FacilityUnifiedContractsView({
           </p>
         </header>
 
-        {/* Tabs phân tách Hợp đồng 4 bên & Hợp đồng B2B (2 bên) */}
+        {/* Tabs phân tách Hợp đồng B2B (2 bên) & Hợp đồng 4 bên */}
         <div
           role="tablist"
           aria-label="Phân loại hợp đồng cơ sở y tế"
           className="inline-flex rounded-2xl border border-slate-200/80 bg-slate-100/90 p-1"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'FOUR_PARTY'}
-            onClick={() => {
-              setActiveTab('FOUR_PARTY');
-              setStatusFilter('ALL');
-              setCurrentPage(1);
-            }}
-            className={cn(
-              'inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all sm:text-sm',
-              activeTab === 'FOUR_PARTY'
-                ? 'bg-white text-primary shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            )}
-          >
-            <span>Hợp đồng 4 bên</span>
-            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-blue-700">
-              {fourPartyRows.length}
-            </span>
-          </button>
-
           <button
             type="button"
             role="tab"
@@ -381,6 +359,28 @@ export function FacilityUnifiedContractsView({
             <span>Hợp đồng B2B (2 bên)</span>
             <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-violet-700">
               {b2bRows.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'FOUR_PARTY'}
+            onClick={() => {
+              setActiveTab('FOUR_PARTY');
+              setStatusFilter('ALL');
+              setCurrentPage(1);
+            }}
+            className={cn(
+              'inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all sm:text-sm',
+              activeTab === 'FOUR_PARTY'
+                ? 'bg-white text-primary shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            )}
+          >
+            <span>Hợp đồng 4 bên</span>
+            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-blue-700">
+              {fourPartyRows.length}
             </span>
           </button>
         </div>

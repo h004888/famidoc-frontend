@@ -20,6 +20,9 @@ import {
 export interface UseLivekitTelehealthRoomOptions {
   encounterId?: string | null;
   enabled?: boolean;
+  initialMicEnabled?: boolean;
+  initialCamEnabled?: boolean;
+  initialMicId?: string | null;
   /** Gọi khi bác sĩ chia sẻ ghi chú tư vấn trong lúc gọi (DataChannel CONSULT_NOTE_SHARED). */
   onConsultNoteShared?: () => void;
 }
@@ -145,6 +148,9 @@ export function describeConnectError(err: unknown): string {
 export function useLivekitTelehealthRoom({
   encounterId,
   enabled = true,
+  initialMicEnabled = true,
+  initialCamEnabled = true,
+  initialMicId = null,
   onConsultNoteShared,
 }: UseLivekitTelehealthRoomOptions): LivekitTelehealthRoomState {
   const roomRef = useRef<Room | null>(null);
@@ -417,6 +423,15 @@ export function useLivekitTelehealthRoom({
 
         const warnings = await enableLocalMedia(room);
         if (!cancelled) {
+          if (initialMicId) {
+            await room.switchActiveDevice('audioinput', initialMicId).catch(() => undefined);
+          }
+          if (!initialMicEnabled && room.localParticipant.isMicrophoneEnabled) {
+            await room.localParticipant.setMicrophoneEnabled(false).catch(() => undefined);
+          }
+          if (!initialCamEnabled && room.localParticipant.isCameraEnabled) {
+            await room.localParticipant.setCameraEnabled(false).catch(() => undefined);
+          }
           setMediaWarning(warnings.length > 0 ? warnings.join(' ') : null);
           setAudioBlocked(!room.canPlaybackAudio);
           syncTracks(room);

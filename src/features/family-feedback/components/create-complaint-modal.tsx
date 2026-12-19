@@ -190,7 +190,7 @@ export function CreateComplaintModal({
                 disabled={submitting}
                 value={description}
                 onChange={(e) => onDescriptionChange(e.target.value)}
-                placeholder="Vui lòng nêu rõ thời gian, nội dung sự việc và yêu cầu hỗ trợ để Ban quản trị và Cơ sở y tế xác minh nhanh chóng..."
+                placeholder="Vui lòng nêu rõ thời gian, nội dung sự việc và yêu cầu hỗ trợ để Admin và Cơ sở y tế xác minh nhanh chóng..."
                 className="rounded-xl border-slate-200 text-xs sm:text-sm"
               />
               <p className="flex justify-between text-[11px] text-slate-500 tabular-nums">

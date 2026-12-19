@@ -152,7 +152,7 @@ describe('DoctorFamilyDetailView & MemberEhrView — Hiển thị sức khỏe b
 
     const baselineCard = await screen.findByTestId('member-initial-health-baseline');
     expect(baselineCard).toHaveTextContent('Tình trạng sức khỏe ban đầu & Tiền sử nền');
-    expect(baselineCard).toHaveTextContent('Nhóm máu O+');
+    expect(baselineCard).toHaveTextContent(/Nhóm máu\s*O\+/);
     expect(baselineCard).toHaveTextContent('170 cm');
     expect(baselineCard).toHaveTextContent('70 kg');
     expect(baselineCard).toHaveTextContent('24.2');
@@ -253,12 +253,10 @@ describe('DoctorFamilyDetailView & MemberEhrView — Hiển thị sức khỏe b
     const row1 = await screen.findByTestId('doctor-family-row-ctr-1');
     const row2 = screen.getByTestId('doctor-family-row-ctr-2');
     expect(row1).toHaveTextContent('Gia đình nhỏ Q.7');
-    expect(row1).toHaveTextContent('10 Nguyễn Lương Bằng, Q.7');
+    expect(row1).toHaveTextContent('Đại diện: Nguyễn Văn An');
     expect(row2).toHaveTextContent('Bố mẹ Q.3');
     expect(row2).toHaveTextContent('Đăng ký hộ');
-    expect(row2).toHaveTextContent('20 Võ Văn Tần, Q.3');
-    expect(row2).toHaveTextContent('Ông Nguyễn Văn Hùng');
-    expect(row2).toHaveTextContent('0909888777');
+    expect(row2).toHaveTextContent('Đại diện: Nguyễn Văn An');
     expect(screen.getAllByRole('link', { name: /Xem chi tiết/i })[1]).toHaveAttribute(
       'href',
       '/doctor/families/ctr-2',

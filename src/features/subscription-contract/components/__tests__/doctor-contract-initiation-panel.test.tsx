@@ -664,6 +664,13 @@ describe('DoctorContractInitiationPanel', () => {
     await waitFor(() => {
       expect(screen.getAllByText(/ThS\. BS Trương Hán Siêu/i).length).toBeGreaterThanOrEqual(1);
     });
+    expect(pricingPolicyApi.quoteCarePackage).toHaveBeenCalledWith(
+      'pkg-3m',
+      expect.objectContaining({
+        matchingSessionId: 'sess-track-b-1',
+        doctorId: 'doc-1',
+      })
+    );
     expect(await screen.findByText(/Nguyễn Thị D/i)).toBeInTheDocument();
 
     fireEvent.click(

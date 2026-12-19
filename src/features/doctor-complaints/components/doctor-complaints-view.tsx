@@ -246,12 +246,12 @@ export function DoctorComplaintsView() {
           <p className="text-sm font-semibold text-slate-700">
             {isFamilyReportsTab
               ? 'Hiện chưa có phản ánh nào từ Hộ gia đình gửi liên quan đến bác sĩ.'
-              : 'Bạn chưa gửi phản ánh hộ gia đình nào lên Ban quản trị.'}
+              : 'Bạn chưa gửi phản ánh hộ gia đình nào lên Admin.'}
           </p>
           <p className="max-w-xl text-xs text-slate-500">
             {isFamilyReportsTab
               ? 'Khi hộ gia đình gửi phản ánh và Admin xác nhận chuyển tiếp, hồ sơ sẽ hiển thị ngay tại đây để bác sĩ xem và bấm Gửi giải trình kèm ảnh bằng chứng.'
-              : 'Khi hộ gia đình chưa phối hợp theo lịch hẹn hoặc có sự cố phát sinh, bấm Gửi phản ánh hộ gia đình ở thanh phía trên để báo trực tiếp tới Ban quản trị.'}
+              : 'Khi hộ gia đình chưa phối hợp theo lịch hẹn hoặc có sự cố phát sinh, bấm Gửi phản ánh hộ gia đình ở thanh phía trên để báo trực tiếp tới Admin.'}
           </p>
         </div>
       )}

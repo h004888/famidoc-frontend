@@ -6,9 +6,11 @@ import {
   HeartPulse,
   Home,
   Phone,
+  RefreshCw,
   ShieldAlert,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { doctorsApi, type DoctorFamilyDetailDto } from '@/lib/api/doctors.api';
 import { telehealthApi, type FamilyClinicalSnapshotMember } from '@/lib/api/telehealth.api';
 import { cn } from '@/lib/utils';
@@ -68,22 +70,47 @@ function calcAge(dob?: string | null): number | null {
 export function FamilyClinicalSnapshotPanel({
   encounterId,
   contractId: contractIdProp,
+  initialSnapshotMembers,
+  selectedPatientId: controlledPatientId,
+  onPatientChange,
+  hideMemberSelector = false,
 }: {
   encounterId: string;
   familyId?: string;
   contractId?: string;
+  initialSnapshotMembers?: FamilyClinicalSnapshotMember[];
+  selectedPatientId?: string;
+  onPatientChange?: (patientId: string) => void;
+  hideMemberSelector?: boolean;
 }) {
-  const [members, setMembers] = useState<FamilyClinicalSnapshotMember[] | null>(null);
+  const [members, setMembers] = useState<FamilyClinicalSnapshotMember[] | null>(
+    initialSnapshotMembers && initialSnapshotMembers.length > 0
+      ? initialSnapshotMembers
+      : null,
+  );
   const [family, setFamily] = useState<DoctorFamilyDetailDto | null>(null);
-  const [selectedPatientId, setSelectedPatientId] = useState<string>('');
+  const [internalPatientId, setInternalPatientId] = useState<string>('');
+  const selectedPatientId = controlledPatientId ?? internalPatientId;
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    if (initialSnapshotMembers && initialSnapshotMembers.length > 0) {
+      setMembers(initialSnapshotMembers);
+    }
+  }, [initialSnapshotMembers]);
 
   useEffect(() => {
     let cancelled = false;
     setError(null);
-    setMembers(null);
+    const hasInitial = Boolean(
+      initialSnapshotMembers && initialSnapshotMembers.length > 0 && reloadKey === 0,
+    );
+    if (!hasInitial) setMembers(null);
 
-    const loadSnapshot = telehealthApi.getClinicalSnapshot(encounterId);
+    const loadSnapshot = hasInitial
+      ? Promise.resolve({ members: initialSnapshotMembers as FamilyClinicalSnapshotMember[] })
+      : telehealthApi.getClinicalSnapshot(encounterId);
     const loadFamily = contractIdProp
       ? doctorsApi.getMyFamilyDetail(contractIdProp).catch(() => null)
       : Promise.resolve(null);
@@ -94,7 +121,7 @@ export function FamilyClinicalSnapshotPanel({
         const list = snapshotRes?.members ?? [];
         setMembers(list);
         setFamily(familyRes);
-        setSelectedPatientId((prev) => {
+        setInternalPatientId((prev) => {
           if (prev && list.some((m) => m.patientId === prev)) return prev;
           return list.find((m) => m.isParticipant)?.patientId ?? list[0]?.patientId ?? '';
         });
@@ -108,7 +135,7 @@ export function FamilyClinicalSnapshotPanel({
     return () => {
       cancelled = true;
     };
-  }, [encounterId, contractIdProp]);
+  }, [encounterId, contractIdProp, reloadKey]);
 
   const selectedMember = useMemo(
     () => members?.find((m) => m.patientId === selectedPatientId) ?? members?.[0] ?? null,
@@ -122,7 +149,15 @@ export function FamilyClinicalSnapshotPanel({
   );
 
   if (error) {
-    return <p className="text-xs text-rose-600">{error}</p>;
+    return (
+      <div role="alert" className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+        <p>{error}</p>
+        <Button type="button" size="sm" variant="outline" onClick={() => setReloadKey((k) => k + 1)}>
+          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+          Thử lại
+        </Button>
+      </div>
+    );
   }
   if (!members) {
     return <p className="text-xs text-muted-foreground">Đang tải hồ sơ sức khỏe...</p>;
@@ -145,8 +180,9 @@ export function FamilyClinicalSnapshotPanel({
   return (
     <div className="flex h-full flex-col gap-3 overflow-y-auto pr-1 text-xs">
       {/* Chọn thành viên gia đình */}
+      {!hideMemberSelector && (
       <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
           Thành viên gia đình ({members.length})
         </p>
         <div
@@ -162,11 +198,14 @@ export function FamilyClinicalSnapshotPanel({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setSelectedPatientId(m.patientId)}
+                onClick={() => {
+                  setInternalPatientId(m.patientId);
+                  onPatientChange?.(m.patientId);
+                }}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
+                  'inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer sm:min-h-8',
                   active
-                    ? 'border-teal-700 bg-teal-700 text-white'
+                    ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100',
                 )}
               >
@@ -174,10 +213,10 @@ export function FamilyClinicalSnapshotPanel({
                 {m.isParticipant && (
                   <span
                     className={cn(
-                      'rounded-full px-1.5 py-0.5 text-[10px] font-medium',
+                      'rounded-full px-1.5 py-0.5 text-xs font-medium',
                       active
                         ? 'bg-white/20 text-white'
-                        : 'bg-teal-50 text-teal-800',
+                        : 'bg-primary/10 text-primary',
                     )}
                   >
                     Tham gia
@@ -188,6 +227,7 @@ export function FamilyClinicalSnapshotPanel({
           })}
         </div>
       </div>
+      )}
 
       {/* Hồ sơ thành viên & gia đình */}
       <div className="space-y-3">
@@ -209,25 +249,25 @@ export function FamilyClinicalSnapshotPanel({
 
             <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2.5">
               <div>
-                <span className="text-[11px] text-slate-500">Ngày sinh / Tuổi</span>
+                <span className="text-xs text-slate-600">Ngày sinh / Tuổi</span>
                 <p className="font-semibold text-slate-900 tabular-nums">
                   {dob ? `${formatDateVn(dob)}${age !== null ? ` (${age}t)` : ''}` : '—'}
                 </p>
               </div>
               <div>
-                <span className="text-[11px] text-slate-500">Giới tính · Quan hệ</span>
+                <span className="text-xs text-slate-600">Giới tính · Quan hệ</span>
                 <p className="font-semibold text-slate-900">
                   {genderText} · {relationshipText}
                 </p>
               </div>
               <div>
-                <span className="text-[11px] text-slate-500">Nhóm máu</span>
+                <span className="text-xs text-slate-600">Nhóm máu</span>
                 <p className="font-semibold text-slate-900">
                   {bloodType || 'Chưa cập nhật'}
                 </p>
               </div>
               <div>
-                <span className="text-[11px] text-slate-500">Chiều cao / Cân nặng</span>
+                <span className="text-xs text-slate-600">Chiều cao / Cân nặng</span>
                 <p className="font-semibold text-slate-900 tabular-nums">
                   {heightCm || weightKg
                     ? `${heightCm ?? '—'} cm · ${weightKg ?? '—'} kg`

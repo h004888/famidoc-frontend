@@ -457,7 +457,9 @@ export function AdminContractEditView({ contractId, contractType }: AdminContrac
                   <Alert className="rounded-xl border-amber-200 bg-amber-50 text-amber-900">
                     <AlertCircle className="size-4 text-amber-700" />
                     <AlertDescription className="text-xs">
-                      Hợp đồng hiện ở trạng thái không thể sửa trực tiếp. Để hủy dự thảo hoặc chấm dứt hợp đồng đang hiệu lực (kèm kiểm tra ràng buộc), vui lòng thao tác tại danh sách Hợp đồng B2B.
+                      <span>
+                        Hợp đồng hiện ở trạng thái không thể sửa trực tiếp.
+                      </span>
                     </AlertDescription>
                   </Alert>
                 )}

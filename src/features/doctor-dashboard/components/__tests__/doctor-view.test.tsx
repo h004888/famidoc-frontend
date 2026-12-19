@@ -156,13 +156,13 @@ describe('DoctorDashboardView — Daily Clinical Hub (5s Scanability IA)', () =>
       expect(screen.getByText('BS.CKII Lê Minh Quân')).toBeInTheDocument();
     });
 
-    expect(screen.getByRole('heading', { level: 1, name: /Ca trực hôm nay/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Lịch hôm nay/i })).toBeInTheDocument();
     expect(screen.queryByText(/CCHN:/i)).not.toBeInTheDocument();
     expect(screen.getByText(/14\/30/)).toBeInTheDocument();
 
     // Persistent "Cần xử lý ngay" 2-card strip stays visible even when counts are 0
     expect(screen.getByText('0 hợp đồng chờ ký duyệt')).toBeInTheDocument();
-    expect(screen.getByText('0 xung đột lịch trực')).toBeInTheDocument();
+    expect(screen.getByText('0 yêu cầu đổi lịch')).toBeInTheDocument();
 
     // Auto-selects "Đang khám" (enc-3: Trần Thị Bích) instead of stranding on an empty tab
     expect(screen.getAllByText('Trần Thị Bích').length).toBeGreaterThan(0);
@@ -247,10 +247,10 @@ describe('DoctorDashboardView — Daily Clinical Hub (5s Scanability IA)', () =>
     });
     // Both persistent sections remain mounted (nothing vanishes)
     expect(screen.getByText('0 hợp đồng chờ ký duyệt')).toBeInTheDocument();
-    expect(screen.getByText('0 xung đột lịch trực')).toBeInTheDocument();
+    expect(screen.getByText('0 yêu cầu đổi lịch')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Chờ khám \(0\)/i })).toBeInTheDocument();
     expect(screen.getByText('Hồ sơ tóm tắt trước khám')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Xem lịch trực tuần này/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Xem lịch tuần này/i })).toHaveAttribute(
       'href',
       '/doctor/timetable'
     );
@@ -271,7 +271,7 @@ describe('DoctorDashboardView — Daily Clinical Hub (5s Scanability IA)', () =>
     expect(
       await screen.findByText(/Hồ sơ Bác sĩ đang trong quy trình thẩm định 2 cấp/i)
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Ca trực hôm nay/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Lịch hôm nay/i)).not.toBeInTheDocument();
   });
 
   it('standardizes typography across all 9 Doctor & Facility Portal views (no font-mono, font-black, or font-extrabold)', async () => {

@@ -408,31 +408,6 @@ export function FamilyFeedbackView() {
               )}
             </button>
           </div>
-
-          {pendingDoctorComplaints.length > 0 && (
-            <div
-              role="status"
-              className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 p-4 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="space-y-0.5 text-xs sm:text-sm text-rose-950">
-                <p className="font-bold">
-                  Bạn có {pendingDoctorComplaints.length} phản ánh từ Bác sĩ đang chờ gia đình gửi giải trình
-                </p>
-                <p className="text-xs text-rose-800">
-                  Bấm nút bên cạnh để xem chi tiết nội dung bác sĩ phản ánh và gửi giải trình kèm ảnh bằng chứng trực tiếp cho Ban quản trị.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  openComplaintDetail(pendingDoctorComplaints[0].id);
-                }}
-                className="shrink-0 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-xs transition-colors cursor-pointer"
-              >
-                Xem &amp; Gửi giải trình ngay
-              </button>
-            </div>
-          )}
         </header>
 
         {activeTab === 'reviews' && (

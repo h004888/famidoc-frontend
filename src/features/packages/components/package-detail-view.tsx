@@ -346,14 +346,6 @@ export function PackageDetailView({
                           : 'Theo hạn mức gói'}
                       </TableCell>
                     </TableRow>
-                    <TableRow>
-                      <TableCell className="py-3 px-4 font-medium text-slate-700">
-                        Chính sách tư vấn Video
-                      </TableCell>
-                      <TableCell className="py-3 px-4 text-right font-bold text-slate-900">
-                        {pkg.videoQuotaPolicy || 'Áp dụng theo hạn mức Telehealth của gói'}
-                      </TableCell>
-                    </TableRow>
                   </TableBody>
                 </Table>
               </div>

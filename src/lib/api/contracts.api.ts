@@ -1436,7 +1436,12 @@ export const contractsApi = {
 
   terminateStaffingContract: async (
     id: string,
-    payload: { reason: string; force?: boolean; handoverNotes?: string }
+    payload: {
+      reason: string;
+      force?: boolean;
+      handoverNotes?: string;
+      forReplacement?: boolean;
+    }
   ): Promise<unknown> => {
     return httpClient.patch(`/api/v1/contracts/staffing/${id}/terminate`, payload);
   },

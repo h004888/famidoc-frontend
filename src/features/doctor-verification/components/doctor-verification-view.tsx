@@ -10,10 +10,12 @@ import {
   type DoctorProfileDto,
 } from '@/lib/api';
 import { extractInvalidParams } from '@/lib/api/error-handler';
+import { cleanDoctorName, DOCTOR_FORM_LIMITS } from '@/features/facility-staff/utils/doctor-provision-validation';
 import { buildCredentialsFormData } from '@/lib/api/doctors.api';
 import { profileApi } from '@/lib/api/profile.api';
 import { REQUIRED_CREDENTIAL_DEFS } from '@/components/shared';
 import { AvatarUploadField } from '@/components/shared/avatar-upload-field';
+import { SubmissionConfirmDialog } from '@/components/shared/submission-confirm-dialog';
 import {
   formatIsoToVnDate,
   formatVnDateMask,
@@ -152,11 +154,13 @@ export interface DoctorVerificationViewProps {
    * bản chỉnh sửa chờ duyệt, hồ sơ hiện hành không đổi.
    */
   mode?: 'onboarding' | 'revision';
+  hideDegreeDescription?: boolean;
   onSubmitted?: () => void;
 }
 
 export function DoctorVerificationView({
   mode = 'onboarding',
+  hideDegreeDescription = false,
   onSubmitted,
 }: DoctorVerificationViewProps = {}) {
   const isRevision = mode === 'revision';
@@ -167,6 +171,7 @@ export function DoctorVerificationView({
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
   const [selectedHospital, setSelectedHospital] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingPayload, setPendingPayload] = useState<ReturnType<typeof buildVerificationPayload> | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
 
   // Danh mục chuẩn từ CSDL
@@ -174,6 +179,7 @@ export function DoctorVerificationView({
   const [catalogsLoaded, setCatalogsLoaded] = useState(false);
 
   // Hồ sơ cá nhân
+  const [formDoctorName, setFormDoctorName] = useState('');
   const [formAcademicTitle, setFormAcademicTitle] = useState('');
   const [formPrimarySpecialtyId, setFormPrimarySpecialtyId] = useState('');
   const [formExtraSpecialtyIds, setFormExtraSpecialtyIds] = useState<string[]>([]);
@@ -217,6 +223,7 @@ export function DoctorVerificationView({
 
   const formValues: VerificationFormValues = useMemo(
     () => ({
+      doctorName: formDoctorName,
       academicTitle: formAcademicTitle,
       primarySpecialtyId: formPrimarySpecialtyId,
       extraSpecialtyIds: formExtraSpecialtyIds,
@@ -225,6 +232,7 @@ export function DoctorVerificationView({
       credentials: credentialsForm,
     }),
     [
+      formDoctorName,
       formAcademicTitle,
       formPrimarySpecialtyId,
       formExtraSpecialtyIds,
@@ -246,6 +254,7 @@ export function DoctorVerificationView({
       setSelectedHospital(hospitalName);
     }
 
+    setFormDoctorName(data.doctorName || '');
     const canonicalTitle = resolveCanonicalTitle(data.academicTitle, data.doctorDegree);
     setFormAcademicTitle(canonicalTitle);
     const notices: string[] = [];
@@ -333,9 +342,24 @@ export function DoctorVerificationView({
     if (!specialtySeed || !catalogsLoaded) return;
     const catalogIds = new Set(specialties.map((s) => s.id));
     let ids = specialtySeed.ids.filter((id) => catalogIds.has(id));
-    if (ids.length === 0) {
-      const matched = matchSpecialtyId(specialtySeed.text, specialties);
-      ids = matched ? [matched] : [];
+    if (ids.length === 0 && specialtySeed.text) {
+      const wholeMatch = matchSpecialtyId(specialtySeed.text, specialties);
+      if (wholeMatch) {
+        ids = [wholeMatch];
+      } else {
+        const parts = specialtySeed.text
+          .split(/\s*(?:&|,|;)\s*/)
+          .map((p) => p.trim())
+          .filter(Boolean);
+        const matchedIds: string[] = [];
+        for (const part of parts) {
+          const matched = matchSpecialtyId(part, specialties);
+          if (matched && !matchedIds.includes(matched)) {
+            matchedIds.push(matched);
+          }
+        }
+        ids = matchedIds;
+      }
     }
     setFormPrimarySpecialtyId(ids[0] ?? '');
     setFormExtraSpecialtyIds(ids.slice(1, 1 + MAX_EXTRA_SPECIALTIES));
@@ -569,8 +593,7 @@ export function DoctorVerificationView({
 
     const nextErrors = validateVerificationForm(formValues, specialties, credentialDefs);
     if (isRevision) {
-      // Giới thiệu và kinh nghiệm sửa ở khu thông tin cơ bản, không thuộc bản chỉnh sửa.
-      delete nextErrors.experienceYears;
+      // Giới thiệu sửa ở khu thông tin cơ bản, không thuộc bản chỉnh sửa.
       delete nextErrors.bio;
     }
     setErrors(nextErrors);
@@ -595,20 +618,25 @@ export function DoctorVerificationView({
       return;
     }
 
+    const payload = buildVerificationPayload(
+      formValues,
+      {
+        specialties,
+        degrees: catalogs.doctorDegrees,
+        academicTitles: catalogs.doctorAcademicTitles,
+      },
+      credentialDefs,
+    );
+    setPendingPayload(payload);
+  };
+
+  const executeConfirmSubmit = async () => {
+    if (!pendingPayload) return;
+    const payload = pendingPayload;
     setIsSubmitting(true);
     try {
-      const payload = buildVerificationPayload(
-        formValues,
-        {
-          specialties,
-          degrees: catalogs.doctorDegrees,
-          academicTitles: catalogs.doctorAcademicTitles,
-        },
-        credentialDefs,
-      );
-
       if (isRevision) {
-        const { experienceYears: _years, bio: _bio, ...identity } = payload;
+        const { bio: _bio, ...identity } = payload;
         await profileApi.submitRevision(
           'doctors',
           buildCredentialsFormData({
@@ -618,6 +646,7 @@ export function DoctorVerificationView({
             familyMedicineFiles: credentialsForm.FAMILY_MEDICINE_CERT.newFiles,
           }),
         );
+        setPendingPayload(null);
         toast.success('Đã gửi bản chỉnh sửa, đang chờ Cơ sở y tế duyệt.');
         onSubmitted?.();
         return;
@@ -630,6 +659,7 @@ export function DoctorVerificationView({
         degreeFiles: credentialsForm.DEGREE.newFiles,
         familyMedicineFiles: credentialsForm.FAMILY_MEDICINE_CERT.newFiles,
       });
+      setPendingPayload(null);
 
       if (
         res &&
@@ -650,6 +680,7 @@ export function DoctorVerificationView({
       );
       router.replace('/doctor');
     } catch (err: any) {
+      setPendingPayload(null);
       console.warn('Lỗi khi nộp hồ sơ chuyên môn:', err?.message || err);
       const { avatar: avatarMessage, ...otherParams } = extractInvalidParams(err);
       setAvatarError(avatarMessage);
@@ -746,7 +777,7 @@ export function DoctorVerificationView({
                   <span className="font-semibold text-blue-700">{selectedHospital}</span>
                 </>
               ) : null}{' '}
-              • Định mức Panel:{' '}
+              • Định mức hộ gia đình:{' '}
               <span className="font-semibold text-slate-800 tabular-nums">
                 {profile?.activePanelCount ?? 0} / {profile?.maxPanelCapacity ?? 5} hộ gia đình
               </span>
@@ -815,112 +846,6 @@ export function DoctorVerificationView({
           </div>
         )}
 
-        {/* Progress 3 Steps */}
-        <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div
-              className={`p-4 rounded-xl border space-y-1.5 ${
-                isSubmitted ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50 border-slate-200'
-              }`}
-            >
-              <div
-                className={`flex items-center gap-2 font-bold text-xs ${
-                  isSubmitted ? 'text-emerald-800' : 'text-slate-700'
-                }`}
-              >
-                <span
-                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${
-                    isSubmitted ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-slate-700'
-                  }`}
-                >
-                  {isSubmitted ? '✓' : '1'}
-                </span>
-                <span>Bước 1: Nộp hồ sơ &amp; 3 chứng chỉ</span>
-              </div>
-              <p className="text-[11px] text-slate-700 leading-snug">
-                {uploadedCount >= 3 ? (
-                  <>
-                    Đã chuẩn bị <strong>{uploadedCount}/3</strong> tài liệu chuyên môn bắt buộc.
-                  </>
-                ) : (
-                  'Điền đầy đủ hồ sơ cá nhân và tải lên đủ 3 tài liệu bắt buộc bên dưới.'
-                )}
-              </p>
-              <div className="text-[10px] text-slate-500">
-                {cchnNumber ? `Số CCHN: ${cchnNumber}` : 'Chưa có số CCHN'}
-              </div>
-            </div>
-
-            <div
-              className={`p-4 rounded-xl border space-y-1.5 ${
-                isLevel1Approved
-                  ? 'bg-emerald-50/60 border-emerald-200'
-                  : onboardingStatus === 'PENDING_FACILITY_REVIEW'
-                    ? 'bg-amber-50/60 border-amber-200'
-                    : 'bg-slate-50 border-slate-200'
-              }`}
-            >
-              <div
-                className={`flex items-center gap-2 font-bold text-xs ${
-                  isLevel1Approved
-                    ? 'text-emerald-800'
-                    : onboardingStatus === 'PENDING_FACILITY_REVIEW'
-                      ? 'text-amber-800'
-                      : 'text-slate-600'
-                }`}
-              >
-                <span
-                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${
-                    isLevel1Approved
-                      ? 'bg-emerald-600 text-white'
-                      : onboardingStatus === 'PENDING_FACILITY_REVIEW'
-                        ? 'bg-amber-500 text-white'
-                        : 'bg-slate-300 text-slate-700'
-                  }`}
-                >
-                  {isLevel1Approved ? '✓' : '2'}
-                </span>
-                <span>Cấp 1: CSYT thẩm định</span>
-              </div>
-              <p className="text-[11px] leading-snug text-slate-700">
-                {isLevel1Approved
-                  ? `${selectedHospital || 'Cơ sở Y tế'} đã xác nhận hồ sơ nhân sự.`
-                  : onboardingStatus === 'PENDING_FACILITY_REVIEW'
-                    ? `Đang chờ ${selectedHospital || 'Cơ sở Y tế'} duyệt Cấp 1.`
-                    : 'Mở sau khi bác sĩ nộp đủ hồ sơ.'}
-              </p>
-            </div>
-
-            <div
-              className={`p-4 rounded-xl border space-y-1.5 ${
-                isLevel2Approved
-                  ? 'bg-emerald-50/60 border-emerald-200'
-                  : 'bg-slate-50 border-slate-200'
-              }`}
-            >
-              <div
-                className={`flex items-center gap-2 font-bold text-xs ${
-                  isLevel2Approved ? 'text-emerald-800' : 'text-slate-600'
-                }`}
-              >
-                <span
-                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${
-                    isLevel2Approved ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-slate-700'
-                  }`}
-                >
-                  {isLevel2Approved ? '✓' : '3'}
-                </span>
-                <span>Cấp 2: Admin FamiDoc phê duyệt</span>
-              </div>
-              <p className="text-[11px] leading-snug text-slate-700">
-                {isLevel2Approved
-                  ? `Đã kích hoạt với định mức ${profile?.maxPanelCapacity ?? 5} hộ gia đình.`
-                  : 'Hậu kiểm CSDL Quốc gia sau khi CSYT hoàn tất duyệt Cấp 1.'}
-              </p>
-            </div>
-          </div>
-        </div>
-
           </>
         )}
 
@@ -987,6 +912,34 @@ export function DoctorVerificationView({
               </p>
             </div>
 
+            <div className="space-y-1.5">
+              <label
+                htmlFor={verificationFieldDomId('doctorName')}
+                className="block text-xs font-semibold text-slate-700"
+              >
+                Họ và tên Bác sĩ <span className="text-rose-500">*</span>
+              </label>
+              <input
+                {...fieldA11y('doctorName')}
+                type="text"
+                maxLength={DOCTOR_FORM_LIMITS.nameMax}
+                disabled={isFormLocked}
+                value={formDoctorName}
+                onChange={(e) => {
+                  setFormDoctorName(e.target.value.replace(/\s{2,}/g, ' '));
+                  clearFieldError('doctorName');
+                }}
+                onBlur={() => {
+                  const cleaned = cleanDoctorName(formDoctorName);
+                  setFormDoctorName(cleaned);
+                  validateProfileOnBlur('doctorName', { ...formValues, doctorName: cleaned });
+                }}
+                placeholder="VD: Phan Văn Minh"
+                className={inputClass(Boolean(errors.doctorName))}
+              />
+              <FieldError errorKey="doctorName" message={errors.doctorName} />
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
               <div className="space-y-1.5">
                 <label
@@ -1016,7 +969,6 @@ export function DoctorVerificationView({
                 <FieldError errorKey="academicTitle" message={errors.academicTitle} />
               </div>
 
-              {!isRevision && (
               <div className="space-y-1.5">
                 <label
                   htmlFor={verificationFieldDomId('experienceYears')}
@@ -1041,7 +993,6 @@ export function DoctorVerificationView({
                 />
                 <FieldError errorKey="experienceYears" message={errors.experienceYears} />
               </div>
-              )}
             </div>
 
             <div className="space-y-1.5">
@@ -1182,7 +1133,9 @@ export function DoctorVerificationView({
                     <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200/70 pb-3">
                       <div>
                         <h3 className="text-sm font-bold text-slate-900">{def.label}</h3>
-                        <p className="text-xs text-slate-500 mt-0.5">{def.description}</p>
+                        {!(hideDegreeDescription && def.type === 'DEGREE') && (
+                          <p className="text-xs text-slate-500 mt-0.5">{def.description}</p>
+                        )}
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         {entry.platformApproved ? (
@@ -1486,6 +1439,63 @@ export function DoctorVerificationView({
           )}
         </form>
       </main>
+
+      <SubmissionConfirmDialog
+        open={pendingPayload !== null}
+        onOpenChange={(open) => {
+          if (!open && !isSubmitting) setPendingPayload(null);
+        }}
+        title={isRevision ? 'Xác nhận gửi bản chỉnh sửa hồ sơ' : 'Xác nhận gửi hồ sơ chuyên môn thẩm định'}
+        description="Vui lòng kiểm tra kỹ thông tin cá nhân và các chứng chỉ đính kèm trước khi gửi."
+        summaryItems={
+          pendingPayload
+            ? [
+                {
+                  label: 'Bác sĩ',
+                  value:
+                    (profile as { fullName?: string; name?: string; user?: { fullName?: string } } | null)?.fullName ||
+                    (profile as { fullName?: string; name?: string; user?: { fullName?: string } } | null)?.user?.fullName ||
+                    (profile as { name?: string } | null)?.name ||
+                    '—',
+                },
+                {
+                  label: 'Số CCHN',
+                  value: credentialsForm.PRACTICE_LICENSE_CCHN.certificateNumber?.trim() || '—',
+                },
+                {
+                  label: 'Chứng chỉ hành nghề (CCHN)',
+                  value: `${
+                    credentialsForm.PRACTICE_LICENSE_CCHN.existingFiles.length +
+                    credentialsForm.PRACTICE_LICENSE_CCHN.newFiles.length
+                  } tệp`,
+                },
+                {
+                  label: 'Bằng cấp chuyên môn',
+                  value: `${
+                    credentialsForm.DEGREE.existingFiles.length +
+                    credentialsForm.DEGREE.newFiles.length
+                  } tệp`,
+                },
+                {
+                  label: 'Chứng chỉ BS Gia đình',
+                  value: `${
+                    credentialsForm.FAMILY_MEDICINE_CERT.existingFiles.length +
+                    credentialsForm.FAMILY_MEDICINE_CERT.newFiles.length
+                  } tệp`,
+                },
+              ]
+            : []
+        }
+        warningText={
+          isRevision
+            ? 'Bản chỉnh sửa sẽ được gửi tới Cơ sở y tế thẩm định trước khi áp dụng lên hồ sơ chính thức.'
+            : 'Sau khi gửi, hồ sơ sẽ được khóa chỉnh sửa trong lúc chờ Cơ sở y tế và Quản trị viên thẩm định.'
+        }
+        attestationLabel="Tôi xác nhận thông tin cá nhân và các chứng chỉ hành nghề đính kèm là chính xác, hợp pháp và đồng ý gửi duyệt."
+        confirmLabel={isRevision ? 'Xác nhận gửi chỉnh sửa' : 'Xác nhận gửi hồ sơ'}
+        isSubmitting={isSubmitting}
+        onConfirm={() => void executeConfirmSubmit()}
+      />
 
       {previewDoc && (
         <div

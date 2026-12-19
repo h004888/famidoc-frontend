@@ -30,6 +30,7 @@ import {
   type LegalProfileFormValues,
 } from '../utils/legal-profile-validation';
 import { FacilityAreaFields } from '@/components/shared/facility-area-fields';
+import { SubmissionConfirmDialog } from '@/components/shared/submission-confirm-dialog';
 import { composeFacilityAddress, facilityStreetAddress, validateFacilityArea } from '@/lib/utils/facility-address';
 
 function formatIsoDateToVnDisplay(raw: string): string {
@@ -125,9 +126,14 @@ export function FacilityLegalView() {
   const MAX_LEGAL_FILES_PER_TYPE = 5;
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [noChangeError, setNoChangeError] = useState<string | null>(null);
+  const initialDocsRef = useRef<{ operatingIds: string[]; businessIds: string[] } | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarError, setAvatarError] = useState<string | undefined>();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingSubmission, setPendingSubmission] = useState<
+    Parameters<typeof facilitiesApi.updateLegalProfile>[0] | null
+  >(null);
   const [pendingDeleteDoc, setPendingDeleteDoc] = useState<{
     docType: 'operating' | 'business';
     doc: FacilityLegalDocumentItem;
@@ -190,6 +196,10 @@ export function FacilityLegalView() {
         if (!isMounted) return;
         setOperatingDocs(docs.operating);
         setBusinessDocs(docs.business);
+        initialDocsRef.current = {
+          operatingIds: docs.operating.map((d) => d.id).sort(),
+          businessIds: docs.business.map((d) => d.id).sort(),
+        };
       })
       .catch(() => {
         // Không chặn form nếu API danh sách tệp lỗi; người dùng vẫn thêm tệp mới được.
@@ -251,6 +261,7 @@ export function FacilityLegalView() {
     } else {
       setNewBusinessFiles((prev) => [...prev, ...accepted]);
     }
+    setNoChangeError(null);
     setErrors((prev) => {
       const next = { ...prev };
       delete next[`${docType}LicenseFile`];
@@ -288,6 +299,7 @@ export function FacilityLegalView() {
       } else {
         setBusinessDocs((prev) => prev.filter((item) => item.id !== doc.id));
       }
+      setNoChangeError(null);
       toast.success('Đã xoá tệp scan.');
       setPendingDeleteDoc(null);
     } catch (err) {
@@ -349,6 +361,7 @@ export function FacilityLegalView() {
   };
 
   const clearFieldError = (field: string) => {
+    setNoChangeError(null);
     setErrors((prev) => {
       if (!(field in prev)) return prev;
       const next = { ...prev };
@@ -467,7 +480,6 @@ export function FacilityLegalView() {
     setAddress(cleanAddress);
 
     setErrors({});
-    setIsSubmitting(true);
 
     const resolvedBank = resolveBankByInput(banks, {
       bankBin,
@@ -476,6 +488,81 @@ export function FacilityLegalView() {
     });
     const resolvedBin = bankBin.trim() || resolvedBank?.bin || '';
     const resolvedCode = bankCode.trim() || resolvedBank?.code || '';
+
+    if (isRejected && facility) {
+      const snapshot = facility.legalRejectedSnapshot;
+      const hasNewMedia =
+        Boolean(avatarFile) ||
+        newOperatingFiles.length > 0 ||
+        newBusinessFiles.length > 0;
+
+      const currentOperatingIds = operatingDocs.map((d) => d.id).sort();
+      const currentBusinessIds = businessDocs.map((d) => d.id).sort();
+      const baselineOperatingIds = snapshot
+        ? snapshot.operatingDocs.map((d) => d.id).sort()
+        : (initialDocsRef.current?.operatingIds ?? currentOperatingIds);
+      const baselineBusinessIds = snapshot
+        ? snapshot.businessDocs.map((d) => d.id).sort()
+        : (initialDocsRef.current?.businessIds ?? currentBusinessIds);
+
+      const docsChanged =
+        currentOperatingIds.length !== baselineOperatingIds.length ||
+        currentOperatingIds.some((id, idx) => id !== baselineOperatingIds[idx]) ||
+        currentBusinessIds.length !== baselineBusinessIds.length ||
+        currentBusinessIds.some((id, idx) => id !== baselineBusinessIds[idx]);
+
+      const baselineDateIso = snapshot
+        ? (snapshot.licenseDate ?? '')
+        : facility.licenseDate
+          ? (parseVnDateInputToIso(formatIsoDateToVnDisplay(facility.licenseDate)) ?? '')
+          : '';
+      const fullSubmittedAddress =
+        area.wardName && area.provinceName
+          ? composeFacilityAddress(cleanAddress, area.wardName, area.provinceName)
+          : cleanAddress;
+
+      const fieldsMatch = snapshot
+        ? snapshot.facilityName === cleanFacilityName &&
+          snapshot.representativeName === cleanRepresentativeName &&
+          snapshot.licenseNumber === cleanLicenseNumber &&
+          snapshot.licenseIssuer === cleanLicenseIssuer &&
+          baselineDateIso === cleanLicenseDate &&
+          snapshot.taxCode === cleanTax &&
+          snapshot.hotline === cleanHotline &&
+          snapshot.address === fullSubmittedAddress &&
+          (snapshot.provinceName ?? '') === area.provinceName &&
+          (snapshot.wardName ?? '') === area.wardName &&
+          snapshot.bankName === cleanBankName &&
+          (snapshot.bankBin ?? '') === resolvedBin &&
+          (snapshot.bankCode ?? '').toUpperCase() === resolvedCode.toUpperCase() &&
+          snapshot.bankAccountNumber === cleanBankAccount &&
+          snapshot.bankAccountHolder === cleanHolder
+        : (facility.facilityName ?? '').trim() === cleanFacilityName &&
+          (facility.representativeName ?? '').trim() === cleanRepresentativeName &&
+          (facility.operatingLicense ?? '').trim() === cleanLicenseNumber &&
+          (facility.licenseIssuer ?? '').trim() === cleanLicenseIssuer &&
+          baselineDateIso === cleanLicenseDate &&
+          (facility.taxCode ?? '').trim() === cleanTax &&
+          (facility.phone ?? '').trim() === cleanHotline &&
+          (facility.address ?? '').trim() === fullSubmittedAddress &&
+          (facility.provinceName ?? '') === area.provinceName &&
+          (facility.wardName ?? '') === area.wardName &&
+          (facility.bankName ?? '').trim() === cleanBankName &&
+          (facility.bankBin ?? '') === resolvedBin &&
+          (facility.bankCode ?? '').toUpperCase() === resolvedCode.toUpperCase() &&
+          (facility.bankAccount ?? '').trim() === cleanBankAccount &&
+          (facility.bankAccountHolder ?? '').trim() === cleanHolder;
+
+      if (!hasNewMedia && !docsChanged && fieldsMatch) {
+        const msg =
+          'Hồ sơ pháp lý chưa có thay đổi nào so với lần bị từ chối trước. Vui lòng cập nhật ít nhất một thông tin, tệp đính kèm hoặc ảnh đại diện trước khi nộp lại.';
+        setNoChangeError(msg);
+        toast.error(msg);
+        return;
+      }
+    }
+
+    setNoChangeError(null);
 
     const submittedData = {
       facilityName: cleanFacilityName,
@@ -497,8 +584,19 @@ export function FacilityLegalView() {
       ...(avatarFile ? { avatarFile } : {}),
     };
 
+    setPendingSubmission(submittedData);
+  };
+
+  const executeConfirmSubmit = async () => {
+    if (!pendingSubmission) return;
+    const submittedData = pendingSubmission;
+    const cleanBankAccount = submittedData.bankAccountNumber;
+    const cleanHolder = submittedData.bankAccountHolder;
+    setIsSubmitting(true);
+
     try {
       const updatedRes = await facilitiesApi.updateLegalProfile(submittedData);
+      setPendingSubmission(null);
       const existing = facility;
       const hasNormalizedFacility =
         Boolean(updatedRes) &&
@@ -558,6 +656,7 @@ export function FacilityLegalView() {
       );
       router.replace('/facility');
     } catch (err) {
+      setPendingSubmission(null);
       console.warn('Lỗi nộp hồ sơ pháp lý CSYT:', err);
       const message = extractErrorMessage(err, 'Không thể nộp hồ sơ pháp lý lên máy chủ.');
       const invalidParams = extractInvalidParams(err);
@@ -570,6 +669,8 @@ export function FacilityLegalView() {
       if (Object.keys(fieldErrors).length > 0) {
         setErrors(fieldErrors as Record<string, string>);
         focusFirstError(fieldErrors);
+      } else if (message.includes('chưa có thay đổi nào')) {
+        setNoChangeError(message);
       }
       toast.error(message);
     } finally {
@@ -754,6 +855,7 @@ export function FacilityLegalView() {
                 file={avatarFile}
                 onSelect={(file) => {
                   setAvatarFile(file);
+                  setNoChangeError(null);
                   if (file) setAvatarError(undefined);
                 }}
                 error={avatarError}
@@ -777,7 +879,7 @@ export function FacilityLegalView() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-700">
-                  Tên Pháp Nhân Cơ Sở Y Tế <span className="text-rose-500">*</span>
+                  Tên Cơ Sở Y Tế <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -973,6 +1075,7 @@ export function FacilityLegalView() {
                 disabled={isFormLocked}
                 onChange={(next) => {
                   setArea(next);
+                  setNoChangeError(null);
                   setErrors((prev) => {
                     const rest = { ...prev };
                     delete rest.provinceName;
@@ -1394,6 +1497,17 @@ export function FacilityLegalView() {
             </div>
           </div>
 
+          {noChangeError && (
+            <div
+              role="alert"
+              data-testid="no-change-error-banner"
+              className="p-4 bg-rose-50 border border-rose-300 rounded-xl text-xs sm:text-sm text-rose-900 flex items-start gap-2.5"
+            >
+              <span className="material-symbols-outlined text-base text-rose-600 shrink-0 mt-0.5">error</span>
+              <p className="font-medium">{noChangeError}</p>
+            </div>
+          )}
+
           {/* Action Bar */}
           {!isFormLocked && (
             <div className="flex flex-col sm:flex-row items-center justify-end gap-3 pt-2">
@@ -1424,6 +1538,36 @@ export function FacilityLegalView() {
           )}
         </form>
       </main>
+
+      <SubmissionConfirmDialog
+        open={pendingSubmission !== null}
+        onOpenChange={(open) => {
+          if (!open && !isSubmitting) setPendingSubmission(null);
+        }}
+        title="Xác nhận gửi hồ sơ pháp lý thẩm định"
+        description="Vui lòng kiểm tra lại thông tin pháp lý và các tệp giấy phép trước khi gửi lên Quản trị viên."
+        summaryItems={
+          pendingSubmission
+            ? [
+                { label: 'Cơ sở y tế', value: pendingSubmission.facilityName || '—' },
+                { label: 'Số GPHĐ KBCB', value: pendingSubmission.licenseNumber },
+                { label: 'Mã số thuế', value: pendingSubmission.taxCode },
+                {
+                  label: 'Giấy phép hoạt động KBCB',
+                  value: `${operatingDocs.length + newOperatingFiles.length} tệp`,
+                },
+                {
+                  label: 'Giấy phép kinh doanh',
+                  value: `${businessDocs.length + newBusinessFiles.length} tệp`,
+                },
+              ]
+            : []
+        }
+        attestationLabel="Tôi xác nhận thông tin pháp lý, tài khoản ngân hàng và các giấy phép đính kèm là chính xác, hợp pháp và đồng ý gửi duyệt."
+        confirmLabel="Xác nhận gửi hồ sơ"
+        isSubmitting={isSubmitting}
+        onConfirm={() => void executeConfirmSubmit()}
+      />
 
       <AlertDialog
         open={pendingDeleteDoc !== null}

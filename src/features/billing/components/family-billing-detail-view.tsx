@@ -93,6 +93,13 @@ function formatShortDate(value?: string | null): string {
     : value;
 }
 
+function getTransactionOutcomeLabel(outcome: string): string {
+  if (outcome === 'MATCHED') return 'Đã khớp giao dịch';
+  if (outcome === 'REVIEW_REQUIRED') return 'Cần đối soát thêm';
+  if (outcome === 'IGNORED') return 'Không khớp / Đã bỏ qua';
+  return outcome;
+}
+
 function getReceiptTypeLabel(item: FamilyPaymentRequestItem): string {
   if (!item.addendumId && !item.addendumNumber) {
     return 'Hợp đồng dịch vụ gốc';
@@ -378,9 +385,9 @@ export function FamilyBillingDetailView({
               </dd>
             </div>
             <div className="flex items-start justify-between gap-4">
-              <dt className="text-slate-500">Mã hợp đồng</dt>
-              <dd className="text-right font-semibold text-slate-900 tabular-nums">
-                #{item.contractNumber}
+              <dt className="text-slate-500">Hợp đồng</dt>
+              <dd className="text-right font-semibold text-slate-900">
+                {item.careGroupName || item.packageName}
               </dd>
             </div>
             <div className="flex items-start justify-between gap-4">
@@ -431,13 +438,13 @@ export function FamilyBillingDetailView({
             </h2>
             <div className="space-y-2 text-xs sm:text-sm">
               <div className="flex items-center justify-between text-slate-600">
-                <span>Giá gói dịch vụ (Gross)</span>
+                <span>Giá gói dịch vụ</span>
                 <span className="font-semibold text-slate-900 tabular-nums">
                   {formatVnd(grossAmount)}
                 </span>
               </div>
               <div className="flex items-center justify-between text-slate-600">
-                <span>Thuế GTGT (VAT)</span>
+                <span>Thuế VAT</span>
                 <span className="font-semibold text-slate-900 tabular-nums">
                   {formatVnd(vatAmount)}
                 </span>
@@ -503,7 +510,7 @@ export function FamilyBillingDetailView({
                 <div className="flex items-center justify-between gap-3">
                   <dt className="text-slate-500">Đối chiếu</dt>
                   <dd className="font-semibold text-emerald-700">
-                    {item.latestTransaction.outcome}
+                    {getTransactionOutcomeLabel(item.latestTransaction.outcome)}
                   </dd>
                 </div>
               )}
@@ -523,14 +530,6 @@ export function FamilyBillingDetailView({
               </h2>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              {pkg.packageCode && (
-                <Badge
-                  variant="outline"
-                  className="border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-semibold tabular-nums"
-                >
-                  {pkg.packageCode}
-                </Badge>
-              )}
               <Badge
                 variant="outline"
                 className="border-blue-200 bg-blue-50 text-blue-800 text-[11px] font-semibold"
@@ -641,7 +640,7 @@ export function FamilyBillingDetailView({
               </h2>
             </div>
             <span className="text-xs text-slate-500">
-              Toàn bộ phụ lục phát sinh thuộc hợp đồng #{item.contractNumber}
+              Toàn bộ phụ lục phát sinh thuộc {item.careGroupName || item.packageName}
             </span>
           </div>
 

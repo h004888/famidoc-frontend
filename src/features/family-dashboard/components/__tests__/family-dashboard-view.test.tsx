@@ -478,4 +478,23 @@ describe('FamilyDashboardView', () => {
     expect(screen.getAllByText('Thành viên Gói 2').length).toBeGreaterThan(0);
     expect(screen.queryByText('Thành viên Gói 1')).not.toBeInTheDocument();
   });
+
+  it('renders long member names without truncate class on the member card link', async () => {
+    const longName = 'Nguyễn Thị Hoàng Phương Thảo Minh Anh';
+    mockGetFamilyMembers.mockResolvedValue([
+      {
+        id: 'p-long',
+        fullName: longName,
+        relationshipToHead: 'CHILD',
+        dateOfBirth: '2016-05-10',
+      },
+    ]);
+
+    render(<FamilyDashboardView />);
+
+    const link = await screen.findByRole('link', { name: longName });
+    expect(link).toBeInTheDocument();
+    expect(link.className).not.toContain('truncate');
+    expect(link.className).toContain('break-words');
+  });
 });

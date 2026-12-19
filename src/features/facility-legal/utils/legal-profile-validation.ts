@@ -52,8 +52,8 @@ export const LEGAL_LIMITS = {
   representativeNameMax: 100,
   licenseNumberMin: 3,
   licenseNumberMax: 50,
-  licenseIssuerMin: 2,
-  licenseIssuerMax: 255,
+  licenseIssuerMin: 5,
+  licenseIssuerMax: 100,
   addressMin: 5,
   addressMax: 500,
   bankNameMax: 100,
@@ -170,16 +170,16 @@ export function validateLegalProfile(
 
   // Tên pháp nhân – cùng quy tắc với form Admin tạo CSYT
   if (!v.facilityName) {
-    errors.facilityName = 'Tên pháp nhân cơ sở y tế không được để trống';
+    errors.facilityName = 'Tên cơ sở y tế không được để trống';
   } else if (len(v.facilityName) < LEGAL_LIMITS.facilityNameMin) {
-    errors.facilityName = `Tên pháp nhân cơ sở y tế tối thiểu ${LEGAL_LIMITS.facilityNameMin} ký tự`;
+    errors.facilityName = `Tên cơ sở y tế tối thiểu ${LEGAL_LIMITS.facilityNameMin} ký tự`;
   } else if (len(v.facilityName) > LEGAL_LIMITS.facilityNameMax) {
-    errors.facilityName = `Tên pháp nhân cơ sở y tế tối đa ${LEGAL_LIMITS.facilityNameMax} ký tự`;
+    errors.facilityName = `Tên cơ sở y tế tối đa ${LEGAL_LIMITS.facilityNameMax} ký tự`;
   } else if (!FACILITY_NAME_REGEX.test(v.facilityName)) {
-    errors.facilityName = 'Tên pháp nhân cơ sở y tế chứa ký tự không được phép';
+    errors.facilityName = 'Tên cơ sở y tế chứa ký tự không được phép';
   } else if (!FACILITY_NAME_LETTER_RULE_REGEX.test(v.facilityName)) {
     errors.facilityName =
-      'Tên pháp nhân cơ sở y tế không được bắt đầu bằng số và phải chứa chữ cái';
+      'Tên cơ sở y tế không được bắt đầu bằng số và phải chứa chữ cái';
   }
 
   if (!v.representativeName) {

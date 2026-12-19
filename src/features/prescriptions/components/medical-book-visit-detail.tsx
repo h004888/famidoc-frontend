@@ -790,7 +790,11 @@ export function VisitPage({
             Lần khám {visitLabel(visit)}
           </h3>
           <p className="mt-1 break-words text-sm text-slate-600">
-            {visit.patient.fullName} · {visit.doctorName} ·{' '}
+            <span className="font-medium text-slate-700">Người:</span>{' '}
+            {visit.patient.fullName} ·{' '}
+            <span className="font-medium text-slate-700">Bác sĩ:</span>{' '}
+            {visit.doctorName} ·{' '}
+            <span className="font-medium text-slate-700">Hình thức khám:</span>{' '}
             {visitTypes[visit.encounterType] ?? 'Buổi khám'}
           </p>
         </div>

@@ -56,6 +56,15 @@ describe('RoleAuthShell & RoleLoginForm (ADMIN / FACILITY / DOCTOR)', () => {
     expect(screen.getByLabelText(emailLabel)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Mật khẩu$/i)).toBeInTheDocument();
 
+    if (role === 'ADMIN') {
+      expect(screen.queryByRole('link', { name: /Quên mật khẩu\?/i })).not.toBeInTheDocument();
+    } else {
+      expect(screen.getByRole('link', { name: /Quên mật khẩu\?/i })).toHaveAttribute(
+        'href',
+        '/forgot-password',
+      );
+    }
+
     // Removed elements per design feedback
     expect(screen.queryByText(/Admin Backoffice|Quản trị hệ thống|Bệnh viện \/ Phòng khám|^Bác sĩ CCHN$/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Hệ thống điều phối nền tảng|Cổng B2B quản lý nhân sự|Không gian lâm sàng/i)).not.toBeInTheDocument();

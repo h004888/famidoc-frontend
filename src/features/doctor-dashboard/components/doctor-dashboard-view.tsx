@@ -480,7 +480,7 @@ export function DoctorDashboardView() {
         <header className="space-y-2 border-b border-slate-200/80 pb-4">
           <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-baseline">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Ca trực hôm nay · <span suppressHydrationWarning>{todayLabel}</span>
+              Lịch hôm nay · <span suppressHydrationWarning>{todayLabel}</span>
             </h1>
             <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-600">
               <span className="font-semibold text-slate-900">{displayDoctorName}</span>
@@ -577,7 +577,7 @@ export function DoctorDashboardView() {
                       ? `${pendingContracts.length} hợp đồng 4 bên chờ bạn ký duyệt`
                       : '0 hợp đồng chờ ký duyệt'}
                   </p>
-                  <p className="truncate text-xs text-slate-600">
+                  <p className="text-xs text-slate-600">
                     {pendingContracts.length > 0
                       ? pendingContracts
                           .slice(0, 3)
@@ -637,7 +637,7 @@ export function DoctorDashboardView() {
                   <p className="text-sm font-bold text-slate-900">
                     {conflictEncounters.length > 0
                       ? `Khẩn · ${conflictEncounters.length} lịch khám cần xử lý đổi giờ`
-                      : '0 xung đột lịch trực'}
+                      : '0 yêu cầu đổi lịch'}
                   </p>
                   <p
                     className={`truncate text-xs ${
@@ -649,7 +649,7 @@ export function DoctorDashboardView() {
                           .slice(0, 3)
                           .map((e) => getPrimaryPatientName(e))
                           .join(' · ')
-                      : 'Ca trực và lịch hẹn hôm nay đang ổn định'}
+                      : 'Lịch và lịch hẹn hôm nay đang ổn định'}
                   </p>
                 </div>
               </div>
@@ -662,7 +662,7 @@ export function DoctorDashboardView() {
                 }`}
               >
                 <span>
-                  {conflictEncounters.length > 0 ? 'Xử lý lịch trực' : 'Quản lý lịch trực'}
+                  {conflictEncounters.length > 0 ? 'Xử lý lịch' : 'Quản lý lịch'}
                 </span>
                 <span
                   className="material-symbols-outlined text-[16px] leading-none"
@@ -888,14 +888,14 @@ export function DoctorDashboardView() {
                       <p className="text-xs text-slate-500">
                         {activeEncounters.length === 0
                           ? 'Lịch khám tại nhà và tư vấn video mới sẽ tự động hiển thị tại đây.'
-                          : 'Bạn có thể chuyển sang tab khác hoặc mở lịch trực cả tuần.'}
+                          : 'Bạn có thể chuyển sang tab khác hoặc mở lịch cả tuần.'}
                       </p>
                     </div>
                     <Link
                       href="/doctor/timetable"
                       className="inline-flex min-h-11 items-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-[#0037c1] transition-colors hover:bg-[#f2f3ff]"
                     >
-                      Xem lịch trực tuần này
+                      Xem lịch tuần này
                     </Link>
                   </div>
                 ) : (

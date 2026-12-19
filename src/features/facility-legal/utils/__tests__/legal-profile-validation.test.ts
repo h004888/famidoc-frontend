@@ -58,7 +58,7 @@ describe('validateLegalProfile', () => {
     expect(errorOf({ address }).address).toBeTruthy();
   });
 
-  it.each(['a', '@@a', '12'])('từ chối cơ quan cấp không hợp lệ: %s', (licenseIssuer) => {
+  it.each(['a', '@@a', '12', 'abcd', 'B'.repeat(101)])('từ chối cơ quan cấp không hợp lệ: %s', (licenseIssuer) => {
     expect(errorOf({ licenseIssuer }).licenseIssuer).toBeTruthy();
   });
 
