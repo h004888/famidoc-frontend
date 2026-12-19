@@ -155,45 +155,6 @@ export const pricingPolicyApi = {
     const res = await httpClient.post<unknown>('/api/v1/admin/pricing-policy', payload);
     return unwrapApiEnvelope<PricingPolicySnapshot>(res);
   },
-
-  getMyFacilityTier: async (): Promise<FacilityTierView> => {
-    const res = await httpClient.get<unknown>('/api/v1/facilities/me/pricing-tier');
-    return unwrapApiEnvelope<FacilityTierView>(res);
-  },
-
-  declareMyFacilityTier: async (facilityTier: FacilityTier): Promise<FacilityTierView> => {
-    const res = await httpClient.put<unknown>('/api/v1/facilities/me/pricing-tier', {
-      facilityTier,
-    });
-    return unwrapApiEnvelope<FacilityTierView>(res);
-  },
-
-  listPendingFacilityTiers: async (): Promise<FacilityTierView[]> => {
-    const res = await httpClient.get<unknown>('/api/v1/admin/facility-tiers/pending');
-    return unwrapApiEnvelope<FacilityTierView[]>(res);
-  },
-
-  getFacilityTier: async (facilityId: string): Promise<FacilityTierView> => {
-    const res = await httpClient.get<unknown>(
-      `/api/v1/admin/facility-tiers/${encodeURIComponent(facilityId)}`,
-    );
-    return unwrapApiEnvelope<FacilityTierView>(res);
-  },
-
-  setFacilityTier: async (
-    facilityId: string,
-    payload: {
-      facilityTier?: FacilityTier;
-      facilityTierId?: string;
-      verified: boolean;
-    },
-  ): Promise<FacilityTierView> => {
-    const res = await httpClient.patch<unknown>(
-      `/api/v1/admin/facility-tiers/${encodeURIComponent(facilityId)}`,
-      payload,
-    );
-    return unwrapApiEnvelope<FacilityTierView>(res);
-  },
 };
 
 export interface CarePackageQuoteDto {

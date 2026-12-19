@@ -530,7 +530,6 @@ export function DoctorTimetableView() {
                       </div>
                       <div className="text-[#2E37A4] font-semibold">
                         {isHome ? slotLabel : timeStr}
-                        {enc.contract?.contractNumber ? ` · #${enc.contract.contractNumber}` : ''}
                       </div>
                       {isHome && addr && <div className="text-slate-500 truncate">{addr}</div>}
                       {isHome && onSitePhone && (

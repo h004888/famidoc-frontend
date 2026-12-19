@@ -236,7 +236,7 @@ export function FacilityDoctorAssignView({
         }
       }
 
-      const msg = `Đã phân công ${selectedDoctor.name} phụ trách hợp đồng ${currentContract.contractNumber}.${scheduleNote}`;
+      const msg = `Đã phân công ${selectedDoctor.name} phụ trách hợp đồng.${scheduleNote}`;
       setSuccessMessage(msg);
       toast.success(msg);
       onAssignSuccess?.(updated);
@@ -302,11 +302,7 @@ export function FacilityDoctorAssignView({
               Phân công Bác sĩ Gia đình &amp; Ký Documenso (Bên B — CSYT)
             </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Hợp đồng số:{' '}
-              <span className="font-semibold text-slate-800 tabular-nums">
-                {currentContract.contractNumber}
-              </span>{' '}
-              • Trạng thái hiện tại:{' '}
+              Trạng thái hiện tại:{' '}
               <span className="font-medium text-amber-700">{statusDisplayLabel}</span>
             </p>
           </div>

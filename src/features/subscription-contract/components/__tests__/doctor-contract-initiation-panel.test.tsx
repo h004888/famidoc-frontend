@@ -483,7 +483,7 @@ describe('DoctorContractInitiationPanel', () => {
 
     render(<DoctorContractInitiationPanel contractId="ctr-draft-1" requestedMembers={1} />);
 
-    expect(await screen.findByTestId('booking-existing-contract-banner')).toHaveTextContent(
+    expect(await screen.findByTestId('booking-existing-contract-banner')).not.toHaveTextContent(
       'MC-DRAFT-01'
     );
 
@@ -710,7 +710,7 @@ describe('DoctorContractInitiationPanel', () => {
 
     render(<DoctorContractInitiationPanel contractId="ctr-active-1" requestedMembers={1} />);
 
-    expect(await screen.findByTestId('booking-contract-active')).toHaveTextContent(
+    expect(await screen.findByTestId('booking-contract-active')).not.toHaveTextContent(
       'MC-ACTIVE-01'
     );
     expect(

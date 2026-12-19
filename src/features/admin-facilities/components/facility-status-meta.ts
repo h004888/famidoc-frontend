@@ -72,7 +72,7 @@ export const FACILITY_STATUS_META: Record<FacilityOnboardingStatus, FacilityStat
     bannerClass: 'bg-amber-950 text-white border-amber-900',
     bannerTitle: 'ĐANG TẠM NGƯNG HOẠT ĐỘNG',
     getDescription: (facility) =>
-      `Lý do: ${facility.suspensionReason || 'Tài khoản cơ sở đang bị tạm ngưng bởi Quản trị viên.'}`,
+      `Lý do: ${facility.suspensionReason || 'Tài khoản cơ sở đang bị tạm ngưng bởi Admin.'}`,
   },
 };
 

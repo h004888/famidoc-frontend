@@ -258,7 +258,7 @@ describe('FamilyBillingView & FamilyBillingDetailView', () => {
 
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByText('FD998877')).toBeInTheDocument();
-    expect(dialog.getByText('HD-2026-009')).toBeInTheDocument();
+    expect(dialog.queryByText('HD-2026-009')).not.toBeInTheDocument();
 
     fireEvent.click(
       dialog.getByRole('button', {

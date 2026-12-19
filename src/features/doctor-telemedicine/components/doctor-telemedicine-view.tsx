@@ -460,12 +460,6 @@ export function DoctorTelemedicineView() {
                     <p className="text-sm font-bold text-slate-900">
                       Hộ gia đình: {itemHousehold}
                     </p>
-                    <p className="text-xs text-muted-foreground">
-                      {item.contract?.contractNumber
-                        ? `HĐ #${item.contract.contractNumber} • `
-                        : ''}
-                      Mã ca: #{item.id.slice(0, 8).toUpperCase()}
-                    </p>
                   </div>
                   <Button asChild size="sm" className="w-full gap-1.5">
                     <Link href={`/doctor/telemedicine?encounterId=${item.id}`}>
@@ -516,9 +510,8 @@ export function DoctorTelemedicineView() {
               Phòng chờ kiểm tra thiết bị
               {careGroupName ? ` · ${careGroupName}` : ''}
             </h1>
-            <p className="text-xs text-muted-foreground" title={rawContractNumber ?? undefined}>
+            <p className="text-xs text-muted-foreground">
               Hộ gia đình: {householdName}
-              {shortContractNumber ? ` • HĐ #${shortContractNumber}` : ''}
             </p>
           </div>
           <Button
@@ -618,9 +611,8 @@ export function DoctorTelemedicineView() {
               Phòng khám Video
               {careGroupName ? ` · ${careGroupName}` : ''}
             </h1>
-            <p className="text-xs text-muted-foreground" title={rawContractNumber ?? undefined}>
+            <p className="text-xs text-muted-foreground">
               Hộ gia đình: {householdName}
-              {shortContractNumber ? ` • HĐ #${shortContractNumber}` : ''}
             </p>
           </div>
           <div className="flex items-center gap-2">

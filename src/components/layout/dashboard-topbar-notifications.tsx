@@ -226,7 +226,7 @@ function useTopbarNotificationState(enabled: boolean): TopbarNotificationContext
         : adminOwner
           ? {
               key: 'admin',
-              title: 'Thông báo Quản trị viên',
+              title: 'Thông báo Admin',
               isAdmin: true,
               feed: adminNotifications,
               markRead: markAdminNotificationsRead,

@@ -179,6 +179,7 @@ export interface ReportDoctorIncidentResponse {
   doctorName: string;
   acceptingNewContracts: boolean;
   createdCount: number;
+  pendingContractCount?: number;
   createdIncidents: DoctorContinuityIncidentDto[];
   skippedContractIds: string[];
   ongoingEncounterWarnings: Array<{

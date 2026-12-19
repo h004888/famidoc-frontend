@@ -13,7 +13,7 @@ vi.mock('@/components/shared/avatar-upload-field', () => ({
 }));
 
 describe('Basic profile panels headings', () => {
-  it('renders "Thông tin hiển thị trên giao diện khách hàng" for FacilityBasicProfilePanel', () => {
+  it('renders "Thông tin liên hệ & nhận diện" for FacilityBasicProfilePanel', () => {
     render(
       <FacilityBasicProfilePanel
         facilityName="Bệnh viện An Sinh"
@@ -25,7 +25,7 @@ describe('Basic profile panels headings', () => {
     expect(
       screen.getByRole('heading', {
         level: 2,
-        name: 'Thông tin hiển thị trên giao diện khách hàng',
+        name: 'Thông tin liên hệ & nhận diện',
       }),
     ).toBeInTheDocument();
   });

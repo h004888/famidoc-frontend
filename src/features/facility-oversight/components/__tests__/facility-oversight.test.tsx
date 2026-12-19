@@ -163,6 +163,7 @@ describe('FacilityEncounterDetailView (CSYT – trang chi tiết đầy đủ)',
     render(<FacilityEncounterDetailView encounterId="ENC-1" />);
 
     expect(await screen.findByText('Gia đình Trần')).toBeInTheDocument();
+    expect(screen.queryByText(/HD-001/i)).not.toBeInTheDocument();
     expect(screen.getByText('“Bác sĩ tư vấn kỹ càng”')).toBeInTheDocument();
     expect(screen.getByText('25 phút')).toBeInTheDocument();
     expect(screen.getByText('Ho khan 5 ngày, không sốt')).toBeInTheDocument();
@@ -196,6 +197,7 @@ describe('FacilityEncountersView', () => {
 
     const link = await screen.findByRole('link', { name: 'Xem chi tiết' });
     expect(link).toHaveAttribute('href', '/facility/encounters/ENC-1');
+    expect(screen.queryByText(/HD-001/i)).not.toBeInTheDocument();
   });
 });
 

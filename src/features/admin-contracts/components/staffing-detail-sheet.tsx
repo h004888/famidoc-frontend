@@ -41,7 +41,7 @@ export function StaffingSignConfirmDialog({
                 <span>
                   {signerRole === 'FACILITY'
                     ? 'Ký Hợp Đồng B2B Trên Documenso — Cơ sở Y tế (Bước 1)'
-                    : 'Ký Hợp Đồng B2B Trên Documenso — Quản trị viên Nền tảng (Bước 2)'}
+                    : 'Ký Hợp Đồng B2B Trên Documenso — Admin Nền tảng (Bước 2)'}
                 </span>
               </DialogTitle>
               <DialogDescription className="text-xs text-slate-500 tabular-nums">
@@ -74,7 +74,7 @@ export function StaffingSignConfirmDialog({
                       : 'border-slate-200 bg-slate-50 text-slate-700'
                 }`}
               >
-                <strong className="block">Bước 2: Quản trị viên FamiDoc</strong>
+                <strong className="block">Bước 2: Admin FamiDoc</strong>
                 <div className="mt-0.5">
                   {item.adminSigned ? 'Đã ký số' : item.facilitySigned ? 'Tới lượt Admin ký' : 'Chờ CSYT ký trước'}
                 </div>

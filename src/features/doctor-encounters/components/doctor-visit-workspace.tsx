@@ -402,11 +402,6 @@ export function DoctorVisitWorkspace({
                     ? 'Ca tư vấn trực tuyến'
                     : 'Ca khám tại nhà'}
                 </span>
-                {encounter.contract?.contractNumber && (
-                  <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums">
-                    #{encounter.contract.contractNumber}
-                  </span>
-                )}
               </div>
               <h1 className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-base sm:text-lg font-bold text-slate-900 tabular-nums">
                 <span className="inline-flex items-center gap-1.5">

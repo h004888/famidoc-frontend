@@ -71,6 +71,11 @@ function detailFor(role: NotificationRole, type: string, ref: string | null): st
   if (role === 'admin' && type === 'TECHNICAL_ISSUE' && ref) {
     return `/admin/disputes?tab=TECHNICAL_ISSUES&issueId=${ref}`;
   }
+  if (type === 'DOCTOR_INCIDENT_REPORTED' && !ref) {
+    if (role === 'admin') return '/admin/contracts';
+    if (role === 'facility') return '/facility/staff';
+    if (role === 'doctor') return '/doctor/contracts';
+  }
   if (!ref) return null;
   switch (role) {
     case 'family':

@@ -96,7 +96,7 @@ export function FamilyMatchingQueuePanel({
             Yêu Cầu Ghép Nối Bác Sĩ Đang Theo Dõi ({items.length})
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Theo dõi yêu cầu tìm bác sĩ từ Track B khi cần Quản trị viên phân công thủ công.
+            Theo dõi yêu cầu tìm bác sĩ từ Track B khi cần Admin phân công thủ công.
           </p>
         </div>
         <Link

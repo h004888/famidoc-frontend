@@ -53,7 +53,7 @@ import {
 
 const amount = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
 
-type RevenueTab = 'packages' | 'summary' | 'settlements';
+type RevenueTab = 'packages' | 'summary_settlements';
 
 const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
@@ -101,14 +101,10 @@ const reviewBadgeStyles = {
 
 export function FacilityRevenueView() {
   const [analytics, setAnalytics] = useState<FinanceAnalyticsDto | null>(null);
-  const [isTestEnvBlocked, setIsTestEnvBlocked] = useState(
-    process.env.NEXT_PUBLIC_APP_ENV === 'production',
-  );
   const [period, setPeriod] = useState('');
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => getDefaultVietnamPreviousMonth().year);
   const monthPickerRef = useRef<HTMLDivElement | null>(null);
-  const [environment, setEnvironment] = useState<'LIVE' | 'TEST'>('LIVE');
   const [refresh, setRefresh] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -126,7 +122,7 @@ export function FacilityRevenueView() {
     let active = true;
     const [year, month] = period.split('-').map(Number);
     void financeApi
-      .getAnalytics({ environment, ...(period ? { year, month } : {}) })
+      .getAnalytics({ environment: 'LIVE', ...(period ? { year, month } : {}) })
       .then((data) => {
         if (!active) return;
         setAnalytics(data);
@@ -134,25 +130,6 @@ export function FacilityRevenueView() {
       })
       .catch((cause: unknown) => {
         if (!active) return;
-        const rawMsg =
-          cause instanceof Error
-            ? cause.message
-            : 'Không tải được báo cáo doanh thu.';
-        const status =
-          typeof (cause as { status?: unknown })?.status === 'number'
-            ? (cause as { status: number }).status
-            : undefined;
-        if (
-          environment === 'TEST' &&
-          (status === 403 || /TEST bị khóa|production|Forbidden/i.test(rawMsg))
-        ) {
-          setIsTestEnvBlocked(true);
-          setEnvironment('LIVE');
-          toast.info(
-            'Dữ liệu tài chính TEST bị khóa trong môi trường hiện tại. Đã chuyển về LIVE.',
-          );
-          return;
-        }
         setAnalytics(null);
         setError(
           extractErrorMessage(cause, 'Không tải được báo cáo doanh thu.'),
@@ -164,7 +141,7 @@ export function FacilityRevenueView() {
     return () => {
       active = false;
     };
-  }, [environment, period, refresh]);
+  }, [period, refresh]);
 
   const openReview = (item: FacilitySettlementDto, action: ReviewSettlementPayload['action']) => {
     setReason('');
@@ -313,9 +290,8 @@ export function FacilityRevenueView() {
   };
 
   const hasBusiness = Boolean(analytics?.facilityBusiness);
-  const effectiveTab: RevenueTab = hasBusiness ? activeTab : 'settlements';
+  const effectiveTab: RevenueTab = hasBusiness ? activeTab : 'summary_settlements';
   const familyPackagesCount = analytics?.facilityBusiness?.familyPackages?.length ?? 0;
-  const packagesSummaryCount = analytics?.facilityBusiness?.purchases.byPackage.length ?? 0;
   const pendingReviewCount =
     analytics?.settlements.filter(
       (item) => item.disbursementStatus !== 'SETTLED' && item.reviewStatus === 'PENDING',
@@ -327,18 +303,20 @@ export function FacilityRevenueView() {
       <header className="rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-2xs sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg font-bold text-slate-900 sm:text-xl">
-                Đối soát doanh thu
-              </h1>
-              <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-800">
-                Chốt ngày {SETTLEMENT_RELEASE_DAY}, chi trả ngày {SETTLEMENT_PAYOUT_DAY} hàng tháng
-              </Badge>
-            </div>
+            <h1 className="text-lg font-bold text-slate-900 sm:text-xl">
+              Đối soát doanh thu
+            </h1>
             <p className="text-xs text-slate-600 sm:text-sm">
-              Chốt 15% phí nền tảng / 85% quỹ CSYT ngay khi thu tiền, chia đều theo số tháng của gói, chốt bảng quyết toán vào ngày {SETTLEMENT_RELEASE_DAY} và chi trả vào{' '}
-              <strong>ngày {SETTLEMENT_PAYOUT_DAY} hàng tháng</strong> (kỳ tháng {activePeriod.month}/{activePeriod.year} chốt từ{' '}
-              <strong className="tabular-nums">
+              Chia đều theo số tháng của gói, chốt bảng quyết toán vào{' '}
+              <strong className="font-semibold text-slate-900 tabular-nums">
+                ngày {SETTLEMENT_RELEASE_DAY}
+              </strong>{' '}
+              và chi trả vào{' '}
+              <strong className="font-semibold text-slate-900 tabular-nums">
+                ngày {SETTLEMENT_PAYOUT_DAY} hàng tháng
+              </strong>{' '}
+              (kỳ tháng {activePeriod.month}/{activePeriod.year} chốt từ{' '}
+              <strong className="font-semibold text-slate-900 tabular-nums">
                 {formatSettlementReleaseDateVi(activePeriod.year, activePeriod.month)}
               </strong>
               ).
@@ -465,23 +443,6 @@ export function FacilityRevenueView() {
               )}
             </div>
 
-            <label className="min-w-0 flex-1 space-y-1 text-xs font-semibold text-slate-700 sm:flex-none">
-              <span className="block">Môi trường</span>
-              <select
-                aria-label="Môi trường"
-                className="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm font-normal text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-                value={isTestEnvBlocked ? 'LIVE' : environment}
-                disabled={isTestEnvBlocked}
-                onChange={(event) => {
-                  setError('');
-                  setIsLoading(true);
-                  setEnvironment(event.target.value as typeof environment);
-                }}
-              >
-                <option value="LIVE">LIVE</option>
-                {!isTestEnvBlocked && <option value="TEST">TEST</option>}
-              </select>
-            </label>
             <Button
               variant="outline"
               size="sm"
@@ -533,13 +494,6 @@ export function FacilityRevenueView() {
                 <p className="mt-1.5 text-lg font-bold text-slate-900 tabular-nums sm:text-xl">
                   {familyPackagesCount.toLocaleString('vi-VN')} gói
                 </p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  {analytics.facilityBusiness.purchases.purchasingHouseholds.toLocaleString(
-                    'vi-VN',
-                  )}{' '}
-                  hộ mua mới · {analytics.facilityBusiness.activeHouseholds.toLocaleString('vi-VN')}{' '}
-                  hộ hiệu lực
-                </p>
               </div>
             )}
 
@@ -552,10 +506,6 @@ export function FacilityRevenueView() {
                 <p className="mt-1.5 text-lg font-bold text-slate-900 tabular-nums sm:text-xl">
                   {amount.format(analytics.facilityBusiness.purchases.grossVnd)}
                 </p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  {analytics.facilityBusiness.purchases.packagesSold.toLocaleString('vi-VN')} gói đã
-                  thu trong tháng
-                </p>
               </div>
             )}
 
@@ -567,9 +517,6 @@ export function FacilityRevenueView() {
               <p className="mt-1.5 text-lg font-bold text-amber-700 tabular-nums sm:text-xl">
                 {amount.format(analytics.platformFeeVnd)}
               </p>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Trên doanh thu phân bổ {amount.format(analytics.grossVnd)}
-              </p>
             </div>
 
             <div className="rounded-xl border border-slate-200 bg-white p-3.5">
@@ -579,11 +526,6 @@ export function FacilityRevenueView() {
               </div>
               <p className="mt-1.5 text-lg font-bold text-primary tabular-nums sm:text-xl">
                 {amount.format(analytics.facilityShareVnd)}
-              </p>
-              <p className="mt-0.5 text-xs text-slate-500">
-                {pendingReviewCount > 0
-                  ? `${pendingReviewCount} bảng đang chờ CSYT xác nhận`
-                  : `Chi trả từ ${formatSettlementReleaseDateVi(analytics.year, analytics.month)} · Chưa khấu trừ thuế`}
               </p>
             </div>
           </section>
@@ -616,41 +558,20 @@ export function FacilityRevenueView() {
                 </button>
               )}
 
-              {analytics.facilityBusiness && (
-                <button
-                  type="button"
-                  role="tab"
-                  id="tab-summary"
-                  aria-selected={effectiveTab === 'summary'}
-                  aria-controls="panel-summary"
-                  onClick={() => setActiveTab('summary')}
-                  className={`flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs font-semibold transition-colors sm:text-sm ${
-                    effectiveTab === 'summary'
-                      ? 'border-primary bg-white text-primary rounded-t-lg'
-                      : 'border-transparent text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <span>Tổng hợp theo gói</span>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 tabular-nums">
-                    {packagesSummaryCount}
-                  </span>
-                </button>
-              )}
-
               <button
                 type="button"
                 role="tab"
-                id="tab-settlements"
-                aria-selected={effectiveTab === 'settlements'}
-                aria-controls="panel-settlements"
-                onClick={() => setActiveTab('settlements')}
+                id="tab-summary-settlements"
+                aria-selected={effectiveTab === 'summary_settlements'}
+                aria-controls="panel-summary-settlements"
+                onClick={() => setActiveTab('summary_settlements')}
                 className={`flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs font-semibold transition-colors sm:text-sm ${
-                  effectiveTab === 'settlements'
+                  effectiveTab === 'summary_settlements'
                     ? 'border-primary bg-white text-primary rounded-t-lg'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <span>Quyết toán kỳ</span>
+                <span>Tổng hợp &amp; Quyết toán</span>
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 tabular-nums">
                   {analytics.settlements.length}
                 </span>
@@ -665,7 +586,7 @@ export function FacilityRevenueView() {
               </button>
             </div>
 
-            {/* Tab 1: Quản lý gói gia đình mua & Bác sĩ tham gia khám (bấm sâu xem giá gói / 15% / 85%) */}
+            {/* Tab 1: Quản lý gói gia đình mua & Tiền CSYT nhận (bấm sâu xem giá gói / 15% / 85% / bác sĩ) */}
             {effectiveTab === 'packages' && analytics.facilityBusiness && (
               <div
                 role="tabpanel"
@@ -682,31 +603,26 @@ export function FacilityRevenueView() {
               </div>
             )}
 
-            {/* Tab 2: Tổng hợp theo gói đã thanh toán trong tháng (bấm 1 gói -> lọc sâu ở Tab 1) */}
-            {effectiveTab === 'summary' && analytics.facilityBusiness && (
+            {/* Tab 2: Tổng hợp theo gói & Bảng quyết toán của kỳ */}
+            {effectiveTab === 'summary_settlements' && (
               <div
                 role="tabpanel"
-                id="panel-summary"
-                aria-labelledby="tab-summary"
+                id="panel-summary-settlements"
+                aria-labelledby="tab-summary-settlements"
               >
-                <FacilityPackageSummaryPanel
-                  business={analytics.facilityBusiness}
-                  formatAmount={amount.format}
-                  onSelectPackage={(packageCode) => {
-                    setSelectedPackageCode(packageCode);
-                    setActiveTab('packages');
-                  }}
-                />
-              </div>
-            )}
+                {analytics.facilityBusiness && (
+                  <div className="border-b border-slate-200">
+                    <FacilityPackageSummaryPanel
+                      business={analytics.facilityBusiness}
+                      formatAmount={amount.format}
+                      onSelectPackage={(packageCode) => {
+                        setSelectedPackageCode(packageCode);
+                        setActiveTab('packages');
+                      }}
+                    />
+                  </div>
+                )}
 
-            {/* Tab 3: Bảng quyết toán của kỳ */}
-            {effectiveTab === 'settlements' && (
-              <div
-                role="tabpanel"
-                id="panel-settlements"
-                aria-labelledby="tab-settlements"
-              >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/60 px-4 py-3 sm:px-5">
                   <div>
                     <h2
@@ -716,11 +632,11 @@ export function FacilityRevenueView() {
                       Bảng quyết toán của kỳ
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Chốt 15% / 85% ngay khi thu tiền, chia đều quỹ 85% theo số tháng của gói và mở quyết toán từ{' '}
-                      <strong className="font-semibold text-slate-700 tabular-nums">
+                      Mở quyết toán từ{' '}
+                      <strong className="font-semibold text-slate-900 tabular-nums">
                         {formatSettlementReleaseDateVi(analytics.year, analytics.month)}
                       </strong>{' '}
-                      (ngày {SETTLEMENT_RELEASE_DAY} tháng kế tiếp).
+                      (<strong className="font-semibold text-slate-900 tabular-nums">ngày {SETTLEMENT_RELEASE_DAY} tháng kế tiếp</strong>).
                     </p>
                   </div>
                 </div>

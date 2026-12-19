@@ -20,7 +20,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 const ROLE_DISPLAY_TITLES: Record<LoginRole, string> = {
   ADMIN: 'Super Admin',
   FACILITY: 'Quản trị Cơ sở Y tế',
-  DOCTOR: 'Bác sĩ CCHN',
+  DOCTOR: 'Bác sĩ gia đình',
   FAMILY: 'Đại diện Hộ gia đình',
   PATIENT: 'Thành viên Hộ gia đình',
 };
@@ -116,11 +116,9 @@ export function DashboardTopbarUser({ compact = false }: DashboardTopbarUserProp
                 >
                   {displayName}
                 </span>
-                {effectiveRole !== 'DOCTOR' && (
-                  <span className="mt-0.5 text-xs leading-tight font-medium text-slate-600">
-                    {roleLabel}
-                  </span>
-                )}
+                <span className="mt-0.5 text-xs leading-tight font-medium text-slate-600">
+                  {roleLabel}
+                </span>
               </div>
               <span className="material-symbols-outlined hidden text-[16px] text-slate-600 group-hover:text-slate-900 md:block">
                 keyboard_arrow_down

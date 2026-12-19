@@ -235,11 +235,6 @@ export function ContractRenewalDialog({
             <h2 className="text-lg font-bold text-slate-900">
               Gia hạn hợp đồng chăm sóc sức khỏe
             </h2>
-            {preview && (
-              <p className="text-xs text-slate-500">
-                Hợp đồng gốc #{preview.sourceContractNumber}
-              </p>
-            )}
           </div>
           <button
             type="button"

@@ -193,7 +193,6 @@ function SheetBody({ encounterId }: { encounterId: string }) {
         <InfoRow label="Bác sĩ">{doctorDisplayName(data.doctor)}</InfoRow>
         <InfoRow label="Gia đình">
           {data.familyRepresentative}
-          <span className="block text-xs font-normal text-slate-500">HĐ {data.contract.contractNumber}</span>
         </InfoRow>
         <InfoRow label="Thành viên khám">
           {data.patients.length ? data.patients.map((p) => p.fullName).join(', ') : '—'}

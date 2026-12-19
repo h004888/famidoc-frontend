@@ -27,7 +27,6 @@ vi.mock('@/lib/api', async () => {
       ...actual.pricingPolicyApi,
       getAdmin: vi.fn(),
       publish: vi.fn(),
-      listPendingFacilityTiers: vi.fn(),
       getAdminOptions: vi.fn(),
     },
   };
@@ -92,25 +91,12 @@ describe('AdminPricingPolicyView', () => {
     vi.clearAllMocks();
     vi.mocked(pricingPolicyApi.getAdmin).mockResolvedValue({ active: policy, history: [policy] });
     vi.mocked(pricingPolicyApi.getAdminOptions).mockResolvedValue(dbOptions);
-    vi.mocked(pricingPolicyApi.listPendingFacilityTiers).mockResolvedValue([
-      {
-        facilityId: 'fac-1',
-        facilityName: 'BV Tỉnh A',
-        declaredTier: 'PROVINCIAL',
-        declaredTierLabel: 'CSYT tuyến tỉnh/huyện',
-        verifiedAt: null,
-        verifiedBy: null,
-        effectiveTier: 'STANDARD_CLINIC',
-        effectiveTierLabel: 'Phòng khám thông thường',
-        pendingVerification: true,
-      },
-    ]);
   });
 
   it('hiển thị phiên bản hiện hành và ví dụ mức cao nhất, không còn card phụ', async () => {
     render(<AdminPricingPolicyView />);
     expect(await screen.findByText('Đang áp dụng: phiên bản 2')).toBeInTheDocument();
-    expect(screen.getByText(/400\.000 đ mỗi lượt tại nhà/)).toBeInTheDocument();
+    expect(screen.queryByText(/Ví dụ mức cao nhất/)).toBeNull();
     expect(screen.queryByText('CSYT chờ xác nhận hạng')).toBeNull();
     expect(screen.queryByText('Lịch sử phiên bản')).toBeNull();
   });
@@ -132,7 +118,7 @@ describe('AdminPricingPolicyView', () => {
     });
   });
 
-  it('khóa dòng mức cơ bản = 0 và không gọi listPendingFacilityTiers', async () => {
+  it('khóa dòng mức cơ bản = 0', async () => {
     render(<AdminPricingPolicyView />);
     const baseHome = await screen.findByLabelText(
       'Phòng khám thông thường – phụ thu mỗi lượt khám tại nhà',
@@ -144,7 +130,6 @@ describe('AdminPricingPolicyView', () => {
     );
     expect(baseVideo).toBeDisabled();
     expect(baseVideo).toHaveValue('0');
-    expect(pricingPolicyApi.listPendingFacilityTiers).not.toHaveBeenCalled();
   });
 
   it('hiện lỗi inline và chặn lưu khi nhập 1.234 (không là bội số 1.000)', async () => {

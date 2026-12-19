@@ -404,19 +404,6 @@ export function DoctorFamilyDetailView({
                     <div className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold">
                       <ContractStatus status={contract.status} />
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleCopyCode}
-                      title={`Sao chép mã hợp đồng: ${contract.contractNumber}`}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-slate-500 tabular-nums transition-colors hover:bg-slate-100 hover:text-slate-800"
-                    >
-                      <span>Mã HĐ: {shortContractCode(contract.contractNumber)}</span>
-                      {copiedCode ? (
-                        <Check className="size-3.5 text-emerald-600" aria-hidden />
-                      ) : (
-                        <Copy className="size-3.5 text-slate-400" aria-hidden />
-                      )}
-                    </button>
                   </div>
                 )}
               </div>

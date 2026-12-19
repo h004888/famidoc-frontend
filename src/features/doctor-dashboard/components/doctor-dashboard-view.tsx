@@ -63,7 +63,7 @@ function normalizeContract(raw: FourPartyContract | MedicalContractListItem): {
       item.careGroupName ||
       item.familyHeadName ||
       item.familyRepresentativeName ||
-      `Hợp đồng #${item.contractNumber || item.id.slice(0, 6)}`,
+      'Hợp đồng gia đình',
   };
 }
 
@@ -417,7 +417,7 @@ export function DoctorDashboardView() {
                 <p className="text-sm text-slate-600">
                   Xin chào <strong>{doctorProfile.doctorName}</strong> ({displayFacilityName}). Bảng
                   điều khiển lâm sàng và tiếp nhận hộ gia đình sẽ tự động mở khóa sau khi Cơ sở Y tế
-                  (Cấp 1) và Quản trị viên FamiDoc (Cấp 2) phê duyệt đủ 3 chứng chỉ của bạn.
+                  (Cấp 1) và Admin FamiDoc (Cấp 2) phê duyệt đủ 3 chứng chỉ của bạn.
                 </p>
               </div>
               {doctorProfile.rejectionReason && (
@@ -845,8 +845,8 @@ export function DoctorDashboardView() {
                           setSearchQuery(e.target.value);
                           setQueuePage(1);
                         }}
-                        placeholder="Tìm tên bệnh nhân, mã hộ..."
-                        aria-label="Tìm tên bệnh nhân hoặc mã hộ"
+                        placeholder="Tìm tên bệnh nhân..."
+                        aria-label="Tìm tên bệnh nhân"
                         className="min-h-11 rounded-xl border-slate-200 bg-slate-50 pl-9 text-xs focus-visible:bg-white"
                       />
                     </div>

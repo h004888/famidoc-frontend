@@ -139,7 +139,7 @@ it('updates the same package and keeps old versions out of the active list after
   expect(activeItem.quotaPeriod).toBe('PER_MONTH');
   expect(adminPackagesApi.createPackage).not.toHaveBeenCalled();
   expect(adminPackagesApi.reopenPackage).not.toHaveBeenCalled();
-  expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 1, limit: 10, status: 'ACTIVE' });
+  expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 1, limit: 10, status: 'ACTIVE', sortBy: 'price_asc' });
   expect(screen.getByRole('button', { name: 'Đang bán' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByText(retiredItem.name)).not.toBeInTheDocument();
 
@@ -340,20 +340,20 @@ it('starts with active packages, loads ten per page, and returns to page one whe
   expect(within(filters).getByRole('button', { name: 'Đang bán' })).toHaveAttribute('aria-pressed', 'true');
   expect(within(filters).queryByRole('button', { name: 'Bản nháp' })).not.toBeInTheDocument();
   expect(await screen.findAllByRole('heading', { level: 3 })).toHaveLength(10);
-  expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 1, limit: 10, status: 'ACTIVE' });
+  expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 1, limit: 10, status: 'ACTIVE', sortBy: 'price_asc' });
 
   fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
   expect(await screen.findAllByRole('heading', { level: 3 })).toHaveLength(1);
-  expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 2, limit: 10, status: 'ACTIVE' });
+  expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 2, limit: 10, status: 'ACTIVE', sortBy: 'price_asc' });
 
   const retired = within(filters).getByRole('button', { name: 'Ngừng bán' });
   fireEvent.click(retired);
   expect(retired).toHaveAttribute('aria-pressed', 'true');
-  await waitFor(() => expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 1, limit: 10, status: 'DEPRECATED' }));
+  await waitFor(() => expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 1, limit: 10, status: 'DEPRECATED', sortBy: 'price_asc' }));
 
   fireEvent.click(await screen.findByRole('button', { name: 'Xem tất cả gói' }));
   expect(within(filters).getByRole('button', { name: 'Tất cả' })).toHaveAttribute('aria-pressed', 'true');
-  await waitFor(() => expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 1, limit: 10, excludeDrafts: true }));
+  await waitFor(() => expect(adminPackagesApi.listPackages).toHaveBeenLastCalledWith({ page: 1, limit: 10, excludeDrafts: true, sortBy: 'price_asc' }));
 });
 
 it('xóa gói ngừng bán sau khi xác nhận và hiển thị lỗi tiếng Việt nếu gói đang được sử dụng', async () => {

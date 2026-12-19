@@ -509,9 +509,6 @@ export function ContractSigningTrackerView({
       <Card className="bg-white rounded-2xl border-slate-200 shadow-xs overflow-hidden py-0 gap-0">
         <div className="bg-slate-50/80 px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <Badge variant="outline" className="px-2.5 py-1 rounded-md bg-primary/10 text-primary border-primary/20 font-bold text-xs tabular-nums">
-              {currentContract.contractNumber || currentContract.id}
-            </Badge>
             <span className="text-xs text-slate-500 font-medium">
               Khởi tạo:{' '}
               <strong className="text-slate-700 tabular-nums">

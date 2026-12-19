@@ -63,7 +63,7 @@ describe('FacilityDetailView Component with Full DTO', () => {
     vi.clearAllMocks();
   });
 
-  it('renders all detailed fields: tier, status, license, specialties, hotline, and featured doctors without fake privileges', async () => {
+  it('renders detailed fields (tier, status, specialties, hotline, featured doctors) without license/tax code or fake privileges', async () => {
     vi.mocked(publicApi.getFacilityDetail).mockResolvedValue(SAMPLE_FACILITY_DTO);
 
     render(<FacilityDetailView id="386586b0-34a0-43f0-9c87-528983872698" />);
@@ -73,10 +73,8 @@ describe('FacilityDetailView Component with Full DTO', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'Bệnh viện Đại học Y Dược TP.HCM' })).toBeInTheDocument();
       expect(screen.getAllByText('Bệnh viện Tuyến Trung ương').length).toBeGreaterThan(0);
 
-      // 2. Status & Legal
+      // 2. Status
       expect(screen.getByText('Đối tác bảo trợ chính thức')).toBeInTheDocument();
-      expect(screen.getByText('GPHĐ-001829/BYT-GPHĐ')).toBeInTheDocument();
-      expect(screen.getByText('0302839101')).toBeInTheDocument();
 
       // 3. Specialties
       expect(screen.getByText('Tim Mạch Can Thiệp')).toBeInTheDocument();
@@ -92,6 +90,11 @@ describe('FacilityDetailView Component with Full DTO', () => {
       expect(screen.getByText('Nguyễn Văn Hoài')).toBeInTheDocument();
       expect(screen.getByText('PGS. TS. Bác sĩ')).toBeInTheDocument();
     });
+
+    expect(screen.queryByText(/Giấy phép KCB/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Mã số thuế/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('GPHĐ-001829/BYT-GPHĐ')).not.toBeInTheDocument();
+    expect(screen.queryByText('0302839101')).not.toBeInTheDocument();
 
     expect(screen.queryByText(/500\+ giường/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Đặc quyền hội viên FamiDoc/i)).not.toBeInTheDocument();

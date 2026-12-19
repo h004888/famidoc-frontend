@@ -115,7 +115,7 @@ describe('FacilityDoctorIncidentsPanel (Task 4.3)', () => {
     render(<FacilityDoctorIncidentsPanel />);
 
     expect(await screen.findByText(/Hộ gia đình Chị Lan/i)).toBeInTheDocument();
-    expect(screen.getByText(/#HD-FAC-001/i)).toBeInTheDocument();
+    expect(screen.queryByText(/#HD-FAC-001/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/INC-FAC-001/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('btn-open-propose-inc-fac-1'));
 
@@ -330,5 +330,53 @@ describe('FacilityDoctorIncidentsPanel (Task 4.3)', () => {
     expect(screen.queryByText(/quá hạn/i)).toBeNull();
     expect(screen.queryByTestId('btn-withdraw-proposal-inc-act')).toBeNull();
     expect(screen.queryByTestId('btn-close-resumed-inc-act')).toBeNull();
+  });
+
+  it('hiển thị bác sĩ thuộc cơ sở đang tạm ngưng không có sự cố mở và cho phép khôi phục nhận HĐ', async () => {
+    mockListIncidents.mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 50,
+      totalPages: 1,
+    });
+    mockGetFacilityDoctors.mockResolvedValue([
+      {
+        id: 'doc-paused',
+        doctorName: 'BS Trần Thị B',
+        specialty: 'Nhi khoa',
+        onboardingStatus: 'ACTIVE',
+        acceptingNewContracts: false,
+        unavailableReason: 'Nghỉ ốm đột xuất',
+        unavailableSince: '2026-12-19T07:20:00Z',
+        activePanelCount: 0,
+      },
+      {
+        id: 'doc-suspended',
+        doctorName: 'BS Đình Chỉ',
+        specialty: 'Nội khoa',
+        onboardingStatus: 'SUSPENDED',
+        acceptingNewContracts: false,
+        activePanelCount: 0,
+      },
+    ]);
+    mockUpdateDoctorAvailability.mockResolvedValue({
+      id: 'doc-paused',
+      acceptingNewContracts: true,
+    });
+
+    render(<FacilityDoctorIncidentsPanel />);
+
+    expect(await screen.findByTestId('facility-paused-doctors-section')).toBeInTheDocument();
+    expect(screen.getByText(/BS Trần Thị B/)).toBeInTheDocument();
+    expect(screen.queryByText(/BS Đình Chỉ/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('btn-restore-paused-doctor-doc-paused'));
+    await waitFor(() => {
+      expect(mockUpdateDoctorAvailability).toHaveBeenCalledWith(
+        'doc-paused',
+        expect.objectContaining({ acceptingNewContracts: true }),
+      );
+    });
   });
 });

@@ -61,6 +61,7 @@ describe('AccountSettingsView - thích ứng theo vai trò', () => {
     render(<AccountSettingsView />);
 
     expect(screen.getByRole('heading', { name: 'Quản trị viên Hệ thống' })).toBeInTheDocument();
+    expect(screen.queryByText(/Quản trị viên Hệ thống/i, { selector: '[data-slot="badge"]' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Đã Định Danh BYT/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Bảo hiểm Y tế & Ký quỹ/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Nhóm máu/i)).not.toBeInTheDocument();

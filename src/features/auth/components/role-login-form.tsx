@@ -62,7 +62,7 @@ export function RoleLoginForm({ targetRole }: RoleLoginFormProps) {
   const getEmailLabel = () => {
     switch (targetRole) {
       case 'ADMIN':
-        return 'Email Quản trị viên';
+        return 'Email Admin';
       case 'DOCTOR':
         return 'Email Bác sĩ chuyên khoa';
       case 'FACILITY':

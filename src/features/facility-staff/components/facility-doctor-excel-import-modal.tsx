@@ -2,6 +2,14 @@
 
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { AlertCircle, Download, FileCheck2, UserPlus, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   doctorsApi,
   type BulkDoctorNormalizedRowDto,
@@ -200,37 +208,57 @@ export function FacilityDoctorExcelImportModal({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="excel-import-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-in fade-in duration-150"
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) handleClose();
+      }}
     >
-      <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <DialogContent
+        showCloseButton={false}
+        className="flex max-h-[90vh] w-full max-w-4xl sm:max-w-4xl flex-col gap-0 overflow-hidden rounded-xl border border-border bg-background p-0 shadow-2xl"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0">
-          <div>
-            <h3
-              id="excel-import-modal-title"
-              className="font-bold text-slate-900 text-base sm:text-lg"
-            >
+        <div className="flex items-start justify-between gap-3 border-b border-border px-6 py-4 shrink-0">
+          <div className="space-y-1">
+            <DialogTitle className="text-base font-bold text-foreground sm:text-lg">
               Import danh sách Bác sĩ từ Excel
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
               Hỗ trợ đọc tối đa 100 dòng/tệp • Tự động bỏ qua bác sĩ đã có tại CSYT • Tạo tối đa 30 bác sĩ mới/lượt
-            </p>
+            </DialogDescription>
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+              {(
+                [
+                  ['upload', '1. Tải & Chọn file'],
+                  ['preview', '2. Xem trước'],
+                  ['result', '3. Kết quả'],
+                ] as const
+              ).map(([s, label]) => (
+                <span
+                  key={s}
+                  className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                    step === s
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-muted text-muted-foreground'
+                  }`}
+                >
+                  {label}
+                </span>
+              ))}
+            </div>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={handleClose}
             aria-label="Đóng hộp thoại import Excel"
-            className="text-slate-400 hover:text-slate-600 font-bold p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"
+            className="size-10 sm:size-8 text-muted-foreground hover:text-foreground"
           >
-            ✕
-          </button>
+            <X className="size-4" />
+          </Button>
         </div>
 
         {/* Body */}
@@ -238,47 +266,44 @@ export function FacilityDoctorExcelImportModal({
           {errorMsg && (
             <div
               role="alert"
-              className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-start gap-2"
+              className="p-3 bg-destructive-subtle border border-destructive/20 rounded-lg text-destructive text-xs flex items-start gap-2"
             >
-              <span className="material-symbols-outlined text-[18px] text-rose-600 shrink-0">
-                error
-              </span>
+              <AlertCircle className="size-4 shrink-0 mt-0.5" />
               <p className="leading-relaxed font-medium">{errorMsg}</p>
             </div>
           )}
 
           {step === 'upload' && (
             <form onSubmit={handlePreview} className="space-y-4">
-              <div className="p-4 rounded-2xl border border-blue-100 bg-blue-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-4 rounded-xl border border-primary/20 bg-primary-soft/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-1">
-                  <p className="text-xs sm:text-sm font-semibold text-slate-900">
+                  <p className="text-sm font-semibold text-foreground">
                     Bước 1: Tải file Excel mẫu chuẩn của FamiDoc
                   </p>
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-muted-foreground">
                     File mẫu có sẵn cột SĐT định dạng Text, danh sách chọn Chuyên khoa và Học hàm / Học vị theo danh mục hệ thống, kèm sheet hướng dẫn chi tiết. Vui lòng tải lại file mẫu mới nếu đang dùng file cũ.
                   </p>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={() => void handleDownloadTemplate()}
                   disabled={isDownloadingTemplate}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-primary/25 text-primary hover:bg-accent text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-60"
+                  className="gap-1.5 text-xs font-semibold text-primary shrink-0"
                 >
-                  <span className="material-symbols-outlined text-[16px]">
-                    download
-                  </span>
+                  <Download className="size-4" />
                   <span>
                     {isDownloadingTemplate
                       ? 'Đang tải...'
                       : 'Tải file mẫu (.xlsx)'}
                   </span>
-                </button>
+                </Button>
               </div>
 
-              <div className="p-5 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 space-y-3">
+              <div className="p-5 rounded-xl border-2 border-dashed border-border bg-surface-subtle space-y-3">
                 <label
                   htmlFor="doctor-excel-file-input"
-                  className="block text-xs sm:text-sm font-semibold text-slate-800"
+                  className="block text-sm font-semibold text-foreground"
                 >
                   Bước 2: Chọn file danh sách bác sĩ (.xlsx, tối đa 2MB)
                 </label>
@@ -287,38 +312,37 @@ export function FacilityDoctorExcelImportModal({
                   type="file"
                   accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   onChange={handleFileChange}
-                  className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-primary file:text-white hover:file:bg-primary/90 cursor-pointer"
+                  className="block w-full text-xs text-muted-foreground file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 cursor-pointer"
                 />
                 {selectedFile && (
-                  <p className="text-xs text-slate-600">
-                    Đã chọn: <strong className="text-slate-900">{selectedFile.name}</strong> (
+                  <p className="text-xs text-muted-foreground">
+                    Đã chọn: <strong className="text-foreground">{selectedFile.name}</strong> (
                     {(selectedFile.size / 1024).toFixed(1)} KB)
                   </p>
                 )}
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={handleClose}
-                  className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  className="text-xs font-semibold"
                 >
                   Hủy bỏ
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
                   disabled={!selectedFile || isPreviewing}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="gap-1.5 text-xs font-semibold"
                 >
-                  <span className="material-symbols-outlined text-[16px]">
-                    fact_check
-                  </span>
+                  <FileCheck2 className="size-4" />
                   <span>
                     {isPreviewing
                       ? 'Đang kiểm tra dữ liệu...'
                       : 'Kiểm tra & Xem trước'}
                   </span>
-                </button>
+                </Button>
               </div>
             </form>
           )}
@@ -327,81 +351,85 @@ export function FacilityDoctorExcelImportModal({
             <div className="space-y-4">
               {/* Summary Strip */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="p-3 rounded-xl border border-slate-200 bg-slate-50">
-                  <p className="text-[11px] text-slate-500 font-medium">
+                <div className="p-3 rounded-md border border-border bg-surface-subtle">
+                  <p className="text-xs text-muted-foreground font-medium">
                     Tổng dòng đọc
                   </p>
-                  <p className="text-lg font-bold text-slate-900 tabular-nums">
+                  <p className="text-lg font-bold text-foreground tabular-nums">
                     {previewData.summary.totalReadRows}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50">
-                  <p className="text-[11px] text-emerald-700 font-medium">
-                    Mới & Hợp lệ
+                <div className="p-3 rounded-md border border-success/20 bg-success-subtle">
+                  <p className="text-xs text-success font-medium">
+                    Mới &amp; Hợp lệ
                   </p>
-                  <p className="text-lg font-bold text-emerald-800 tabular-nums">
+                  <p className="text-lg font-bold text-success tabular-nums">
                     {previewData.summary.validCount}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl border border-sky-200 bg-sky-50">
-                  <p className="text-[11px] text-sky-700 font-medium">
+                <div className="p-3 rounded-md border border-primary/20 bg-primary-soft">
+                  <p className="text-xs text-primary font-medium">
                     Đã có tại CSYT (Bỏ qua)
                   </p>
-                  <p className="text-lg font-bold text-sky-800 tabular-nums">
+                  <p className="text-lg font-bold text-primary tabular-nums">
                     {previewData.summary.existingSkippedCount}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl border border-rose-200 bg-rose-50">
-                  <p className="text-[11px] text-rose-700 font-medium">
+                <div className="p-3 rounded-md border border-destructive/20 bg-destructive-subtle">
+                  <p className="text-xs text-destructive font-medium">
                     Lỗi / Xung đột
                   </p>
-                  <p className="text-lg font-bold text-rose-800 tabular-nums">
+                  <p className="text-lg font-bold text-destructive tabular-nums">
                     {previewData.summary.invalidCount}
                   </p>
                 </div>
               </div>
 
               {/* Tabs */}
-              <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
-                <button
+              <div
+                role="tablist"
+                aria-label="Phân loại dòng Excel"
+                className="flex flex-wrap items-center gap-2 border-b border-border pb-2"
+              >
+                <Button
                   type="button"
+                  role="tab"
+                  size="sm"
+                  aria-selected={activeTab === 'valid'}
+                  variant={activeTab === 'valid' ? 'default' : 'outline'}
                   onClick={() => setActiveTab('valid')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                    activeTab === 'valid'
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
+                  className="text-xs font-semibold"
                 >
                   Mới hợp lệ ({previewData.validRows.length})
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  role="tab"
+                  size="sm"
+                  aria-selected={activeTab === 'existing'}
+                  variant={activeTab === 'existing' ? 'default' : 'outline'}
                   onClick={() => setActiveTab('existing')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                    activeTab === 'existing'
-                      ? 'bg-sky-600 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
+                  className="text-xs font-semibold"
                 >
                   Đã có tại CSYT ({previewData.existingRows.length})
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  role="tab"
+                  size="sm"
+                  aria-selected={activeTab === 'invalid'}
+                  variant={activeTab === 'invalid' ? 'destructive' : 'outline'}
                   onClick={() => setActiveTab('invalid')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                    activeTab === 'invalid'
-                      ? 'bg-rose-600 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
+                  className="text-xs font-semibold"
                 >
                   Lỗi cần sửa ({previewData.invalidRows.length})
-                </button>
+                </Button>
               </div>
 
               {activeTab === 'valid' && (
                 <div className="space-y-3">
                   {previewData.validRows.length > maxConfirmBatch && (
-                    <div className="p-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs">
+                    <div className="p-3 rounded-md border border-warning/30 bg-warning-subtle text-warning-text text-xs">
                       File có <strong>{previewData.validRows.length}</strong> bác sĩ mới hợp lệ. Mỗi lượt xác nhận tạo tối đa{' '}
                       <strong>{maxConfirmBatch}</strong> bác sĩ — hệ thống đã chọn sẵn {maxConfirmBatch} bác sĩ đầu tiên.
                     </div>
@@ -410,58 +438,58 @@ export function FacilityDoctorExcelImportModal({
                   {previewData.validRows.length > 0 ? (
                     <>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="text-slate-600">
+                        <span className="text-muted-foreground">
                           Đang chọn <strong>{selectedRows.length}</strong> / tối đa {maxConfirmBatch} bác sĩ mới
                         </span>
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={handleSelectFirstBatch}
-                            className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium cursor-pointer"
+                            className="px-2.5 py-1 rounded-md border border-border bg-background hover:bg-surface-subtle text-foreground font-medium cursor-pointer"
                           >
                             Chọn {Math.min(maxConfirmBatch, previewData.validRows.length)} dòng đầu
                           </button>
                           <button
                             type="button"
                             onClick={handleClearSelection}
-                            className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-medium cursor-pointer"
+                            className="px-2.5 py-1 rounded-md border border-border bg-background hover:bg-surface-subtle text-muted-foreground font-medium cursor-pointer"
                           >
                             Bỏ chọn tất cả
                           </button>
                         </div>
                       </div>
 
-                      <div className="border border-slate-200 rounded-2xl overflow-x-auto max-h-64 overflow-y-auto">
+                      <div className="border border-border rounded-xl overflow-x-auto max-h-64 overflow-y-auto">
                         <table className="w-full text-left border-collapse text-xs">
-                          <thead className="bg-slate-50/90 text-slate-700 font-semibold sticky top-0">
+                          <thead className="bg-surface-subtle text-foreground font-semibold sticky top-0">
                             <tr>
-                              <th className="px-3 py-2.5 text-left border-b border-r border-slate-200 w-10">Chọn</th>
-                              <th className="px-3 py-2.5 text-left border-b border-r border-slate-200">Dòng</th>
-                              <th className="px-3 py-2.5 text-left border-b border-r border-slate-200">Họ và tên</th>
-                              <th className="px-3 py-2.5 text-left border-b border-r border-slate-200">Email</th>
-                              <th className="px-3 py-2.5 text-left border-b border-r border-slate-200">Số điện thoại</th>
-                              <th className="px-3 py-2.5 text-left border-b border-r border-slate-200">Chuyên khoa</th>
-                              <th className="px-3 py-2.5 text-left border-b border-slate-200">Học vị / KN</th>
+                              <th className="px-3 py-2.5 text-left border-b border-r border-border w-10">Chọn</th>
+                              <th className="px-3 py-2.5 text-left border-b border-r border-border">Dòng</th>
+                              <th className="px-3 py-2.5 text-left border-b border-r border-border">Họ và tên</th>
+                              <th className="px-3 py-2.5 text-left border-b border-r border-border">Email</th>
+                              <th className="px-3 py-2.5 text-left border-b border-r border-border">Số điện thoại</th>
+                              <th className="px-3 py-2.5 text-left border-b border-r border-border">Chuyên khoa</th>
+                              <th className="px-3 py-2.5 text-left border-b border-border">Học vị / KN</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-200">
+                          <tbody className="divide-y divide-border">
                             {previewData.validRows.map((row) => (
-                              <tr key={row.rowNumber} className="hover:bg-slate-50/80">
-                                <td className="px-3 py-2.5 text-left border-r border-slate-200">
+                              <tr key={row.rowNumber} className="hover:bg-surface-subtle/80">
+                                <td className="px-3 py-2.5 text-left border-r border-border">
                                   <input
                                     type="checkbox"
                                     aria-label={`Chọn dòng ${row.rowNumber} - ${row.doctorName}`}
                                     checked={selectedRowSet.has(row.rowNumber)}
                                     onChange={() => toggleRowSelection(row.rowNumber)}
-                                    className="rounded border-slate-300 cursor-pointer"
+                                    className="rounded border-border-strong cursor-pointer"
                                   />
                                 </td>
-                                <td className="px-3 py-2.5 text-left border-r border-slate-200 tabular-nums text-slate-500">#{row.rowNumber}</td>
-                                <td className="px-3 py-2.5 text-left border-r border-slate-200 font-semibold text-slate-900">{row.doctorName}</td>
-                                <td className="px-3 py-2.5 text-left border-r border-slate-200 text-slate-700">{row.email}</td>
-                                <td className="px-3 py-2.5 text-left border-r border-slate-200 tabular-nums text-slate-700">{row.phone}</td>
-                                <td className="px-3 py-2.5 text-left border-r border-slate-200 text-slate-700">{row.specialty}</td>
-                                <td className="px-3 py-2.5 text-left text-slate-600">
+                                <td className="px-3 py-2.5 text-left border-r border-border tabular-nums text-muted-foreground">#{row.rowNumber}</td>
+                                <td className="px-3 py-2.5 text-left border-r border-border font-semibold text-foreground">{row.doctorName}</td>
+                                <td className="px-3 py-2.5 text-left border-r border-border text-foreground">{row.email}</td>
+                                <td className="px-3 py-2.5 text-left border-r border-border tabular-nums text-foreground">{row.phone}</td>
+                                <td className="px-3 py-2.5 text-left border-r border-border text-foreground">{row.specialty}</td>
+                                <td className="px-3 py-2.5 text-left text-muted-foreground">
                                   {row.academicTitle ? `${row.academicTitle} • ` : ''}
                                   {row.experienceYears} năm
                                 </td>
@@ -472,7 +500,7 @@ export function FacilityDoctorExcelImportModal({
                       </div>
                     </>
                   ) : (
-                    <p className="text-xs text-slate-500 py-4 text-center">
+                    <p className="text-xs text-muted-foreground py-4 text-center">
                       Không có dòng bác sĩ mới hợp lệ nào trong file này.
                     </p>
                   )}
@@ -481,29 +509,29 @@ export function FacilityDoctorExcelImportModal({
 
               {activeTab === 'existing' && (
                 <div className="space-y-2.5">
-                  <div className="p-3 rounded-xl border border-sky-200 bg-sky-50 text-sky-900 text-xs">
+                  <div className="p-3 rounded-xl border border-primary/20 bg-primary-soft text-primary text-xs">
                     Các bác sĩ dưới đây đã có tài khoản trực thuộc cơ sở y tế của bạn (trùng cả Email và SĐT), hệ thống sẽ tự động bỏ qua an toàn.
                   </div>
                   {previewData.existingRows.length > 0 ? (
-                    <div className="border border-slate-200 rounded-2xl overflow-x-auto max-h-64 overflow-y-auto">
+                    <div className="border border-border rounded-xl overflow-x-auto max-h-64 overflow-y-auto">
                       <table className="w-full text-left border-collapse text-xs">
-                        <thead className="bg-slate-50/90 text-slate-700 font-semibold sticky top-0">
+                        <thead className="bg-surface-subtle text-foreground font-semibold sticky top-0">
                           <tr>
-                            <th className="px-3 py-2.5 text-left border-b border-r border-slate-200">Dòng</th>
-                            <th className="px-3 py-2.5 text-left border-b border-r border-slate-200">Họ tên</th>
-                            <th className="px-3 py-2.5 text-left border-b border-r border-slate-200">Email</th>
-                            <th className="px-3 py-2.5 text-left border-b border-r border-slate-200">Số điện thoại</th>
-                            <th className="px-3 py-2.5 text-left border-b border-slate-200">Trạng thái hiện hữu</th>
+                            <th className="px-3 py-2.5 text-left border-b border-r border-border">Dòng</th>
+                            <th className="px-3 py-2.5 text-left border-b border-r border-border">Họ tên</th>
+                            <th className="px-3 py-2.5 text-left border-b border-r border-border">Email</th>
+                            <th className="px-3 py-2.5 text-left border-b border-r border-border">Số điện thoại</th>
+                            <th className="px-3 py-2.5 text-left border-b border-border">Trạng thái hiện hữu</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-200">
+                        <tbody className="divide-y divide-border">
                           {previewData.existingRows.map((row) => (
                             <tr key={row.rowNumber}>
-                              <td className="px-3 py-2.5 text-left border-r border-slate-200 tabular-nums text-slate-500">#{row.rowNumber}</td>
-                              <td className="px-3 py-2.5 text-left border-r border-slate-200 font-medium text-slate-900">{row.existingDoctorName}</td>
-                              <td className="px-3 py-2.5 text-left border-r border-slate-200 text-slate-700">{row.email}</td>
-                              <td className="px-3 py-2.5 text-left border-r border-slate-200 tabular-nums text-slate-700">{row.phone}</td>
-                              <td className="px-3 py-2.5 text-left text-sky-700 font-medium">
+                              <td className="px-3 py-2.5 text-left border-r border-border tabular-nums text-muted-foreground">#{row.rowNumber}</td>
+                              <td className="px-3 py-2.5 text-left border-r border-border font-medium text-foreground">{row.existingDoctorName}</td>
+                              <td className="px-3 py-2.5 text-left border-r border-border text-foreground">{row.email}</td>
+                              <td className="px-3 py-2.5 text-left border-r border-border tabular-nums text-foreground">{row.phone}</td>
+                              <td className="px-3 py-2.5 text-left text-primary font-medium">
                                 Đã tồn tại ({row.existingOnboardingStatus}) • Bỏ qua
                               </td>
                             </tr>
@@ -512,7 +540,7 @@ export function FacilityDoctorExcelImportModal({
                       </table>
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-500 py-4 text-center">
+                    <p className="text-xs text-muted-foreground py-4 text-center">
                       Không có dòng bác sĩ nào trùng với nhân sự sẵn có của CSYT.
                     </p>
                   )}
@@ -521,34 +549,34 @@ export function FacilityDoctorExcelImportModal({
 
               {activeTab === 'invalid' && (
                 <div className="space-y-2.5">
-                  <div className="p-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-900 text-xs">
+                  <div className="p-3 rounded-xl border border-destructive/20 bg-destructive-subtle text-destructive text-xs">
                     Các dòng dưới đây có dữ liệu không hợp lệ hoặc xung đột tài khoản. Bạn có thể bỏ qua để import các dòng hợp lệ, hoặc sửa file rồi kiểm tra lại.
                   </div>
                   {previewData.invalidRows.length > 0 ? (
-                    <div className="border border-slate-200 rounded-2xl overflow-x-auto max-h-64 overflow-y-auto">
+                    <div className="border border-border rounded-xl overflow-x-auto max-h-64 overflow-y-auto">
                       <table className="w-full text-left border-collapse text-xs">
-                        <thead className="bg-slate-50/90 text-slate-700 font-semibold sticky top-0">
+                        <thead className="bg-surface-subtle text-foreground font-semibold sticky top-0">
                           <tr>
-                            <th className="px-3 py-2.5 text-left border-b border-r border-slate-200">Dòng</th>
-                            <th className="px-3 py-2.5 text-left border-b border-r border-slate-200">Dữ liệu đọc được</th>
-                            <th className="px-3 py-2.5 text-left border-b border-slate-200">Nguyên nhân lỗi</th>
+                            <th className="px-3 py-2.5 text-left border-b border-r border-border">Dòng</th>
+                            <th className="px-3 py-2.5 text-left border-b border-r border-border">Dữ liệu đọc được</th>
+                            <th className="px-3 py-2.5 text-left border-b border-border">Nguyên nhân lỗi</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-200">
+                        <tbody className="divide-y divide-border">
                           {previewData.invalidRows.map((row) => (
-                            <tr key={row.rowNumber} className="bg-rose-50/30">
-                              <td className="px-3 py-2.5 text-left border-r border-slate-200 tabular-nums font-semibold text-rose-700">
+                            <tr key={row.rowNumber} className="bg-destructive-subtle/30">
+                              <td className="px-3 py-2.5 text-left border-r border-border tabular-nums font-semibold text-destructive">
                                 #{row.rowNumber}
                               </td>
-                              <td className="px-3 py-2.5 text-left border-r border-slate-200 text-slate-700">
-                                <div className="font-medium text-slate-900">
+                              <td className="px-3 py-2.5 text-left border-r border-border text-foreground">
+                                <div className="font-medium text-foreground">
                                   {row.raw.doctorName || '(Trống tên)'}
                                 </div>
-                                <div className="text-[11px] text-slate-500">
+                                <div className="text-xs text-muted-foreground">
                                   {row.raw.email || '(Trống email)'} • {row.raw.phone || '(Trống SĐT)'}
                                 </div>
                               </td>
-                              <td className="px-3 py-2.5 text-left text-rose-700">
+                              <td className="px-3 py-2.5 text-left text-destructive">
                                 <ul className="list-disc pl-4 space-y-0.5">
                                   {row.errors.map((errText, idx) => (
                                     <li key={idx}>{errText}</li>
@@ -561,40 +589,40 @@ export function FacilityDoctorExcelImportModal({
                       </table>
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-500 py-4 text-center">
+                    <p className="text-xs text-muted-foreground py-4 text-center">
                       Không có dòng nào bị lỗi.
                     </p>
                   )}
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
-                <button
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border">
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={() => {
                     setErrorMsg(null);
+                    setSelectedFile(null);
                     setStep('upload');
                   }}
                   disabled={isConfirming}
-                  className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="text-xs font-semibold"
                 >
                   Chọn file khác
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   disabled={selectedValidDoctors.length === 0 || isConfirming}
                   onClick={() => void handleConfirmImport()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="gap-1.5 text-xs font-semibold"
                 >
-                  <span className="material-symbols-outlined text-[16px]">
-                    group_add
-                  </span>
+                  <UserPlus className="size-4" />
                   <span>
                     {isConfirming
                       ? 'Đang khởi tạo tài khoản...'
                       : `Xác nhận tạo ${selectedValidDoctors.length} bác sĩ`}
                   </span>
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -602,60 +630,60 @@ export function FacilityDoctorExcelImportModal({
           {step === 'result' && confirmResult && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="p-3 rounded-xl border border-slate-200 bg-slate-50">
-                  <p className="text-[11px] text-slate-500 font-medium">Đã chọn tạo</p>
-                  <p className="text-lg font-bold text-slate-900 tabular-nums">
+                <div className="p-3 rounded-md border border-border bg-surface-subtle">
+                  <p className="text-xs text-muted-foreground font-medium">Đã chọn tạo</p>
+                  <p className="text-lg font-bold text-foreground tabular-nums">
                     {confirmResult.summary.requestedCount}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50">
-                  <p className="text-[11px] text-emerald-700 font-medium">Tạo thành công</p>
-                  <p className="text-lg font-bold text-emerald-800 tabular-nums">
+                <div className="p-3 rounded-md border border-success/20 bg-success-subtle">
+                  <p className="text-xs text-success font-medium">Tạo thành công</p>
+                  <p className="text-lg font-bold text-success tabular-nums">
                     {confirmResult.summary.createdCount}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl border border-sky-200 bg-sky-50">
-                  <p className="text-[11px] text-sky-700 font-medium">Đã gửi email</p>
-                  <p className="text-lg font-bold text-sky-800 tabular-nums">
+                <div className="p-3 rounded-md border border-primary/20 bg-primary-soft">
+                  <p className="text-xs text-primary font-medium">Đã gửi email</p>
+                  <p className="text-lg font-bold text-primary tabular-nums">
                     {confirmResult.summary.mailSentCount}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl border border-rose-200 bg-rose-50">
-                  <p className="text-[11px] text-rose-700 font-medium">Thất bại</p>
-                  <p className="text-lg font-bold text-rose-800 tabular-nums">
+                <div className="p-3 rounded-md border border-destructive/20 bg-destructive-subtle">
+                  <p className="text-xs text-destructive font-medium">Thất bại</p>
+                  <p className="text-lg font-bold text-destructive tabular-nums">
                     {confirmResult.summary.failedCount}
                   </p>
                 </div>
               </div>
 
               {confirmResult.summary.mailFailedCount > 0 && (
-                <div className="p-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs">
+                <div className="p-3 rounded-md border border-warning/30 bg-warning-subtle text-warning-text text-xs">
                   Có <strong>{confirmResult.summary.mailFailedCount}</strong> tài khoản đã tạo thành công nhưng gửi email thông tin đăng nhập thất bại. Vui lòng kiểm tra cấu hình gửi mail hoặc thông báo bác sĩ dùng chức năng quên mật khẩu để kích hoạt.
                 </div>
               )}
 
               {confirmResult.createdDoctors.length > 0 && (
-                <div className="border border-slate-200 rounded-2xl overflow-x-auto max-h-56 overflow-y-auto">
+                <div className="border border-border rounded-xl overflow-x-auto max-h-56 overflow-y-auto">
                   <table className="w-full text-left border-collapse text-xs">
-                    <thead className="bg-slate-50/90 text-slate-700 font-semibold sticky top-0">
+                    <thead className="bg-surface-subtle text-foreground font-semibold sticky top-0">
                       <tr>
-                        <th className="px-3 py-2.5 text-left border-b border-r border-slate-200">Bác sĩ</th>
-                        <th className="px-3 py-2.5 text-left border-b border-r border-slate-200">Email</th>
-                        <th className="px-3 py-2.5 text-left border-b border-slate-200">Gửi email mời</th>
+                        <th className="px-3 py-2.5 text-left border-b border-r border-border">Bác sĩ</th>
+                        <th className="px-3 py-2.5 text-left border-b border-r border-border">Email</th>
+                        <th className="px-3 py-2.5 text-left border-b border-border">Gửi email mời</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
+                    <tbody className="divide-y divide-border">
                       {confirmResult.createdDoctors.map((item) => (
                         <tr key={item.doctor.id}>
-                          <td className="px-3 py-2.5 text-left border-r border-slate-200 font-semibold text-slate-900">
+                          <td className="px-3 py-2.5 text-left border-r border-border font-semibold text-foreground">
                             {item.doctor.doctorName}
                           </td>
-                          <td className="px-3 py-2.5 text-left border-r border-slate-200 text-slate-700">{item.doctor.email || '—'}</td>
+                          <td className="px-3 py-2.5 text-left border-r border-border text-muted-foreground">{item.doctor.email || '—'}</td>
                           <td className="px-3 py-2.5 text-left">
                             {item.mailSent ? (
-                              <span className="text-emerald-700 font-semibold">Đã gửi</span>
+                              <span className="text-success font-semibold">Đã gửi</span>
                             ) : (
-                              <span className="text-amber-700 font-semibold">
+                              <span className="text-warning-text font-semibold">
                                 {item.mailWarning || 'Gửi mail lỗi'}
                               </span>
                             )}
@@ -668,7 +696,7 @@ export function FacilityDoctorExcelImportModal({
               )}
 
               {confirmResult.failedRows.length > 0 && (
-                <div className="p-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-900 text-xs space-y-1">
+                <div className="p-3 rounded-md border border-destructive/20 bg-destructive-subtle text-destructive text-xs space-y-1">
                   <p className="font-semibold">Các dòng không thể tạo lúc xác nhận:</p>
                   <ul className="list-disc pl-4 space-y-0.5">
                     {confirmResult.failedRows.map((row, idx) => (
@@ -680,19 +708,19 @@ export function FacilityDoctorExcelImportModal({
                 </div>
               )}
 
-              <div className="flex items-center justify-end pt-2 border-t border-slate-100">
-                <button
+              <div className="flex items-center justify-end pt-2 border-t border-border">
+                <Button
                   type="button"
                   onClick={handleClose}
-                  className="px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-semibold cursor-pointer"
+                  className="text-xs font-semibold"
                 >
                   Hoàn tất
-                </button>
+                </Button>
               </div>
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

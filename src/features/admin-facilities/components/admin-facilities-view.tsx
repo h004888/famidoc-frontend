@@ -680,7 +680,7 @@ function AdminFacilitiesViewInner() {
         await adminApi.changeUserStatus(
           facility.userId,
           'ACTIVE',
-          'Quản trị viên mở lại hoạt động cơ sở y tế',
+          'Admin mở lại hoạt động cơ sở y tế',
         );
         toast.success(`Đã mở lại hoạt động "${facility.facilityName}".`);
       } else if (mode === 'DELETE') {

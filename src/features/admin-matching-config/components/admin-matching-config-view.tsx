@@ -994,11 +994,6 @@ export function AdminMatchingConfigView() {
                     </Badge>
                   )}
                 </div>
-                <p className="text-sm text-slate-600 mt-0.5 max-w-3xl">
-                  Quản trị endpoint{' '}
-                  <code className="text-xs font-semibold text-primary bg-accent px-1.5 py-0.5 rounded">/v1/systemone</code>
-                  , trọng số xếp hạng và chính sách điều phối Track B tại runtime.
-                </p>
               </div>
             </div>
           </div>

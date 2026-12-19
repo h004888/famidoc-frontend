@@ -116,14 +116,20 @@ export function getNotificationAction(item: FamilyNotification) {
       type: 'Nhắc quá giờ hẹn',
     };
   }
-  if (type === 'REFERRAL_ORDER_ISSUED') {
+  if (type === 'REFERRAL_ORDER_ISSUED' || type === 'REFERRAL_ORDER_REMINDER_5D') {
     return {
       href: item.referenceId
         ? `/family/medical-book?encounterId=${encodeURIComponent(item.referenceId)}`
         : '/family/medical-book',
-      label: 'Xem phiếu chỉ định',
+      label:
+        type === 'REFERRAL_ORDER_REMINDER_5D'
+          ? 'Cập nhật kết quả'
+          : 'Xem phiếu chỉ định',
       icon: 'assignment',
-      type: 'Chỉ định khám',
+      type:
+        type === 'REFERRAL_ORDER_REMINDER_5D'
+          ? 'Nhắc chỉ định khám'
+          : 'Chỉ định khám',
     };
   }
   if (type === 'ENCOUNTER_CADENCE_FINALIZED') {
@@ -223,6 +229,7 @@ export function useFamilyNotifications(
   page = 1,
   limit = 20,
   filter = 'all',
+  extra?: { type?: string; from?: string; to?: string },
 ) {
   return useNotificationFeed<FamilyNotification>({
     refreshEvent,
@@ -231,7 +238,9 @@ export function useFamilyNotifications(
     page,
     limit,
     filter,
-    type: filter === 'prescriptions' ? PRESCRIPTION_NOTIFICATION : undefined,
+    type: filter === 'prescriptions' ? PRESCRIPTION_NOTIFICATION : extra?.type,
+    from: extra?.from,
+    to: extra?.to,
   });
 }
 

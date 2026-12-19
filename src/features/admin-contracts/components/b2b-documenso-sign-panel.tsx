@@ -204,7 +204,7 @@ export function B2bDocumensoSignPanel({
 
         {isAlreadySigned && !hasSignedPdf && (
           <p className="text-[11px] text-emerald-900">
-            Bản PDF đã ký đầy đủ sẽ mở khóa sau khi cả 2 bên (Cơ sở Y tế và Quản trị viên FamiDoc) hoàn tất ký trên Documenso.
+            Bản PDF đã ký đầy đủ sẽ mở khóa sau khi cả 2 bên (Cơ sở Y tế và Admin FamiDoc) hoàn tất ký trên Documenso.
           </p>
         )}
 
@@ -283,7 +283,7 @@ export function B2bDocumensoSignPanel({
             Ký kết trực tiếp trên Documenso —{' '}
             {session.signerRole === 'HEALTHCARE_FACILITY'
               ? 'Bước 1: Cơ sở Y tế'
-              : 'Bước 2: Quản trị viên FamiDoc'}
+              : 'Bước 2: Admin FamiDoc'}
           </p>
           <p className="text-[11px] text-slate-600 tabular-nums">
             {showContractCode ? `Hợp đồng ${session.contractCode} • ` : null}

@@ -17,7 +17,7 @@ export function getAdminNotificationTime(item: AdminNotification) {
   return formatNotificationTime(item);
 }
 
-/** Trang đích theo loại thông báo backend gửi cho quản trị viên. */
+/** Trang đích theo loại thông báo backend gửi cho Admin. */
 export function getAdminNotificationAction(item: AdminNotification) {
   const type = (item.type || '').toUpperCase();
 
@@ -194,14 +194,18 @@ export function useAdminNotifications(
   page = 1,
   limit = 20,
   filter = 'all',
+  extra?: { type?: string; from?: string; to?: string },
 ) {
   return useNotificationFeed<AdminNotification>({
     refreshEvent,
-    errorMessage: 'Chưa tải được thông báo quản trị viên.',
+    errorMessage: 'Chưa tải được thông báo Admin.',
     userId,
     page,
     limit,
     filter,
+    type: extra?.type,
+    from: extra?.from,
+    to: extra?.to,
   });
 }
 

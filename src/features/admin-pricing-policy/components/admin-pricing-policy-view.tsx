@@ -32,8 +32,6 @@ import { amountError, monotonicWarnings } from '../lib/pricing-rules';
 import { RateRow, type RateForm } from './rate-row';
 import { catalogsApi, type PublicCatalogsResponse } from '@/lib/api/catalogs.api';
 
-const vnd = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
-
 const fmt = (n: number) => n.toLocaleString('vi-VN');
 
 const toForm = (r?: SurchargeRate): RateForm => ({
@@ -153,14 +151,6 @@ export function AdminPricingPolicyView() {
     };
     return { facility: parseAll(facilityForm), group: parseAll(groupForm) };
   }, [facilityForm, groupForm]);
-
-  const maxExample = useMemo(() => {
-    if (!parsed.facility || !parsed.group) return null;
-    const f = parsed.facility.CENTRAL;
-    const g = parsed.group.GROUP_3;
-    if (!f || !g) return null;
-    return { home: f.homeVisitVnd + g.homeVisitVnd, video: f.videoVnd + g.videoVnd };
-  }, [parsed]);
 
   const hasFieldErrors = useMemo(() => {
     const anyError = (form: Record<string, RateForm>) =>
@@ -301,12 +291,6 @@ export function AdminPricingPolicyView() {
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
-              {maxExample && (
-                <p className="text-xs text-slate-500">
-                  Ví dụ mức cao nhất (tuyến trung ương + PGS/GS): {vnd(maxExample.home)} mỗi lượt tại nhà,{' '}
-                  {vnd(maxExample.video)} mỗi lượt video.
-                </p>
-              )}
               {warnings.length > 0 && (
                 <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                   {warnings.map((w) => (

@@ -55,16 +55,18 @@ describe('Duyệt bản chỉnh sửa hồ sơ', () => {
     );
     expect(screen.getByText('DANH SÁCH')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bản chỉnh sửa hồ sơ' }));
+    fireEvent.click(screen.getByRole('tab', { name: /Bản chỉnh sửa hồ sơ/i }));
     expect(await screen.findByText('Số DEG-002')).toBeInTheDocument();
     expect(screen.getByText('Số DEG-001')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Xem tệp bang-moi.pdf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tệp đề xuất: bang-moi.pdf' }));
     await waitFor(() =>
       expect(profileApi.fetchFileBlobUrl).toHaveBeenCalledWith('/api/v1/profile-revisions/rev-1/files/f1'),
     );
+    fireEvent.click(await screen.findByRole('button', { name: 'Đóng' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Duyệt' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận duyệt' }));
     await waitFor(() =>
       expect(profileApi.reviewDoctorRevision).toHaveBeenCalledWith('rev-1', { approved: true }),
     );

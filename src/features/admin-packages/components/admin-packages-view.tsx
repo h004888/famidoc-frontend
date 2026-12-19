@@ -27,7 +27,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { adminPackagesApi, type AdminCarePackageItem, type PackageStatus } from '@/lib/api/admin-packages.api';
+import { adminPackagesApi, type AdminCarePackageItem, type PackageSortOption, type PackageStatus } from '@/lib/api/admin-packages.api';
 import { useAdminQuery } from '@/hooks/use-admin-query';
 import { cn, formatCurrencyVND } from '@/lib/utils';
 import { PackageRulePanel, usePackageRules } from './package-rule-panel';
@@ -64,6 +64,7 @@ const pageSize = 10;
 export function AdminPackagesView() {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<CatalogStatusFilter>('ACTIVE');
+  const [sortBy, setSortBy] = useState<PackageSortOption>('price_asc');
   const [viewing, setViewing] = useState<AdminCarePackageItem | null>(null);
   const [editing, setEditing] = useState<AdminCarePackageItem | null | undefined>(undefined);
   const [decision, setDecision] = useState<{ item: AdminCarePackageItem; action: PackageAction } | null>(null);
@@ -74,8 +75,9 @@ export function AdminPackagesView() {
       page,
       limit: pageSize,
       ...(status ? { status } : { excludeDrafts: true }),
+      sortBy,
     }),
-    [page, status],
+    [page, status, sortBy],
   ));
 
   async function runDecision() {
@@ -139,10 +141,21 @@ export function AdminPackagesView() {
                 </button>
               ))}
             </div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
-              <ArrowDownWideNarrow aria-hidden="true" className="size-4" />
-              {status ? 'Giá thấp đến cao' : 'Giá thấp đến cao trong từng nhóm'}
-            </span>
+            <div className="inline-flex items-center gap-1.5">
+              <ArrowDownWideNarrow aria-hidden="true" className="size-4 text-slate-500" />
+              <select
+                aria-label="Sắp xếp theo giá gói"
+                value={sortBy}
+                onChange={(e) => {
+                  setSortBy(e.target.value as PackageSortOption);
+                  setPage(1);
+                }}
+                className="h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-hidden transition-colors hover:border-slate-300 focus:border-primary"
+              >
+                <option value="price_asc">Giá thấp đến cao</option>
+                <option value="price_desc">Giá cao đến thấp</option>
+              </select>
+            </div>
           </div>
         </div>
 

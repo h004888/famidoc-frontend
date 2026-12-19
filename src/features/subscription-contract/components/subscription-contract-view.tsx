@@ -396,11 +396,6 @@ export function SubscriptionContractView() {
                                     Đăng ký hộ
                                   </span>
                                 )}
-                                {item.contractNumber && (
-                                  <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums border border-slate-200">
-                                    {item.contractNumber}
-                                  </span>
-                                )}
                               </div>
                               {item.careGroupName && item.packageName && (
                                 <p className="text-xs font-semibold text-slate-700">
@@ -596,7 +591,6 @@ export function SubscriptionContractView() {
                                   </div>
                                 )}
                                 <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
-                                  {item.contractNumber ? `${item.contractNumber} · ` : ''}
                                   {price.toLocaleString('vi-VN')} đ · {members} thành viên
                                 </div>
                                 {cleanedAddress && (
@@ -741,7 +735,6 @@ export function SubscriptionContractView() {
                                     )}
                                   </div>
                                   <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
-                                    {item.contractNumber ? `${item.contractNumber} · ` : ''}
                                     {price.toLocaleString('vi-VN')} đ · {members} thành viên
                                   </div>
                                   {cleanedAddress && (

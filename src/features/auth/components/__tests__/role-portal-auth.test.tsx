@@ -147,7 +147,7 @@ describe('Role portal isolation & Logout flow', () => {
     } as Response);
 
     render(<RoleLoginForm targetRole="ADMIN" />);
-    await userEvent.type(screen.getByLabelText(/Email Quản trị viên/i), 'family@famidoc.vn');
+    await userEvent.type(screen.getByLabelText(/Email Admin/i), 'family@famidoc.vn');
     await userEvent.type(screen.getByLabelText(/^Mật khẩu$/i), 'Password@123');
     await userEvent.click(screen.getByRole('button', { name: /Đăng nhập cổng làm việc/i }));
 
@@ -187,7 +187,7 @@ describe('Role portal isolation & Logout flow', () => {
     } as Response);
 
     render(<RoleLoginForm targetRole="ADMIN" />);
-    await userEvent.type(screen.getByLabelText(/Email Quản trị viên/i), 'admin@famidoc.vn');
+    await userEvent.type(screen.getByLabelText(/Email Admin/i), 'admin@famidoc.vn');
     await userEvent.type(screen.getByLabelText(/^Mật khẩu$/i), 'Password@123');
     await userEvent.click(screen.getByRole('button', { name: /Đăng nhập cổng làm việc/i }));
 

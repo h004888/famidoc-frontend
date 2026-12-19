@@ -25,6 +25,7 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   contractsApi,
   doctorContinuityApi,
+  doctorsApi,
   DOCTOR_INCIDENT_REASON_LABELS,
   DOCTOR_INCIDENT_STATUS_LABELS,
   extractErrorMessage,
@@ -69,6 +70,11 @@ export function DoctorContinuityPanel({
   const { user } = useAuth();
   const currentUserId = user?.id ?? null;
   const [incidents, setIncidents] = useState<DoctorContinuityIncidentDto[]>([]);
+  const [doctorAvailability, setDoctorAvailability] = useState<{
+    acceptingNewContracts?: boolean;
+    unavailableReason?: string | null;
+    unavailableSince?: string | null;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -121,9 +127,29 @@ export function DoctorContinuityPanel({
     }
   }, []);
 
+  const loadDoctorAvailability = useCallback(async () => {
+    if (typeof doctorsApi?.getDoctorMe !== 'function') return;
+    try {
+      const me = await doctorsApi.getDoctorMe();
+      if (me) {
+        setDoctorAvailability({
+          acceptingNewContracts: me.acceptingNewContracts,
+          unavailableReason: me.unavailableReason ?? null,
+          unavailableSince: me.unavailableSince ?? null,
+        });
+      }
+    } catch {
+      // Bỏ qua nếu không tải được trạng thái availability
+    }
+  }, []);
+
   useEffect(() => {
     loadIncidents();
   }, [loadIncidents]);
+
+  useEffect(() => {
+    loadDoctorAvailability();
+  }, [loadDoctorAvailability]);
 
   const hasIdentity = Boolean(currentDoctorId || currentUserId);
   const isProposedToMe = (item: DoctorContinuityIncidentDto) =>
@@ -228,7 +254,7 @@ export function DoctorContinuityPanel({
       }
       setReportOpen(false);
       resetReportModal();
-      await loadIncidents();
+      await Promise.all([loadIncidents(), loadDoctorAvailability()]);
       onUpdated?.();
     } catch (err) {
       const msg = extractErrorMessage(err, 'Không thể gửi báo cáo sự cố bất khả kháng.');
@@ -316,11 +342,35 @@ export function DoctorContinuityPanel({
     }
   };
 
+  const isPaused = doctorAvailability?.acceptingNewContracts === false;
+  const isZeroActiveAndPaused =
+    isPaused && (!activeContracts || activeContracts.length === 0);
+
   return (
     <section
       className="space-y-4"
       data-testid="doctor-continuity-panel"
     >
+      {isPaused && (
+        <div
+          role="status"
+          data-testid="doctor-paused-banner"
+          className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 space-y-1"
+        >
+          <p className="font-bold">
+            Tài khoản đang tạm ngưng nhận gia đình mới
+          </p>
+          <p>
+            Lý do: {doctorAvailability?.unavailableReason || 'Tạm ngưng tiếp nhận'}
+            {doctorAvailability?.unavailableSince
+              ? ` · Từ lúc: ${new Date(doctorAvailability.unavailableSince).toLocaleString('vi-VN')}`
+              : ''}
+          </p>
+          <p className="text-amber-800">
+            Bạn vẫn phụ trách các hợp đồng hiện có (nếu có). Vui lòng liên hệ Cơ sở y tế chủ quản hoặc Admin để mở lại quyền nhận gia đình mới.
+          </p>
+        </div>
+      )}
       {/* Thanh hành động báo sự cố bất khả kháng */}
       <Card className="rounded-2xl border-amber-200/80 bg-amber-50/50 p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
@@ -340,8 +390,14 @@ export function DoctorContinuityPanel({
           type="button"
           variant="outline"
           size="sm"
+          disabled={isZeroActiveAndPaused}
+          title={
+            isZeroActiveAndPaused
+              ? 'Đã ở trạng thái tạm ngưng nhận hợp đồng mới'
+              : undefined
+          }
           onClick={() => setReportOpen(true)}
-          className="rounded-xl border-amber-300 bg-white text-amber-900 hover:bg-amber-100 text-xs font-semibold shrink-0"
+          className="rounded-xl border-amber-300 bg-white text-amber-900 hover:bg-amber-100 text-xs font-semibold shrink-0 disabled:opacity-50"
           data-testid="btn-open-report-incident"
         >
           <AlertTriangle className="mr-1.5 size-3.5" />
@@ -635,8 +691,7 @@ export function DoctorContinuityPanel({
                         <li key={contract.id}>
                           <span className="font-semibold">
                             Hộ {contract.familyRepresentativeName || 'Gia đình'}
-                          </span>{' '}
-                          — #{contract.contractNumber}
+                          </span>
                           {contract.packageName ? ` (${contract.packageName})` : ''}
                         </li>
                       ))}
@@ -751,8 +806,7 @@ export function DoctorContinuityPanel({
             <div className="space-y-3 text-xs">
               <div className="rounded-xl bg-slate-50 p-3 space-y-1">
                 <p>
-                  <strong>Hợp đồng:</strong> {careSummary.contractNumber} ·{' '}
-                  {careSummary.packageName}
+                  <strong>Gói dịch vụ:</strong> {careSummary.packageName}
                 </p>
                 {careSummary.familyAddress && (
                   <p>

@@ -412,7 +412,7 @@ export function AdminPaymentSettingsView() {
   if (role !== "ADMIN") {
     return (
       <p role="alert" className="p-6">
-        Chỉ quản trị viên được truy cập cấu hình thanh toán.
+        Chỉ Admin được truy cập cấu hình thanh toán.
       </p>
     );
   }
@@ -460,28 +460,6 @@ export function AdminPaymentSettingsView() {
           description="Thiết lập tài khoản VietQR, kết nối SePay và xác minh nhận giao dịch tự động."
         />
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex flex-col items-start gap-1 sm:items-end">
-            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-              <span>Môi trường</span>
-              <select
-                aria-label="Môi trường cấu hình"
-                className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-900 shadow-2xs disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
-                value={environment}
-                disabled={dirty || saving || checking}
-                onChange={(event) =>
-                  setEnvironment(event.target.value as PaymentEnvironment)
-                }
-              >
-                <option value="LIVE">THẬT (LIVE)</option>
-                <option value="TEST">THỬ (TEST)</option>
-              </select>
-            </label>
-            {(dirty || saving || checking) && (
-              <p className="text-xs font-medium text-amber-800">
-                Khóa khi đang có nháp
-              </p>
-            )}
-          </div>
           <Button
             type="button"
             variant="outline"
@@ -762,12 +740,6 @@ export function AdminPaymentSettingsView() {
               </p>
               <dl className="mt-3 space-y-1.5 text-xs sm:text-sm">
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-600">Đang vận hành:</dt>
-                  <dd className="font-medium">
-                    {isLiveRunning ? "THẬT (LIVE)" : "THỬ (TEST)"}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
                   <dt className="text-slate-600">Tài khoản:</dt>
                   <dd className="font-medium tabular-nums">
                     {saved.gateway || "Chưa có"} {maskPaymentAccount(saved.accountNumber)}
@@ -898,10 +870,7 @@ export function AdminPaymentSettingsView() {
       >
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>
-              Xác nhận lưu cấu hình (
-              {environment === "LIVE" ? "Môi trường THẬT" : "Môi trường THỬ"})
-            </DialogTitle>
+            <DialogTitle>Xác nhận lưu cấu hình</DialogTitle>
             <DialogDescription>
               Hóa đơn mới sẽ dùng cấu hình mới. Tiếp tục theo dõi tài khoản cũ
               cho các giao dịch chuyển về muộn.

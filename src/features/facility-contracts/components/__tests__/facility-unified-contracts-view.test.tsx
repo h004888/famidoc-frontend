@@ -18,6 +18,7 @@ describe('FacilityUnifiedContractsView (/facility/contracts)', () => {
     expect(tabs[1]).toHaveTextContent(/Hợp đồng 4 bên/i);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
     expect(tabs[1]).toHaveAttribute('aria-selected', 'false');
+    expect(screen.queryByRole('columnheader', { name: /Mã hợp đồng/i })).not.toBeInTheDocument();
   });
 
   it('keeps B2B tab first when initialTypeFilter is FOUR_PARTY', () => {

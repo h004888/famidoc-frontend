@@ -2,7 +2,7 @@
 
 import { ArrowDownLeft, ArrowUpRight, UsersRound, Wallet } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
-import { Card, CardAction, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
+import { Card, CardAction, CardContent, CardHeader } from '@/components/ui/card';
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { AdminFinanceReport } from '@/lib/api/admin.api';
@@ -33,9 +33,6 @@ export function AdminFinanceReportCard({ year, currentYear, onYearChange, report
     <Card role="region" aria-labelledby="admin-finance-report-title" className="gap-4 rounded-2xl border-slate-200/80 bg-white py-5">
       <CardHeader className="px-4 sm:px-5">
         <h2 id="admin-finance-report-title" className="text-base font-bold text-slate-900">Báo cáo tài chính năm</h2>
-        <CardDescription>
-          Hóa đơn đã thanh toán và khoản chi trả CSYT đã xác nhận, theo tháng thực thu và thực chi.
-        </CardDescription>
         <CardAction>
           <select
             aria-label="Năm báo cáo tài chính"
@@ -83,11 +80,6 @@ export function AdminFinanceReportCard({ year, currentYear, onYearChange, report
               <dd className="wrap-anywhere text-xl font-bold tabular-nums text-primary">{formatCurrencyVND(report.totals.netVnd)}</dd>
             </div>
           </dl>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Mỗi gia đình có hóa đơn mua gói đã thanh toán được tính một lần trong năm.
-            Số tiền còn lại bằng tiền đã thu trừ khoản đã chuyển cho CSYT.
-            Dữ liệu hiện tại chưa ghi nhận khoản chi riêng cho bác sĩ.
-          </p>
           {hasMovements ? (
             <div className="overflow-x-auto">
               <ChartContainer config={chartConfig} className="aspect-auto h-64 min-w-[520px]">

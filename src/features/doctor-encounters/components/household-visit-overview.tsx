@@ -282,11 +282,6 @@ export function HouseholdVisitOverview({
                 <Home className="w-3.5 h-3.5 mr-1" />
                 Khám tại nhà
               </Badge>
-              {encounter.contract?.contractNumber && (
-                <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700 tabular-nums">
-                  #{encounter.contract.contractNumber}
-                </Badge>
-              )}
               {encounter.familyConfirmedArrivalAt ? (
                 <Badge className="bg-emerald-600 text-white">
                   Gia đình đã xác nhận có mặt

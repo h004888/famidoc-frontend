@@ -9,6 +9,10 @@ import { Card } from '@/components/ui/card';
 import { NotificationItemActions } from './notification-item-actions';
 import { NotificationPagination } from './notification-pagination';
 import {
+  NotificationFiltersBar,
+  type NotificationFilterValues,
+} from './notification-filters-bar';
+import {
   getNotificationSeverityBadgeClass,
   type NotificationRole,
 } from '../hooks/notification-detail-links';
@@ -55,12 +59,18 @@ export function NotificationsView() {
 }
 
 const DEFAULT_PAGE_LIMIT = 10;
+const EMPTY_FILTER_VALUES: NotificationFilterValues = {
+  type: '',
+  from: '',
+  to: '',
+};
 
 function DoctorNotificationsView({ userId }: { userId: string }) {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [extraFilters, setExtraFilters] = useState<NotificationFilterValues>(EMPTY_FILTER_VALUES);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(DEFAULT_PAGE_LIMIT);
-  const feed = useDoctorNotifications(userId, page, limit, filter);
+  const feed = useDoctorNotifications(userId, page, limit, filter, extraFilters);
   return (
     <RoleNotificationsCenter
       role="doctor"
@@ -72,11 +82,20 @@ function DoctorNotificationsView({ userId }: { userId: string }) {
       defaultBadgeClassName="bg-indigo-50 text-indigo-800 border-indigo-200"
       feed={feed}
       filter={filter}
+      extraFilters={extraFilters}
       page={page}
       limit={limit}
       onFilterChange={(nextFilter) => {
         setPage(1);
         setFilter(nextFilter);
+      }}
+      onExtraFiltersChange={(next) => {
+        setPage(1);
+        setExtraFilters((current) => ({ ...current, ...next }));
+      }}
+      onExtraFiltersReset={() => {
+        setPage(1);
+        setExtraFilters(EMPTY_FILTER_VALUES);
       }}
       onPageChange={setPage}
       onLimitChange={(nextLimit) => {
@@ -93,25 +112,35 @@ function DoctorNotificationsView({ userId }: { userId: string }) {
 
 function AdminNotificationsView({ userId }: { userId: string }) {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [extraFilters, setExtraFilters] = useState<NotificationFilterValues>(EMPTY_FILTER_VALUES);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(DEFAULT_PAGE_LIMIT);
-  const feed = useAdminNotifications(userId, page, limit, filter);
+  const feed = useAdminNotifications(userId, page, limit, filter, extraFilters);
   return (
     <RoleNotificationsCenter
       role="admin"
-      title="Thông báo Quản trị viên"
+      title="Thông báo Admin"
       description="Sự cố bác sĩ, hợp đồng 4 bên & B2B, hồ sơ CSYT/bác sĩ, đối soát quyết toán, phản ánh và cảnh báo ca khám."
-      emptyDescription="Các yêu cầu cần quản trị viên xử lý sẽ hiển thị tại đây."
+      emptyDescription="Các yêu cầu cần Admin xử lý sẽ hiển thị tại đây."
       headerClassName="border-blue-200/70 bg-gradient-to-br from-white to-blue-50/60"
       unreadRowClassName="bg-blue-50/40"
       defaultBadgeClassName="bg-blue-50 text-primary border-blue-200"
       feed={feed}
       filter={filter}
+      extraFilters={extraFilters}
       page={page}
       limit={limit}
       onFilterChange={(nextFilter) => {
         setPage(1);
         setFilter(nextFilter);
+      }}
+      onExtraFiltersChange={(next) => {
+        setPage(1);
+        setExtraFilters((current) => ({ ...current, ...next }));
+      }}
+      onExtraFiltersReset={() => {
+        setPage(1);
+        setExtraFilters(EMPTY_FILTER_VALUES);
       }}
       onPageChange={setPage}
       onLimitChange={(nextLimit) => {
@@ -147,9 +176,12 @@ interface RoleNotificationsCenterProps {
     reload: () => void;
   };
   filter: 'all' | 'unread';
+  extraFilters: NotificationFilterValues;
   page: number;
   limit: number;
   onFilterChange: (filter: 'all' | 'unread') => void;
+  onExtraFiltersChange: (next: Partial<NotificationFilterValues>) => void;
+  onExtraFiltersReset: () => void;
   onPageChange: (page: number) => void;
   onLimitChange: (limit: number) => void;
   getAction: (item: NotificationItem) => NotificationAction;
@@ -168,9 +200,12 @@ function RoleNotificationsCenter({
   defaultBadgeClassName,
   feed,
   filter,
+  extraFilters,
   page,
   limit,
   onFilterChange,
+  onExtraFiltersChange,
+  onExtraFiltersReset,
   onPageChange,
   onLimitChange,
   getAction,
@@ -272,6 +307,12 @@ function RoleNotificationsCenter({
             </Button>
           )}
         </div>
+
+        <NotificationFiltersBar
+          values={extraFilters}
+          onChange={onExtraFiltersChange}
+          onReset={onExtraFiltersReset}
+        />
 
         {feed.error && (
           <div className="flex items-center justify-between gap-3 p-4">

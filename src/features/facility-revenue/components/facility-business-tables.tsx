@@ -91,8 +91,36 @@ export function FacilityFamilyPackagesPanel({
     [business.familyPackages],
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [localPackageFilter, setLocalPackageFilter] = useState<string>('ALL');
   const [selectedPackage, setSelectedPackage] =
     useState<FacilityFamilyPackageItemDto | null>(null);
+
+  const effectivePackageFilter = selectedPackageCode ?? (localPackageFilter !== 'ALL' ? localPackageFilter : null);
+
+  const packageOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const pkg of business.purchases.byPackage) {
+      map.set(pkg.packageCode, pkg.packageName);
+    }
+    for (const item of familyPackages) {
+      if (!map.has(item.packageCode)) {
+        map.set(item.packageCode, item.packageName);
+      }
+    }
+    return Array.from(map.entries()).map(([code, name]) => ({ code, name }));
+  }, [business.purchases.byPackage, familyPackages]);
+
+  const statusOptions = useMemo(() => {
+    const seen = new Set<string>();
+    for (const item of familyPackages) {
+      if (item.contractStatus) seen.add(item.contractStatus);
+    }
+    return Array.from(seen).map((status) => ({
+      value: status,
+      label: contractStatusLabels[status] ?? status,
+    }));
+  }, [familyPackages]);
 
   const selectedPackageName = useMemo(() => {
     if (!selectedPackageCode) return null;
@@ -109,7 +137,10 @@ export function FacilityFamilyPackagesPanel({
   const filteredPackages = useMemo(() => {
     const keyword = searchQuery.trim().toLowerCase();
     return familyPackages.filter((item) => {
-      if (selectedPackageCode && item.packageCode !== selectedPackageCode) {
+      if (effectivePackageFilter && item.packageCode !== effectivePackageFilter) {
+        return false;
+      }
+      if (statusFilter !== 'ALL' && item.contractStatus !== statusFilter) {
         return false;
       }
       if (!keyword) return true;
@@ -126,7 +157,7 @@ export function FacilityFamilyPackagesPanel({
         doctorMatch
       );
     });
-  }, [familyPackages, searchQuery, selectedPackageCode]);
+  }, [effectivePackageFilter, familyPackages, searchQuery, statusFilter]);
 
   return (
     <>
@@ -162,20 +193,56 @@ export function FacilityFamilyPackagesPanel({
           )}
 
           {familyPackages.length > 0 && (
-            <div className="relative w-full sm:w-64">
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
-              />
-              <Input
-                type="search"
-                aria-label="Tìm theo gia đình, bác sĩ hoặc gói dịch vụ"
-                placeholder="Tìm gia đình, bác sĩ, tên gói..."
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                className="h-8.5 bg-white pl-9 text-xs sm:text-sm"
-              />
-            </div>
+            <>
+              <select
+                aria-label="Lọc theo gói dịch vụ"
+                value={effectivePackageFilter ?? 'ALL'}
+                onChange={(event) => {
+                  const val = event.target.value;
+                  if (selectedPackageCode && onClearPackageFilter) {
+                    onClearPackageFilter();
+                  }
+                  setLocalPackageFilter(val);
+                }}
+                className="h-8.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-primary"
+              >
+                <option value="ALL">Tất cả gói</option>
+                {packageOptions.map((pkg) => (
+                  <option key={pkg.code} value={pkg.code}>
+                    {pkg.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Lọc theo trạng thái gói"
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+                className="h-8.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-primary"
+              >
+                <option value="ALL">Tất cả trạng thái</option>
+                {statusOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              <div className="relative w-full sm:w-64">
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+                />
+                <Input
+                  type="search"
+                  aria-label="Tìm theo gia đình, bác sĩ hoặc gói dịch vụ"
+                  placeholder="Tìm gia đình, bác sĩ, tên gói..."
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  className="h-8.5 bg-white pl-9 text-xs sm:text-sm"
+                />
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -195,7 +262,7 @@ export function FacilityFamilyPackagesPanel({
                 Gói dịch vụ đã mua
               </TableHead>
               <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
-                Bác sĩ tham gia khám
+                Tiền CSYT nhận
               </TableHead>
               <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
                 Trạng thái &amp; Thời hạn
@@ -246,29 +313,12 @@ export function FacilityFamilyPackagesPanel({
                   </TableCell>
 
                   <TableCell className="border-r border-slate-200 px-4 py-3 align-top whitespace-normal">
-                    {item.participatingDoctors.length > 0 ? (
-                      <ul className="space-y-1.5">
-                        {item.participatingDoctors.map((doc) => (
-                          <li key={doc.id} className="text-xs leading-snug">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-semibold text-slate-900">
-                                {doc.doctorName}
-                              </span>
-                              {doc.encounterCount > 0 && (
-                                <span className="text-[11px] text-slate-500 tabular-nums">
-                                  ({doc.encounterCount} lượt khám)
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-slate-500">{doc.specialty}</p>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <span className="text-xs text-slate-500">
-                        Chưa phân công bác sĩ
-                      </span>
-                    )}
+                    <p className="font-bold text-primary tabular-nums">
+                      {formatAmount(item.facilityShareVnd)}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                      {item.facilitySharePercent}% · Giá gói {formatAmount(item.packagePriceVnd)}
+                    </p>
                   </TableCell>
 
                   <TableCell className="border-r border-slate-200 px-4 py-3 align-top whitespace-normal">
@@ -340,26 +390,11 @@ export function FacilityFamilyPackagesPanel({
                 </Badge>
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 text-xs">
-                <p className="font-semibold text-slate-700">Bác sĩ tham gia khám</p>
-                {item.participatingDoctors.length > 0 ? (
-                  <ul className="mt-1 space-y-1">
-                    {item.participatingDoctors.map((doc) => (
-                      <li key={doc.id} className="text-slate-700">
-                        <span className="font-medium text-slate-900">
-                          {doc.doctorName}
-                        </span>{' '}
-                        · {doc.specialty}
-                        {doc.isPrimary ? ' (Phụ trách)' : ''}
-                        {doc.encounterCount > 0
-                          ? ` · ${doc.encounterCount} lượt khám`
-                          : ''}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-1 text-slate-500">Chưa phân công bác sĩ</p>
-                )}
+              <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs">
+                <span className="font-semibold text-slate-700">Tiền CSYT nhận ({item.facilitySharePercent}%)</span>
+                <span className="font-bold text-primary tabular-nums">
+                  {formatAmount(item.facilityShareVnd)}
+                </span>
               </div>
 
               <Button
@@ -437,22 +472,6 @@ export function FacilityFamilyPackagesPanel({
                           {selectedPackage.memberCount.toLocaleString('vi-VN')} người
                         </dd>
                       </div>
-                      {selectedPackage.contractNumber && (
-                        <div className="flex items-center justify-between gap-4 py-1.5 first:pt-0 last:pb-0">
-                          <dt className="shrink-0 whitespace-nowrap text-slate-500">Mã hợp đồng</dt>
-                          <dd className="truncate text-right font-medium text-slate-800 tabular-nums">
-                            {selectedPackage.contractNumber}
-                          </dd>
-                        </div>
-                      )}
-                      {selectedPackage.invoiceCode && (
-                        <div className="flex items-center justify-between gap-4 py-1.5 first:pt-0 last:pb-0">
-                          <dt className="shrink-0 whitespace-nowrap text-slate-500">Mã hóa đơn</dt>
-                          <dd className="truncate text-right font-medium text-slate-800 tabular-nums">
-                            {selectedPackage.invoiceCode}
-                          </dd>
-                        </div>
-                      )}
                       <div className="flex items-center justify-between gap-4 py-1.5 first:pt-0 last:pb-0">
                         <dt className="shrink-0 whitespace-nowrap text-slate-500">Ngày đăng ký</dt>
                         <dd className="whitespace-nowrap text-right font-medium text-slate-800 tabular-nums">

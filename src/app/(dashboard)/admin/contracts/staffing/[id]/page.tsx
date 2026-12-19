@@ -5,7 +5,7 @@ import { AdminStaffingDetailView } from '@/features/admin-contracts';
 export const metadata: Metadata = {
   title: 'Chi tiết & Ký Hợp đồng B2B | FamiDoc Admin',
   description:
-    'Quản trị viên xem chi tiết, ký số Documenso và xem trước PDF hợp đồng B2B.',
+    'Admin xem chi tiết, ký số Documenso và xem trước PDF hợp đồng B2B.',
 };
 
 interface AdminStaffingDetailPageProps {

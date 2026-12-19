@@ -183,4 +183,107 @@ describe('AdminDoctorIncidentsPanel (Task 4.5)', () => {
     expect(screen.queryByTestId('btn-terminate-contract-inc-act')).toBeNull();
     expect(screen.queryByTestId('btn-close-resumed-inc-act')).toBeNull();
   });
+
+  it('hiển thị bác sĩ ACTIVE đang tạm ngưng không có sự cố mở, loại trừ SUSPENDED và cho phép mở lại', async () => {
+    mockListIncidents.mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 50,
+      totalPages: 1,
+    });
+    mockGetAdminDoctors.mockResolvedValue([
+      {
+        id: 'doc-paused',
+        doctorName: 'BS Trần Thị B',
+        specialty: 'Nhi khoa',
+        facilityName: 'PK Tâm An',
+        onboardingStatus: 'ACTIVE',
+        acceptingNewContracts: false,
+        unavailableReason: 'Nghỉ ốm đột xuất',
+        unavailableSince: '2026-12-19T07:20:00Z',
+        activePanelCount: 0,
+      },
+      {
+        id: 'doc-suspended',
+        doctorName: 'BS Hoàng Văn F',
+        specialty: 'Nội khoa',
+        facilityName: 'PK Tâm An',
+        onboardingStatus: 'SUSPENDED',
+        acceptingNewContracts: false,
+        unavailableReason: 'Đình chỉ công tác',
+        activePanelCount: 0,
+      },
+    ]);
+    mockUpdateDoctorAvailability.mockResolvedValue({
+      id: 'doc-paused',
+      acceptingNewContracts: true,
+    });
+
+    render(<AdminDoctorIncidentsPanel />);
+
+    expect(await screen.findByTestId('admin-paused-doctors-section')).toBeInTheDocument();
+    expect(screen.getByText('BS Trần Thị B')).toBeInTheDocument();
+    expect(screen.getByText('Nghỉ ốm đột xuất')).toBeInTheDocument();
+    expect(screen.queryByText('BS Hoàng Văn F')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('btn-reopen-paused-doctor-doc-paused'));
+    await waitFor(() => {
+      expect(mockUpdateDoctorAvailability).toHaveBeenCalledWith(
+        'doc-paused',
+        expect.objectContaining({ acceptingNewContracts: true }),
+      );
+    });
+  });
+
+  it('chặn gửi báo cáo trùng lặp khi bác sĩ 0 HĐ hiệu lực đã tạm ngưng', async () => {
+    mockListIncidents.mockResolvedValue({ items: [], total: 0, page: 1, limit: 50, totalPages: 1 });
+    mockGetAdminDoctors.mockResolvedValue([
+      {
+        id: 'doc-paused',
+        doctorName: 'BS Trần Thị B',
+        specialty: 'Nhi khoa',
+        facilityName: 'PK Tâm An',
+        onboardingStatus: 'ACTIVE',
+        acceptingNewContracts: false,
+        activePanelCount: 0,
+      },
+    ]);
+
+    render(<AdminDoctorIncidentsPanel />);
+    await screen.findByTestId('admin-paused-doctors-section');
+    fireEvent.click(screen.getByTestId('btn-admin-emergency-report'));
+    fireEvent.change(await screen.findByLabelText(/Chọn bác sĩ/i), {
+      target: { value: 'doc-paused' },
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/đã ở trạng thái tạm ngưng/i);
+    expect(screen.getByTestId('btn-admin-submit-emergency-report')).toBeDisabled();
+  });
+
+  it('hiển thị cảnh báo trước khi gửi nếu bác sĩ đang có hợp đồng chờ ký/thanh toán/kích hoạt', async () => {
+    mockListIncidents.mockResolvedValue({ items: [], total: 0, page: 1, limit: 50, totalPages: 1 });
+    mockGetAdminDoctors.mockResolvedValue([
+      {
+        id: 'doc-pending',
+        doctorName: 'BS Có HĐ Chờ',
+        specialty: 'Nhi khoa',
+        facilityName: 'PK Tâm An',
+        onboardingStatus: 'ACTIVE',
+        acceptingNewContracts: true,
+        activePanelCount: 0,
+        pendingContractCount: 2,
+      },
+    ]);
+
+    render(<AdminDoctorIncidentsPanel />);
+    fireEvent.click(await screen.findByTestId('btn-admin-emergency-report'));
+    fireEvent.change(await screen.findByLabelText(/Chọn bác sĩ/i), {
+      target: { value: 'doc-pending' },
+    });
+
+    expect(screen.getByTestId('admin-report-pending-warning')).toHaveTextContent(
+      /2 hợp đồng chờ ký\/thanh toán\/kích hoạt/i,
+    );
+  });
 });

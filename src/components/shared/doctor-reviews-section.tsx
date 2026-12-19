@@ -149,7 +149,7 @@ export function DoctorReviewsSection({
             ratingStars: item.ratingStars,
             comment: item.comment,
             packageName: item.packageName,
-            district: item.contractNumber ? `HĐ ${item.contractNumber}` : null,
+            district: null,
             createdAt: item.createdAt,
           })),
           pagination: {

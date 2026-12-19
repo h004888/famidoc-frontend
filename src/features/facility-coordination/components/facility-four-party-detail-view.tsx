@@ -18,7 +18,6 @@ import {
   type BackendSignerRole,
   type MedicalContractDetailDto,
 } from '@/lib/api';
-import { encountersApi } from '@/lib/api/encounters.api';
 import { toast } from 'sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -61,24 +60,6 @@ export function FacilityFourPartyDetailView({
   const [pdfReloadTick, setPdfReloadTick] = useState(0);
   const requestSeqRef = useRef(0);
   const hasDetailRef = useRef(false);
-  const [isRetryingSchedule, setIsRetryingSchedule] = useState(false);
-
-  // Xếp lại lịch khám tại nhà khi xếp tự động sau thanh toán bị lỗi/thiếu dữ liệu.
-  const handleRetryAutoSchedule = async () => {
-    setIsRetryingSchedule(true);
-    try {
-      const res = await encountersApi.retryContractAutoSchedule(contractId);
-      toast.success(
-        res.scheduledCount > 0
-          ? `Đã xếp ${res.scheduledCount} buổi khám tại nhà cho hợp đồng.`
-          : 'Hợp đồng đã đủ lịch khám tại nhà, không cần xếp thêm.',
-      );
-    } catch (err) {
-      toast.error(extractErrorMessage(err));
-    } finally {
-      setIsRetryingSchedule(false);
-    }
-  };
 
   const loadData = useCallback(
     async (options?: { showSpinner?: boolean; forceSync?: boolean }) => {
@@ -365,23 +346,6 @@ export function FacilityFourPartyDetailView({
             </Button>
           )}
 
-          {detail.contractStatus === 'ACTIVE' && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isRetryingSchedule}
-              onClick={() => void handleRetryAutoSchedule()}
-              data-testid="facility-retry-auto-schedule"
-              className="h-8 rounded-lg bg-white text-xs font-semibold"
-            >
-              <RefreshCw
-                className={cn('mr-1.5 size-3.5', isRetryingSchedule && 'animate-spin')}
-              />
-              {isRetryingSchedule ? 'Đang xếp lịch...' : 'Xếp lịch lại'}
-            </Button>
-          )}
-
           {isAllFourSigned && (
             <Badge
               variant="outline"
@@ -400,23 +364,23 @@ export function FacilityFourPartyDetailView({
           detail.homeVisitAddress ||
           detail.onSiteContactName ||
           detail.onSiteContactPhone) && (
-          <Card className="rounded-xl border-slate-200 bg-white p-4 shadow-xs">
-            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-              <div>
-                <p className="text-slate-500 font-semibold">Nhóm chăm sóc / Hợp đồng</p>
-                <p className="mt-0.5 font-bold text-slate-900">
+          <Card className="rounded-xl border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+            <div className="grid grid-cols-1 gap-4 items-stretch sm:grid-cols-3">
+              <div className="flex flex-col justify-between rounded-lg bg-slate-50/70 p-3.5">
+                <p className="text-xs font-medium text-slate-500">Nhóm chăm sóc / Hợp đồng</p>
+                <p className="mt-1.5 text-sm font-semibold leading-snug text-slate-900">
                   {detail.careGroupName || detail.servicePackage?.packageName || 'Gói chăm sóc'}
                 </p>
               </div>
-              <div>
-                <p className="text-slate-500 font-semibold">Địa chỉ khám tại nhà</p>
-                <p className="mt-0.5 text-slate-800">
+              <div className="flex flex-col justify-between rounded-lg bg-slate-50/70 p-3.5">
+                <p className="text-xs font-medium text-slate-500">Địa chỉ khám tại nhà</p>
+                <p className="mt-1.5 text-sm leading-snug text-slate-900">
                   {detail.homeVisitAddress || detail.familyUnit?.homeAddress || 'Chưa cập nhật'}
                 </p>
               </div>
-              <div>
-                <p className="text-slate-500 font-semibold">Người liên hệ đón tiếp tại điểm khám</p>
-                <p className="mt-0.5 text-slate-800">
+              <div className="flex flex-col justify-between rounded-lg bg-slate-50/70 p-3.5">
+                <p className="text-xs font-medium text-slate-500">Người liên hệ đón tiếp tại điểm khám</p>
+                <p className="mt-1.5 text-sm leading-snug text-slate-900">
                   {detail.onSiteContactName || detail.onSiteContactPhone
                     ? [
                         detail.onSiteContactName,
@@ -444,7 +408,7 @@ export function FacilityFourPartyDetailView({
               Chờ BS thẩm định hồ sơ sức khỏe ban đầu
             </h2>
             <p className="text-xs leading-relaxed text-violet-900">
-              Hợp đồng #{detail.contractNumber} đang chờ Bác sĩ phụ trách thẩm định hồ sơ sức khỏe ban đầu của hộ gia đình. Khung ký Documenso của Cơ sở Y tế sẽ được mở sau khi Bác sĩ chấp nhận tiếp nhận và Gia đình hoàn tất ký Bên A.
+              Hợp đồng đang chờ Bác sĩ phụ trách thẩm định hồ sơ sức khỏe ban đầu của hộ gia đình. Khung ký Documenso của Cơ sở Y tế sẽ được mở sau khi Bác sĩ chấp nhận tiếp nhận và Gia đình hoàn tất ký Bên A.
             </p>
           </Card>
         )}
@@ -495,9 +459,7 @@ export function FacilityFourPartyDetailView({
                   Cơ sở y tế điều phối đã hoàn tất ký số
                 </p>
                 <p className="text-xs text-emerald-800">
-                  Hợp đồng{' '}
-                  <span className="font-semibold">{detail.contractNumber}</span>{' '}
-                  đã ghi nhận chữ ký của cơ sở y tế. Hệ thống sẽ tự động cập nhật khi các bên còn lại hoàn tất.
+                  Hợp đồng đã ghi nhận chữ ký của cơ sở y tế. Hệ thống sẽ tự động cập nhật khi các bên còn lại hoàn tất.
                 </p>
               </div>
             </div>

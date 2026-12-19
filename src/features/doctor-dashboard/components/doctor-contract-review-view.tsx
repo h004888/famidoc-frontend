@@ -811,9 +811,7 @@ export function DoctorContractReviewView({
                   Bác sĩ phụ trách đã hoàn tất ký số
                 </p>
                 <p className="text-xs text-emerald-800">
-                  Hợp đồng{' '}
-                  <span className="font-semibold">{currentContract.contractNumber}</span>{' '}
-                  đã ghi nhận chữ ký của bạn. Hệ thống sẽ tự động cập nhật khi các bên còn lại hoàn tất.
+                  Hợp đồng đã ghi nhận chữ ký của bạn. Hệ thống sẽ tự động cập nhật khi các bên còn lại hoàn tất.
                 </p>
               </div>
             </div>

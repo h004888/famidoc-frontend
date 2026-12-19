@@ -89,7 +89,7 @@ describe('ContractSigningTrackerView (Luồng Documenso 2 pha & Thanh toán)', (
       />
     );
 
-    expect(screen.getByText(/FMD-2026-REGR821/i)).toBeInTheDocument();
+    expect(screen.queryByText(/FMD-2026-REGR821/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Gói Toàn Diện Gia Đình \(12 Tháng\)/i)).toBeInTheDocument();
     expect(screen.getByText(/9\.600\.000 đ/i)).toBeInTheDocument();
     expect(screen.getByTestId('phase-1-family')).toHaveAttribute(

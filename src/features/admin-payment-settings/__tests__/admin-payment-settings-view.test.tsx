@@ -74,12 +74,11 @@ describe("Admin payment settings form (2-column layout)", () => {
 
     fireEvent.change(input, { target: { value: "00098765432" } });
     expect(screen.getByRole("region", { name: "Thanh lưu thay đổi" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Môi trường cấu hình")).toBeDisabled();
+    expect(screen.queryByLabelText("Môi trường cấu hình")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Hủy thay đổi|Hủy/ }));
     expect(screen.getByLabelText(/Số tài khoản/)).toHaveValue("00123456789");
     expect(screen.queryByRole("region", { name: "Thanh lưu thay đổi" })).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Môi trường cấu hình")).not.toBeDisabled();
   });
 
   it("shows Focusable Error Summary on invalid submit", async () => {

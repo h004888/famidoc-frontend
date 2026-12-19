@@ -331,7 +331,7 @@ export function FamilyTelemedicineView() {
             </div>
             {absentSubmitted && (
               <p role="status" className="text-xs font-medium text-emerald-800">
-                Đã gửi khiếu nại bác sĩ vắng mặt lên Quản trị viên để xử lý &amp; bồi hoàn lượt khám.
+                Đã gửi khiếu nại bác sĩ vắng mặt lên Admin để xử lý &amp; bồi hoàn lượt khám.
               </p>
             )}
             {canReportVideoAbsent && showAbsentForm && (

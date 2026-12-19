@@ -419,7 +419,7 @@ export function DoctorContractInitiationPanel({
           const queue = await matchingApi.getQueueRequestDetail(queueId);
           if (queue.status !== 'ASSIGNED' || !queue.doctor) {
             throw new Error(
-              'Yêu cầu hàng chờ chưa được Quản trị viên phân công bác sĩ hoặc đã hết hiệu lực.'
+              'Yêu cầu hàng chờ chưa được Admin phân công bác sĩ hoặc đã hết hiệu lực.'
             );
           }
           resolvedPackageId = queue.package?.id ?? queue.packageId;
@@ -1174,7 +1174,7 @@ export function DoctorContractInitiationPanel({
         </div>
         <div className="space-y-2">
           <h1 className="text-lg sm:text-xl font-bold text-slate-900">
-            Hợp đồng #{existingContract?.contractNumber} đã được kích hoạt
+            Hợp đồng đã được kích hoạt
           </h1>
           <p className="mx-auto max-w-lg text-xs sm:text-sm text-slate-600 leading-relaxed">
             Gói chăm sóc gia đình đang có hiệu lực. Bạn không thể quay lại chỉnh sửa bước xác nhận
@@ -1235,7 +1235,7 @@ export function DoctorContractInitiationPanel({
           >
             <div className="min-w-0 space-y-1">
               <p className="truncate text-sm font-bold text-blue-950">
-                Đang xem lại hợp đồng #{existingContract.contractNumber}
+                Đang xem lại hợp đồng hiện tại
               </p>
               <p className="text-xs leading-relaxed text-blue-900">
                 {isDirty
@@ -1376,7 +1376,7 @@ export function DoctorContractInitiationPanel({
                   <span className="text-xs font-bold">Trực tiếp tham gia</span>
                   <span className="text-[11px] text-slate-600">
                     {selfLockedByOther
-                      ? `Hồ sơ Chủ hộ đang thuộc ${selfLockedByOther.careGroupName || `HĐ #${selfLockedByOther.contractNumber || ''}`}`
+                      ? `Hồ sơ Chủ hộ đang thuộc ${selfLockedByOther.careGroupName || 'một hợp đồng khác'}`
                       : 'Bạn là một trong các thành viên được chăm sóc trong gói này'}
                   </span>
                 </button>
@@ -1816,7 +1816,7 @@ export function DoctorContractInitiationPanel({
               className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3.5"
             >
               <p className="text-sm font-bold text-amber-950">
-                Hợp đồng #{existingContract?.contractNumber} đã được ký
+                Hợp đồng hiện tại đã được ký
               </p>
               <p className="text-xs leading-relaxed text-amber-900">
                 {confirmAction === 'cancel_reselect'

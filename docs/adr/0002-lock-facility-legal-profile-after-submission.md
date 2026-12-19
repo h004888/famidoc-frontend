@@ -1,13 +1,14 @@
 # Lock Facility Legal Profile After Submission and Activation
 
-`FacilityLegalView` and `PUT /api/v1/facilities/me/legal-profile` lock all three sections of a **Partner Facility**'s **Legal Profile** (operating license & tax details, B2B settlement bank account, and scanned documents) once `onboardingStatus` reaches `LEGAL_SUBMITTED` or `ACTIVE`. We decided to keep the entire profile locked in both states—allowing self-service edits only in `PENDING_LEGAL` and `REJECTED`—so Admins review an immutable snapshot during verification and approved legal/payout records cannot be altered unilaterally after activation under Decree 96/2023/NĐ-CP. When `ACTIVE`, the UI displays a verification badge and lock-reason banner directing facilities to contact an Admin for any post-approval changes.
+`FacilityLegalView` and `PUT /api/v1/facilities/me/legal-profile` lock direct editing of the initial Legal Profile form once `onboardingStatus` reaches `LEGAL_SUBMITTED` or `ACTIVE`.
 
-## Considered Options
-
-- **Unlock B2B bank account and contact fields after `ACTIVE`**: Allow facilities to edit hotline, address, or payout bank account while keeping license fields locked. Rejected to prevent unauthorized payout-account changes and keep all legal/settlement changes gated by Admin review.
+- **When `LEGAL_SUBMITTED`**: All fields and documents are locked while Admins review an immutable snapshot under Decree 96/2023/NĐ-CP.
+- **When `ACTIVE`**: The page switches from disabled inputs to a 3-tier governance layout:
+  1. **Immediate self-service** (`PATCH /api/v1/facilities/me/basic-profile` + avatar upload): `avatarUrl`, `hotline`, `contactEmail`.
+  2. **Admin-reviewed revisions** (`POST /api/v1/facilities/me/profile-revisions`): `facilityName`, `representativeName`, `licenseNumber`, `licenseIssuer`, `licenseDate`, address fields, B2B bank account, and replacement scan files.
+  3. **Immutable contract identity**: `taxCode` (MST) cannot be changed via self-service or revisions once `ACTIVE` (changing MST requires terminating the existing contract and onboarding the new legal entity).
 
 ## Consequences
 
-- Facilities cannot self-edit any field on `/facility/legal-profile` after submitting (`LEGAL_SUBMITTED`) or approval (`ACTIVE`); post-approval updates require Admin intervention.
-- Admin-provisioned identity fields (`facilityName` and `address`, when already populated during account creation) remain read-only on `/facility/legal-profile` and are preserved by the Backend even while `onboardingStatus` is `PENDING_LEGAL` or `REJECTED`.
-- Any missing optional/legacy fields on pre-seeded `ACTIVE` facility records remain read-only on `/facility/legal-profile` until an Admin updates them or transitions the facility out of `ACTIVE`.
+- Facilities cannot call `PUT /api/v1/facilities/me/legal-profile` or `DELETE /api/v1/facilities/me/legal-documents/:documentId` in `LEGAL_SUBMITTED` or `ACTIVE`.
+- `SubmitFacilityRevisionDto` omits both `hotline` (edited immediately) and `taxCode` (immutable after activation).

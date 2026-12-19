@@ -80,7 +80,7 @@ describe('DashboardTopbarUser', () => {
     expect(logoutMock).toHaveBeenCalledTimes(1);
   });
 
-  it('không hiển thị nhãn "Bác sĩ CCHN" dưới tên người dùng trong nút topbar khi vai trò là DOCTOR', () => {
+  it('hiển thị nhãn "Bác sĩ gia đình" dưới tên người dùng trong nút topbar khi vai trò là DOCTOR', () => {
     mockAuthState = {
       role: 'DOCTOR' as any,
       isAuthenticated: true,
@@ -98,6 +98,7 @@ describe('DashboardTopbarUser', () => {
 
     const trigger = screen.getByRole('button', { name: 'Mở menu tài khoản' });
     expect(trigger).toHaveTextContent('Trần Thị Bích');
+    expect(trigger).toHaveTextContent('Bác sĩ gia đình');
     expect(trigger).not.toHaveTextContent('Bác sĩ CCHN');
   });
 });

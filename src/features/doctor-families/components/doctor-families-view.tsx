@@ -230,11 +230,6 @@ export function DoctorFamiliesView() {
                         </td>
                         <td className="px-4 py-3">
                           <ContractStatus status={contract?.status} />
-                          {contract && (
-                            <p className="mt-1 break-all tabular-nums text-xs text-slate-500">
-                              {contract.contractNumber}
-                            </p>
-                          )}
                         </td>
                         <td className="px-4 py-3 text-right">
                           <Button

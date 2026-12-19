@@ -314,7 +314,7 @@ export function AdminStaffingDetailView({
               <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" />
               <div className="space-y-1">
                 <p className="text-sm font-bold">
-                  Quản trị viên FamiDoc đã hoàn tất ký số B2B
+                  Admin FamiDoc đã hoàn tất ký số B2B
                 </p>
                 <p className="text-xs text-emerald-800">
                   Hợp đồng{' '}

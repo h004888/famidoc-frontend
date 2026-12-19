@@ -28,7 +28,7 @@ import {
 } from '@/lib/api/doctors.api';
 import { facilitiesApi } from '@/lib/api/facilities.api';
 import { CLINICAL_TIER_LABELS } from '@/lib/api/catalogs.api';
-import { extractErrorMessage } from '@/lib/api';
+import { doctorContinuityApi, extractErrorMessage } from '@/lib/api';
 
 export { CLINICAL_TIER_LABELS };
 import { Pagination } from '@/components/ui/pagination';
@@ -70,12 +70,21 @@ interface DoctorRow {
   maxPanelCapacity: number;
   remainingSlots: number;
   rejectionReason: string | null;
+  acceptingNewContracts?: boolean;
+  unavailableReason?: string | null;
 }
 
 interface FacilityOption {
   id: string;
   facilityName: string;
 }
+
+const OPEN_INCIDENT_STATUSES = new Set([
+  'OPEN',
+  'PENDING_DOCTOR_ACCEPT',
+  'PENDING_FAMILY_CONSENT',
+  'ESCALATED_NO_REPLACEMENT',
+]);
 
 const ITEMS_PER_PAGE = 10;
 
@@ -166,6 +175,8 @@ function mapDoctorRow(d: DoctorProfileDto): DoctorRow {
     maxPanelCapacity,
     remainingSlots,
     rejectionReason: d.rejectionReason || null,
+    acceptingNewContracts: d.acceptingNewContracts,
+    unavailableReason: d.unavailableReason ?? null,
   };
 }
 
@@ -223,6 +234,10 @@ export function AdminDoctorsView() {
   const [facilities, setFacilities] = useState<FacilityOption[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
+  const [openIncidentDoctorIds, setOpenIncidentDoctorIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [reopeningDoctorId, setReopeningDoctorId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | undefined>();
 
   const [statusFilter, setStatusFilter] =
@@ -291,6 +306,19 @@ export function AdminDoctorsView() {
       if (res.statusCounts) {
         setStatusCounts(res.statusCounts);
       }
+      if (typeof doctorContinuityApi?.listIncidents === 'function') {
+        doctorContinuityApi
+          .listIncidents({ limit: 50 })
+          .then((incRes) => {
+            const ids = new Set<string>(
+              (incRes.items ?? [])
+                .filter((inc) => OPEN_INCIDENT_STATUSES.has(inc.status))
+                .map((inc) => inc.originalDoctorId),
+            );
+            setOpenIncidentDoctorIds(ids);
+          })
+          .catch(() => setOpenIncidentDoctorIds(new Set()));
+      }
     } catch (err) {
       setLoadError(
         extractErrorMessage(err, 'Không thể tải danh sách bác sĩ.'),
@@ -316,6 +344,22 @@ export function AdminDoctorsView() {
     setFacilityId('');
     setStatusFilter('ALL');
     setCurrentPage(1);
+  };
+
+  const handleReopenAvailability = async (doctorId: string) => {
+    setReopeningDoctorId(doctorId);
+    try {
+      await doctorContinuityApi.updateDoctorAvailability(doctorId, {
+        acceptingNewContracts: true,
+        reason: 'Admin mở lại quyền nhận hợp đồng mới',
+      });
+      toast.success('Đã mở lại quyền nhận hợp đồng mới cho bác sĩ.');
+      await fetchDoctors();
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'Không thể mở lại quyền nhận hợp đồng mới.'));
+    } finally {
+      setReopeningDoctorId(null);
+    }
   };
 
   const handleOpenQuotaModal = (doc: DoctorRow) => {
@@ -773,6 +817,19 @@ export function AdminDoctorsView() {
 
                       <td className="px-4 py-3.5 align-top whitespace-nowrap">
                         <div>{renderStatusBadge(doc.onboardingStatus)}</div>
+                        {doc.onboardingStatus === 'ACTIVE' &&
+                          doc.acceptingNewContracts === false && (
+                            <div className="mt-1 space-y-0.5">
+                              <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                                Tạm ngưng nhận HĐ
+                              </span>
+                              {doc.unavailableReason && (
+                                <div className="max-w-[200px] whitespace-normal text-[11px] text-slate-600 line-clamp-2">
+                                  Lý do: {doc.unavailableReason}
+                                </div>
+                              )}
+                            </div>
+                          )}
                         <div className="mt-1 text-xs text-slate-600">
                           {doc.submittedAtLabel
                             ? `Cập nhật: ${doc.submittedAtLabel}`
@@ -789,6 +846,26 @@ export function AdminDoctorsView() {
 
                       <td className="px-4 py-3.5 text-right align-top whitespace-nowrap">
                         <div className="relative inline-flex items-center gap-2">
+                          {doc.onboardingStatus === 'ACTIVE' &&
+                            doc.acceptingNewContracts === false && (
+                              <button
+                                type="button"
+                                disabled={
+                                  reopeningDoctorId === doc.id ||
+                                  openIncidentDoctorIds.has(doc.id)
+                                }
+                                title={
+                                  openIncidentDoctorIds.has(doc.id)
+                                    ? 'Bác sĩ đang có sự cố hợp đồng chưa xử lý xong'
+                                    : 'Mở lại quyền nhận hợp đồng mới'
+                                }
+                                onClick={() => handleReopenAvailability(doc.id)}
+                                data-testid={`btn-admin-reopen-availability-${doc.id}`}
+                                className="inline-flex h-9 items-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                Mở nhận HĐ
+                              </button>
+                            )}
                           <Link
                             href={`/admin/doctors/${doc.id}`}
                             className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors ${
@@ -867,6 +944,12 @@ export function AdminDoctorsView() {
                     </p>
                     <div className="pt-1 flex flex-wrap items-center gap-2">
                       {renderStatusBadge(doc.onboardingStatus)}
+                      {doc.onboardingStatus === 'ACTIVE' &&
+                        doc.acceptingNewContracts === false && (
+                          <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                            Tạm ngưng nhận HĐ
+                          </span>
+                        )}
                       {doc.onboardingStatus === 'ACTIVE' && (
                         <span className="text-xs font-medium text-slate-700 tabular-nums">
                           Suất hộ: {doc.activePanelCount}/{doc.maxPanelCapacity}
@@ -906,6 +989,26 @@ export function AdminDoctorsView() {
                   </div>
 
                   <div className="flex flex-wrap justify-end gap-2 pt-1">
+                    {doc.onboardingStatus === 'ACTIVE' &&
+                      doc.acceptingNewContracts === false && (
+                        <button
+                          type="button"
+                          disabled={
+                            reopeningDoctorId === doc.id ||
+                            openIncidentDoctorIds.has(doc.id)
+                          }
+                          title={
+                            openIncidentDoctorIds.has(doc.id)
+                              ? 'Bác sĩ đang có sự cố hợp đồng chưa xử lý xong'
+                              : 'Mở lại quyền nhận hợp đồng mới'
+                          }
+                          onClick={() => handleReopenAvailability(doc.id)}
+                          data-testid={`btn-admin-reopen-availability-mobile-${doc.id}`}
+                          className="inline-flex items-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Mở nhận HĐ
+                        </button>
+                      )}
                     <button
                       type="button"
                       onClick={() => handleOpenQuotaModal(doc)}

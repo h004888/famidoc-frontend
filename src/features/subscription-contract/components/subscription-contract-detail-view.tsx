@@ -345,12 +345,6 @@ export function SubscriptionContractDetailView({
         <header className="flex flex-col justify-between gap-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs lg:flex-row lg:items-center">
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <Badge
-                variant="outline"
-                className="rounded-full border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary tabular-nums"
-              >
-                #{detail.contractNumber}
-              </Badge>
               {detail.careGroupName && (
                 <Badge
                   variant="outline"
@@ -534,9 +528,6 @@ export function SubscriptionContractDetailView({
                     ? 'Kỳ gia hạn chờ thanh toán'
                     : 'Kỳ gia hạn đã thanh toán – chờ hiệu lực'}
                 </Badge>
-                <span className="text-xs font-semibold text-slate-600 tabular-nums">
-                  #{activeChildRenewal.contractNumber}
-                </span>
               </div>
               <p className="text-sm font-bold text-slate-900">
                 Thời hạn kỳ tiếp theo:{' '}
@@ -721,9 +712,6 @@ export function SubscriptionContractDetailView({
                 {detail.billingSnapshot?.renewalConfirmation?.confirmedAt && (
                   <p className="text-xs text-sky-800">
                     Thời điểm xác nhận: {formatContractDate(detail.billingSnapshot.renewalConfirmation.confirmedAt)}
-                    {detail.billingSnapshot.renewalConfirmation.termsHash
-                      ? ` · Mã điều khoản: ${detail.billingSnapshot.renewalConfirmation.termsHash.slice(0, 12)}…`
-                      : ''}
                   </p>
                 )}
               </div>
@@ -797,9 +785,6 @@ export function SubscriptionContractDetailView({
                       ? 'Xác nhận hủy kỳ gia hạn'
                       : 'Xác nhận hủy gói dịch vụ'}
                   </h2>
-                  <p className="text-xs text-slate-500 tabular-nums">
-                    Hợp đồng #{cancelTarget.contractNumber}
-                  </p>
                 </div>
               </div>
               <button

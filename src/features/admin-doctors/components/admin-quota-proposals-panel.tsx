@@ -62,12 +62,12 @@ export function AdminQuotaProposalsPanel() {
         reviewNote: `Chấp thuận cập nhật hạn mức lên ${proposal.requestedMaxPanel} hộ gia đình.`,
       });
       toast.success(
-        `Đã duyệt điều chỉnh Quota cho ${proposal.doctor?.doctorName ?? 'bác sĩ'} (${proposal.requestedMaxPanel} hộ).`
+        `Đã duyệt điều chỉnh hạn mức cho ${proposal.doctor?.doctorName ?? 'bác sĩ'} (${proposal.requestedMaxPanel} hộ).`
       );
       await loadProposals();
     } catch (err) {
       toast.error(
-        extractErrorMessage(err, 'Không thể phê duyệt đề xuất quota.')
+        extractErrorMessage(err, 'Không thể phê duyệt đề xuất hạn mức.')
       );
     } finally {
       setReviewingId(null);
@@ -83,13 +83,13 @@ export function AdminQuotaProposalsPanel() {
         action: 'REJECT',
         reviewNote: rejectReason.trim(),
       });
-      toast.success('Đã từ chối đề xuất điều chỉnh Quota và gửi thông báo tới CSYT.');
+      toast.success('Đã từ chối đề xuất điều chỉnh hạn mức và gửi thông báo tới CSYT.');
       setRejectTarget(null);
       setRejectReason('');
       await loadProposals();
     } catch (err) {
       toast.error(
-        extractErrorMessage(err, 'Không thể từ chối đề xuất quota.')
+        extractErrorMessage(err, 'Không thể từ chối đề xuất hạn mức.')
       );
     } finally {
       setReviewingId(null);
@@ -108,11 +108,8 @@ export function AdminQuotaProposalsPanel() {
             <span className="material-symbols-outlined text-[20px] text-[#0037c1]">
               tune
             </span>
-            <span>Duyệt Đề Xuất Điều Chỉnh Quota Bác Sĩ</span>
+            <span>Duyệt Đề Xuất Điều Chỉnh Hạn Mức Bác Sĩ</span>
           </CardTitle>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Cơ sở y tế đề xuất điều chỉnh hạn mức hộ gia đình tối đa (`maxPanelCapacity`), Admin đối soát trước khi áp dụng.
-          </p>
         </div>
 
         <div className="flex min-w-0 max-w-full flex-nowrap items-center gap-1 overflow-x-auto text-[11px] sm:text-xs lg:shrink-0">
@@ -142,11 +139,11 @@ export function AdminQuotaProposalsPanel() {
       <CardContent className="space-y-3">
         {isLoading ? (
           <div className="py-6 text-center text-xs text-slate-500">
-            Đang tải danh sách đề xuất quota...
+            Đang tải danh sách đề xuất hạn mức...
           </div>
         ) : proposals.length === 0 ? (
           <div className="py-6 text-center text-xs text-slate-500 rounded-xl bg-slate-50 border border-slate-100">
-            Không có đề xuất điều chỉnh quota nào trong trạng thái đã chọn.
+            Không có đề xuất điều chỉnh hạn mức nào trong trạng thái đã chọn.
           </div>
         ) : (
           <div className="space-y-2.5">
@@ -317,7 +314,7 @@ export function AdminQuotaProposalsPanel() {
       >
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Chi tiết đề xuất điều chỉnh Quota</DialogTitle>
+            <DialogTitle>Chi tiết đề xuất điều chỉnh Hạn mức</DialogTitle>
             <DialogDescription>
               {detailProposal?.doctor?.doctorName ?? 'Bác sĩ'} · {detailProposal?.facility?.facilityName ?? 'Cơ sở y tế'}
             </DialogDescription>

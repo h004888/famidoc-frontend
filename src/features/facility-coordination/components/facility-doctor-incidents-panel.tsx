@@ -51,6 +51,26 @@ const REASON_OPTIONS: DoctorIncidentReason[] = [
   'OTHER_FORCE_MAJEURE',
 ];
 
+const OPEN_INCIDENT_STATUSES = new Set([
+  'OPEN',
+  'PENDING_DOCTOR_ACCEPT',
+  'PENDING_FAMILY_CONSENT',
+  'ESCALATED_NO_REPLACEMENT',
+]);
+
+function formatUnavailableSince(iso?: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 function formatSlaCountdown(iso: string | null | undefined, isOverdue: boolean): string {
   if (isOverdue) return 'Đã quá hạn SLA';
   if (!iso) return '—';
@@ -71,6 +91,7 @@ export function FacilityDoctorIncidentsPanel({
 }: FacilityDoctorIncidentsPanelProps) {
   const [incidents, setIncidents] = useState<DoctorContinuityIncidentDto[]>([]);
   const [facilityDoctors, setFacilityDoctors] = useState<DoctorProfileDto[]>([]);
+  const [pausedDoctors, setPausedDoctors] = useState<DoctorProfileDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -141,12 +162,30 @@ export function FacilityDoctorIncidentsPanel({
     setLoading(true);
     setLoadError(null);
     try {
-      const [incRes, docs] = await Promise.all([
+      const [incRes, docs, pausedDocs] = await Promise.all([
         doctorContinuityApi.listIncidents({ contractId, limit: 50 }),
-        doctorsApi.getFacilityDoctors().catch(() => []),
+        doctorsApi.getFacilityDoctors(undefined, { limit: 50 }).catch(() => []),
+        contractId
+          ? Promise.resolve([])
+          : doctorsApi
+              .getFacilityDoctors(undefined, {
+                onboardingStatus: 'ACTIVE',
+                acceptingNewContracts: false,
+                limit: 50,
+              })
+              .catch(() => []),
       ]);
       setIncidents(incRes.items ?? []);
       setFacilityDoctors(Array.isArray(docs) ? docs : []);
+      setPausedDoctors(
+        Array.isArray(pausedDocs)
+          ? pausedDocs.filter(
+              (doc) =>
+                doc.acceptingNewContracts === false &&
+                (!doc.onboardingStatus || doc.onboardingStatus === 'ACTIVE'),
+            )
+          : [],
+      );
     } catch (err) {
       setLoadError(
         extractErrorMessage(err, 'Không thể tải danh sách hồ sơ sự cố bác sĩ.'),
@@ -273,6 +312,11 @@ export function FacilityDoctorIncidentsPanel({
       toast.success(
         `Đã ghi nhận sự cố thay bác sĩ cho ${res.createdCount} hợp đồng đang hiệu lực.`,
       );
+      if (res.pendingContractCount && res.pendingContractCount > 0) {
+        toast.warning?.(
+          `Lưu ý: Bác sĩ còn ${res.pendingContractCount} hợp đồng đang chờ ký/thanh toán/kích hoạt cần CSYT xử lý thủ công.`,
+        );
+      }
       setReportOpen(false);
       resetReportModal();
       await loadData();
@@ -358,6 +402,32 @@ export function FacilityDoctorIncidentsPanel({
     onUpdated?.();
   };
 
+  const openIncidentDoctorIds = new Set(
+    incidents
+      .filter((inc) => OPEN_INCIDENT_STATUSES.has(inc.status))
+      .map((inc) => inc.originalDoctorId),
+  );
+  const pausedDoctorsWithoutOpenIncident = pausedDoctors.filter(
+    (doc) => !openIncidentDoctorIds.has(doc.id),
+  );
+  const selectedReportDoctor = facilityDoctors.find(
+    (doc) => doc.id === reportDoctorId,
+  );
+  const isDuplicateZeroContractPause = Boolean(
+    !assignedDoctorId &&
+      selectedReportDoctor &&
+      selectedReportDoctor.acceptingNewContracts === false &&
+      (selectedReportDoctor.activePanelCount ?? 0) === 0,
+  );
+  const isZeroActiveSelection = Boolean(
+    !assignedDoctorId &&
+      selectedReportDoctor &&
+      selectedReportDoctor.acceptingNewContracts !== false &&
+      (selectedReportDoctor.activePanelCount ?? 0) === 0,
+  );
+  const selectedPendingContractCount =
+    selectedReportDoctor?.pendingContractCount ?? 0;
+
   return (
     <Card
       className="rounded-2xl border-slate-200 bg-white p-5 space-y-4 shadow-xs"
@@ -401,6 +471,60 @@ export function FacilityDoctorIncidentsPanel({
           </Button>
         </div>
       </div>
+
+      {!contractId && pausedDoctorsWithoutOpenIncident.length > 0 && (
+        <div
+          className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-2.5"
+          data-testid="facility-paused-doctors-section"
+        >
+          <div>
+            <h3 className="text-xs font-bold text-amber-950">
+              Bác sĩ thuộc cơ sở đang tạm ngưng nhận gia đình (chưa có sự cố hợp đồng mở) ({pausedDoctorsWithoutOpenIncident.length})
+            </h3>
+          </div>
+          <div className="space-y-2">
+            {pausedDoctorsWithoutOpenIncident.map((doc) => (
+              <div
+                key={doc.id}
+                className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-lg border border-amber-200/80 bg-white p-3"
+                data-testid={`facility-paused-doctor-card-${doc.id}`}
+              >
+                <div className="space-y-0.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-slate-900">
+                      {doc.doctorName} · {doc.specialty}
+                    </span>
+                    <Badge className="bg-amber-50 text-amber-900 border-amber-200 text-[10px]">
+                      Tạm ngưng nhận HĐ
+                    </Badge>
+                  </div>
+                  <p className="text-slate-600">
+                    Lý do: {doc.unavailableReason || 'Tạm ngưng tiếp nhận'} (Từ lúc{' '}
+                    {formatUnavailableSince(doc.unavailableSince)})
+                  </p>
+                  {(doc.pendingContractCount ?? 0) > 0 && (
+                    <p className="text-[11px] font-medium text-amber-800">
+                      Cảnh báo: Đang có {doc.pendingContractCount} hợp đồng chờ ký/thanh toán/kích hoạt cần CSYT kiểm tra.
+                    </p>
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={restoringDoctorId === doc.id}
+                  onClick={() => handleRestoreDoctor(doc.id)}
+                  className="rounded-lg text-xs border-emerald-200 text-emerald-800 hover:bg-emerald-50 shrink-0"
+                  data-testid={`btn-restore-paused-doctor-${doc.id}`}
+                >
+                  <UserCheck className="mr-1.5 size-3.5" />
+                  Khôi phục nhận HĐ
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <p className="text-xs text-slate-500 py-4 text-center">
@@ -457,11 +581,6 @@ export function FacilityDoctorIncidentsPanel({
                         {incident.contract?.familyUnit?.representativeUser
                           ?.fullName ?? 'chưa cập nhật'}
                       </span>
-                      {incident.contract?.contractNumber && (
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-slate-600">
-                          #{incident.contract.contractNumber}
-                        </span>
-                      )}
                       {incident.contract?.servicePackage?.packageName && (
                         <span className="text-xs text-slate-500">
                           · {incident.contract.servicePackage.packageName}
@@ -684,12 +803,35 @@ export function FacilityDoctorIncidentsPanel({
                 {facilityDoctors.map((doc) => (
                   <option key={doc.id} value={doc.id}>
                     {doc.doctorName} · {doc.specialty}
+                    {doc.activePanelCount !== undefined ? ` (${doc.activePanelCount} HĐ hiệu lực)` : ''}
+                    {doc.acceptingNewContracts === false ? ' [Đang tạm ngưng]' : ''}
                   </option>
                 ))}
               </select>
               {assignedDoctorId && (
                 <p className="text-[11px] text-slate-500">
                   Đã tự động chọn đúng bác sĩ phụ trách của hợp đồng này để tránh tạm ngừng nhầm bác sĩ khác.
+                </p>
+              )}
+              {isDuplicateZeroContractPause && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700"
+                >
+                  Bác sĩ này đã ở trạng thái tạm ngưng nhận hợp đồng mới (0 HĐ hiệu lực). Không thể báo sự cố trùng lặp.
+                </p>
+              )}
+              {isZeroActiveSelection && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                  Bác sĩ chưa có hợp đồng hiệu lực nào. Hệ thống sẽ chỉ khóa quyền nhận gia đình mới (không tạo hồ sơ sự cố hợp đồng).
+                </p>
+              )}
+              {selectedPendingContractCount > 0 && !isDuplicateZeroContractPause && (
+                <p
+                  data-testid="facility-report-pending-warning"
+                  className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-[11px] font-medium text-orange-800"
+                >
+                  Cảnh báo: Bác sĩ đang có {selectedPendingContractCount} hợp đồng chờ ký/thanh toán/kích hoạt. Các hợp đồng này không tự chuyển bác sĩ, cần xử lý thủ công.
                 </p>
               )}
             </div>
@@ -756,7 +898,7 @@ export function FacilityDoctorIncidentsPanel({
             </Button>
             <Button
               onClick={handleSubmitReport}
-              disabled={reporting}
+              disabled={reporting || isDuplicateZeroContractPause}
               data-testid="btn-submit-facility-report"
             >
               {reporting ? 'Đang gửi...' : 'Ghi nhận sự cố'}

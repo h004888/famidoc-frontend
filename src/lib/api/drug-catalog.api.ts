@@ -1,7 +1,7 @@
 import { unwrapApiEnvelope } from './envelope';
 import { httpClient } from './http-client';
 
-export type DrugCatalogStatus = 'ACTIVE' | 'PENDING_REVIEW' | 'REJECTED';
+export type DrugCatalogStatus = 'ACTIVE' | 'PENDING_REVIEW' | 'REJECTED' | 'INACTIVE';
 
 export interface DrugCatalogItem {
   id: string;
@@ -74,6 +74,18 @@ export const drugCatalogApi = {
 
   async create(body: SubmitManualDrugBody): Promise<DrugCatalogItem> {
     return unwrapApiEnvelope<DrugCatalogItem>(await httpClient.post(adminPath, body));
+  },
+
+  async update(id: string, body: Partial<SubmitManualDrugBody>): Promise<DrugCatalogItem> {
+    return unwrapApiEnvelope<DrugCatalogItem>(
+      await httpClient.patch(`${adminPath}/${encodeURIComponent(id)}`, body),
+    );
+  },
+
+  async remove(id: string): Promise<{ id: string; deleted?: boolean; deactivated?: boolean; status?: DrugCatalogStatus }> {
+    return unwrapApiEnvelope<{ id: string; deleted?: boolean; deactivated?: boolean; status?: DrugCatalogStatus }>(
+      await httpClient.delete(`${adminPath}/${encodeURIComponent(id)}`),
+    );
   },
 
   async approve(id: string): Promise<DrugCatalogItem> {

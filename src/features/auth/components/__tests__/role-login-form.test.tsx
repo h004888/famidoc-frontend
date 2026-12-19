@@ -26,8 +26,8 @@ describe('RoleAuthShell & RoleLoginForm (ADMIN / FACILITY / DOCTOR)', () => {
   it.each([
     {
       role: 'ADMIN' as const,
-      heading: 'Đăng nhập Quản trị viên',
-      emailLabel: /Email Quản trị viên/i,
+      heading: 'Đăng nhập Admin',
+      emailLabel: /Email Admin/i,
     },
     {
       role: 'FACILITY' as const,

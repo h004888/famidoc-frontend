@@ -294,12 +294,6 @@ export function FamilyComplaintsTab({
 
                 <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span>
-                      Hợp đồng:{' '}
-                      <strong className="text-slate-900 tabular-nums">
-                        {ticket.contract?.contractNumber || ticket.contractId}
-                      </strong>
-                    </span>
                     {ticket.contract?.doctor?.doctorName && (
                       <span>
                         Bác sĩ:{' '}

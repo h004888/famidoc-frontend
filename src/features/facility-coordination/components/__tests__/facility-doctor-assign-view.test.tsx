@@ -164,7 +164,7 @@ describe('FacilityDoctorAssignView (Phân công Bác sĩ & Ký Documenso CSYT)',
     await waitFor(() => {
       expect(contractsApi.getMedicalContractById).toHaveBeenCalledWith('ct-4p-001');
       expect(publicApi.getDoctors).toHaveBeenCalledWith({ facilityId: 'fac-01', limit: 50 });
-      expect(screen.getAllByText(/HD-4P-2026-0001/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.queryByText(/HD-4P-2026-0001/i)).not.toBeInTheDocument();
       expect(screen.getByTestId('mock-facility-documenso-form')).toHaveAttribute(
         'data-token',
         'tok-facility'
@@ -175,7 +175,7 @@ describe('FacilityDoctorAssignView (Phân công Bác sĩ & Ký Documenso CSYT)',
   it('renders family summary, care package details, and disables capped doctors (>= 5)', async () => {
     render(<FacilityDoctorAssignView contract={mockContract} doctors={mockDoctors} />);
 
-    expect(screen.getByText(/HD-4P-2026-0001/i)).toBeInTheDocument();
+    expect(screen.queryByText(/HD-4P-2026-0001/i)).not.toBeInTheDocument();
     expect(screen.getAllByText('Nguyễn Văn An').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/2\/5 hộ/i)).toBeInTheDocument();
 

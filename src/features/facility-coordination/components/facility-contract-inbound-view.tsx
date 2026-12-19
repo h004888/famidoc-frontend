@@ -523,7 +523,7 @@ export function FacilityContractInboundView({
               <Input
                 id="search-input"
                 type="text"
-                placeholder="Tìm theo mã hợp đồng, tên đại diện gia đình hoặc bác sĩ..."
+                placeholder="Tìm theo tên đại diện gia đình hoặc bác sĩ..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="h-11 rounded-lg border-[#d9dfe5] bg-white text-sm text-[#131b2f]"
@@ -598,7 +598,7 @@ export function FacilityContractInboundView({
               <TableHeader>
                 <TableRow className="border-b border-slate-200 bg-slate-50/90 hover:bg-slate-50/90">
                   <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
-                    Mã HĐ
+                    Ngày tạo
                   </TableHead>
                   <TableHead className="border-r border-slate-200 px-4 py-2.5 text-left text-xs font-semibold text-slate-700">
                     Đại diện Gia đình
@@ -668,10 +668,7 @@ export function FacilityContractInboundView({
                         className="hover:bg-slate-50/70"
                       >
                         <TableCell className="border-r border-slate-200 px-4 py-3 text-left">
-                          <div className="font-bold text-[#00258b] tabular-nums">
-                            {contract.contractNumber}
-                          </div>
-                          <div className="mt-0.5 text-xs text-[#4a4f63] tabular-nums">
+                          <div className="text-xs text-[#4a4f63] tabular-nums">
                             {formatDate(contract.createdAt)}
                           </div>
                         </TableCell>
@@ -841,10 +838,7 @@ export function FacilityContractInboundView({
                   <div key={contract.id} className="space-y-3 p-4 text-sm">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="font-bold text-[#00258b] tabular-nums">
-                          {contract.contractNumber}
-                        </div>
-                        <div className="text-xs text-[#4a4f63]">
+                        <div className="text-xs font-semibold text-[#131b2f]">
                           {contract.packageName}
                         </div>
                       </div>

@@ -130,6 +130,7 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     );
 
     expect(await screen.findByText('CP20260001')).toBeInTheDocument();
+    expect(screen.queryByText(/HD-4P-2026-0001/i)).not.toBeInTheDocument();
     expect(
       screen.getByText('Thu thêm phụ phí ngoài hợp đồng'),
     ).toBeInTheDocument();

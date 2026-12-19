@@ -79,7 +79,7 @@ describe('FacilityContractsView (/facility/contracts — B2B Only)', () => {
       { throwOnError: true }
     );
     expect(summaryCard).toBeInTheDocument();
-    expect(within(summaryCard).getByText('HĐHT-2026-ND1-002')).toBeInTheDocument();
+    expect(within(summaryCard).queryByText('HĐHT-2026-ND1-002')).not.toBeInTheDocument();
     expect(within(summaryCard).getByText(/85% CSYT \/ 15% FamiDoc/i)).toBeInTheDocument();
     expect(within(summaryCard).getByText(/Ngày 15 hằng tháng/i)).toBeInTheDocument();
 
@@ -113,8 +113,8 @@ describe('FacilityContractsView (/facility/contracts — B2B Only)', () => {
     await screen.findByTestId('facility-b2b-summary-card');
     const historySection = screen.getByTestId('facility-b2b-history');
     expect(historySection).toBeInTheDocument();
-    expect(within(historySection).getAllByText('HĐHT-2026-ND1-002').length).toBeGreaterThan(0);
-    expect(within(historySection).getAllByText('HĐHT-2024-ND1-001').length).toBeGreaterThan(0);
+    expect(within(historySection).queryByText('HĐHT-2026-ND1-002')).not.toBeInTheDocument();
+    expect(within(historySection).queryByText('HĐHT-2024-ND1-001')).not.toBeInTheDocument();
   });
 
   it('renders centered Vietnamese empty card when getStaffingContracts returns empty array', async () => {
@@ -287,8 +287,8 @@ describe('FacilityContractsView (/facility/contracts — B2B Only)', () => {
     expect(screen.queryByRole('button', { name: /Tạo HĐ B2B/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /Hợp đồng 4 bên/i }));
-    expect(await screen.findByText('CTR-2026-FAC-001')).toBeInTheDocument();
-    expect(screen.getByText('Nguyễn Văn Hùng')).toBeInTheDocument();
+    expect(await screen.findByText('Nguyễn Văn Hùng')).toBeInTheDocument();
+    expect(screen.queryByText('CTR-2026-FAC-001')).not.toBeInTheDocument();
     expect(screen.getByText('BS. Trần Minh')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Xem chi tiết/i })).toHaveAttribute(
       'href',

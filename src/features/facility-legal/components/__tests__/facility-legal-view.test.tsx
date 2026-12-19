@@ -216,8 +216,12 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
 
     render(<FacilityLegalView />);
     expect(
-      await screen.findByText(/Ảnh chụp GPHĐ bị mờ góc phải, vui lòng upload lại bản rõ nét./i)
-    ).toBeInTheDocument();
+      (
+        await screen.findAllByText(
+          /Ảnh chụp GPHĐ bị mờ góc phải, vui lòng upload lại bản rõ nét./i,
+        )
+      ).length,
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it('Khi Admin mở màn hình quản trị, hồ sơ CSYT nộp xuất hiện ở Tab "Chờ duyệt hồ sơ" kèm liên kết vào trang chi tiết & thẩm định', async () => {
@@ -465,6 +469,8 @@ describe('Flow 2.1 - Nộp hồ sơ pháp lý CSYT (Cấp 2) và Admin Portal', 
     ).not.toBeInTheDocument();
 
     expect(screen.getByText(/2\. Giấy phép kinh doanh/i)).toBeInTheDocument();
+    expect(screen.getByText(/Bất biến theo hợp đồng/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Gửi Hồ Sơ Pháp Lý Thẩm Định/i })).not.toBeInTheDocument();
     expect(
       screen.getAllByText(
         /Tối đa 5 tệp \(PDF, PNG, JPG\/JPEG\), mỗi tệp ≤ 10MB/i,

@@ -58,11 +58,31 @@ export interface AdminDoctorIncidentsPanelProps {
 
 const INCIDENTS_PAGE_SIZE = 10;
 
+const OPEN_INCIDENT_STATUSES = new Set<DoctorContinuityIncidentStatus>([
+  'OPEN',
+  'PENDING_DOCTOR_ACCEPT',
+  'PENDING_FAMILY_CONSENT',
+  'ESCALATED_NO_REPLACEMENT',
+]);
+
+function formatUnavailableSince(iso?: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 export function AdminDoctorIncidentsPanel({
   onUpdated,
 }: AdminDoctorIncidentsPanelProps = {}) {
   const [incidents, setIncidents] = useState<DoctorContinuityIncidentDto[]>([]);
   const [doctors, setDoctors] = useState<DoctorProfileDto[]>([]);
+  const [pausedDoctors, setPausedDoctors] = useState<DoctorProfileDto[]>([]);
   const [filter, setFilter] = useState<AdminIncidentFilter>('ALL');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -126,13 +146,38 @@ export function AdminDoctorIncidentsPanel({
     }
   }, [filter]);
 
+  const loadPausedDoctors = useCallback(async () => {
+    try {
+      const list = await doctorsApi.getAdminDoctors({
+        onboardingStatus: 'ACTIVE',
+        acceptingNewContracts: false,
+        limit: 50,
+      });
+      setPausedDoctors(
+        Array.isArray(list)
+          ? list.filter(
+              (doc) =>
+                doc.acceptingNewContracts === false &&
+                (!doc.onboardingStatus || doc.onboardingStatus === 'ACTIVE'),
+            )
+          : [],
+      );
+    } catch {
+      setPausedDoctors([]);
+    }
+  }, []);
+
   useEffect(() => {
     loadIncidents();
   }, [loadIncidents]);
 
   useEffect(() => {
+    loadPausedDoctors();
+  }, [loadPausedDoctors]);
+
+  useEffect(() => {
     doctorsApi
-      .getAdminDoctors()
+      .getAdminDoctors({ limit: 50 })
       .then((list) => setDoctors(Array.isArray(list) ? list : []))
       .catch(() => setDoctors([]));
   }, []);
@@ -178,9 +223,14 @@ export function AdminDoctorIncidentsPanel({
       toast.success(
         `Đã kích hoạt sự cố khẩn cấp cho ${res.createdCount} hợp đồng đang hiệu lực của bác sĩ ${res.doctorName}.`,
       );
+      if (res.pendingContractCount && res.pendingContractCount > 0) {
+        toast.warning?.(
+          `Lưu ý: Bác sĩ còn ${res.pendingContractCount} hợp đồng đang chờ ký/thanh toán/kích hoạt cần xử lý thủ công.`,
+        );
+      }
       setReportOpen(false);
       resetReportModal();
-      await loadIncidents();
+      await Promise.all([loadIncidents(), loadPausedDoctors()]);
       onUpdated?.();
     } catch (err) {
       const msg = extractErrorMessage(err, 'Không thể kích hoạt sự cố khẩn cấp.');
@@ -199,7 +249,7 @@ export function AdminDoctorIncidentsPanel({
         reason: 'Admin khôi phục trạng thái sẵn sàng nhận hợp đồng mới',
       });
       toast.success('Đã khôi phục quyền nhận hợp đồng mới cho bác sĩ.');
-      await loadIncidents();
+      await Promise.all([loadIncidents(), loadPausedDoctors()]);
       onUpdated?.();
     } catch (err) {
       toast.error(
@@ -220,9 +270,31 @@ export function AdminDoctorIncidentsPanel({
       await doctorContinuityApi.closeDoctorResumed(incident.id, { note: text });
       toast.success('Đã đóng hồ sơ, bác sĩ tiếp tục phụ trách hợp đồng.');
     }
-    await loadIncidents();
+    await Promise.all([loadIncidents(), loadPausedDoctors()]);
     onUpdated?.();
   };
+
+  const openIncidentDoctorIds = new Set(
+    incidents
+      .filter((inc) => OPEN_INCIDENT_STATUSES.has(inc.status))
+      .map((inc) => inc.originalDoctorId),
+  );
+  const pausedDoctorsWithoutOpenIncident = pausedDoctors.filter(
+    (doc) => !openIncidentDoctorIds.has(doc.id),
+  );
+  const selectedReportDoctor = doctors.find((doc) => doc.id === reportDoctorId);
+  const isDuplicateZeroContractPause = Boolean(
+    selectedReportDoctor &&
+      selectedReportDoctor.acceptingNewContracts === false &&
+      (selectedReportDoctor.activePanelCount ?? 0) === 0,
+  );
+  const isZeroActiveSelection = Boolean(
+    selectedReportDoctor &&
+      selectedReportDoctor.acceptingNewContracts !== false &&
+      (selectedReportDoctor.activePanelCount ?? 0) === 0,
+  );
+  const selectedPendingContractCount =
+    selectedReportDoctor?.pendingContractCount ?? 0;
 
   return (
     <Card
@@ -299,6 +371,74 @@ export function AdminDoctorIncidentsPanel({
           </button>
         ))}
       </div>
+
+      {pausedDoctorsWithoutOpenIncident.length > 0 && (
+        <div
+          className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-2.5"
+          data-testid="admin-paused-doctors-section"
+        >
+          <div>
+            <h3 className="text-xs font-bold text-amber-950">
+              Bác sĩ đang tạm ngưng nhận gia đình (chưa có sự cố hợp đồng đang mở) ({pausedDoctorsWithoutOpenIncident.length})
+            </h3>
+            <p className="text-[11px] text-amber-800">
+              Bao gồm bác sĩ 0 hợp đồng hiệu lực hoặc đã xử lý xong sự cố cũ nhưng chưa mở lại quyền nhận hợp đồng (loại trừ bác sĩ bị đình chỉ).
+            </p>
+          </div>
+          <div className="overflow-x-auto rounded-lg border border-amber-200/80 bg-white">
+            <table className="w-full min-w-[680px] text-left text-xs">
+              <thead>
+                <tr className="border-b border-amber-100 text-slate-500">
+                  <th className="py-2 px-3 font-semibold">Bác sĩ / CSYT</th>
+                  <th className="py-2 px-3 font-semibold">Lý do tạm ngưng</th>
+                  <th className="py-2 px-3 font-semibold">Từ lúc</th>
+                  <th className="py-2 px-3 text-right font-semibold">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {pausedDoctorsWithoutOpenIncident.map((doc) => (
+                  <tr key={doc.id} data-testid={`admin-paused-doctor-row-${doc.id}`}>
+                    <td className="py-2.5 px-3">
+                      <div className="font-semibold text-slate-900">{doc.doctorName}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {doc.facilityName || doc.facility?.facilityName || doc.specialty}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-700">
+                      <div>{doc.unavailableReason || 'Tạm ngưng tiếp nhận'}</div>
+                      {(doc.activePanelCount ?? 0) === 0 && (
+                        <div className="text-[11px] text-slate-500">0 HĐ hiệu lực</div>
+                      )}
+                      {(doc.pendingContractCount ?? 0) > 0 && (
+                        <div className="text-[11px] font-medium text-amber-800">
+                          Có {doc.pendingContractCount} HĐ chờ ký/thanh toán/kích hoạt
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-600 tabular-nums">
+                      {formatUnavailableSince(doc.unavailableSince)}
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={restoringDoctorId === doc.id}
+                        onClick={() => handleRestoreDoctor(doc.id)}
+                        className="h-7 rounded-lg text-[11px] border-emerald-200 text-emerald-800 hover:bg-emerald-50"
+                        data-testid={`btn-reopen-paused-doctor-${doc.id}`}
+                      >
+                        <UserCheck className="mr-1 size-3" />
+                        Mở nhận HĐ
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <p className="py-6 text-center text-xs text-slate-500">
@@ -536,9 +676,32 @@ export function AdminDoctorIncidentsPanel({
                   <option key={doc.id} value={doc.id}>
                     {doc.doctorName} ·{' '}
                     {doc.facilityName || doc.facility?.facilityName || doc.specialty}
+                    {doc.activePanelCount !== undefined ? ` (${doc.activePanelCount} HĐ hiệu lực)` : ''}
+                    {doc.acceptingNewContracts === false ? ' [Đang tạm ngưng]' : ''}
                   </option>
                 ))}
               </select>
+              {isDuplicateZeroContractPause && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700"
+                >
+                  Bác sĩ này đã ở trạng thái tạm ngưng nhận hợp đồng mới (0 HĐ hiệu lực). Không thể báo sự cố trùng lặp.
+                </p>
+              )}
+              {isZeroActiveSelection && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                  Bác sĩ chưa có hợp đồng hiệu lực nào. Hệ thống sẽ chỉ khóa quyền nhận gia đình mới (không tạo hồ sơ sự cố hợp đồng).
+                </p>
+              )}
+              {selectedPendingContractCount > 0 && !isDuplicateZeroContractPause && (
+                <p
+                  data-testid="admin-report-pending-warning"
+                  className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-[11px] font-medium text-orange-800"
+                >
+                  Cảnh báo: Bác sĩ đang có {selectedPendingContractCount} hợp đồng chờ ký/thanh toán/kích hoạt. Các hợp đồng này không tự chuyển bác sĩ, cần xử lý thủ công.
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="admin-report-category" className="text-xs font-semibold">
@@ -596,7 +759,7 @@ export function AdminDoctorIncidentsPanel({
             </Button>
             <Button
               variant="destructive"
-              disabled={reporting}
+              disabled={reporting || isDuplicateZeroContractPause}
               onClick={handleEmergencyReport}
               data-testid="btn-admin-submit-emergency-report"
             >

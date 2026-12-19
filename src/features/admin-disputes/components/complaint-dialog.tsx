@@ -470,7 +470,7 @@ export function ComplaintDialog({
                                   {isAdminMsg ? 'Nền tảng FamiDoc (Admin)' : 'Cơ sở y tế'}
                                 </Badge>
                                 <span className="font-semibold text-slate-900">
-                                  {msg.senderUser?.fullName || (isAdminMsg ? 'Quản trị viên' : facilityName)}
+                                  {msg.senderUser?.fullName || (isAdminMsg ? 'Admin' : facilityName)}
                                 </span>
                               </div>
                               <span className="text-[11px] text-slate-500 tabular-nums">
