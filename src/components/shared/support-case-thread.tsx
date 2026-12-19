@@ -261,7 +261,7 @@ export function SupportCaseThread({
               <strong>Lưu ý quan trọng:</strong> Yêu cầu báo lỗi chuyển khoản đang
               được Admin đối soát với giao dịch SePay. Nếu tài khoản ngân hàng đã bị
               trừ tiền, quý gia đình <strong>không nên chuyển khoản lại</strong>{' '}
-              trước khi nhận phản hồi từ Ban quản trị.
+              trước khi nhận phản hồi từ Admin.
             </p>
           </div>
         )}
@@ -277,7 +277,7 @@ export function SupportCaseThread({
               aria-hidden="true"
             />
             <p className="leading-relaxed">
-              <strong>Ban quản trị cần bổ sung thông tin:</strong> Vui lòng xem
+              <strong>Admin cần bổ sung thông tin:</strong> Vui lòng xem
               tin nhắn yêu cầu của Admin. Bạn có thể gửi một lượt kèm tối đa 5 tệp
               biên lai hoặc bằng chứng.
             </p>
@@ -292,7 +292,7 @@ export function SupportCaseThread({
                 className="size-4 text-emerald-700 shrink-0"
                 aria-hidden="true"
               />
-              <span>Kết luận xử lý từ Ban quản trị FamiDoc</span>
+              <span>Kết luận xử lý từ Admin FamiDoc</span>
             </span>
             {caseDetail.resolvedAt && (
               <span className="font-normal text-[11px] text-emerald-800 tabular-nums">
@@ -336,7 +336,7 @@ export function SupportCaseThread({
                     )}
                     <span>
                       {isAdminMsg
-                        ? `Ban quản trị FamiDoc (${msg.senderName})`
+                        ? `Admin FamiDoc (${msg.senderName})`
                         : `Gia đình (${msg.senderName})`}
                     </span>
                   </span>
@@ -389,7 +389,7 @@ export function SupportCaseThread({
           >
             <Info className="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden="true" />
             <p className="leading-relaxed">
-              Bạn đã hết lượt gửi và đang chờ Ban quản trị FamiDoc
+              Bạn đã hết lượt gửi và đang chờ Admin FamiDoc
               phản hồi. Khung trả lời sẽ tự mở lại ngay khi Admin trả lời hoặc chuyển
               trạng thái sang <strong>Cần bổ sung thông tin</strong>.
             </p>

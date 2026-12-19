@@ -13,6 +13,7 @@ import {
   Minimize,
   Minimize2,
   MonitorUp,
+  MoreHorizontal,
   PhoneOff,
   RefreshCw,
   Video,
@@ -22,6 +23,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ReportIssueButton } from '@/features/technical-issues/components/report-issue-button';
 import { LivekitTelehealthRoomState } from '../hooks/use-livekit-telehealth-room';
 
@@ -110,8 +112,37 @@ export function TelehealthVideoStage({
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [viewMode, setViewMode] = useState<StageViewMode>('normal');
+  const [toolsOpen, setToolsOpen] = useState(false);
   const isFullscreen = viewMode === 'fullscreen';
   const isMini = viewMode === 'mini';
+
+  // Phím tắt M / V (hoặc Alt+M / Alt+V ngay cả khi đang gõ trong ô ghi chú) khi đang kết nối.
+  useEffect(() => {
+    if (!isConnected) return;
+    function onShortcutKey(event: KeyboardEvent) {
+      if (event.ctrlKey || event.metaKey) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      const isTyping =
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        Boolean(target?.isContentEditable);
+      if (isTyping && !event.altKey) {
+        return;
+      }
+      const key = event.key.toLowerCase();
+      if (key === 'm') {
+        event.preventDefault();
+        void roomState.toggleMic();
+      } else if (key === 'v') {
+        event.preventDefault();
+        void roomState.toggleCam();
+      }
+    }
+    window.addEventListener('keydown', onShortcutKey);
+    return () => window.removeEventListener('keydown', onShortcutKey);
+  }, [isConnected, roomState]);
 
   // Đồng bộ khi người dùng thoát toàn màn hình bằng Esc / nút của trình duyệt.
   useEffect(() => {
@@ -278,11 +309,11 @@ export function TelehealthVideoStage({
         )}
       </div>
 
-      {/* Blocking connection error */}
-      {roomState.error && (
+      {/* Blocking connection error (chỉ hiện thanh trên khi đang có video; khi trống thì gom vào giữa khung) */}
+      {roomState.error && mainTrack && (
         <div
           role="alert"
-          className="flex flex-wrap items-center gap-3 bg-rose-500/15 px-3 py-2.5 text-xs text-rose-100 sm:px-4"
+          className="flex flex-wrap items-center gap-3 bg-rose-500/15 px-3 py-2 text-xs text-rose-100 sm:px-4"
         >
           <AlertTriangle className="h-4 w-4 shrink-0 text-rose-300" />
           <span className="flex-1">{roomState.error}</span>
@@ -345,21 +376,34 @@ export function TelehealthVideoStage({
         {mainTrack ? (
           <TrackVideo track={mainTrack} className="h-full w-full object-contain" />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center text-slate-400">
-            <VideoOff className="h-10 w-10 text-slate-500" />
-            <p className="text-sm font-medium text-slate-200">
-              {roomState.error
-                ? 'Chưa vào được phòng khám'
-                : isConnecting
-                  ? 'Đang kết nối phòng khám...'
-                  : isDropped
-                    ? 'Đã ngắt khỏi phòng khám'
-                    : roomState.remoteParticipant
-                      ? `${remoteLabel} đang tắt camera`
-                      : roomState.remoteLeft
-                        ? `${remoteLabel} đã rời phòng hoặc mất kết nối — đang chờ vào lại...`
-                        : `Đang chờ ${remoteLabel} tham gia phòng...`}
-            </p>
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 p-6 text-center text-slate-400">
+            {roomState.error ? (
+              <>
+                <AlertTriangle className="h-9 w-9 text-rose-400" />
+                <p className="max-w-sm text-xs leading-relaxed text-rose-100" role="alert">
+                  {roomState.error}
+                </p>
+                <Button type="button" size="sm" variant="secondary" onClick={roomState.retry}>
+                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                  Thử kết nối lại
+                </Button>
+              </>
+            ) : (
+              <>
+                <VideoOff className="h-10 w-10 text-slate-500" />
+                <p className="text-sm font-medium text-slate-200">
+                  {isConnecting
+                    ? 'Đang thiết lập kết nối Video với hộ gia đình...'
+                    : isDropped
+                      ? 'Đã ngắt khỏi phòng khám'
+                      : roomState.remoteParticipant
+                        ? `${remoteLabel} đang tắt camera`
+                        : roomState.remoteLeft
+                          ? `${remoteLabel} đã rời phòng hoặc mất kết nối — đang chờ vào lại...`
+                          : `Đang chờ ${remoteLabel} tham gia phòng...`}
+                </p>
+              </>
+            )}
           </div>
         )}
 
@@ -385,149 +429,203 @@ export function TelehealthVideoStage({
         )}
       </div>
 
-      {/* Controls */}
+      {/* Controls — luôn gọn trong 1 hàng: Media (2-3) + Menu thêm (1) + Kết thúc (1) */}
       <div
-        className={`flex flex-wrap items-center justify-center border-t border-slate-800/80 bg-slate-900/90 ${
-          isMini ? 'gap-1.5 px-2 py-2' : 'gap-2 px-3 py-3 sm:gap-3 sm:px-4'
+        className={`flex items-center justify-between gap-2 border-t border-slate-800/80 bg-slate-900/95 ${
+          isMini ? 'px-2 py-2' : 'px-3 py-2.5 sm:px-4'
         }`}
       >
-        <Button
-          type="button"
-          variant={roomState.isMicEnabled ? 'secondary' : 'destructive'}
-          size="sm"
-          onClick={() => void roomState.toggleMic()}
-          aria-label={roomState.isMicEnabled ? 'Tắt micro' : 'Bật micro'}
-        >
-          {roomState.isMicEnabled ? <Mic className="h-4 w-4 sm:mr-1.5" /> : <MicOff className="h-4 w-4 sm:mr-1.5" />}
-          {!isMini && <span className="hidden sm:inline">{roomState.isMicEnabled ? 'Micro' : 'Đã tắt mic'}</span>}
-        </Button>
-
-        <Button
-          type="button"
-          variant={roomState.isCamEnabled ? 'secondary' : 'destructive'}
-          size="sm"
-          onClick={() => void roomState.toggleCam()}
-          aria-label={roomState.isCamEnabled ? 'Tắt camera' : 'Bật camera'}
-        >
-          {roomState.isCamEnabled ? <Video className="h-4 w-4 sm:mr-1.5" /> : <VideoOff className="h-4 w-4 sm:mr-1.5" />}
-          {!isMini && <span className="hidden sm:inline">{roomState.isCamEnabled ? 'Camera' : 'Đã tắt cam'}</span>}
-        </Button>
-
-        {allowScreenShare && !isMini && (
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <Button
             type="button"
-            variant={roomState.isScreenSharing ? 'default' : 'secondary'}
+            variant={roomState.isMicEnabled ? 'secondary' : 'outline'}
             size="sm"
-            onClick={() => void roomState.toggleScreenShare()}
-            aria-label={roomState.isScreenSharing ? 'Dừng chia sẻ' : 'Chia sẻ màn hình'}
-            // Trình duyệt điện thoại không hỗ trợ chia sẻ màn hình (getDisplayMedia).
-            className="hidden md:inline-flex"
+            className={`min-h-11 min-w-11 sm:min-h-9 sm:min-w-0 ${
+              !roomState.isMicEnabled
+                ? 'border-rose-500/40 bg-slate-800 text-rose-300 hover:bg-slate-700 hover:text-rose-200'
+                : ''
+            }`}
+            onClick={() => void roomState.toggleMic()}
+            aria-label={roomState.isMicEnabled ? 'Tắt micro' : 'Bật micro'}
+            title={roomState.isMicEnabled ? 'Tắt micro (M / Alt+M)' : 'Bật micro (M / Alt+M)'}
           >
-            <MonitorUp className="mr-1.5 h-4 w-4" />
-            {roomState.isScreenSharing ? 'Dừng chia sẻ' : 'Chia sẻ màn hình'}
+            {roomState.isMicEnabled ? <Mic className="h-4 w-4 sm:mr-1.5" /> : <MicOff className="h-4 w-4 sm:mr-1.5" />}
+            {!isMini && <span className="hidden sm:inline">{roomState.isMicEnabled ? 'Micro' : 'Đang tắt mic'}</span>}
           </Button>
-        )}
 
-        {isMini ? (
           <Button
             type="button"
-            variant="secondary"
+            variant={roomState.isCamEnabled ? 'secondary' : 'outline'}
             size="sm"
-            onClick={() => setViewMode('normal')}
-            aria-label="Phóng to khung gọi"
-            title="Phóng to khung gọi"
+            className={`min-h-11 min-w-11 sm:min-h-9 sm:min-w-0 ${
+              !roomState.isCamEnabled
+                ? 'border-rose-500/40 bg-slate-800 text-rose-300 hover:bg-slate-700 hover:text-rose-200'
+                : ''
+            }`}
+            onClick={() => void roomState.toggleCam()}
+            aria-label={roomState.isCamEnabled ? 'Tắt camera' : 'Bật camera'}
+            title={roomState.isCamEnabled ? 'Tắt camera (V / Alt+V)' : 'Bật camera (V / Alt+V)'}
           >
-            <Maximize2 className="h-4 w-4" />
+            {roomState.isCamEnabled ? <Video className="h-4 w-4 sm:mr-1.5" /> : <VideoOff className="h-4 w-4 sm:mr-1.5" />}
+            {!isMini && <span className="hidden sm:inline">{roomState.isCamEnabled ? 'Camera' : 'Đang tắt cam'}</span>}
           </Button>
-        ) : (
-          <>
+
+          {allowScreenShare && !isMini && (
+            <Button
+              type="button"
+              variant={roomState.isScreenSharing ? 'default' : 'secondary'}
+              size="sm"
+              onClick={() => void roomState.toggleScreenShare()}
+              aria-label={roomState.isScreenSharing ? 'Dừng chia sẻ' : 'Chia sẻ màn hình'}
+              className="hidden min-h-9 md:inline-flex"
+            >
+              <MonitorUp className="mr-1.5 h-4 w-4" />
+              {roomState.isScreenSharing ? 'Dừng chia sẻ' : 'Chia sẻ'}
+            </Button>
+          )}
+
+          {isMini ? (
             <Button
               type="button"
               variant="secondary"
               size="sm"
-              onClick={toggleFullscreen}
-              aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
-              title={isFullscreen ? 'Thoát toàn màn hình (Esc)' : 'Toàn màn hình'}
+              className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-0"
+              onClick={() => setViewMode('normal')}
+              aria-label="Phóng to khung gọi"
+              title="Phóng to khung gọi"
             >
-              {isFullscreen ? <Minimize className="h-4 w-4 sm:mr-1.5" /> : <Maximize className="h-4 w-4 sm:mr-1.5" />}
-              <span className="hidden sm:inline">{isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}</span>
+              <Maximize2 className="h-4 w-4" />
             </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={minimize}
-              aria-label="Thu nhỏ khung gọi"
-              title="Thu nhỏ khung gọi để xem nội dung khác"
-            >
-              <Minimize2 className="h-4 w-4 sm:mr-1.5" />
-              <span className="hidden sm:inline">Thu nhỏ</span>
-            </Button>
-          </>
-        )}
+          ) : (
+            <Popover open={toolsOpen} onOpenChange={setToolsOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant={toolsOpen ? 'default' : 'secondary'}
+                  size="sm"
+                  className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-0"
+                  aria-expanded={toolsOpen}
+                  aria-label="Thiết bị và hỗ trợ"
+                  title="Chế độ xem, chọn micro & báo lỗi"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                side="top"
+                className="z-[70] w-72 space-y-3 border-slate-700 bg-slate-900 p-3 text-xs text-white shadow-xl"
+              >
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => {
+                      toggleFullscreen();
+                      setToolsOpen(false);
+                    }}
+                    aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+                  >
+                    {isFullscreen ? (
+                      <Minimize className="mr-1.5 h-3.5 w-3.5" />
+                    ) : (
+                      <Maximize className="mr-1.5 h-3.5 w-3.5" />
+                    )}
+                    {isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      minimize();
+                      setToolsOpen(false);
+                    }}
+                    aria-label="Thu nhỏ khung gọi"
+                  >
+                    <Minimize2 className="mr-1.5 h-3.5 w-3.5" />
+                    Thu nhỏ
+                  </Button>
+                </div>
 
-        {!isMini && (
-          <ReportIssueButton
-            area="VIDEO_CALL"
-            encounterId={roomState.session?.encounterId}
-            defaultIssueType={
-              roomState.error || isDropped
-                ? 'CONNECTION_DROPPED'
-                : !roomState.isMicEnabled
-                  ? 'NO_AUDIO'
-                  : undefined
-            }
-            defaultDescription={roomState.error ?? ''}
-            getContext={() => ({
-              connectionState: String(roomState.connectionState),
-              networkQuality: String(roomState.networkQuality),
-              micEnabled: roomState.isMicEnabled,
-              camEnabled: roomState.isCamEnabled,
-              remoteConnected: Boolean(roomState.remoteParticipant),
-              audioBlocked: roomState.audioBlocked,
-              fallbackChat: roomState.isFallbackChat,
-              mediaWarning: roomState.mediaWarning ?? null,
-              connectError: roomState.error ?? null,
-            })}
-          />
-        )}
+                {roomState.audioInputs.length > 0 && (
+                  <label className="block space-y-1 text-slate-200">
+                    <span className="font-medium">Chọn micro</span>
+                    <select
+                      aria-label="Chọn micro"
+                      className="h-8 w-full truncate rounded-md border border-slate-700 bg-slate-800 px-2 text-xs text-white"
+                      value={roomState.activeMicId ?? ''}
+                      onChange={(e) => void roomState.switchMic(e.target.value)}
+                    >
+                      {roomState.audioInputs.map((d, i) => (
+                        <option key={d.deviceId} value={d.deviceId}>
+                          {d.label || `Micro ${i + 1}`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
 
-        <Button type="button" variant="destructive" size="sm" onClick={onEndCall} aria-label={endCallLabel}>
+                <div className="border-t border-slate-800 pt-2">
+                  <ReportIssueButton
+                    area="VIDEO_CALL"
+                    encounterId={roomState.session?.encounterId}
+                    defaultIssueType={
+                      roomState.error || isDropped
+                        ? 'CONNECTION_DROPPED'
+                        : !roomState.isMicEnabled
+                          ? 'NO_AUDIO'
+                          : undefined
+                    }
+                    defaultDescription={roomState.error ?? ''}
+                    getContext={() => ({
+                      connectionState: String(roomState.connectionState),
+                      networkQuality: String(roomState.networkQuality),
+                      micEnabled: roomState.isMicEnabled,
+                      camEnabled: roomState.isCamEnabled,
+                      remoteConnected: Boolean(roomState.remoteParticipant),
+                      audioBlocked: roomState.audioBlocked,
+                      fallbackChat: roomState.isFallbackChat,
+                      mediaWarning: roomState.mediaWarning ?? null,
+                      connectError: roomState.error ?? null,
+                    })}
+                  />
+                </div>
+              </PopoverContent>
+            </Popover>
+          )}
+        </div>
+
+        <Button
+          type="button"
+          variant="destructive"
+          size="sm"
+          className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-0"
+          onClick={onEndCall}
+          aria-label={endCallLabel}
+        >
           <PhoneOff className={`h-4 w-4 ${isMini ? '' : 'sm:mr-1.5'}`} />
           {!isMini && <span className="hidden sm:inline">{endCallLabel}</span>}
         </Button>
       </div>
 
-      {/* Tự kiểm tra micro: người dùng biết ngay micro của mình có thu được tiếng không. */}
-      {isConnected && !isMini && (
-        <div className="flex flex-wrap items-center justify-center gap-2 border-t border-slate-800/60 bg-slate-900/70 px-3 py-2 text-center text-xs sm:gap-3 sm:px-4">
-          {!roomState.isMicEnabled ? (
-            <span className="text-rose-300">Micro đang tắt — đầu bên kia không nghe thấy bạn.</span>
+      {/* Trạng thái mic & phím tắt cố định chiều cao (tránh nhảy bố cục khi vừa kết nối) */}
+      {!isMini && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/60 bg-slate-900/70 px-3 py-1.5 text-xs sm:px-4">
+          {!isConnected ? (
+            <span className="text-slate-300">Phím tắt: M (mic) · V (camera)</span>
+          ) : !roomState.isMicEnabled ? (
+            <span className="text-rose-300">Micro đang tắt (nhấn M hoặc Alt+M để bật lại).</span>
           ) : roomState.isLocalSpeaking ? (
             <span data-testid="mic-activity" className="inline-flex items-center gap-1.5 text-emerald-300">
-              <Mic className="h-3.5 w-3.5" /> Micro đang thu tiếng
+              <Mic className="h-3 w-3" /> Micro đang thu tiếng
             </span>
           ) : (
-            <span data-testid="mic-activity" className="inline-flex items-center gap-1.5 text-slate-400">
-              <Mic className="h-3.5 w-3.5" /> Hãy nói thử — nếu dòng này không chuyển xanh, hãy chọn micro khác
+            <span data-testid="mic-activity" className="inline-flex items-center gap-1.5 text-slate-300">
+              <Mic className="h-3 w-3" /> Micro đang bật · Phím tắt M / V (Alt+M / Alt+V khi gõ)
             </span>
-          )}
-          {roomState.audioInputs.length > 1 && (
-            <label className="inline-flex items-center gap-1.5 text-slate-300">
-              <span>Micro:</span>
-              <select
-                aria-label="Chọn micro"
-                className="max-w-[11rem] truncate rounded-md sm:max-w-[14rem] border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-white"
-                value={roomState.activeMicId ?? ''}
-                onChange={(e) => void roomState.switchMic(e.target.value)}
-              >
-                {roomState.audioInputs.map((d, i) => (
-                  <option key={d.deviceId} value={d.deviceId}>
-                    {d.label || `Micro ${i + 1}`}
-                  </option>
-                ))}
-              </select>
-            </label>
           )}
         </div>
       )}

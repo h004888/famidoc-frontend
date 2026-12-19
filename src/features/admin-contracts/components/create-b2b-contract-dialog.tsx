@@ -37,16 +37,26 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
+export interface CreateB2BContractInitialValues {
+  facilityId?: string;
+  platformCommissionRate?: number;
+  validFromDate?: string;
+  validToDate?: string;
+  contractTerms?: string;
+}
+
 export interface CreateB2BContractDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCreated: () => void;
+  onCreated: (created?: unknown) => void;
+  initialValues?: CreateB2BContractInitialValues | null;
 }
 
 export function CreateB2BContractDialog({
   open,
   onOpenChange,
   onCreated,
+  initialValues,
 }: CreateB2BContractDialogProps) {
   const [facilitiesList, setFacilitiesList] = useState<AdminFacilityItem[]>([]);
   const [isLoadingFacilities, setIsLoadingFacilities] = useState(false);
@@ -108,6 +118,31 @@ export function CreateB2BContractDialog({
   }, [isFacilityPickerOpen]);
 
   useEffect(() => {
+    if (open && initialValues) {
+      if (initialValues.facilityId) {
+        setSelectedFacilityId(initialValues.facilityId);
+      }
+      if (
+        initialValues.platformCommissionRate !== undefined &&
+        Number.isFinite(initialValues.platformCommissionRate)
+      ) {
+        setPlatformCommissionRate(
+          Math.min(50, Math.max(1, initialValues.platformCommissionRate))
+        );
+      }
+      if (initialValues.validFromDate) {
+        setValidFromDate(initialValues.validFromDate);
+      }
+      if (initialValues.validToDate) {
+        setValidToDate(initialValues.validToDate);
+      }
+      if (initialValues.contractTerms !== undefined) {
+        setSupplementaryTerms(initialValues.contractTerms);
+      }
+    }
+  }, [open, initialValues]);
+
+  useEffect(() => {
     if (open && facilitiesList.length === 0) {
       setIsLoadingFacilities(true);
       facilitiesApi
@@ -115,13 +150,15 @@ export function CreateB2BContractDialog({
         .then((res) => {
           if (res && Array.isArray(res.data)) {
             setFacilitiesList(res.data);
-            const firstActive = res.data.find(
-              (f) => f.onboardingStatus === 'ACTIVE' || f.status === 'ACTIVE'
-            );
-            if (firstActive) {
-              setSelectedFacilityId(firstActive.id);
-            } else if (res.data.length > 0) {
-              setSelectedFacilityId(res.data[0].id);
+            if (!initialValues?.facilityId) {
+              const firstActive = res.data.find(
+                (f) => f.onboardingStatus === 'ACTIVE' || f.status === 'ACTIVE'
+              );
+              if (firstActive) {
+                setSelectedFacilityId(firstActive.id);
+              } else if (res.data.length > 0) {
+                setSelectedFacilityId(res.data[0].id);
+              }
             }
           }
         })
@@ -260,7 +297,7 @@ export function CreateB2BContractDialog({
 
     setIsCreatingDraft(true);
     try {
-      await contractsApi.createStaffingContract({
+      const created = await contractsApi.createStaffingContract({
         facilityId: selectedFacilityId,
         platformCommissionRate,
         facilityRevenueRate: 100 - platformCommissionRate,
@@ -272,7 +309,7 @@ export function CreateB2BContractDialog({
         `Đã khởi tạo dự thảo hợp đồng B2B với "${selectedFacility.facilityName}" thành công!`
       );
       onOpenChange(false);
-      onCreated();
+      onCreated(created);
     } catch (err: unknown) {
       toast.error(extractErrorMessage(err, 'Không thể tạo hợp đồng B2B trên máy chủ.'));
     } finally {

@@ -110,6 +110,59 @@ describe('CareChat Views (Multi-package isolation)', () => {
     ).toBeTruthy();
   });
 
+  it('FamilyMessagesView filters by EXPIRED tab, searches, and selects ended conversation from sidebar', async () => {
+    const convA = makeConv({
+      contractId: 'c-a',
+      contractStatus: 'ACTIVE',
+      careGroupName: 'Nha Be Bi',
+      doctorName: 'BS. Minh',
+      unreadCount: 1,
+    });
+    const convB = makeConv({
+      contractId: 'c-b',
+      contractNumber: 'MC-2026-02',
+      contractStatus: 'EXPIRED',
+      careGroupName: 'Nha Ong Noi',
+      doctorName: 'BS. Lan',
+      canSend: false,
+      readOnlyReason: 'CONTRACT_ENDED',
+    });
+
+    vi.spyOn(careChatApi, 'listConversations').mockResolvedValue([convA, convB]);
+    const listMsgsSpy = vi
+      .spyOn(careChatApi, 'listMessages')
+      .mockImplementation(async (contractId) => ({
+        conversation: contractId === 'c-a' ? convA : convB,
+        items: [],
+        nextCursor: null,
+        hasMore: false,
+      }));
+
+    mockUseFamilySubscriptionGateState.mockReturnValue({
+      hasProvider: true,
+      isLoadingGate: false,
+      selectedContractId: 'c-a',
+      setSelectedContractId: vi.fn(),
+    });
+
+    render(<FamilyMessagesView />);
+    expect(await screen.findByTestId('family-chat-item-c-a')).toBeTruthy();
+    expect(screen.getByTestId('family-chat-item-c-b')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('family-chat-filter-EXPIRED'));
+    expect(screen.queryByTestId('family-chat-item-c-a')).toBeNull();
+    expect(screen.getByTestId('family-chat-item-c-b')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('family-chat-item-c-b'));
+    await waitFor(() => {
+      expect(listMsgsSpy).toHaveBeenCalledWith('c-b');
+    });
+    expect(await screen.findByText('BS. Lan')).toBeTruthy();
+    expect(
+      screen.getByText(/Gói chăm sóc đã kết thúc — bạn chỉ có thể xem lại lịch sử tin nhắn/i),
+    ).toBeTruthy();
+  });
+
   it('DoctorMessagesView renders two separate entries for two packages of the same family', async () => {
     const convA = makeConv({
       contractId: 'c-1',

@@ -344,7 +344,6 @@ export function DoctorProfileView() {
                 doctorName={doctor.doctorName}
                 avatarUrl={doctor.avatarUrl}
                 bio={doctor.bio}
-                experienceYears={doctor.experienceYears}
                 onChanged={(patch) =>
                   setDoctor((prev) => (prev ? { ...prev, ...patch } : prev))
                 }

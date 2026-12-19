@@ -716,4 +716,69 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
       screen.getByText(/Bác sĩ có lịch phẫu thuật đột xuất/i),
     ).toBeInTheDocument();
   });
+
+  it('hides Phòng tư vấn Video when fixed telehealth quota is 0 and no upcoming video encounter exists, and shows it when an upcoming video encounter exists', async () => {
+    vi.mocked(contractsApi.getFamilyGateStatus).mockResolvedValue({
+      hasActiveContract: true,
+      activeContracts: [{ id: 'c-1', contractStatus: 'ACTIVE' }],
+    } as any);
+    vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValue({
+      id: 'c-1',
+      remainingHomeVisits: 1,
+      remainingTelehealth: 0,
+      servicePackage: {
+        packageName: 'Gói Cơ Bản',
+        periodicVisitsQuota: 2,
+        telehealthQuota: 1,
+        videoQuotaPolicy: 'FIXED',
+        quotaPeriod: 'PER_TERM',
+      },
+    } as any);
+
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValue({
+      data: [
+        {
+          id: 'enc-home-1',
+          contractId: 'c-1',
+          doctorId: 'd-1',
+          scheduledDate: todayIso(),
+          scheduledTime: '09:00',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'CONFIRMED',
+          clinicalEmrs: [],
+          doctor: { id: 'd-1', doctorName: 'BS. Tâm' },
+        },
+      ] as any,
+      pagination: { page: 1, pageSize: 50, totalItems: 1, totalPages: 1 },
+    });
+
+    const { unmount } = render(<FamilyAppointmentsView />);
+    await waitFor(() => {
+      expect(contractsApi.getMedicalContractDetail).toHaveBeenCalledWith('c-1');
+    });
+    expect(screen.queryByRole('link', { name: /Phòng tư vấn Video/i })).not.toBeInTheDocument();
+    unmount();
+
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValue({
+      data: [
+        {
+          id: 'enc-video-1',
+          contractId: 'c-1',
+          doctorId: 'd-1',
+          scheduledDate: todayIso(),
+          scheduledTime: '15:00',
+          encounterType: 'TELEHEALTH',
+          category: 'AD_HOC_ON_DEMAND',
+          encounterStatus: 'CONFIRMED',
+          clinicalEmrs: [],
+          doctor: { id: 'd-1', doctorName: 'BS. Tâm' },
+        },
+      ] as any,
+      pagination: { page: 1, pageSize: 50, totalItems: 1, totalPages: 1 },
+    });
+
+    render(<FamilyAppointmentsView />);
+    expect(await screen.findByRole('link', { name: /Phòng tư vấn Video/i })).toBeInTheDocument();
+  });
 });

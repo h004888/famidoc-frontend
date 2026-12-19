@@ -282,6 +282,14 @@ export function FamilyAppointmentsView() {
     };
   }, [authLoading, hasGateProvider, isLoadingGate, gateContracts, gateSelectedContractId, activeContractId, loadContractQuotas]);
 
+  const refreshScheduleAndQuotas = useCallback(async () => {
+    const quotaTarget = effectiveContractId || activeContractId;
+    await Promise.all([
+      loadTimetable(),
+      quotaTarget ? loadContractQuotas(quotaTarget) : Promise.resolve(),
+    ]);
+  }, [effectiveContractId, activeContractId, loadTimetable, loadContractQuotas]);
+
   const handleDecideReschedule = async (
     encounterId: string,
     requestId: string,
@@ -301,7 +309,7 @@ export function FamilyAppointmentsView() {
       );
       setRejectRescheduleTarget(null);
       setRejectRescheduleNote('');
-      await loadTimetable();
+      await refreshScheduleAndQuotas();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể phản hồi yêu cầu đổi lịch.');
     } finally {
@@ -322,7 +330,7 @@ export function FamilyAppointmentsView() {
       toast.success('Đã hủy lịch khám và cập nhật bảng lịch.');
       setCancelEncounterTarget(null);
       setCancelEncounterReason('');
-      await loadTimetable();
+      await refreshScheduleAndQuotas();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể hủy lịch khám.');
     } finally {
@@ -335,7 +343,7 @@ export function FamilyAppointmentsView() {
     try {
       await encountersApi.withdrawRescheduleRequest(encounterId, requestId);
       toast.success('Đã thu hồi đề xuất đổi lịch. Lịch khám cũ vẫn được giữ nguyên.');
-      await loadTimetable();
+      await refreshScheduleAndQuotas();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể thu hồi đề xuất đổi lịch.');
     } finally {
@@ -356,6 +364,12 @@ export function FamilyAppointmentsView() {
   const visibleRawEncounters = effectiveContractId
     ? rawEncounters.filter((e) => !e.contractId || e.contractId === effectiveContractId)
     : rawEncounters;
+
+  const hasUpcomingOrActiveTelehealth = visibleRawEncounters.some(
+    (enc) =>
+      isVideoType(enc.encounterType) &&
+      !CLOSED_ENCOUNTER_STATUSES.has(String(enc.encounterStatus || '').toUpperCase()),
+  );
 
   const visibleEncounterIds = new Set(visibleRawEncounters.map((e) => e.id));
   const visibleOutgoingReschedules = effectiveContractId
@@ -426,18 +440,20 @@ export function FamilyAppointmentsView() {
               </Button>
             )}
 
-            <Button asChild variant="outline" size="sm" className="rounded-xl text-xs font-semibold gap-1.5">
-              <Link
-                href={
-                  activeContractId
-                    ? `/family/telemedicine?contractId=${encodeURIComponent(activeContractId)}`
-                    : '/family/telemedicine'
-                }
-              >
-                <span className="material-symbols-outlined text-[16px] text-sky-600">videocam</span>
-                <span>Phòng tư vấn Video</span>
-              </Link>
-            </Button>
+            {(canBookTelehealth || hasUpcomingOrActiveTelehealth) && (
+              <Button asChild variant="outline" size="sm" className="rounded-xl text-xs font-semibold gap-1.5">
+                <Link
+                  href={
+                    activeContractId
+                      ? `/family/telemedicine?contractId=${encodeURIComponent(activeContractId)}`
+                      : '/family/telemedicine'
+                  }
+                >
+                  <span className="material-symbols-outlined text-[16px] text-sky-600">videocam</span>
+                  <span>Phòng tư vấn Video</span>
+                </Link>
+              </Button>
+            )}
           </div>
         </header>
 
@@ -1190,7 +1206,7 @@ export function FamilyAppointmentsView() {
                 onClose={() => setConfirmModal(null)}
                 onCompleted={() => {
                   setConfirmModal(null);
-                  void loadTimetable();
+                  void refreshScheduleAndQuotas();
                 }}
               />
             </section>
@@ -1210,7 +1226,7 @@ export function FamilyAppointmentsView() {
           onViewModeChange={setViewMode}
           onSelectMobileDate={setMobileSelectedDate}
           onSelectAppointment={setSelectedTimetableApt}
-          onRetry={() => void loadTimetable()}
+          onRetry={() => void refreshScheduleAndQuotas()}
         />
       </main>
 
@@ -1219,7 +1235,7 @@ export function FamilyAppointmentsView() {
         rawEncounters={rawEncounters}
         onClose={() => setSelectedTimetableApt(null)}
         onConfirmArrival={(encounter) => setConfirmModal({ encounter, mode: 'ARRIVED' })}
-        onReload={loadTimetable}
+        onReload={refreshScheduleAndQuotas}
       />
 
       {/* Dialog: Hủy lịch khám (bắt buộc nhập lý do) */}

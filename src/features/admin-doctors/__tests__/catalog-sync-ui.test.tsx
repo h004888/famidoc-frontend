@@ -123,6 +123,13 @@ describe('Task 5: Catalog Sync UI (Admin Doctors & Doctor Verification)', () => 
     const submitBtn = screen.getByRole('button', { name: /Gửi Thẩm Định/i });
     fireEvent.click(submitBtn);
 
+    const dialog = await screen.findByRole('alertdialog');
+    const confirmCheck = dialog.querySelector('input[type="checkbox"]');
+    if (confirmCheck) {
+      fireEvent.click(confirmCheck);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận gửi hồ sơ' }));
+
     await waitFor(() => {
       expect(doctorsApi.submitMyCredentials).toHaveBeenCalledWith(
         expect.objectContaining({

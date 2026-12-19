@@ -226,12 +226,14 @@ export function RoleLoginForm({ targetRole }: RoleLoginFormProps) {
           <Label htmlFor="role-login-password" className="text-xs font-semibold text-foreground sm:text-[13px]">
             Mật khẩu <span className="text-destructive">*</span>
           </Label>
-          <Link
-            href="/forgot-password"
-            className="text-xs font-medium text-primary underline-offset-4 hover:underline"
-          >
-            Quên mật khẩu?
-          </Link>
+          {targetRole !== 'ADMIN' && (
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Quên mật khẩu?
+            </Link>
+          )}
         </div>
         <div className="relative">
           <Lock

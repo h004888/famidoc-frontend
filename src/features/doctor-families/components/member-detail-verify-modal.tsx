@@ -434,18 +434,6 @@ export function MemberDetailVerifyModal({
           </Button>
 
           <div className="flex flex-wrap items-center gap-2">
-            {canVerifyContract && isCovered && !showCorrectionForm && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={verifying}
-                onClick={() => setShowCorrectionForm(true)}
-                className="rounded-lg text-xs font-medium"
-              >
-                Yêu cầu sửa
-              </Button>
-            )}
             {canVerifyContract && isCovered && !isVerified && (
               <Button
                 type="button"

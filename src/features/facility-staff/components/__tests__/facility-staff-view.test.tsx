@@ -29,6 +29,8 @@ vi.mock('@/lib/api/doctors.api', () => ({
     downloadDoctorImportTemplate: vi.fn(),
     previewDoctorsExcelImport: vi.fn(),
     confirmDoctorsBulkImport: vi.fn(),
+    deleteFacilityDoctor: vi.fn(),
+    suspendFacilityDoctor: vi.fn(),
   },
 }));
 
@@ -339,14 +341,14 @@ describe('FacilityStaffView - Quản lý Đội ngũ Bác sĩ Trực thuộc (Fl
     expect(screen.queryByText('BS. Trần Nội Tiết')).not.toBeInTheDocument();
   });
 
-  it('chỉ cho chọn khoa phòng theo danh mục hệ thống (không còn ô nhập tự do)', async () => {
+  it('ẩn mô tả phụ và không yêu cầu chọn chuyên khoa trong modal khởi tạo', async () => {
     vi.mocked(doctorsApi.createFacilityDoctor).mockResolvedValueOnce({
       data: {
         id: 'DOC-NHI-NEW',
         doctorName: 'Phạm Thị Nhi',
         email: 'nhi@hospital.vn',
         phone: '0911222333',
-        specialty: 'Nhi khoa',
+        specialty: 'Y học gia đình',
         mailSent: true,
       },
     });
@@ -354,14 +356,17 @@ describe('FacilityStaffView - Quản lý Đội ngũ Bác sĩ Trực thuộc (Fl
     render(<FacilityStaffView />);
     await screen.findAllByText('BS.CKII Trần Thanh Mai');
 
+    expect(
+      screen.queryByText(/Khởi tạo tài khoản Bác sĩ trực thuộc, theo dõi tiến trình nộp CCHN/i),
+    ).not.toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: /Thêm Bác Sĩ Mới/i }));
-    const deptSelect = screen.getByLabelText(/Khoa phòng chuyên môn/i) as HTMLSelectElement;
-    const optionValues = Array.from(deptSelect.querySelectorAll('option')).map((o) => o.value);
-    expect(optionValues).toContain('Y học gia đình');
-    expect(optionValues).toContain('Nhi khoa');
-    expect(optionValues).not.toContain('__CUSTOM__');
-    expect(optionValues).not.toContain('Khoa Nội tiết');
-    expect(deptSelect.value).toBe('Y học gia đình');
+    expect(
+      screen.queryByText(/Cấp tài khoản tối giản • Bác sĩ tự hoàn thiện hồ sơ chuyên môn/i),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Khoa phòng chuyên môn/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Học vị \/ Học hàm/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Số năm kinh nghiệm/i)).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText(/VD: Phan Văn Minh/i), {
       target: { value: 'Phạm Thị Nhi' },
@@ -372,19 +377,15 @@ describe('FacilityStaffView - Quản lý Đội ngũ Bác sĩ Trực thuộc (Fl
     fireEvent.change(screen.getByPlaceholderText(/0988123456/i), {
       target: { value: '0911222333' },
     });
-    fireEvent.change(deptSelect, { target: { value: 'Nhi khoa' } });
-    fireEvent.change(screen.getByLabelText(/Học vị \/ Học hàm/i), { target: { value: 'PGS.TS.BS' } });
     fireEvent.click(screen.getByRole('button', { name: 'Khởi tạo Bác sĩ' }));
 
     await waitFor(() => {
-      expect(doctorsApi.createFacilityDoctor).toHaveBeenCalledWith(
-        expect.objectContaining({ specialty: 'Nhi khoa', academicTitle: 'PGS.TS.BS' }),
-      );
+      expect(doctorsApi.createFacilityDoctor).toHaveBeenCalledWith({
+        doctorName: 'Phạm Thị Nhi',
+        email: 'nhi@hospital.vn',
+        phone: '0911222333',
+      });
     });
-    // Danh mục dự phòng có ID giả → không gửi ID lên backend
-    const payload = vi.mocked(doctorsApi.createFacilityDoctor).mock.calls[0][0] as unknown as Record<string, unknown>;
-    expect(payload.specialtyIds).toBeUndefined();
-    expect(payload.degreeId).toBeUndefined();
   });
 
   it('hiện lỗi theo từng ô khi rời ô (họ tên có số, email sai chuẩn, kinh nghiệm > 60) và không gọi API', async () => {
@@ -409,12 +410,7 @@ describe('FacilityStaffView - Quản lý Đội ngũ Bác sĩ Trực thuộc (Fl
     fireEvent.blur(emailInput);
     await waitFor(() => expect(emailInput).toHaveValue('bs.an@bv.vn'));
     expect(screen.queryByText(/Email không đúng định dạng/i)).not.toBeInTheDocument();
-
-    const expInput = screen.getByLabelText(/Số năm kinh nghiệm/i);
-    fireEvent.change(expInput, { target: { value: '7a5' } });
-    expect(expInput).toHaveValue('75');
-    fireEvent.blur(expInput);
-    expect(await screen.findByText(/Số năm kinh nghiệm tối đa 60/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Số năm kinh nghiệm/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Khởi tạo Bác sĩ' }));
     expect(await screen.findByText(/Vui lòng nhập số điện thoại/i)).toBeInTheDocument();
@@ -473,5 +469,208 @@ describe('FacilityStaffView - Quản lý Đội ngũ Bác sĩ Trực thuộc (Fl
       expect(btn.className).toContain('justify-center');
       expect(btn.className).toContain('whitespace-nowrap');
     }
+  });
+
+  it('gates Xóa and Ngừng công tác actions by lifecycle state and supports SUSPENDED filter', async () => {
+    vi.mocked(doctorsApi.getFacilityDoctors).mockResolvedValue([
+      {
+        id: 'DOC-PEND',
+        doctorName: 'BS. Chờ Nộp',
+        email: 'pend@bv.vn',
+        phone: '0901111111',
+        specialty: 'Y học gia đình',
+        onboardingStatus: 'PENDING_SUBMISSION',
+        activePanelCount: 0,
+      },
+      {
+        id: 'DOC-REJ',
+        doctorName: 'BS. Bị Từ Chối',
+        email: 'rej@bv.vn',
+        phone: '0902222222',
+        specialty: 'Y học gia đình',
+        onboardingStatus: 'REJECTED',
+        activePanelCount: 0,
+      },
+      {
+        id: 'DOC-ACT-0',
+        doctorName: 'BS. Rảnh Hợp Đồng',
+        specialty: 'Y học gia đình',
+        onboardingStatus: 'ACTIVE',
+        activePanelCount: 0,
+      },
+      {
+        id: 'DOC-ACT-2',
+        doctorName: 'BS. Đang Phụ Trách',
+        specialty: 'Y học gia đình',
+        onboardingStatus: 'ACTIVE',
+        activePanelCount: 2,
+      },
+      {
+        id: 'DOC-REV',
+        doctorName: 'BS. Chờ Duyệt Cấp 1',
+        specialty: 'Y học gia đình',
+        onboardingStatus: 'PENDING_FACILITY_REVIEW',
+      },
+      {
+        id: 'DOC-VER',
+        doctorName: 'BS. Đã Duyệt Cấp 1',
+        specialty: 'Y học gia đình',
+        onboardingStatus: 'FACILITY_VERIFIED',
+      },
+      {
+        id: 'DOC-SUSP',
+        doctorName: 'BS. Đã Ngừng Công Tác',
+        specialty: 'Y học gia đình',
+        onboardingStatus: 'SUSPENDED',
+      },
+    ]);
+
+    render(<FacilityStaffView />);
+    await screen.findAllByText('BS. Chờ Nộp');
+
+    // Desktop table + mobile cards: 2 doctors (PENDING_SUBMISSION, REJECTED) => 4 Xóa buttons
+    expect(screen.getAllByRole('button', { name: 'Xóa' })).toHaveLength(4);
+
+    // Desktop table + mobile cards: 2 ACTIVE doctors => 4 Ngừng công tác buttons (2 enabled, 2 disabled)
+    const suspendBtns = screen.getAllByRole('button', { name: 'Ngừng công tác' });
+    expect(suspendBtns).toHaveLength(4);
+    expect(suspendBtns.filter((b) => !(b as HTMLButtonElement).disabled)).toHaveLength(2);
+    expect(suspendBtns.filter((b) => (b as HTMLButtonElement).disabled)).toHaveLength(2);
+
+    // Filter by SUSPENDED
+    const statusFilter = screen.getByLabelText('Lọc theo trạng thái');
+    fireEvent.change(statusFilter, { target: { value: 'SUSPENDED' } });
+    expect(screen.getAllByText('BS. Đã Ngừng Công Tác').length).toBeGreaterThan(0);
+    expect(screen.queryByText('BS. Chờ Nộp')).not.toBeInTheDocument();
+  });
+
+  it('validates delete reason, deletes doctor on confirm, and handles 409 error inline', async () => {
+    vi.mocked(doctorsApi.getFacilityDoctors).mockResolvedValue([
+      {
+        id: 'DOC-DEL-1',
+        doctorName: 'BS. Nhập Nhầm',
+        email: 'nham@bv.vn',
+        phone: '0909888777',
+        specialty: 'Y học gia đình',
+        onboardingStatus: 'PENDING_SUBMISSION',
+      },
+    ]);
+
+    render(<FacilityStaffView />);
+    await screen.findAllByText('BS. Nhập Nhầm');
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Xóa' })[0]);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('BS. Nhập Nhầm');
+    expect(dialog).toHaveTextContent('nham@bv.vn');
+    expect(dialog).toHaveTextContent('0909888777');
+
+    // Too short reason (< 5 chars)
+    fireEvent.change(screen.getByLabelText(/Lý do xóa tài khoản/i), {
+      target: { value: 'abc' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xóa vĩnh viễn' }));
+    expect(await screen.findByText(/tối thiểu 5 ký tự/i)).toBeInTheDocument();
+    expect(doctorsApi.deleteFacilityDoctor).not.toHaveBeenCalled();
+
+    // 409 Conflict from backend
+    vi.mocked(doctorsApi.deleteFacilityDoctor).mockRejectedValueOnce({
+      status: 409,
+      message: 'Không thể xóa vì bác sĩ đã nộp hồ sơ CCHN',
+    });
+    fireEvent.change(screen.getByLabelText(/Lý do xóa tài khoản/i), {
+      target: { value: 'Tạo nhầm email nhân sự mới' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xóa vĩnh viễn' }));
+
+    expect(
+      await screen.findByText('Không thể xóa vì bác sĩ đã nộp hồ sơ CCHN')
+    ).toBeInTheDocument();
+
+    // Retry and succeed
+    vi.mocked(doctorsApi.deleteFacilityDoctor).mockResolvedValueOnce({
+      id: 'DOC-DEL-1',
+      deleted: true,
+    });
+    vi.mocked(doctorsApi.getFacilityDoctors).mockResolvedValueOnce([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xóa vĩnh viễn' }));
+
+    await waitFor(() => {
+      expect(doctorsApi.deleteFacilityDoctor).toHaveBeenCalledWith(
+        'DOC-DEL-1',
+        'Tạo nhầm email nhân sự mới'
+      );
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByText('BS. Nhập Nhầm')).not.toBeInTheDocument();
+    });
+  });
+
+  it('validates suspend reason, suspends doctor on confirm, and handles 409 error inline', async () => {
+    vi.mocked(doctorsApi.getFacilityDoctors).mockResolvedValue([
+      {
+        id: 'DOC-SUSP-1',
+        doctorName: 'BS. Nghỉ Việc',
+        email: 'nghi@bv.vn',
+        phone: '0903334444',
+        specialty: 'Y học gia đình',
+        onboardingStatus: 'ACTIVE',
+        activePanelCount: 0,
+      },
+    ]);
+
+    render(<FacilityStaffView />);
+    await screen.findAllByText('BS. Nghỉ Việc');
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ngừng công tác' })[0]);
+    await screen.findByRole('dialog');
+
+    // Too short reason
+    fireEvent.change(screen.getByLabelText(/Lý do ngừng công tác/i), {
+      target: { value: '12' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận ngừng công tác' }));
+    expect(await screen.findByText(/tối thiểu 5 ký tự/i)).toBeInTheDocument();
+    expect(doctorsApi.suspendFacilityDoctor).not.toHaveBeenCalled();
+
+    // 409 Conflict from backend
+    vi.mocked(doctorsApi.suspendFacilityDoctor).mockRejectedValueOnce({
+      status: 409,
+      message: 'Bác sĩ vẫn còn hợp đồng đang phụ trách',
+    });
+    fireEvent.change(screen.getByLabelText(/Lý do ngừng công tác/i), {
+      target: { value: 'Bác sĩ chuyển công tác sang đơn vị khác' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận ngừng công tác' }));
+
+    expect(
+      await screen.findByText('Bác sĩ vẫn còn hợp đồng đang phụ trách')
+    ).toBeInTheDocument();
+
+    // Retry and succeed
+    vi.mocked(doctorsApi.suspendFacilityDoctor).mockResolvedValueOnce({
+      id: 'DOC-SUSP-1',
+      onboardingStatus: 'SUSPENDED',
+    });
+    vi.mocked(doctorsApi.getFacilityDoctors).mockResolvedValueOnce([
+      {
+        id: 'DOC-SUSP-1',
+        doctorName: 'BS. Nghỉ Việc',
+        email: 'nghi@bv.vn',
+        phone: '0903334444',
+        specialty: 'Y học gia đình',
+        onboardingStatus: 'SUSPENDED',
+        activePanelCount: 0,
+      },
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận ngừng công tác' }));
+
+    await waitFor(() => {
+      expect(doctorsApi.suspendFacilityDoctor).toHaveBeenCalledWith(
+        'DOC-SUSP-1',
+        'Bác sĩ chuyển công tác sang đơn vị khác'
+      );
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getAllByText('Ngừng công tác').length).toBeGreaterThan(0);
+    });
   });
 });

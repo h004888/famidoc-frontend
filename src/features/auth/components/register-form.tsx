@@ -73,7 +73,7 @@ export function RegisterForm() {
     'Mức độ cơ bản',
     'Mức độ trung bình',
     'Mức độ tốt',
-    'Mức độ an toàn cao (Khuyến nghị)',
+    'Mức độ an toàn cao',
   ];
 
   const strengthText =

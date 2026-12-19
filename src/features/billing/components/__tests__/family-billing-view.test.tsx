@@ -358,6 +358,11 @@ describe('FamilyBillingView & FamilyBillingDetailView', () => {
     // Khi bấm vào chi tiết hợp đồng gốc: thấy giá gói, quyền lợi gói và phụ lục đi kèm
     render(<FamilyBillingDetailView invoiceId="inv-base-1" />);
     expect(await screen.findByText('Giá gói & Quyền lợi gói dịch vụ')).toBeInTheDocument();
+    expect(screen.getByText('Giá gói dịch vụ')).toBeInTheDocument();
+    expect(screen.getByText('Thuế VAT')).toBeInTheDocument();
+    expect(screen.queryByText(/\(Gross\)/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/GTGT/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^PKG_/)).not.toBeInTheDocument();
     expect(screen.getByText(/Không giới hạn/i)).toBeInTheDocument();
     expect(screen.getByText(/Theo dõi sức khỏe gia đình toàn diện/i)).toBeInTheDocument();
     expect(screen.getByText('Phụ lục đi kèm hợp đồng (1)')).toBeInTheDocument();

@@ -122,7 +122,7 @@ describe('SupportCaseThread', () => {
     );
 
     expect(
-      screen.getByText(/Ban quản trị cần bổ sung thông tin/),
+      screen.getByText(/Admin cần bổ sung thông tin/),
     ).toBeInTheDocument();
 
     fireEvent.change(
@@ -180,7 +180,7 @@ describe('SupportCaseThread', () => {
     const onUpdated = vi.fn();
     const resolvedCase = makeCaseDetail({
       status: 'RESOLVED',
-      resolutionSummary: 'Ban quản trị đã kiểm tra lại và bổ sung 01 buổi khám bù.',
+      resolutionSummary: 'Admin đã kiểm tra lại và bổ sung 01 buổi khám bù.',
     });
     vi.mocked(supportCasesApi.updateStatus).mockResolvedValue(resolvedCase);
 
@@ -203,7 +203,7 @@ describe('SupportCaseThread', () => {
 
     fireEvent.change(screen.getByLabelText(/Kết luận xử lý chính thức/), {
       target: {
-        value: 'Ban quản trị đã kiểm tra lại và bổ sung 01 buổi khám bù.',
+        value: 'Admin đã kiểm tra lại và bổ sung 01 buổi khám bù.',
       },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Cập nhật trạng thái' }));
@@ -212,7 +212,7 @@ describe('SupportCaseThread', () => {
       expect(supportCasesApi.updateStatus).toHaveBeenCalledWith('case-1', {
         status: 'RESOLVED',
         resolutionSummary:
-          'Ban quản trị đã kiểm tra lại và bổ sung 01 buổi khám bù.',
+          'Admin đã kiểm tra lại và bổ sung 01 buổi khám bù.',
       });
     });
     expect(onUpdated).toHaveBeenCalledWith(resolvedCase);

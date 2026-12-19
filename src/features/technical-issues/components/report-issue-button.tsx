@@ -143,8 +143,8 @@ export function ReportIssueButton({
             </DialogTitle>
             <DialogDescription>
               {sent
-                ? 'Ban quản trị FamiDoc đã nhận thông báo.'
-                : 'Báo cáo được gửi thẳng cho Ban quản trị FamiDoc để khắc phục.'}
+                ? 'Admin FamiDoc đã nhận thông báo.'
+                : 'Báo cáo được gửi thẳng cho Admin FamiDoc để khắc phục.'}
             </DialogDescription>
           </DialogHeader>
 

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Fragment } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useAuth, getDefaultPathForRole } from '@/features/auth/context/auth-context';
 import { LoginRole } from '@/features/auth/schemas/auth.schema';
 import { getCurrentBrowserHost, getSubdomainPortal } from '@/lib/portal-routing';
@@ -21,10 +21,13 @@ import {
   canAccessFamilyBillingHistory,
   canAccessFamilyMessagesHistory,
   canAccessFamilyRenewalPages,
+  FAMILY_GATE_REFRESH_EVENT,
   getGatePendingContracts,
   isRestrictedFamilyPath,
   useFamilySubscriptionGateState,
 } from './family-subscription-gate';
+import { contractsApi } from '@/lib/api/contracts.api';
+import { encountersApi } from '@/lib/api/encounters.api';
 import { FamilyPackageSwitcher } from './family-package-switcher';
 import {
   Sheet,
@@ -334,8 +337,12 @@ export const getRoleFromPathname = (path: string): LoginRole | null => {
 
 function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
   const pathname = usePathname() || '/family';
+  const searchParams = useSearchParams();
+  const isActiveTelemedicineRoom =
+    (pathname === '/doctor/telemedicine' || pathname === '/family/telemedicine') &&
+    Boolean(searchParams?.get('encounterId'));
   const { role, isAuthenticated, logout } = useAuth();
-  const { isFamilyLocked, unlockTargetHref, gateStatus, pendingContracts } =
+  const { isFamilyLocked, unlockTargetHref, gateStatus, pendingContracts, selectedContractId } =
     useFamilySubscriptionGateState();
   const effectivePendingContracts =
     pendingContracts.length > 0 ? pendingContracts : getGatePendingContracts(gateStatus);
@@ -347,6 +354,7 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
   const [mounted, setMounted] = useState(false);
   const [localMobileOpen, setLocalMobileOpen] = useState(false);
   const [localOpen] = useState(true);
+  const [hideFamilyVideoNav, setHideFamilyVideoNav] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -365,6 +373,52 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
   const effectiveRole: LoginRole =
     pathRole || hostPortalRole || initialRole || (isAuthenticated ? role : mounted ? role : 'FAMILY');
   const currentMenu = ROLE_MENUS[effectiveRole] || ROLE_MENUS.FAMILY;
+
+  useEffect(() => {
+    const isFamilyPortal = effectiveRole === 'FAMILY' || effectiveRole === 'PATIENT';
+    if (!isFamilyPortal || isFamilyLocked || !selectedContractId) {
+      setHideFamilyVideoNav(false);
+      return;
+    }
+
+    let cancelled = false;
+    const checkVideoAvailability = async () => {
+      try {
+        const [detail, timetableRes] = await Promise.all([
+          contractsApi.getMedicalContractDetail(selectedContractId),
+          encountersApi.getFamilyTimetable({ contractId: selectedContractId }).catch(() => null),
+        ]);
+        if (cancelled || !detail) return;
+        const videoPolicy = detail.servicePackage?.videoQuotaPolicy ?? 'FIXED';
+        const remainingTelehealth = Number(detail.remainingTelehealth ?? 0);
+        const canBookVideo =
+          videoPolicy === 'UNLIMITED' ||
+          videoPolicy === 'CONTRACT' ||
+          remainingTelehealth > 0;
+        const timetable = timetableRes?.data ?? [];
+        const hasUpcomingVideo = timetable.some(
+          (enc) =>
+            enc.encounterType === 'TELEHEALTH' &&
+            enc.encounterStatus !== 'CANCELLED' &&
+            enc.encounterStatus !== 'COMPLETED' &&
+            enc.encounterStatus !== 'NO_SHOW',
+        );
+        setHideFamilyVideoNav(!canBookVideo && !hasUpcomingVideo);
+      } catch {
+        // Giữ nguyên trạng thái hiện tại nếu API tạm lỗi
+      }
+    };
+
+    void checkVideoAvailability();
+    const handleRefresh = () => {
+      void checkVideoAvailability();
+    };
+    window.addEventListener(FAMILY_GATE_REFRESH_EVENT, handleRefresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(FAMILY_GATE_REFRESH_EVENT, handleRefresh);
+    };
+  }, [effectiveRole, isFamilyLocked, selectedContractId]);
 
   const getFacilityItemLock = (href: string) =>
     effectiveRole === 'FACILITY'
@@ -445,6 +499,13 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
       <div className="flex-1 space-y-4 overflow-y-auto px-3 py-3">
         <div className="space-y-1">
           {currentMenu.items.map((item, idx) => {
+            if (
+              item.href === '/family/telemedicine' &&
+              hideFamilyVideoNav &&
+              pathname !== '/family/telemedicine'
+            ) {
+              return null;
+            }
             const prevGroup = idx > 0 ? currentMenu.items[idx - 1]?.group : undefined;
             const showGroupHeader = Boolean(item.group && item.group !== prevGroup);
             const facilityLock = getFacilityItemLock(item.href);
@@ -794,7 +855,8 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
         </div>
       </div>
 
-      {/* Mobile Bottom Tab Bar */}
+      {/* Mobile Bottom Tab Bar — ẩn khi đang ở phòng khám video để không che nút điều khiển gọi */}
+      {!isActiveTelemedicineRoom && (
       <nav
         aria-label="Điều hướng chính trên điện thoại"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 px-1.5 py-1 shadow-[0_-4px_16px_rgba(15,23,42,0.05)] backdrop-blur-md lg:hidden"
@@ -905,6 +967,7 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
           )}
         </div>
       </nav>
+      )}
 
       {/* Desktop Sidenav: Thu gọn (w-20) hiện logo và icon các trang, mở rộng (w-64) qua SidebarTrigger, không tự động bung khi hover */}
       <aside

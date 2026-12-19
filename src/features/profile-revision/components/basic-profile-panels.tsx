@@ -8,7 +8,6 @@ import { extractErrorMessage, extractInvalidParams } from '@/lib/api/error-handl
 import { profileApi } from '@/lib/api/profile.api';
 
 const BIO_MAX = 2000;
-const EXPERIENCE_MAX = 60;
 
 const inputClass = (invalid: boolean) =>
   `w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary ${
@@ -42,11 +41,13 @@ function Field({
 }
 
 function PanelShell({
+  title = 'Thông tin cơ bản',
   onSubmit,
   saving,
   avatar,
   children,
 }: {
+  title?: string;
   onSubmit: (event: React.FormEvent) => void;
   saving: boolean;
   avatar: React.ReactNode;
@@ -55,7 +56,7 @@ function PanelShell({
   return (
     <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-4">
       <div>
-        <h2 className="text-base font-bold text-slate-900">Thông tin cơ bản</h2>
+        <h2 className="text-base font-bold text-slate-900">{title}</h2>
         <p className="text-xs text-slate-500">Thay đổi có hiệu lực ngay, không cần chờ duyệt.</p>
       </div>
       {avatar}
@@ -98,27 +99,19 @@ export function DoctorBasicProfilePanel({
   doctorName,
   avatarUrl,
   bio,
-  experienceYears,
   onChanged,
 }: {
   doctorName: string;
   avatarUrl?: string | null;
   bio?: string | null;
-  experienceYears?: number;
-  onChanged?: (patch: { bio?: string; experienceYears?: number; avatarUrl?: string }) => void;
+  onChanged?: (patch: { bio?: string; avatarUrl?: string }) => void;
 }) {
   const [bioValue, setBioValue] = useState(bio || '');
-  const [years, setYears] = useState(String(experienceYears ?? 0));
-  const { errors, setErrors, saving, save } = useImmediateSave();
+  const { errors, saving, save } = useImmediateSave();
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    const parsed = Number(years);
-    if (!years.trim() || !Number.isInteger(parsed) || parsed < 0 || parsed > EXPERIENCE_MAX) {
-      setErrors({ experienceYears: `Số năm kinh nghiệm phải là số nguyên từ 0 đến ${EXPERIENCE_MAX}.` });
-      return;
-    }
-    const payload = { bio: bioValue.trim(), experienceYears: parsed };
+    const payload = { bio: bioValue.trim() };
     void save(
       () => profileApi.updateDoctorBasic(payload),
       () => onChanged?.(payload),
@@ -145,17 +138,6 @@ export function DoctorBasicProfilePanel({
           value={bioValue}
           onChange={(e) => setBioValue(e.target.value)}
           className={inputClass(Boolean(errors.bio))}
-        />
-      </Field>
-      <Field id="basic-experience" label="Số năm kinh nghiệm" error={errors.experienceYears}>
-        <input
-          id="basic-experience"
-          type="number"
-          min={0}
-          max={EXPERIENCE_MAX}
-          value={years}
-          onChange={(e) => setYears(e.target.value)}
-          className={inputClass(Boolean(errors.experienceYears))}
         />
       </Field>
     </PanelShell>
@@ -197,6 +179,7 @@ export function FacilityBasicProfilePanel({
 
   return (
     <PanelShell
+      title="Thông tin hiển thị trên giao diện khách hàng"
       onSubmit={submit}
       saving={saving}
       avatar={

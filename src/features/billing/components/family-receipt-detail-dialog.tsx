@@ -56,6 +56,13 @@ function formatShortDate(value?: string | null): string {
     : value;
 }
 
+function getTransactionOutcomeLabel(outcome: string): string {
+  if (outcome === 'MATCHED') return 'Đã khớp giao dịch';
+  if (outcome === 'REVIEW_REQUIRED') return 'Cần đối soát thêm';
+  if (outcome === 'IGNORED') return 'Không khớp / Đã bỏ qua';
+  return outcome;
+}
+
 function getReceiptTypeLabel(item: FamilyPaymentRequestItem): string {
   if (!item.addendumId && !item.addendumNumber) {
     return 'Hợp đồng dịch vụ gốc';
@@ -165,8 +172,8 @@ export function FamilyReceiptDetailDialog({
               </div>
               <div>
                 <dt className="text-slate-500">Hợp đồng</dt>
-                <dd className="font-semibold text-slate-900 tabular-nums">
-                  #{item.contractNumber}
+                <dd className="font-semibold text-slate-900">
+                  {item.careGroupName || item.packageName}
                 </dd>
               </div>
               <div>
@@ -232,13 +239,13 @@ export function FamilyReceiptDetailDialog({
             </h3>
             <div className="space-y-1.5 text-xs">
               <div className="flex items-center justify-between text-slate-600">
-                <span>Giá gói dịch vụ (Gross)</span>
+                <span>Giá gói dịch vụ</span>
                 <span className="font-semibold text-slate-900 tabular-nums">
                   {formatVnd(grossAmount)}
                 </span>
               </div>
               <div className="flex items-center justify-between text-slate-600">
-                <span>Thuế GTGT (VAT)</span>
+                <span>Thuế VAT</span>
                 <span className="font-semibold text-slate-900 tabular-nums">
                   {formatVnd(vatAmount)}
                 </span>
@@ -293,7 +300,7 @@ export function FamilyReceiptDetailDialog({
                 <div className="flex items-center justify-between gap-2">
                   <dt className="text-slate-500">Đối chiếu</dt>
                   <dd className="font-semibold text-emerald-700">
-                    {item.latestTransaction.outcome}
+                    {getTransactionOutcomeLabel(item.latestTransaction.outcome)}
                   </dd>
                 </div>
               )}

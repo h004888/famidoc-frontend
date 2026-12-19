@@ -3,7 +3,7 @@ export const BLOCKING_REASON_LABELS: Record<string, string> = {
   FAMILY_SIGNATURE_REQUIRED:
     'Đại diện hộ gia đình chưa hoàn tất chữ ký số trên hợp đồng 4 bên.',
   ADMIN_SIGNATURE_REQUIRED:
-    'Ban quản trị FamiDoc chưa hoàn tất chữ ký số trên hợp đồng 4 bên.',
+    'Admin FamiDoc chưa hoàn tất chữ ký số trên hợp đồng 4 bên.',
   FACILITY_SIGNATURE_REQUIRED:
     'Cơ sở y tế chưa hoàn tất chữ ký số trên hợp đồng 4 bên.',
   DOCTOR_SIGNATURE_REQUIRED:

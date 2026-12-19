@@ -6,6 +6,11 @@ import {
   isCatalogUuid,
 } from '@/lib/constants/doctor-academic-titles';
 import { getTodayInVietnamYmd, parseVnDateInputToIso } from '@/lib/date-vn';
+import {
+  cleanDoctorName,
+  DOCTOR_FORM_LIMITS,
+  DOCTOR_NAME_REGEX,
+} from '@/features/facility-staff/utils/doctor-provision-validation';
 
 /**
  * Quy tắc validate trang "Hồ sơ y khoa & xác thực CCHN" (/doctor/verification).
@@ -16,7 +21,13 @@ import { getTodayInVietnamYmd, parseVnDateInputToIso } from '@/lib/date-vn';
 
 export type CredentialType = DoctorCredentialDto['credentialType'];
 export type CredentialField = 'certificateNumber' | 'issuingAuthority' | 'issueDate' | 'file';
-export type ProfileField = 'academicTitle' | 'primarySpecialty' | 'extraSpecialties' | 'experienceYears' | 'bio';
+export type ProfileField =
+  | 'doctorName'
+  | 'academicTitle'
+  | 'primarySpecialty'
+  | 'extraSpecialties'
+  | 'experienceYears'
+  | 'bio';
 
 /** Khoá lỗi: trường hồ sơ ("academicTitle") hoặc trường giấy tờ ("DEGREE.issueDate"). */
 export type VerificationErrorKey = ProfileField | `${CredentialType}.${CredentialField}`;
@@ -186,6 +197,7 @@ export interface CredentialFormValues {
 }
 
 export interface VerificationFormValues {
+  doctorName?: string;
   academicTitle: string;
   primarySpecialtyId: string;
   extraSpecialtyIds: string[];
@@ -205,6 +217,18 @@ export function validateProfileField(
   specialties: CatalogItemDto[],
 ): string | null {
   switch (field) {
+    case 'doctorName': {
+      if (values.doctorName === undefined) return null;
+      const name = cleanDoctorName(values.doctorName);
+      if (!name) return 'Vui lòng nhập họ và tên bác sĩ';
+      if (name.length < DOCTOR_FORM_LIMITS.nameMin || name.length > DOCTOR_FORM_LIMITS.nameMax) {
+        return `Họ và tên bác sĩ phải từ ${DOCTOR_FORM_LIMITS.nameMin} đến ${DOCTOR_FORM_LIMITS.nameMax} ký tự`;
+      }
+      if (!DOCTOR_NAME_REGEX.test(name)) {
+        return "Họ và tên chỉ gồm chữ cái, khoảng trắng và dấu . ' - (không chứa chữ số hoặc ký tự đặc biệt)";
+      }
+      return null;
+    }
     case 'academicTitle':
       if (!values.academicTitle) return 'Vui lòng chọn học hàm / học vị';
       if (!DOCTOR_TITLE_CODE_MAP[values.academicTitle]) return 'Vui lòng chọn học hàm / học vị trong danh sách';
@@ -290,6 +314,7 @@ export function validateCredentialField(
 }
 
 export const PROFILE_FIELD_ORDER: ProfileField[] = [
+  'doctorName',
   'academicTitle',
   'primarySpecialty',
   'extraSpecialties',
@@ -365,6 +390,7 @@ export function buildVerificationPayload(
   const primary = catalogs.specialties.find((s) => s.id === values.primarySpecialtyId);
 
   return {
+    ...(values.doctorName !== undefined ? { doctorName: cleanDoctorName(values.doctorName) } : {}),
     academicTitle: values.academicTitle,
     ...(isCatalogUuid(degree?.id) ? { degreeId: degree.id } : {}),
     ...(isCatalogUuid(academic?.id) ? { academicTitleId: academic.id } : {}),
@@ -396,6 +422,7 @@ export function mapVerificationApiErrors(
   const fieldErrors: VerificationErrors = {};
   const generalErrors: string[] = [];
   const profileMap: Record<string, ProfileField> = {
+    doctorName: 'doctorName',
     academicTitle: 'academicTitle',
     degreeId: 'academicTitle',
     academicTitleId: 'academicTitle',

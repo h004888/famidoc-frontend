@@ -319,7 +319,7 @@ export function FamilyBillingView() {
         const careGroup = r.careGroupName || contractNameById.get(r.contractId);
         map.set(
           r.contractId,
-          careGroup ? `${careGroup} (#${r.contractNumber})` : `#${r.contractNumber}`,
+          careGroup || r.packageName || 'Hợp đồng dịch vụ',
         );
       }
     }
@@ -535,13 +535,12 @@ export function FamilyBillingView() {
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 align-top font-semibold text-slate-700 tabular-nums">
-                          <div>#{item.contractNumber}</div>
-                          {contractNameById.get(item.contractId) && (
-                            <div className="mt-0.5 text-[11px] font-medium text-primary">
-                              {contractNameById.get(item.contractId)}
-                            </div>
-                          )}
+                        <td className="px-4 py-3.5 align-top font-semibold text-slate-700">
+                          <div>
+                            {item.careGroupName ||
+                              contractNameById.get(item.contractId) ||
+                              item.packageName}
+                          </div>
                         </td>
                         <td className="px-4 py-3.5 align-top text-right font-bold text-primary tabular-nums whitespace-nowrap">
                           {item.amountVnd.toLocaleString('vi-VN')} đ
@@ -645,7 +644,9 @@ export function FamilyBillingView() {
                           {sc.caseCode}
                         </strong>
                         <span className="text-slate-600 tabular-nums">
-                          {sc.invoice?.invoiceCode || sc.contract.contractNumber}
+                          {sc.invoice?.invoiceCode ||
+                            contractNameById.get(sc.contract.id) ||
+                            'Hợp đồng dịch vụ'}
                         </span>
                         <Badge
                           variant="outline"

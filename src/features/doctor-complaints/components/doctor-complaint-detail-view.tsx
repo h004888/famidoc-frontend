@@ -142,7 +142,7 @@ export function DoctorComplaintDetailView({ complaintId }: { complaintId: string
       setDetail((prev) => (prev ? { ...prev, ...updated } : updated));
       setNotes('');
       setFiles([]);
-      toast.success('Đã gửi giải trình và bằng chứng tới Cơ sở y tế và Ban quản trị.');
+      toast.success('Đã gửi giải trình và bằng chứng tới Cơ sở y tế và Admin.');
     } catch (cause) {
       setSubmitError(
         extractErrorMessage(cause, 'Không gửi được giải trình. Vui lòng thử lại.'),
@@ -269,7 +269,7 @@ export function DoctorComplaintDetailView({ complaintId }: { complaintId: string
             <div className="flex items-start gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
               <span>
-                Hộ gia đình chưa gửi giải trình bổ sung. Ban quản trị FamiDoc sẽ xử lý trực tiếp
+                Hộ gia đình chưa gửi giải trình bổ sung. Admin FamiDoc sẽ xử lý trực tiếp
                 (Cơ sở y tế chỉ nắm bắt thông tin để theo dõi hỗ trợ bác sĩ).
               </span>
             </div>
@@ -321,7 +321,7 @@ export function DoctorComplaintDetailView({ complaintId }: { complaintId: string
                   <li>Lý do khách quan khiến sự việc xảy ra, kèm ảnh/tài liệu chứng minh.</li>
                 </ul>
                 <p className="mt-1.5 text-slate-500">
-                  Nội dung được gửi tới Cơ sở y tế và Ban quản trị. Mỗi hồ sơ chỉ gửi giải trình một
+                  Nội dung được gửi tới Cơ sở y tế và Admin. Mỗi hồ sơ chỉ gửi giải trình một
                   lần nên hãy kiểm tra kỹ trước khi gửi.
                 </p>
               </div>
@@ -340,7 +340,7 @@ export function DoctorComplaintDetailView({ complaintId }: { complaintId: string
                   disabled={submitting}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Trình bày rõ diễn biến ca khám, thời gian liên hệ với gia đình, lý do khách quan (nếu có) để CSYT và Ban quản trị có đầy đủ căn cứ..."
+                  placeholder="Trình bày rõ diễn biến ca khám, thời gian liên hệ với gia đình, lý do khách quan (nếu có) để CSYT và Admin có đầy đủ căn cứ..."
                   className="min-h-56 rounded-xl bg-white text-sm leading-relaxed"
                 />
                 <div className="flex justify-between text-[11px] text-slate-500">
@@ -476,7 +476,7 @@ export function DoctorComplaintDetailView({ complaintId }: { complaintId: string
             {canDoctorConfirmClose && (
               <div className="flex flex-col gap-2.5 rounded-xl border border-emerald-200 bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs leading-relaxed text-slate-700">
-                  Nếu bạn đồng ý với kết luận xử lý của Ban quản trị, bấm xác nhận để hoàn tất và
+                  Nếu bạn đồng ý với kết luận xử lý của Admin, bấm xác nhận để hoàn tất và
                   đóng hồ sơ phản ánh này.
                 </p>
                 <Button

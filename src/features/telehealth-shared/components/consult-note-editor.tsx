@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReportIssueButton } from '@/features/technical-issues/components/report-issue-button';
-import { Check, Loader2 } from 'lucide-react';
+import { Check, Loader2, Plus, RefreshCw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import {
   telehealthApi,
@@ -14,6 +15,8 @@ import { CONSULT_NOTE_FIELDS, type ConsultNoteField } from './consult-note-field
 
 type Draft = Record<ConsultNoteField, string>;
 type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
+
+const PRIMARY_NOTE_KEYS = new Set<ConsultNoteField>(['conditionSummary', 'medicationAdvice']);
 
 const EMPTY_DRAFT: Draft = {
   conditionSummary: '',
@@ -43,6 +46,10 @@ export interface ConsultNoteEditorProps {
   /** Khóa chỉnh sửa (ví dụ khi ca đã COMPLETED). */
   readOnly?: boolean;
   className?: string;
+  initialMembers?: TelehealthMemberDto[];
+  selectedPatientId?: string;
+  onPatientChange?: (patientId: string) => void;
+  hideMemberSelector?: boolean;
   onNotesChange?: (notes: ConsultNoteDto[]) => void;
 }
 
@@ -55,15 +62,25 @@ export function ConsultNoteEditor({
   encounterId,
   readOnly = false,
   className = '',
+  initialMembers,
+  selectedPatientId,
+  onPatientChange,
+  hideMemberSelector = false,
   onNotesChange,
 }: ConsultNoteEditorProps) {
-  const [members, setMembers] = useState<TelehealthMemberDto[]>([]);
+  const [members, setMembers] = useState<TelehealthMemberDto[]>(initialMembers ?? []);
   const [notes, setNotes] = useState<ConsultNoteDto[]>([]);
-  const [activePatientId, setActivePatientId] = useState<string>('');
+  const [internalPatientId, setInternalPatientId] = useState<string>('');
+  const activePatientId = selectedPatientId ?? internalPatientId;
   const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT });
   const [saveState, setSaveState] = useState<SaveState>('idle');
+  const [membersLoading, setMembersLoading] = useState(
+    !(initialMembers && initialMembers.length > 0),
+  );
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [expandedSecondary, setExpandedSecondary] = useState<Record<string, boolean>>({});
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingRef = useRef<{ patientId: string; draft: Draft } | null>(null);
 
@@ -72,30 +89,46 @@ export function ConsultNoteEditor({
   }, [notes, onNotesChange]);
 
   useEffect(() => {
+    if (initialMembers && initialMembers.length > 0) {
+      setMembers(initialMembers);
+    }
+  }, [initialMembers]);
+
+  useEffect(() => {
     let cancelled = false;
+    setLoadError(null);
+    const hasInitial = Boolean(initialMembers && initialMembers.length > 0);
+    setMembersLoading(!hasInitial);
     (async () => {
       try {
         const [memberList, noteList] = await Promise.all([
-          telehealthApi.listMembers(encounterId),
+          hasInitial
+            ? Promise.resolve(initialMembers as TelehealthMemberDto[])
+            : telehealthApi.listMembers(encounterId),
           telehealthApi.listConsultNotes(encounterId),
         ]);
         if (cancelled) return;
         setMembers(memberList);
         setNotes(noteList);
         const first =
-          memberList.find((m) => m.isParticipant)?.id ?? memberList[0]?.id ?? '';
-        setActivePatientId(first);
+          selectedPatientId ||
+          memberList.find((m) => m.isParticipant)?.id ||
+          memberList[0]?.id ||
+          '';
+        setInternalPatientId(first);
         setDraft(noteToDraft(noteList.find((n) => n.patientId === first)));
       } catch (err) {
         if (!cancelled) {
           setLoadError(err instanceof Error ? err.message : 'Không tải được ghi chú.');
         }
+      } finally {
+        if (!cancelled) setMembersLoading(false);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [encounterId]);
+  }, [encounterId, reloadKey]);
 
   const upsertLocal = useCallback((saved: ConsultNoteDto) => {
     setNotes((prev) => {
@@ -136,12 +169,40 @@ export function ConsultNoteEditor({
     }
   }, [persist]);
 
-  // Lưu nốt khi rời trang / đổi ca.
+  // Lưu nốt khi rời trang / đổi ca / chuyển tab ẩn, và cảnh báo nếu chưa lưu xong.
   useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        void flush();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       void flush();
     };
   }, [flush]);
+
+  useEffect(() => {
+    if (saveState !== 'dirty' && saveState !== 'saving') return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [saveState]);
+
+  // Đồng bộ khi prop selectedPatientId từ ngoài thay đổi.
+  useEffect(() => {
+    if (!selectedPatientId || selectedPatientId === internalPatientId) return;
+    void flush().then(() => {
+      setInternalPatientId(selectedPatientId);
+      setDraft(noteToDraft(notes.find((n) => n.patientId === selectedPatientId)));
+      setSaveState('idle');
+      setActionError(null);
+    });
+  }, [selectedPatientId, internalPatientId, notes, flush]);
 
   const updateField = (key: ConsultNoteField, value: string) => {
     if (readOnly || !activePatientId) return;
@@ -156,11 +217,34 @@ export function ConsultNoteEditor({
   const switchMember = async (patientId: string) => {
     if (patientId === activePatientId) return;
     await flush();
-    setActivePatientId(patientId);
+    setInternalPatientId(patientId);
+    onPatientChange?.(patientId);
     setDraft(noteToDraft(notes.find((n) => n.patientId === patientId)));
     setSaveState('idle');
     setActionError(null);
   };
+
+  const visibleFields = useMemo(
+    () =>
+      CONSULT_NOTE_FIELDS.filter(
+        (f) =>
+          PRIMARY_NOTE_KEYS.has(f.key) ||
+          Boolean(expandedSecondary[f.key]) ||
+          draft[f.key].trim().length > 0,
+      ),
+    [draft, expandedSecondary],
+  );
+
+  const collapsedSecondaryFields = useMemo(
+    () =>
+      CONSULT_NOTE_FIELDS.filter(
+        (f) =>
+          !PRIMARY_NOTE_KEYS.has(f.key) &&
+          !expandedSecondary[f.key] &&
+          draft[f.key].trim().length === 0,
+      ),
+    [draft, expandedSecondary],
+  );
 
   const activeNote = useMemo(
     () => notes.find((n) => n.patientId === activePatientId),
@@ -169,15 +253,20 @@ export function ConsultNoteEditor({
 
   if (loadError) {
     return (
-      <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
-        {loadError}
+      <div role="alert" className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+        <p>{loadError}</p>
+        <Button type="button" size="sm" variant="outline" onClick={() => setReloadKey((k) => k + 1)}>
+          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+          Thử lại
+        </Button>
       </div>
     );
   }
 
   return (
     <div className={`flex flex-col gap-3 ${className}`}>
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Thành viên được ghi chú">
+      {!hideMemberSelector && (
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Thành viên được ghi chú">
         {members.map((m) => {
           const hasNote = notes.some((n) => n.patientId === m.id && n.conditionSummary.trim());
           const active = m.id === activePatientId;
@@ -200,12 +289,17 @@ export function ConsultNoteEditor({
           );
         })}
         {members.length === 0 && (
-          <p className="text-xs text-muted-foreground">Đang tải danh sách thành viên...</p>
+          <p className="text-xs text-slate-600">
+            {membersLoading
+              ? 'Đang tải danh sách thành viên...'
+              : 'Chưa có danh sách thành viên trong ca khám.'}
+          </p>
         )}
       </div>
+      )}
 
       <div className="flex-1 space-y-3 overflow-y-auto pr-1">
-        {CONSULT_NOTE_FIELDS.map((field) => (
+        {visibleFields.map((field) => (
           <div key={field.key} className="space-y-1">
             <label
               htmlFor={`note-${field.key}`}
@@ -224,6 +318,27 @@ export function ConsultNoteEditor({
             />
           </div>
         ))}
+
+        {!readOnly && collapsedSecondaryFields.length > 0 && (
+          <div className="space-y-1.5 pt-1">
+            <p className="text-xs font-medium text-slate-600">Thêm mục dặn dò khác:</p>
+            <div className="flex flex-wrap gap-1.5">
+              {collapsedSecondaryFields.map((field) => (
+                <button
+                  key={field.key}
+                  type="button"
+                  onClick={() =>
+                    setExpandedSecondary((prev) => ({ ...prev, [field.key]: true }))
+                  }
+                  className="inline-flex min-h-10 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 cursor-pointer sm:min-h-8 sm:py-1"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {field.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {actionError && (
@@ -233,7 +348,7 @@ export function ConsultNoteEditor({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
-        <span className="flex items-center gap-1 text-[11px] text-slate-500" aria-live="polite">
+        <span className="flex items-center gap-1 text-xs text-slate-600" aria-live="polite">
           {saveState === 'saving' && (
             <>
               <Loader2 className="h-3 w-3 animate-spin" /> Đang lưu...
@@ -260,7 +375,7 @@ export function ConsultNoteEditor({
           {saveState === 'idle' && activeNote?.sharedAt && 'Gia đình đã xem được ghi chú này'}
         </span>
         {!readOnly && (
-          <span className="text-right text-[11px] text-slate-500">
+          <span className="text-right text-xs text-slate-600">
             Lời dặn sẽ được gửi cho gia đình khi bác sĩ kết thúc ca khám.
           </span>
         )}

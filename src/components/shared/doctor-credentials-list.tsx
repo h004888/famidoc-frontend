@@ -33,9 +33,14 @@ export const REQUIRED_CREDENTIAL_DEFS: Array<{
 interface DoctorCredentialsListProps {
   doctorId: string;
   credentials?: DoctorCredentialDto[];
+  hideDegreeDescription?: boolean;
 }
 
-export function DoctorCredentialsList({ doctorId, credentials = [] }: DoctorCredentialsListProps) {
+export function DoctorCredentialsList({
+  doctorId,
+  credentials = [],
+  hideDegreeDescription = false,
+}: DoctorCredentialsListProps) {
   const [openingId, setOpeningId] = useState<string | null>(null);
 
   const listFiles = (cred: DoctorCredentialDto) =>
@@ -79,7 +84,9 @@ export function DoctorCredentialsList({ doctorId, credentials = [] }: DoctorCred
             <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
               <div>
                 <h4 className="text-xs sm:text-sm font-bold text-slate-900">{def.label}</h4>
-                <p className="text-[11px] text-slate-500 mt-0.5">{def.description}</p>
+                {!(hideDegreeDescription && def.type === 'DEGREE') && (
+                  <p className="text-[11px] text-slate-500 mt-0.5">{def.description}</p>
+                )}
               </div>
               {cred ? (
                 <div className="flex flex-wrap items-center gap-1.5">

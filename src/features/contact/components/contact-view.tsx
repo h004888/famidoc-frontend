@@ -146,27 +146,7 @@ export function ContactView() {
             className="bg-white rounded-2xl shadow-[0_0_25px_0_rgba(0,0,0,0.08)] border border-slate-100 p-8 sm:p-12 lg:p-14 bg-cover bg-center"
             style={{ backgroundImage: "url('/images/medsev/home-one/3.png')" }}
           >
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 sm:gap-10">
-              {/* Location Column */}
-              <div className="text-center md:text-left space-y-3">
-                <div className="w-[75px] h-[75px] rounded-full bg-[#0046c0] text-white flex items-center justify-center text-3xl mx-auto md:mx-0 shadow-md">
-                  <span className="material-symbols-outlined text-3xl">location_on</span>
-                </div>
-                <h3 className="text-2xl font-semibold text-[#232323]">Địa Chỉ</h3>
-                <div className="text-sm text-[#4a6f8a] leading-relaxed space-y-2">
-                  <p>
-                    <strong className="text-slate-800 font-medium">TP. Hồ Chí Minh:</strong>
-                    <br />
-                    Tầng 8, Vincom Center, 72 Lê Thánh Tôn, Bến Nghé, Quận 1
-                  </p>
-                  <p>
-                    <strong className="text-slate-800 font-medium">Hà Nội:</strong>
-                    <br />
-                    Tầng 6, Tháp Hà Nội, 49 Hai Bà Trưng, Hoàn Kiếm
-                  </p>
-                </div>
-              </div>
-
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-10">
               {/* Email Column */}
               <div className="text-center md:text-left space-y-3">
                 <div className="w-[75px] h-[75px] rounded-full bg-[#0046c0] text-white flex items-center justify-center text-3xl mx-auto md:mx-0 shadow-md">
@@ -454,18 +434,6 @@ export function ContactView() {
           </div>
         </section>
 
-        {/* 5. Medsev Google Map Embed (#map) */}
-        <section className="w-full">
-          <iframe
-            id="map"
-            title="Trung tâm điều phối Y tế FamiDoc"
-            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3919.424167419728!2d106.70014237586866!3d10.778786959149202!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31752f46755ab06b%3A0xc33118d09575191b!2sVincom%20Center%20Dong%20Khoi!5e0!3m2!1svi!2svn!4v1711200000000!5m2!1svi!2svn"
-            className="w-full h-[450px] sm:h-[500px] border-0 block grayscale-15 hover:grayscale-0 transition-all duration-500"
-            allowFullScreen={false}
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-          />
-        </section>
       </main>
 
       {/* 7. Shared Footer */}

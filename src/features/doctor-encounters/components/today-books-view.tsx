@@ -3,12 +3,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  CalendarDays,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
-  Clock,
   Home,
   Search,
   Users,
@@ -20,19 +17,6 @@ import {
   formatEncounterTime,
   isTelehealthJoinWindowExpired,
 } from '@/lib/encounter-dual-lane';
-
-function getTodayVnDateKey(): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date());
-  const y = parts.find((p) => p.type === 'year')?.value ?? '1970';
-  const m = parts.find((p) => p.type === 'month')?.value ?? '01';
-  const d = parts.find((p) => p.type === 'day')?.value ?? '01';
-  return `${y}-${m}-${d}`;
-}
 
 function formatDateVn(isoDate?: string | null): string {
   if (!isoDate) return '—';
@@ -341,15 +325,6 @@ export function TodayBooksView() {
     }
   };
 
-  const todayKey = useMemo(() => getTodayVnDateKey(), []);
-
-  const todayHomeVisits = useMemo(() => {
-    return encounters.filter((item) => {
-      const datePart = String(item.scheduledDate ?? '').slice(0, 10);
-      return datePart === todayKey && item.encounterType === 'HOME_VISIT';
-    });
-  }, [encounters, todayKey]);
-
   const familyVisitStats = useMemo(() => {
     const map = new Map<string, { total: number; completed: number }>();
     for (const item of encounters) {
@@ -410,23 +385,6 @@ export function TodayBooksView() {
     const start = (safeFamilyPage - 1) * FAMILIES_PER_PAGE;
     return filteredFamilies.slice(start, start + FAMILIES_PER_PAGE);
   }, [filteredFamilies, safeFamilyPage]);
-
-  const completedTotalCount = useMemo(
-    () => encounters.filter((item) => isDoctorDone(item)).length,
-    [encounters],
-  );
-
-  const pendingRecordCount = useMemo(
-    () =>
-      encounters.filter(
-        (item) =>
-          !isDoctorDone(item) &&
-          ['PENDING_RECORD', 'WRAP_UP', 'IN_PROGRESS'].includes(
-            String(item.encounterStatus || '').toUpperCase(),
-          ),
-      ).length,
-    [encounters],
-  );
 
   const filteredHistoryEncounters = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -578,61 +536,6 @@ export function TodayBooksView() {
       {error && (
         <div role="alert" className="rounded-md border border-red-300 bg-white p-3 text-sm text-red-700">
           {error}
-        </div>
-      )}
-
-      {/* Tóm tắt nhanh để bác sĩ nắm số ca cần xử lý / đã hoàn tất */}
-      {!loading && encounters.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-3">
-          <button
-            type="button"
-            onClick={() => setActiveTab('today')}
-            className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-left transition-colors hover:border-slate-300"
-          >
-            <div>
-              <p className="text-xs font-medium text-slate-500">Khám tại nhà hôm nay</p>
-              <p className="mt-0.5 text-lg font-bold text-slate-900 tabular-nums">
-                {todayHomeVisits.length}
-              </p>
-            </div>
-            <CalendarDays size={18} className="text-slate-400" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setStatusFilter('PENDING_RECORD');
-              setFamilyFilter('ALL');
-              setHistoryPage(1);
-              setActiveTab('history');
-            }}
-            className="flex cursor-pointer items-center justify-between rounded-xl border border-amber-200 bg-amber-50/50 px-4 py-3 text-left transition-colors hover:border-amber-300"
-          >
-            <div>
-              <p className="text-xs font-medium text-amber-800">Đang khám / Chờ chốt hồ sơ</p>
-              <p className="mt-0.5 text-lg font-bold text-amber-950 tabular-nums">
-                {pendingRecordCount}
-              </p>
-            </div>
-            <Clock size={18} className="text-amber-600" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setStatusFilter('COMPLETED');
-              setFamilyFilter('ALL');
-              setHistoryPage(1);
-              setActiveTab('history');
-            }}
-            className="flex cursor-pointer items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/50 px-4 py-3 text-left transition-colors hover:border-emerald-300"
-          >
-            <div>
-              <p className="text-xs font-medium text-emerald-800">Đã hoàn tất (xem lại)</p>
-              <p className="mt-0.5 text-lg font-bold text-emerald-950 tabular-nums">
-                {completedTotalCount}
-              </p>
-            </div>
-            <CheckCircle2 size={18} className="text-emerald-600" aria-hidden="true" />
-          </button>
         </div>
       )}
 

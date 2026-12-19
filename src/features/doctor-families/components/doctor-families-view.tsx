@@ -52,9 +52,6 @@ export function DoctorFamiliesView() {
   const resolveRepName = (family: DoctorFamilyItemDto) =>
     family.representative?.fullName || family.representativeName;
 
-  const resolveRepPhone = (family: DoctorFamilyItemDto) =>
-    family.representative?.phone || family.representativePhone;
-
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 antialiased">
       <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -105,7 +102,6 @@ export function DoctorFamiliesView() {
                   const rowId = resolveRowContractId(family);
                   const visitAddress = resolveVisitAddress(family);
                   const repName = resolveRepName(family);
-                  const repPhone = resolveRepPhone(family);
                   return (
                     <li key={rowId}>
                       <Link
@@ -128,8 +124,6 @@ export function DoctorFamiliesView() {
                           </div>
                           <p className="text-xs text-slate-600">
                             Đại diện: <span className="font-medium text-slate-800">{repName}</span>
-                            {' · '}
-                            <span className="tabular-nums">{repPhone}</span>
                             <span className="text-slate-400"> · </span>
                             {family.memberCount} thành viên
                           </p>
@@ -180,7 +174,7 @@ export function DoctorFamiliesView() {
                 </colgroup>
                 <thead>
                   <tr className="border-b border-slate-900/10 text-xs font-medium text-slate-500">
-                    <th className="px-4 py-3 font-medium">Nhóm chăm sóc &amp; Liên hệ</th>
+                    <th className="px-4 py-3 font-medium">Nhóm chăm sóc</th>
                     <th className="px-4 py-3 text-center font-medium">Thành viên</th>
                     <th className="px-4 py-3 font-medium">Gói chăm sóc</th>
                     <th className="px-4 py-3 font-medium">Hợp đồng</th>
@@ -195,7 +189,6 @@ export function DoctorFamiliesView() {
                     const rowId = resolveRowContractId(family);
                     const visitAddress = resolveVisitAddress(family);
                     const repName = resolveRepName(family);
-                    const repPhone = resolveRepPhone(family);
                     return (
                       <tr
                         key={rowId}
@@ -216,30 +209,6 @@ export function DoctorFamiliesView() {
                           </div>
                           <p className="mt-0.5 text-xs text-slate-600">
                             Đại diện: <span className="font-medium text-slate-800">{repName}</span>
-                            {' · '}
-                            <span className="tabular-nums">{repPhone}</span>
-                          </p>
-                          {(family.onSiteContact?.name || family.onSiteContact?.phone) && (
-                            <p className="mt-0.5 text-xs text-slate-600">
-                              Người liên hệ điểm khám:{' '}
-                              <span className="font-medium text-slate-800">
-                                {[
-                                  family.onSiteContact.name,
-                                  family.onSiteContact.relation
-                                    ? `(${family.onSiteContact.relation})`
-                                    : null,
-                                  family.onSiteContact.phone,
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · ')}
-                              </span>
-                            </p>
-                          )}
-                          <p
-                            title={visitAddress}
-                            className="mt-0.5 line-clamp-2 break-words text-xs text-slate-500"
-                          >
-                            {visitAddress}
                           </p>
                         </td>
                         <td className="px-4 py-3 text-center tabular-nums text-slate-900">

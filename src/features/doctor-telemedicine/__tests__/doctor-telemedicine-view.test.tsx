@@ -57,7 +57,22 @@ vi.mock('@/features/telehealth-shared', () => ({
     retry: vi.fn(),
     endCall: endCallMock,
   }),
-  TelehealthVideoStage: () => <div data-testid="doctor-video-stage" />,
+  TelehealthVideoStage: ({
+    onEndCall,
+    endCallLabel = 'Kết Thúc Ca Khám',
+  }: {
+    onEndCall?: () => void;
+    endCallLabel?: string;
+  }) => (
+    <div data-testid="doctor-video-stage">
+      {onEndCall && (
+        <button type="button" onClick={onEndCall}>
+          {endCallLabel}
+        </button>
+      )}
+    </div>
+  ),
+  TelehealthPreJoinPreview: () => <div data-testid="doctor-prejoin-preview" />,
   TelehealthChatPanel: () => <div data-testid="doctor-chat-panel" />,
   ConsultNoteEditor: () => <div data-testid="doctor-note-editor" />,
   FamilyClinicalSnapshotPanel: () => <div data-testid="doctor-snapshot" />,
@@ -85,26 +100,26 @@ describe('DoctorTelemedicineView', () => {
     render(<DoctorTelemedicineView />);
 
     await waitFor(() => {
-      expect(screen.getByText('Phòng Khám Bác Sĩ (Telehealth)')).toBeTruthy();
+      expect(screen.getByText('Phòng chờ kiểm tra thiết bị')).toBeTruthy();
     });
 
     expect(screen.queryByText(/Bệnh nhân:/i)).toBeNull();
     expect(screen.getAllByText(/Hộ gia đình: Gia đình Trần Minh Tuấn/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole('tab', { name: 'Đơn thuốc' })).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: /Hoàn tất hồ sơ/i }),
-    ).toBeTruthy();
 
     expect(screen.queryByText('REC')).toBeNull();
     expect(screen.queryByText('00:14:32')).toBeNull();
     expect(encountersApi.getEncounterDetail).toHaveBeenCalledWith('enc-doc-1');
     expect(encountersApi.getDoctorTimetable).not.toHaveBeenCalled();
-    // Bảng ghi chú khám hiển thị ngay cạnh phòng Video.
-    expect(screen.getByTestId('doctor-note-editor')).toBeTruthy();
 
     // Chưa vào phòng thì không có nút kết thúc (tránh POST /end khi chưa có phiên → 404).
     expect(screen.queryByRole('button', { name: 'Kết Thúc Ca Khám' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Tham gia phòng ngay' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Phòng khám Video')).toBeTruthy();
+    });
+    expect(screen.getByRole('tab', { name: 'Đơn thuốc' })).toBeTruthy();
+    expect(screen.getByTestId('doctor-note-editor')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Kết Thúc Ca Khám' }));
     const confirmEndBtn = await screen.findByRole('button', {
@@ -166,7 +181,7 @@ describe('DoctorTelemedicineView', () => {
     render(<DoctorTelemedicineView />);
 
     await waitFor(() => {
-      expect(screen.getByText('Tư vấn qua Video (Telehealth)')).toBeTruthy();
+      expect(screen.getByText('Tư vấn qua Video')).toBeTruthy();
     });
 
     expect(encountersApi.getEncounterDetail).not.toHaveBeenCalled();

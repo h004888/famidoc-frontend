@@ -27,7 +27,7 @@ const BACK_HREF = '/family/feedback?tab=disputes';
 
 /**
  * Trang chi tiết phản ánh của Hộ gia đình (thay cho popup): xem hồ sơ, viết giải trình
- * khi bác sĩ phản ánh, xác nhận đóng, yêu cầu xem xét lại / gửi câu hỏi cho Ban quản trị.
+ * khi bác sĩ phản ánh, xác nhận đóng, yêu cầu xem xét lại / gửi câu hỏi cho Admin.
  */
 export function FamilyComplaintDetailView({ complaintId }: { complaintId: string }) {
   const searchParams = useSearchParams();
@@ -135,7 +135,7 @@ export function FamilyComplaintDetailView({ complaintId }: { complaintId: string
 
       toast.success(
         composerMode === 'APPEAL'
-          ? `Đã gửi yêu cầu xem xét lại (${created.caseCode}). Ban quản trị sẽ xem lại toàn bộ hồ sơ và phản hồi tại đây.`
+          ? `Đã gửi yêu cầu xem xét lại (${created.caseCode}). Admin sẽ xem lại toàn bộ hồ sơ và phản hồi tại đây.`
           : `Đã gửi câu hỏi trong hồ sơ (${created.caseCode}).`,
       );
     } catch (cause) {
@@ -186,7 +186,7 @@ export function FamilyComplaintDetailView({ complaintId }: { complaintId: string
       setComplaintDetail((prev) => (prev ? { ...prev, ...updated } : updated));
       setFamilyExplainNotes('');
       setFamilyExplainFiles([]);
-      toast.success('Đã gửi giải trình của gia đình tới Ban quản trị FamiDoc.');
+      toast.success('Đã gửi giải trình của gia đình tới Admin FamiDoc.');
     } catch (cause) {
       setFamilyExplainError(
         extractErrorMessage(cause, 'Không gửi được giải trình. Vui lòng thử lại.'),

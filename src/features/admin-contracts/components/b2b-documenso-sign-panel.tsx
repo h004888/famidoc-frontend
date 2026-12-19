@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 export interface B2bDocumensoSignPanelProps {
   contractId: string;
   onSyncCompleted?: () => void;
+  showContractCode?: boolean;
 }
 
 function resolveDocumensoHost(signingUrl: string | null): string {
@@ -29,6 +30,7 @@ function resolveDocumensoHost(signingUrl: string | null): string {
 export function B2bDocumensoSignPanel({
   contractId,
   onSyncCompleted,
+  showContractCode = true,
 }: B2bDocumensoSignPanelProps) {
   const [session, setSession] = useState<StaffingSigningSessionDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -284,7 +286,7 @@ export function B2bDocumensoSignPanel({
               : 'Bước 2: Quản trị viên FamiDoc'}
           </p>
           <p className="text-[11px] text-slate-600 tabular-nums">
-            Hợp đồng {session.contractCode} •{' '}
+            {showContractCode ? `Hợp đồng ${session.contractCode} • ` : null}
             {(session.facilitySigned ? 1 : 0) + (session.adminSigned ? 1 : 0)}/2 chữ ký
           </p>
         </div>

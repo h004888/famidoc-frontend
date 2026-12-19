@@ -45,17 +45,17 @@ const revision = (patch: Partial<ProfileRevisionDto> = {}): ProfileRevisionDto =
 describe('Thông tin cơ bản', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('bác sĩ lưu giới thiệu và kinh nghiệm ngay', async () => {
+  it('bác sĩ chỉ lưu giới thiệu ngay, không còn ô kinh nghiệm ở thông tin cơ bản', async () => {
     vi.mocked(profileApi.updateDoctorBasic).mockResolvedValue({});
     const onChanged = vi.fn();
-    render(<DoctorBasicProfilePanel doctorName="BS. An" bio="cũ" experienceYears={5} onChanged={onChanged} />);
+    render(<DoctorBasicProfilePanel doctorName="BS. An" bio="cũ" onChanged={onChanged} />);
 
+    expect(screen.queryByLabelText('Số năm kinh nghiệm')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Giới thiệu'), { target: { value: 'Giới thiệu mới' } });
-    fireEvent.change(screen.getByLabelText('Số năm kinh nghiệm'), { target: { value: '7' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin cơ bản' }));
 
     await waitFor(() =>
-      expect(profileApi.updateDoctorBasic).toHaveBeenCalledWith({ bio: 'Giới thiệu mới', experienceYears: 7 }),
+      expect(profileApi.updateDoctorBasic).toHaveBeenCalledWith({ bio: 'Giới thiệu mới' }),
     );
     expect(onChanged).toHaveBeenCalled();
   });
@@ -152,6 +152,9 @@ describe('Yêu cầu chỉnh sửa hồ sơ', () => {
 
     fireEvent.change(screen.getByLabelText('Số tài khoản ngân hàng'), { target: { value: '2222333344' } });
     fireEvent.click(screen.getByRole('button', { name: 'Gửi yêu cầu duyệt' }));
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(dialog.querySelector('input[type="checkbox"]') as HTMLInputElement);
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận gửi duyệt' }));
 
     await waitFor(() => expect(onSubmitted).toHaveBeenCalled());
     const [owner, form] = vi.mocked(profileApi.submitRevision).mock.calls[0];

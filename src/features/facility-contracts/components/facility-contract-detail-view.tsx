@@ -13,7 +13,6 @@ import {
   Clock,
   Download,
   FileText,
-  MessageSquare,
   Percent,
   ShieldCheck,
 } from 'lucide-react';
@@ -97,8 +96,6 @@ export function FacilityContractDetailView({
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isSigning, setIsSigning] = useState(false);
-  const [showRejectModal, setShowRejectModal] = useState(false);
-  const [rejectionReason, setRejectionReason] = useState('');
   const [showTermReqModal, setShowTermReqModal] = useState(false);
   const [termReqReason, setTermReqReason] = useState('');
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
@@ -143,36 +140,6 @@ export function FacilityContractDetailView({
       requestSeqRef.current += 1;
     };
   }, [loadContract]);
-
-  const handleExecuteReject = async () => {
-    const trimmed = rejectionReason.trim();
-    if (!contract || trimmed.length < 5 || trimmed.length > 200) return;
-    setIsSigning(true);
-    try {
-      await contractsApi.rejectStaffingContract(contract.id, trimmed);
-      setContract((prev) =>
-        prev
-          ? {
-              ...prev,
-              rawStatus: 'REVISION_REQUESTED',
-              revisionReason: trimmed,
-              rejectionReason: trimmed,
-            }
-          : null
-      );
-      toast.success(
-        'Đã gửi phản hồi yêu cầu đàm phán sửa đổi tới FamiDoc.'
-      );
-      setShowRejectModal(false);
-      setRejectionReason('');
-    } catch (err) {
-      toast.error(
-        extractErrorMessage(err, 'Không thể gửi yêu cầu chỉnh sửa hợp đồng.')
-      );
-    } finally {
-      setIsSigning(false);
-    }
-  };
 
   const handleRequestTermination = async () => {
     const trimmed = termReqReason.trim();
@@ -409,9 +376,6 @@ export function FacilityContractDetailView({
               <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
                 Hợp đồng Hợp tác B2B
               </h1>
-              <span className="rounded-sm bg-muted px-2 py-0.5 text-xs font-semibold text-foreground-secondary tabular-nums">
-                {contract.contractNumber}
-              </span>
               <Badge
                 variant="outline"
                 className={`h-6 rounded-full px-2.5 text-xs font-semibold ${headerStatus.className}`}
@@ -422,18 +386,6 @@ export function FacilityContractDetailView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-            <Button
-              asChild
-              variant="outline"
-              className="min-h-[44px] cursor-pointer rounded-md border-indigo-200 bg-indigo-50/70 px-3.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
-            >
-              <Link
-                href={`/facility/complaints?tab=B2B&b2bContractId=${encodeURIComponent(contract.id)}`}
-              >
-                <MessageSquare className="size-4" strokeWidth={2} />
-                <span>Phản ánh / Thương lượng giá &amp; HĐ</span>
-              </Link>
-            </Button>
             <Button
               type="button"
               variant="outline"
@@ -665,19 +617,11 @@ export function FacilityContractDetailView({
                           Xác nhận chấp thuận điều khoản &amp; Ký số tuần tự (Bước 1)
                         </h2>
                       </div>
-
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setShowRejectModal(true)}
-                        className="min-h-[44px] shrink-0 cursor-pointer rounded-md border-destructive/25 bg-destructive-subtle px-4 text-sm font-semibold text-destructive hover:bg-destructive/10"
-                      >
-                        Yêu cầu sửa điều khoản
-                      </Button>
                     </div>
 
                     <B2bDocumensoSignPanel
                       contractId={contract.id}
+                      showContractCode={false}
                       onSyncCompleted={() => {
                         void loadContract();
                         if (typeof window !== 'undefined') {
@@ -866,85 +810,6 @@ export function FacilityContractDetailView({
                 className="min-h-[44px] cursor-pointer rounded-md text-sm font-semibold"
               >
                 {isSigning ? 'Đang gửi...' : 'Gửi đề nghị chấm dứt'}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* Dialog: Yêu cầu đàm phán sửa đổi */}
-        <Dialog
-          open={showRejectModal}
-          onOpenChange={(open) => {
-            if (isSigning) return;
-            setShowRejectModal(open);
-            if (!open) setRejectionReason('');
-          }}
-        >
-          <DialogContent className="rounded-2xl border-border bg-background sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle className="text-lg font-semibold text-foreground">
-                Yêu cầu điều chỉnh điều khoản B2B
-              </DialogTitle>
-              <DialogDescription className="text-sm text-muted-foreground">
-                Nhập nội dung đề xuất điều chỉnh (5–200 ký tự) để gửi lại cho
-                FamiDoc xem xét.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-2">
-              <Label
-                htmlFor="detail-reject-reason"
-                className="text-xs font-semibold text-foreground"
-              >
-                Nội dung đề xuất
-              </Label>
-              <textarea
-                id="detail-reject-reason"
-                rows={3}
-                minLength={5}
-                maxLength={200}
-                value={rejectionReason}
-                onChange={(e) => setRejectionReason(e.target.value)}
-                placeholder="Ví dụ: Cơ sở y tế đề xuất điều chỉnh tỷ lệ phân chia hoặc ngày đối soát..."
-                className="w-full rounded-md border border-border bg-background p-3 text-sm text-foreground placeholder:text-placeholder focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
-              />
-              <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
-                <span>
-                  {rejectionReason.trim().length > 0 &&
-                  rejectionReason.trim().length < 5
-                    ? 'Vui lòng nhập tối thiểu 5 ký tự.'
-                    : 'Tối thiểu 5, tối đa 200 ký tự'}
-                </span>
-                <span>{rejectionReason.trim().length}/200</span>
-              </div>
-            </div>
-
-            <DialogFooter className="gap-2 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  if (isSigning) return;
-                  setShowRejectModal(false);
-                  setRejectionReason('');
-                }}
-                disabled={isSigning}
-                className="min-h-[44px] cursor-pointer rounded-md border-border text-sm font-semibold text-foreground"
-              >
-                Hủy
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                disabled={
-                  isSigning ||
-                  rejectionReason.trim().length < 5 ||
-                  rejectionReason.trim().length > 200
-                }
-                onClick={() => void handleExecuteReject()}
-                className="min-h-[44px] cursor-pointer rounded-md text-sm font-semibold"
-              >
-                {isSigning ? 'Đang gửi...' : 'Gửi yêu cầu'}
               </Button>
             </DialogFooter>
           </DialogContent>

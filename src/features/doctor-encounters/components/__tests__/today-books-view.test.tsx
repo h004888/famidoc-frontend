@@ -172,7 +172,7 @@ describe('TodayBooksView & DoctorEncountersView', () => {
     expect(screen.queryByText('Đã hoàn tất hôm nay')).not.toBeInTheDocument();
 
     fireEvent.click(
-      screen.getByRole('button', { name: /Đã hoàn tất \(xem lại\)/i }),
+      screen.getByRole('tab', { name: /Quản lý & Lịch sử khám/i }),
     );
 
     const summaryLink = await screen.findByRole('link', { name: 'Xem hồ sơ' });
@@ -367,7 +367,7 @@ describe('TodayBooksView & DoctorEncountersView', () => {
     render(<TodayBooksView />);
 
     fireEvent.click(
-      await screen.findByRole('button', { name: /Đã hoàn tất \(xem lại\)/i }),
+      await screen.findByRole('tab', { name: /Quản lý & Lịch sử khám/i }),
     );
 
     const viewLinks = await screen.findAllByRole('link', { name: 'Xem hồ sơ' });

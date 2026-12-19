@@ -65,7 +65,12 @@ describe('FacilityContractDetailView (/facility/contracts/[id])', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));
 
-    expect(await screen.findByText('HĐHT-2026-ND1-002')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Hợp đồng Hợp tác B2B' })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Hợp đồng B2B này chưa ở trạng thái hiệu lực \(ACTIVE\)/i)
+    ).not.toBeInTheDocument();
     expect(screen.getByText('85% CSYT / 15% FamiDoc')).toBeInTheDocument();
     expect(screen.getByText('Ngày 01–05 hằng tháng')).toBeInTheDocument();
     expect(screen.queryByText('Điều 1. Giải thích thuật ngữ')).not.toBeInTheDocument();
@@ -96,6 +101,9 @@ describe('FacilityContractDetailView (/facility/contracts/[id])', () => {
     expect(pdfFrame).toHaveAttribute('src', 'blob:https://csyt.localhost:3000/signed-pdf-blob');
     expect(contractsApi.fetchStaffingSignedPdfBlobUrl).toHaveBeenCalledWith('ctr-b2b-002');
     expect(screen.queryByText('Hợp đồng Hợp tác B2B đang có hiệu lực')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Hợp đồng B2B này chưa ở trạng thái hiệu lực \(ACTIVE\)/i)
+    ).not.toBeInTheDocument();
     expect(screen.queryByText(/Tiến độ ký kết 2 bên/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Quản lý Bác sĩ & CCHN/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/Thông tin các bên & Văn bản/i)).not.toBeInTheDocument();
@@ -247,55 +255,15 @@ describe('FacilityContractDetailView (/facility/contracts/[id])', () => {
     expect(screen.queryByRole('link', { name: /Tải bản PDF đã ký/i })).not.toBeInTheDocument();
   });
 
-  it('enforces 5-500 char validation on reject dialog and clears reason when closed', async () => {
+  it('hides contractNumber badge and term-revision button on draft B2B contract detail', async () => {
     vi.mocked(contractsApi.getStaffingContractById).mockResolvedValueOnce(draftRaw);
-    vi.mocked(contractsApi.rejectStaffingContract).mockResolvedValueOnce({
-      statusCode: 200,
-    });
 
     render(<FacilityContractDetailView contractId="ctr-b2b-002" />);
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: /Yêu cầu sửa điều khoản/i })
-    );
-
-    const textarea = await screen.findByLabelText(/Nội dung đề xuất/i);
-    const submitBtn = screen.getByRole('button', { name: /Gửi yêu cầu/i });
-    expect(submitBtn).toBeDisabled();
-
-    fireEvent.change(textarea, { target: { value: 'abc' } });
-    expect(submitBtn).toBeDisabled();
+    await screen.findByText('Xác nhận chấp thuận điều khoản & Ký số tuần tự (Bước 1)');
+    expect(screen.queryByText(draftRaw.contractCode)).not.toBeInTheDocument();
     expect(
-      screen.getByText('Vui lòng nhập tối thiểu 5 ký tự.')
-    ).toBeInTheDocument();
-
-    // Close and reopen: stale reason should be cleared
-    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
-    await waitFor(() => {
-      expect(screen.queryByLabelText(/Nội dung đề xuất/i)).not.toBeInTheDocument();
-    });
-
-    fireEvent.click(
-      screen.getByRole('button', { name: /Yêu cầu sửa điều khoản/i })
-    );
-    const reopenedTextarea = await screen.findByLabelText(/Nội dung đề xuất/i);
-    expect(reopenedTextarea).toHaveValue('');
-
-    fireEvent.change(reopenedTextarea, {
-      target: { value: 'Đề xuất điều chỉnh tỷ lệ 90/10' },
-    });
-    const enabledSubmit = screen.getByRole('button', { name: /Gửi yêu cầu/i });
-    expect(enabledSubmit).toBeEnabled();
-    fireEvent.click(enabledSubmit);
-
-    await waitFor(() => {
-      expect(contractsApi.rejectStaffingContract).toHaveBeenCalledWith(
-        'ctr-b2b-002',
-        'Đề xuất điều chỉnh tỷ lệ 90/10'
-      );
-    });
-    expect(
-      await screen.findByText('Hợp đồng đã từ chối / đang chờ điều chỉnh')
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: /Yêu cầu sửa điều khoản/i })
+    ).not.toBeInTheDocument();
   });
 });

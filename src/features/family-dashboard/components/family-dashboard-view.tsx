@@ -1141,8 +1141,8 @@ export function FamilyDashboardView() {
                   className="flex h-full flex-col justify-between gap-4 rounded-2xl border-slate-200/70 bg-white p-6 shadow-xs transition-shadow hover:shadow-md"
                 >
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-start gap-3.5">
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                           <FamilyMemberAvatar
                             relationship={m.relationshipCode}
@@ -1154,7 +1154,7 @@ export function FamilyDashboardView() {
                         <div className="min-w-0">
                           <Link
                             href={`/family/members/${m.id}`}
-                            className="block truncate text-base font-bold text-slate-900 transition-colors hover:text-primary"
+                            className="block break-words text-base font-bold leading-snug text-slate-900 transition-colors hover:text-primary"
                           >
                             {m.name}
                           </Link>

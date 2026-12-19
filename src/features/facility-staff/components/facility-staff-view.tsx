@@ -27,7 +27,6 @@ interface CreatedDoctorRecord {
 }
 import { extractErrorMessage, extractInvalidParams } from '@/lib/api';
 import { FacilityDoctorIncidentsPanel } from '@/features/facility-coordination/components/facility-doctor-incidents-panel';
-import { DOCTOR_ACADEMIC_TITLE_OPTIONS } from '@/lib/constants/doctor-academic-titles';
 import {
   catalogsApi,
   FALLBACK_PUBLIC_CATALOGS,
@@ -72,6 +71,7 @@ export interface DoctorStaff {
   | 'PENDING_FACILITY_REVIEW'
   | 'FACILITY_VERIFIED'
   | 'ACTIVE'
+  | 'REJECTED'
   | 'SUSPENDED';
   email?: string;
   phone?: string;
@@ -97,14 +97,22 @@ export function FacilityStaffView() {
   const [newDoctorName, setNewDoctorName] = useState('');
   const [newDoctorEmail, setNewDoctorEmail] = useState('');
   const [newDoctorPhone, setNewDoctorPhone] = useState('');
-  const [newDoctorExp, setNewDoctorExp] = useState('');
-  const [newDoctorDept, setNewDoctorDept] = useState(DEFAULT_CREATE_SPECIALTY);
-  const [newDoctorTitle, setNewDoctorTitle] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [createFieldErrors, setCreateFieldErrors] = useState<DoctorFormErrors>({});
   const [confirmApproveDoctor, setConfirmApproveDoctor] = useState<DoctorStaff | null>(null);
   const [isApprovingDoctor, setIsApprovingDoctor] = useState(false);
+
+  // Modal Xóa tài khoản bác sĩ (PENDING_SUBMISSION / REJECTED) & Ngừng công tác (ACTIVE, panelCap === 0)
+  const [deleteTargetDoctor, setDeleteTargetDoctor] = useState<DoctorStaff | null>(null);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isDeletingDoctor, setIsDeletingDoctor] = useState(false);
+
+  const [suspendTargetDoctor, setSuspendTargetDoctor] = useState<DoctorStaff | null>(null);
+  const [suspendReason, setSuspendReason] = useState('');
+  const [suspendError, setSuspendError] = useState<string | null>(null);
+  const [isSuspendingDoctor, setIsSuspendingDoctor] = useState(false);
 
   // Modal Thông báo cấp tài khoản thành công (không hiển thị mật khẩu cứng)
   const [createdDoctorInfo, setCreatedDoctorInfo] = useState<{
@@ -153,7 +161,12 @@ export function FacilityStaffView() {
             maxCap: d.maxPanelCapacity ?? 5,
             rating: d.ratingAvg ?? null,
             totalReviews: d.totalReviews ?? 0,
-            status: d.onboardingStatus === 'ACTIVE' ? 'active' : 'pending_approval',
+            status:
+              d.onboardingStatus === 'ACTIVE'
+                ? 'active'
+                : d.onboardingStatus === 'SUSPENDED'
+                  ? 'on_leave'
+                  : 'pending_approval',
             onboardingStatus: d.onboardingStatus || 'PENDING_SUBMISSION',
             email: d.email,
             phone: d.phone,
@@ -254,27 +267,6 @@ export function FacilityStaffView() {
     return Array.from(seen.values());
   }, [catalogs.medicalSpecialties, staffList]);
 
-  // Khoa phòng khi tạo bác sĩ: CHỈ lấy theo danh mục chuyên khoa đang hoạt động trong CSDL
-  const createSpecialtyOptions = React.useMemo(() => {
-    const names: string[] = [];
-    for (const spec of catalogs.medicalSpecialties) {
-      const name = spec.nameVi?.trim();
-      if (name && !names.includes(name)) names.push(name);
-    }
-    return names;
-  }, [catalogs.medicalSpecialties]);
-
-  useEffect(() => {
-    if (createSpecialtyOptions.length === 0) return;
-    if (!createSpecialtyOptions.includes(newDoctorDept)) {
-      setNewDoctorDept(
-        createSpecialtyOptions.includes(DEFAULT_CREATE_SPECIALTY)
-          ? DEFAULT_CREATE_SPECIALTY
-          : createSpecialtyOptions[0],
-      );
-    }
-  }, [createSpecialtyOptions, newDoctorDept]);
-
   const filteredStaff = staffList.filter((doc) => {
     const matchesDept =
       filterDepartment === 'all' ||
@@ -317,6 +309,98 @@ export function FacilityStaffView() {
     }
   };
 
+  const openDeleteDoctorModal = (doc: DoctorStaff) => {
+    setDeleteTargetDoctor(doc);
+    setDeleteReason('');
+    setDeleteError(null);
+  };
+
+  const closeDeleteDoctorModal = () => {
+    if (isDeletingDoctor) return;
+    setDeleteTargetDoctor(null);
+    setDeleteReason('');
+    setDeleteError(null);
+  };
+
+  const handleConfirmDeleteDoctor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteTargetDoctor || isDeletingDoctor) return;
+    const trimmed = deleteReason.trim();
+    if (trimmed.length < 5 || trimmed.length > 500) {
+      setDeleteError('Vui lòng nhập lý do xóa từ 5 đến 500 ký tự.');
+      return;
+    }
+
+    setIsDeletingDoctor(true);
+    setDeleteError(null);
+    const target = deleteTargetDoctor;
+    try {
+      await doctorsApi.deleteFacilityDoctor(target.id, trimmed);
+      setStaffList((prev) => prev.filter((d) => d.id !== target.id));
+      setDeleteTargetDoctor(null);
+      setDeleteReason('');
+      toast.success(`Đã xóa vĩnh viễn tài khoản bác sĩ ${target.name}.`);
+      void fetchDoctors();
+    } catch (err: unknown) {
+      const msg = extractErrorMessage(err, 'Không thể xóa tài khoản bác sĩ.');
+      setDeleteError(msg);
+      if ((err as { status?: number })?.status === 409) {
+        void fetchDoctors();
+      }
+    } finally {
+      setIsDeletingDoctor(false);
+    }
+  };
+
+  const openSuspendDoctorModal = (doc: DoctorStaff) => {
+    setSuspendTargetDoctor(doc);
+    setSuspendReason('');
+    setSuspendError(null);
+  };
+
+  const closeSuspendDoctorModal = () => {
+    if (isSuspendingDoctor) return;
+    setSuspendTargetDoctor(null);
+    setSuspendReason('');
+    setSuspendError(null);
+  };
+
+  const handleConfirmSuspendDoctor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!suspendTargetDoctor || isSuspendingDoctor) return;
+    const trimmed = suspendReason.trim();
+    if (trimmed.length < 5 || trimmed.length > 500) {
+      setSuspendError('Vui lòng nhập lý do ngừng công tác từ 5 đến 500 ký tự.');
+      return;
+    }
+
+    setIsSuspendingDoctor(true);
+    setSuspendError(null);
+    const target = suspendTargetDoctor;
+    try {
+      await doctorsApi.suspendFacilityDoctor(target.id, trimmed);
+      setStaffList((prev) =>
+        prev.map((d) =>
+          d.id === target.id
+            ? { ...d, onboardingStatus: 'SUSPENDED', status: 'on_leave' }
+            : d
+        )
+      );
+      setSuspendTargetDoctor(null);
+      setSuspendReason('');
+      toast.success(`Đã chuyển bác sĩ ${target.name} sang trạng thái Ngừng công tác.`);
+      void fetchDoctors();
+    } catch (err: unknown) {
+      const msg = extractErrorMessage(err, 'Không thể ngừng công tác bác sĩ.');
+      setSuspendError(msg);
+      if ((err as { status?: number })?.status === 409) {
+        void fetchDoctors();
+      }
+    } finally {
+      setIsSuspendingDoctor(false);
+    }
+  };
+
   const openCreateDoctorModal = () => {
     setCreateError(null);
     setCreateFieldErrors({});
@@ -335,9 +419,6 @@ export function FacilityStaffView() {
     doctorName: newDoctorName,
     email: newDoctorEmail,
     phone: newDoctorPhone,
-    academicTitle: newDoctorTitle,
-    experienceYears: newDoctorExp,
-    specialty: newDoctorDept,
     ...overrides,
   });
 
@@ -355,7 +436,7 @@ export function FacilityStaffView() {
     field: DoctorFormField,
     overrides: Partial<DoctorFormValues> = {},
   ) => {
-    const message = validateDoctorForm(buildCreateFormValues(overrides), createSpecialtyOptions)[field];
+    const message = validateDoctorForm(buildCreateFormValues(overrides))[field];
     setCreateFieldErrors((prev) => {
       if (message) return prev[field] === message ? prev : { ...prev, [field]: message };
       if (!prev[field]) return prev;
@@ -379,7 +460,7 @@ export function FacilityStaffView() {
     if (isSubmitting) return;
 
     const values = buildCreateFormValues();
-    const errors = validateDoctorForm(values, createSpecialtyOptions);
+    const errors = validateDoctorForm(values);
     // Chuẩn hoá lại giá trị hiển thị (gộp khoảng trắng, email chữ thường)
     setNewDoctorName(cleanDoctorName(values.doctorName));
     setNewDoctorEmail(normalizeDoctorEmail(values.email));
@@ -390,14 +471,10 @@ export function FacilityStaffView() {
       return;
     }
 
-    const payload: CreateFacilityDoctorPayload = buildCreateDoctorPayload({
-      values,
-      specialties: catalogs.medicalSpecialties,
-      degrees: catalogs.doctorDegrees,
-      academicTitles: catalogs.doctorAcademicTitles,
-    });
+    const payload: CreateFacilityDoctorPayload = buildCreateDoctorPayload(values);
     const cleanName = payload.doctorName ?? cleanDoctorName(values.doctorName);
-    const resolvedDept = payload.specialty ?? values.specialty;
+    const resolvedDept = payload.specialty || DEFAULT_CREATE_SPECIALTY;
+    const primaryDept = payload.specialty || DEFAULT_CREATE_SPECIALTY;
     const parsedExp = payload.experienceYears;
 
     setIsSubmitting(true);
@@ -420,7 +497,7 @@ export function FacilityStaffView() {
       const newDoc: DoctorStaff = {
         id: createdId,
         name: cleanName,
-        title: values.academicTitle ? `${values.academicTitle} • ${resolvedDept}` : `Bác sĩ ${resolvedDept}`,
+        title: `Bác sĩ ${primaryDept}`,
         department: resolvedDept,
         cchnNumber: 'Chờ BS nộp hồ sơ',
         issueDate: 'Chưa nộp',
@@ -434,7 +511,6 @@ export function FacilityStaffView() {
         email: createdRecord?.email || payload.email,
         phone: createdRecord?.phone || payload.phone,
         experienceYears: parsedExp ?? 0,
-        academicTitle: values.academicTitle || undefined,
       };
 
       setStaffList((prev) => [newDoc, ...prev]);
@@ -454,13 +530,6 @@ export function FacilityStaffView() {
       setNewDoctorName('');
       setNewDoctorEmail('');
       setNewDoctorPhone('');
-      setNewDoctorExp('');
-      setNewDoctorDept(
-        createSpecialtyOptions.includes(DEFAULT_CREATE_SPECIALTY)
-          ? DEFAULT_CREATE_SPECIALTY
-          : (createSpecialtyOptions[0] ?? DEFAULT_CREATE_SPECIALTY),
-      );
-      setNewDoctorTitle('');
       if (mailSent) {
         toast.success(`Đã khởi tạo tài khoản Bác sĩ và gửi email thông tin đăng nhập!`);
       } else {
@@ -506,9 +575,6 @@ export function FacilityStaffView() {
             <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               Quản lý Đội ngũ Bác sĩ Trực thuộc
             </h1>
-            <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-              Khởi tạo tài khoản Bác sĩ trực thuộc, theo dõi tiến trình nộp CCHN và thẩm định Cấp 1 nội bộ.
-            </p>
           </div>
 
           <div className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-3 lg:w-auto lg:shrink-0">
@@ -607,6 +673,7 @@ export function FacilityStaffView() {
             </select>
 
             <select
+              aria-label="Lọc theo trạng thái"
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
               className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
@@ -616,6 +683,8 @@ export function FacilityStaffView() {
               <option value="PENDING_SUBMISSION">Chờ BS nộp CCHN</option>
               <option value="PENDING_FACILITY_REVIEW">Chờ CSYT thẩm định Cấp 1</option>
               <option value="FACILITY_VERIFIED">Đã duyệt Cấp 1 (Chờ Admin)</option>
+              <option value="REJECTED">Đã từ chối (REJECTED)</option>
+              <option value="SUSPENDED">Ngừng công tác (SUSPENDED)</option>
             </select>
           </div>
         </div>
@@ -699,6 +768,14 @@ export function FacilityStaffView() {
                             <span className="inline-flex items-center animate-pulse rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 whitespace-nowrap">
                               ● Chờ duyệt Cấp 1
                             </span>
+                          ) : doc.onboardingStatus === 'SUSPENDED' ? (
+                            <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 whitespace-nowrap">
+                              Ngừng công tác
+                            </span>
+                          ) : doc.onboardingStatus === 'REJECTED' ? (
+                            <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 whitespace-nowrap">
+                              Đã từ chối
+                            </span>
                           ) : (
                             <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
                               {doc.rejectionReason ? 'Yêu cầu bổ sung' : 'Chờ BS nộp hồ sơ'}
@@ -715,13 +792,28 @@ export function FacilityStaffView() {
                               Hồ sơ
                             </Link>
                             {doc.onboardingStatus === 'ACTIVE' && (
-                              <button
-                                type="button"
-                                onClick={() => handleOpenQuotaModal(doc)}
-                                className="rounded-lg border border-primary/20 bg-accent px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/15 cursor-pointer whitespace-nowrap"
-                              >
-                                Đề xuất hạn mức
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenQuotaModal(doc)}
+                                  className="rounded-lg border border-primary/20 bg-accent px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/15 cursor-pointer whitespace-nowrap"
+                                >
+                                  Đề xuất hạn mức
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={doc.panelCap > 0}
+                                  title={
+                                    doc.panelCap > 0
+                                      ? 'Bác sĩ đang phụ trách hợp đồng. Vui lòng thay thế bác sĩ phụ trách trước khi ngừng công tác.'
+                                      : 'Ngừng công tác bác sĩ'
+                                  }
+                                  onClick={() => openSuspendDoctorModal(doc)}
+                                  className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 cursor-pointer whitespace-nowrap disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+                                >
+                                  Ngừng công tác
+                                </button>
+                              </>
                             )}
                             {doc.onboardingStatus === 'PENDING_FACILITY_REVIEW' && (
                               <button
@@ -730,6 +822,16 @@ export function FacilityStaffView() {
                                 className="rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-primary/90 cursor-pointer whitespace-nowrap"
                               >
                                 Duyệt Cấp 1
+                              </button>
+                            )}
+                            {(doc.onboardingStatus === 'PENDING_SUBMISSION' ||
+                              doc.onboardingStatus === 'REJECTED') && (
+                              <button
+                                type="button"
+                                onClick={() => openDeleteDoctorModal(doc)}
+                                className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 cursor-pointer whitespace-nowrap"
+                              >
+                                Xóa
                               </button>
                             )}
                           </div>
@@ -764,6 +866,14 @@ export function FacilityStaffView() {
                       <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                         Chờ CSYT duyệt Cấp 1
                       </span>
+                    ) : doc.onboardingStatus === 'SUSPENDED' ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                        Ngừng công tác
+                      </span>
+                    ) : doc.onboardingStatus === 'REJECTED' ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                        Đã từ chối
+                      </span>
                     ) : (
                       <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
                         {doc.rejectionReason ? 'Yêu cầu bổ sung' : 'Chờ BS nộp hồ sơ'}
@@ -778,7 +888,7 @@ export function FacilityStaffView() {
                   <div className="rounded-xl bg-slate-50 p-2.5 text-slate-600 tabular-nums">
                     Panel: {doc.panelCap}/{doc.maxCap} hộ • CCHN: {doc.cchnNumber}
                   </div>
-                  <div className="flex items-center justify-end gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                     <Link
                       href={`/facility/doctors/${doc.id}`}
                       className="rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary"
@@ -792,6 +902,31 @@ export function FacilityStaffView() {
                         className="rounded-lg bg-primary hover:bg-primary/90 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
                       >
                         Duyệt Cấp 1
+                      </button>
+                    )}
+                    {doc.onboardingStatus === 'ACTIVE' && (
+                      <button
+                        type="button"
+                        disabled={doc.panelCap > 0}
+                        title={
+                          doc.panelCap > 0
+                            ? 'Bác sĩ đang phụ trách hợp đồng. Vui lòng thay thế bác sĩ phụ trách trước khi ngừng công tác.'
+                            : 'Ngừng công tác bác sĩ'
+                        }
+                        onClick={() => openSuspendDoctorModal(doc)}
+                        className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+                      >
+                        Ngừng công tác
+                      </button>
+                    )}
+                    {(doc.onboardingStatus === 'PENDING_SUBMISSION' ||
+                      doc.onboardingStatus === 'REJECTED') && (
+                      <button
+                        type="button"
+                        onClick={() => openDeleteDoctorModal(doc)}
+                        className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                      >
+                        Xóa
                       </button>
                     )}
                   </div>
@@ -929,7 +1064,6 @@ export function FacilityStaffView() {
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
                   <h3 className="font-bold text-slate-900 text-base">Khởi tạo Tài khoản Bác sĩ Trực thuộc</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">Cấp tài khoản tối giản • Bác sĩ tự hoàn thiện hồ sơ chuyên môn và nộp 3 chứng chỉ bắt buộc</p>
                 </div>
                 <button
                   type="button"
@@ -975,7 +1109,7 @@ export function FacilityStaffView() {
                     }}
                     className={`w-full px-3 py-2 border rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 ${createFieldErrors.doctorName ? 'border-rose-400 focus:ring-rose-500/20' : 'border-slate-200 focus:ring-blue-500/20'}`}
                   />
-                  <p className="mt-1 text-[11px] text-slate-400">Chỉ ghi họ tên, học hàm / học vị chọn ở ô bên dưới.</p>
+                  <p className="mt-1 text-[11px] text-slate-400">Chỉ ghi họ tên, không kèm học hàm / học vị.</p>
                   {createFieldErrors.doctorName && (
                       <p id="create-doctor-doctorName-error" role="alert" className="mt-1 text-[11px] leading-snug text-rose-600">
                         {createFieldErrors.doctorName}
@@ -1044,91 +1178,6 @@ export function FacilityStaffView() {
                       </p>
                     )}
                   </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor={createDoctorFieldId('academicTitle')} className="block text-xs font-semibold text-slate-700 mb-1">
-                      Học vị / Học hàm (tùy chọn)
-                    </label>
-                    <select
-                      id={createDoctorFieldId('academicTitle')}
-                      value={newDoctorTitle}
-                      aria-invalid={Boolean(createFieldErrors.academicTitle)}
-                      onChange={(e) => {
-                        setNewDoctorTitle(e.target.value);
-                        clearCreateFieldError('academicTitle');
-                      }}
-                      className={`w-full px-3 py-2 border rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 bg-white ${createFieldErrors.academicTitle ? 'border-rose-400 focus:ring-rose-500/20' : 'border-slate-200 focus:ring-blue-500/20'}`}
-                    >
-                      <option value="">-- Để bác sĩ tự cập nhật --</option>
-                      {DOCTOR_ACADEMIC_TITLE_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                    {createFieldErrors.academicTitle && (
-                      <p id="create-doctor-academicTitle-error" role="alert" className="mt-1 text-[11px] leading-snug text-rose-600">
-                        {createFieldErrors.academicTitle}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label htmlFor={createDoctorFieldId('experienceYears')} className="block text-xs font-semibold text-slate-700 mb-1">
-                      Số năm kinh nghiệm (tùy chọn)
-                    </label>
-                    <input
-                      id={createDoctorFieldId('experienceYears')}
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      maxLength={2}
-                      placeholder="0 – 60 năm"
-                      value={newDoctorExp}
-                      aria-invalid={Boolean(createFieldErrors.experienceYears)}
-                      aria-describedby={createFieldErrors.experienceYears ? 'create-doctor-experienceYears-error' : undefined}
-                      onChange={(e) => {
-                        setNewDoctorExp(e.target.value.replace(/\D/g, '').slice(0, 2));
-                        clearCreateFieldError('experienceYears');
-                      }}
-                      onBlur={() => validateCreateFieldOnBlur('experienceYears')}
-                      className={`w-full px-3 py-2 border rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 tabular-nums ${createFieldErrors.experienceYears ? 'border-rose-400 focus:ring-rose-500/20' : 'border-slate-200 focus:ring-blue-500/20'}`}
-                    />
-                    {createFieldErrors.experienceYears && (
-                      <p id="create-doctor-experienceYears-error" role="alert" className="mt-1 text-[11px] leading-snug text-rose-600">
-                        {createFieldErrors.experienceYears}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label htmlFor={createDoctorFieldId('specialty')} className="block text-xs font-semibold text-slate-700 mb-1">
-                    Khoa phòng chuyên môn <span className="text-rose-500">*</span>
-                  </label>
-                  <select
-                    id={createDoctorFieldId('specialty')}
-                    value={newDoctorDept}
-                    aria-invalid={Boolean(createFieldErrors.specialty)}
-                    onChange={(e) => {
-                      setNewDoctorDept(e.target.value);
-                      clearCreateFieldError('specialty');
-                    }}
-                    className={`w-full px-3 py-2 border rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 bg-white ${createFieldErrors.specialty ? 'border-rose-400 focus:ring-rose-500/20' : 'border-slate-200 focus:ring-blue-500/20'}`}
-                  >
-                    {createSpecialtyOptions.map((dept) => (
-                      <option key={dept} value={dept}>
-                        {dept}
-                      </option>
-                    ))}
-                  </select>
-                  {createFieldErrors.specialty && (
-                      <p id="create-doctor-specialty-error" role="alert" className="mt-1 text-[11px] leading-snug text-rose-600">
-                        {createFieldErrors.specialty}
-                      </p>
-                    )}
                 </div>
 
                 <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
@@ -1245,6 +1294,194 @@ export function FacilityStaffView() {
             setConfirmApproveDoctor(null);
           }}
         />
+
+        {/* Modal: Xóa tài khoản bác sĩ (PENDING_SUBMISSION / REJECTED) */}
+        {deleteTargetDoctor && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-doctor-modal-title"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+          >
+            <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-rose-200 space-y-4">
+              <div className="flex items-start justify-between gap-3 border-b border-rose-100 pb-3">
+                <div>
+                  <h3 id="delete-doctor-modal-title" className="font-bold text-rose-900 text-base">
+                    Xóa vĩnh viễn tài khoản bác sĩ
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Hành động này không thể hoàn tác. Email và số điện thoại sẽ được giải phóng để cấp lại.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeDeleteDoctorModal}
+                  disabled={isDeletingDoctor}
+                  aria-label="Đóng hộp thoại xóa bác sĩ"
+                  className="text-slate-400 hover:text-slate-600 font-bold p-1 cursor-pointer disabled:opacity-50"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-xs text-rose-950 space-y-1">
+                <div>
+                  <span className="text-rose-700">Bác sĩ:</span>{' '}
+                  <strong className="font-bold">{deleteTargetDoctor.name}</strong>
+                </div>
+                <div>
+                  <span className="text-rose-700">Email:</span>{' '}
+                  <span className="font-medium">{deleteTargetDoctor.email || '—'}</span>
+                </div>
+                <div>
+                  <span className="text-rose-700">Số điện thoại:</span>{' '}
+                  <span className="font-medium tabular-nums">{deleteTargetDoctor.phone || '—'}</span>
+                </div>
+              </div>
+
+              <form onSubmit={handleConfirmDeleteDoctor} noValidate className="space-y-3">
+                {deleteError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-800"
+                  >
+                    {deleteError}
+                  </div>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="delete-doctor-reason"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Lý do xóa tài khoản <span className="text-rose-500">*</span>
+                  </label>
+                  <textarea
+                    id="delete-doctor-reason"
+                    rows={3}
+                    maxLength={500}
+                    placeholder="VD: Nhập nhầm email khi tạo tài khoản bác sĩ..."
+                    value={deleteReason}
+                    onChange={(e) => {
+                      setDeleteReason(e.target.value);
+                      if (deleteError) setDeleteError(null);
+                    }}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs focus:outline-hidden focus:ring-2 focus:ring-rose-500/20 focus:border-rose-400"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-400">Tối thiểu 5 ký tự, tối đa 500 ký tự.</p>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={closeDeleteDoctorModal}
+                    disabled={isDeletingDoctor}
+                    className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isDeletingDoctor}
+                    className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-60"
+                  >
+                    {isDeletingDoctor ? 'Đang xóa...' : 'Xác nhận xóa vĩnh viễn'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Modal: Ngừng công tác bác sĩ (ACTIVE, panelCap === 0) */}
+        {suspendTargetDoctor && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="suspend-doctor-modal-title"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+          >
+            <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-amber-200 space-y-4">
+              <div className="flex items-start justify-between gap-3 border-b border-amber-100 pb-3">
+                <div>
+                  <h3 id="suspend-doctor-modal-title" className="font-bold text-amber-950 text-base">
+                    Ngừng công tác bác sĩ
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Bác sĩ <strong>{suspendTargetDoctor.name}</strong> sẽ bị khóa đăng nhập và ngừng nhận hợp đồng mới.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeSuspendDoctorModal}
+                  disabled={isSuspendingDoctor}
+                  aria-label="Đóng hộp thoại ngừng công tác"
+                  className="text-slate-400 hover:text-slate-600 font-bold p-1 cursor-pointer disabled:opacity-50"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-950 space-y-1">
+                <p className="font-semibold">Lưu ý khi ngừng công tác:</p>
+                <p>
+                  Toàn bộ lịch sử khám, hợp đồng cũ và nhật ký kiểm toán vẫn được giữ nguyên. Phiên đăng nhập hiện tại của bác sĩ sẽ bị thu hồi ngay lập tức.
+                </p>
+              </div>
+
+              <form onSubmit={handleConfirmSuspendDoctor} noValidate className="space-y-3">
+                {suspendError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-800"
+                  >
+                    {suspendError}
+                  </div>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="suspend-doctor-reason"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Lý do ngừng công tác <span className="text-rose-500">*</span>
+                  </label>
+                  <textarea
+                    id="suspend-doctor-reason"
+                    rows={3}
+                    maxLength={500}
+                    placeholder="VD: Bác sĩ nghỉ việc theo quyết định số..."
+                    value={suspendReason}
+                    onChange={(e) => {
+                      setSuspendReason(e.target.value);
+                      if (suspendError) setSuspendError(null);
+                    }}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-400"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-400">Tối thiểu 5 ký tự, tối đa 500 ký tự.</p>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={closeSuspendDoctorModal}
+                    disabled={isSuspendingDoctor}
+                    className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSuspendingDoctor}
+                    className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-60"
+                  >
+                    {isSuspendingDoctor ? 'Đang xử lý...' : 'Xác nhận ngừng công tác'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
 
         <FacilityDoctorExcelImportModal
           isOpen={isImportModalOpen}

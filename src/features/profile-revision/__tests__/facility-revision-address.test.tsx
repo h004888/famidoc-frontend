@@ -37,6 +37,18 @@ describe('FacilityRevisionForm - địa chỉ', () => {
 
     fireEvent.change(screen.getByLabelText('Phường / Xã'), { target: { value: 'Phường Thuận Hóa' } });
     fireEvent.click(screen.getByRole('button', { name: 'Gửi yêu cầu duyệt' }));
+    const dialog = await screen.findByRole('alertdialog');
+    const confirmBtn = screen.getByRole('button', { name: 'Xác nhận gửi duyệt' });
+    expect(confirmBtn).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra lại' }));
+    expect(profileApi.submitRevision).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi yêu cầu duyệt' }));
+    const reopenedDialog = await screen.findByRole('alertdialog');
+    const checkbox = reopenedDialog.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(checkbox).not.toBeChecked();
+    fireEvent.click(checkbox);
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận gửi duyệt' }));
     await waitFor(() => expect(profileApi.submitRevision).toHaveBeenCalled());
     const form = vi.mocked(profileApi.submitRevision).mock.calls[0][1] as FormData;
     expect(Object.fromEntries(form)).toEqual({

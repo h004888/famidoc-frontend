@@ -86,8 +86,8 @@ describe('telehealth-shared components', () => {
     render(<TelehealthVideoStage roomState={buildRoomState()} remoteLabel="BS. Minh" onEndCall={vi.fn()} />);
     const stage = screen.getByTestId('telehealth-video-stage');
 
+    fireEvent.click(screen.getByRole('button', { name: 'Thiết bị và hỗ trợ' }));
     fireEvent.click(screen.getByRole('button', { name: 'Toàn màn hình' }));
-    expect(await screen.findByRole('button', { name: 'Thoát toàn màn hình' })).toBeTruthy();
     expect(requestFullscreen).toHaveBeenCalled();
     expect(stage.getAttribute('data-view-mode')).toBe('fullscreen');
     expect(stage.className).toContain('fixed inset-0');
@@ -103,6 +103,7 @@ describe('telehealth-shared components', () => {
     const roomState = buildRoomState();
     render(<TelehealthVideoStage roomState={roomState} remoteLabel="BS. Minh" allowScreenShare onEndCall={vi.fn()} />);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Thiết bị và hỗ trợ' }));
     fireEvent.click(screen.getByRole('button', { name: 'Thu nhỏ khung gọi' }));
     const mini = await screen.findByRole('region', { name: 'Cuộc gọi video thu nhỏ' });
     expect(mini.className).toContain('fixed');
@@ -239,8 +240,9 @@ describe('telehealth-shared components', () => {
     const { rerender } = render(
       <TelehealthVideoStage roomState={roomState} remoteLabel="BS. Minh" onEndCall={vi.fn()} />,
     );
-    expect(screen.getByTestId('mic-activity').textContent).toMatch(/Hãy nói thử/);
+    expect(screen.getByTestId('mic-activity').textContent).toMatch(/Micro đang bật/);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Thiết bị và hỗ trợ' }));
     fireEvent.change(screen.getByLabelText('Chọn micro'), { target: { value: 'mic-2' } });
     expect(roomState.switchMic).toHaveBeenCalledWith('mic-2');
 

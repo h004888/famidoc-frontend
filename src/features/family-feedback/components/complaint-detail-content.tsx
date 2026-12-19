@@ -209,7 +209,7 @@ export function ComplaintDetailContent({
                           htmlFor="family-complaint-explanation"
                           className="text-xs font-bold text-slate-900"
                         >
-                          Nội dung giải trình gửi Ban quản trị{' '}
+                          Nội dung giải trình gửi Admin{' '}
                           <span className="text-rose-500">*</span>
                         </Label>
                         <Textarea
@@ -221,7 +221,7 @@ export function ComplaintDetailContent({
                           onChange={(e) =>
                             onFamilyExplainNotesChange?.(e.target.value)
                           }
-                          placeholder="Trình bày rõ lý do khách quan hoặc tình huống thực tế từ phía gia đình để Ban quản trị xem xét công bằng (tối thiểu 10 ký tự)..."
+                          placeholder="Trình bày rõ lý do khách quan hoặc tình huống thực tế từ phía gia đình để Admin xem xét công bằng (tối thiểu 10 ký tự)..."
                           className="min-h-48 rounded-xl bg-white text-sm leading-relaxed"
                         />
                         <div className="flex justify-between text-[11px] text-slate-500">
@@ -327,7 +327,7 @@ export function ComplaintDetailContent({
                         >
                           {familyExplainSubmitting
                             ? 'Đang gửi…'
-                            : 'Gửi giải trình cho Ban quản trị'}
+                            : 'Gửi giải trình cho Admin'}
                         </Button>
                       </div>
 
@@ -529,7 +529,7 @@ export function ComplaintDetailContent({
                             className="size-4 text-primary shrink-0"
                             aria-hidden="true"
                           />
-                          <span>Xem xét lại &amp; Trao đổi với Ban quản trị</span>
+                          <span>Xem xét lại &amp; Trao đổi với Admin</span>
                         </h4>
                         <div className="flex flex-wrap items-center gap-2">
                           {canRequestAppeal && (
@@ -621,7 +621,7 @@ export function ComplaintDetailContent({
                             >
                               {composerMode === 'APPEAL'
                                 ? 'Lý do chưa đồng ý với kết quả xử lý'
-                                : 'Câu hỏi gửi Ban quản trị'}{' '}
+                                : 'Câu hỏi gửi Admin'}{' '}
                               <span className="text-rose-500">*</span>
                             </Label>
                             <Textarea
@@ -794,7 +794,7 @@ export function ComplaintDetailContent({
                             className="size-3.5 animate-spin text-primary"
                             aria-hidden="true"
                           />
-                          <span>Đang tải luồng trao đổi với Ban quản trị…</span>
+                          <span>Đang tải luồng trao đổi với Admin…</span>
                         </div>
                       )}
 

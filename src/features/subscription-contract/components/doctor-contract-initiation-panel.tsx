@@ -691,7 +691,10 @@ export function DoctorContractInitiationPanel({
     quoteCarePackage(selectedPackageId, {
       memberCount: effectiveCount,
       ...(matchSessionId
-        ? { matchingSessionId: matchSessionId }
+        ? {
+            matchingSessionId: matchSessionId,
+            ...(resolvedDoctorId ? { doctorId: resolvedDoctorId } : {}),
+          }
         : queueId
           ? { queueRequestId: queueId }
           : resolvedDoctorId

@@ -38,7 +38,7 @@ function isAllowedEvidenceFile(file: File): boolean {
   );
 }
 
-/** Trang riêng để Bác sĩ gửi phản ánh hộ gia đình lên Ban quản trị (thay cho popup). */
+/** Trang riêng để Bác sĩ gửi phản ánh hộ gia đình lên Admin (thay cho popup). */
 export function DoctorCreateComplaintView() {
   const router = useRouter();
   const [contracts, setContracts] = useState<FourPartyContract[]>([]);
@@ -106,7 +106,7 @@ export function DoctorCreateComplaintView() {
         ...(evidenceKeys ? { evidenceKeys } : {}),
       });
       toast.success(
-        'Đã gửi phản ánh hộ gia đình thẳng tới Ban quản trị FamiDoc (Cơ sở y tế cũng được thông báo để nắm bắt).',
+        'Đã gửi phản ánh hộ gia đình thẳng tới Admin FamiDoc (Cơ sở y tế cũng được thông báo để nắm bắt).',
       );
       router.push(BACK_HREF);
     } catch (cause) {
@@ -138,8 +138,8 @@ export function DoctorCreateComplaintView() {
   return (
     <ComplaintPageShell
       backHref={BACK_HREF}
-      title="Gửi phản ánh hộ gia đình lên Ban quản trị"
-      subtitle="Phản ánh được gửi thẳng tới Ban quản trị FamiDoc để xử lý trực tiếp (Cơ sở y tế chỉ nắm bắt thông tin để đồng hành cùng bác sĩ)."
+      title="Gửi phản ánh hộ gia đình lên Admin"
+      subtitle="Phản ánh được gửi thẳng tới Admin FamiDoc để xử lý trực tiếp (Cơ sở y tế chỉ nắm bắt thông tin để đồng hành cùng bác sĩ)."
     >
       <form noValidate onSubmit={handleSubmit} className="space-y-5">
         <div className="space-y-1.5">
@@ -232,7 +232,7 @@ export function DoctorCreateComplaintView() {
             disabled={submitting}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Nêu rõ thời gian hẹn khám, tình huống gia đình không phối hợp / không mở cửa / ứng xử chưa phù hợp để Ban quản trị làm việc với gia đình..."
+            placeholder="Nêu rõ thời gian hẹn khám, tình huống gia đình không phối hợp / không mở cửa / ứng xử chưa phù hợp để Admin làm việc với gia đình..."
             className="rounded-xl text-sm"
           />
           <div className="flex justify-between text-[11px] text-slate-500">

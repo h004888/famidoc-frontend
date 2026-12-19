@@ -10,7 +10,11 @@ export function DoctorRevisionSection() {
       owner="doctors"
       description="Chuyên khoa, học hàm/học vị và chứng chỉ cần CSYT rồi Admin duyệt. Hồ sơ hiện tại vẫn hiệu lực trong lúc chờ."
       renderForm={(onSubmitted) => (
-        <DoctorVerificationView mode="revision" onSubmitted={onSubmitted} />
+        <DoctorVerificationView
+          mode="revision"
+          hideDegreeDescription
+          onSubmitted={onSubmitted}
+        />
       )}
     />
   );

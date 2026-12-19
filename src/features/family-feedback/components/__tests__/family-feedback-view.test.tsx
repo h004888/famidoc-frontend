@@ -66,7 +66,7 @@ const resolvedComplaint: ComplaintItem = {
   facilityResponse: 'CSYT đã xác minh và chấn chỉnh nhân sự trực tiếp khám.',
   facilityReviewedAt: '2026-11-20T09:00:00Z',
   resolutionOutcome: 'SERVICE_CORRECTION',
-  resolutionNotes: 'Ban quản trị yêu cầu CSYT bù 01 buổi khám tại nhà cho gia đình.',
+  resolutionNotes: 'Admin yêu cầu CSYT bù 01 buổi khám tại nhà cho gia đình.',
   resolvedAt: '2026-11-20T14:00:00Z',
   createdAt: '2026-11-19T08:00:00Z',
   contract: {
@@ -135,7 +135,7 @@ describe('FamilyFeedbackView — real complaints list, detail & submission', () 
     ).toBeInTheDocument();
     expect(screen.getByText('Bù lượt khám hoặc khắc phục sự cố')).toBeInTheDocument();
     expect(
-      screen.getByText(/Ban quản trị yêu cầu CSYT bù 01 buổi khám tại nhà/),
+      screen.getByText(/Admin yêu cầu CSYT bù 01 buổi khám tại nhà/),
     ).toBeInTheDocument();
 
     fireEvent.click(

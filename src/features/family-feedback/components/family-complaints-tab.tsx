@@ -1,7 +1,6 @@
 'use client';
 
 import { CheckCircle2, FileCheck2, Paperclip, RefreshCw } from 'lucide-react';
-import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -57,12 +56,6 @@ export function FamilyComplaintsTab({
 }: FamilyComplaintsTabProps) {
   const totalPages = Math.max(1, Math.ceil(complaintsTotal / 20));
   const isDoctorReportsMode = mode === 'doctor_reports';
-  const firstPendingExplanation = complaints.find(
-    (item) =>
-      item.complainantUser?.role === 'DOCTOR' &&
-      item.status === 'INVESTIGATING' &&
-      !item.familyRespondedAt,
-  );
 
   return (
     <div className="space-y-4">
@@ -101,26 +94,7 @@ export function FamilyComplaintsTab({
             />
             Làm mới
           </Button>
-          {isDoctorReportsMode ? (
-            <Button
-              type="button"
-              size="sm"
-              className="bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
-              onClick={() => {
-                if (firstPendingExplanation) {
-                  onOpenDetail(firstPendingExplanation.id, firstPendingExplanation);
-                } else if (complaints.length > 0) {
-                  onOpenDetail(complaints[0].id, complaints[0]);
-                } else {
-                  toast.info(
-                    'Hiện chưa có phản ánh nào từ Bác sĩ gửi đến hộ gia đình để giải trình.',
-                  );
-                }
-              }}
-            >
-              Gửi giải trình
-            </Button>
-          ) : (
+          {!isDoctorReportsMode && (
             <Button
               type="button"
               size="sm"
@@ -168,7 +142,7 @@ export function FamilyComplaintsTab({
           <p className="text-xs text-slate-500">
             {mode === 'doctor_reports'
               ? 'Khi bác sĩ gửi phản ánh sự cố phối hợp và Admin xác nhận, hồ sơ sẽ hiển thị ngay tại đây để gia đình xem và gửi giải trình kèm ảnh bằng chứng.'
-              : 'Khi có sự cố về lịch khám, thái độ hoặc phụ phí, gia đình có thể gửi phản ánh để Ban quản trị và Cơ sở y tế xác minh.'}
+              : 'Khi có sự cố về lịch khám, thái độ hoặc phụ phí, gia đình có thể gửi phản ánh để Admin và Cơ sở y tế xác minh.'}
           </p>
         </div>
       ) : (
@@ -220,14 +194,6 @@ export function FamilyComplaintsTab({
                     >
                       {COMPLAINT_STATUS_LABELS[ticket.status]}
                     </Badge>
-                    {ticket.complainantUser?.role === 'DOCTOR' && (
-                      <Badge
-                        variant="outline"
-                        className="border-indigo-200 bg-indigo-50 text-indigo-800 text-xs font-semibold"
-                      >
-                        Phản ánh từ bác sĩ
-                      </Badge>
-                    )}
                     {ticket.complainantUser?.role === 'DOCTOR' &&
                       ticket.status === 'INVESTIGATING' &&
                       !ticket.familyRespondedAt && (

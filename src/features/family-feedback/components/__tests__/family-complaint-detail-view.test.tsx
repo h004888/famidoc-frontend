@@ -50,7 +50,7 @@ const resolvedComplaint: ComplaintItem = {
   facilityResponse: 'CSYT đã xác minh và chấn chỉnh nhân sự trực tiếp khám.',
   facilityReviewedAt: '2026-11-20T09:00:00Z',
   resolutionOutcome: 'SERVICE_CORRECTION',
-  resolutionNotes: 'Ban quản trị yêu cầu CSYT bù 01 buổi khám tại nhà cho gia đình.',
+  resolutionNotes: 'Admin yêu cầu CSYT bù 01 buổi khám tại nhà cho gia đình.',
   resolvedAt: '2026-11-20T14:00:00Z',
   createdAt: '2026-11-19T08:00:00Z',
   contract: {
@@ -133,7 +133,7 @@ describe('FamilyComplaintDetailView', () => {
       await screen.findByText('CSYT đã xác minh và chấn chỉnh nhân sự trực tiếp khám.'),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Ban quản trị yêu cầu CSYT bù 01 buổi khám tại nhà cho gia đình.'),
+      screen.getByText('Admin yêu cầu CSYT bù 01 buổi khám tại nhà cho gia đình.'),
     ).toBeInTheDocument();
     expect(reviewsApi.getComplaintById).toHaveBeenCalledWith(resolvedComplaint.id);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -175,7 +175,7 @@ describe('FamilyComplaintDetailView', () => {
     });
     expect(await screen.findByText('XL-11223344')).toBeInTheDocument();
     expect(
-      screen.getByText('Ban quản trị yêu cầu CSYT bù 01 buổi khám tại nhà cho gia đình.'),
+      screen.getByText('Admin yêu cầu CSYT bù 01 buổi khám tại nhà cho gia đình.'),
     ).toBeInTheDocument();
   });
 
@@ -222,7 +222,7 @@ describe('FamilyComplaintDetailView', () => {
     expect(await screen.findByText('bang-chung-goc.jpg')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Gửi câu hỏi/ }));
-    fireEvent.change(screen.getByLabelText(/Câu hỏi gửi Ban quản trị/), {
+    fireEvent.change(screen.getByLabelText(/Câu hỏi gửi Admin/), {
       target: { value: 'Tôi muốn xác minh lại là bác sĩ hôm đó không đến khám.' },
     });
 
@@ -289,10 +289,10 @@ describe('FamilyComplaintDetailView', () => {
 
     render(<FamilyComplaintDetailView complaintId={doctorFiled.id} />);
 
-    fireEvent.change(await screen.findByLabelText(/Nội dung giải trình gửi Ban quản trị/i), {
+    fireEvent.change(await screen.findByLabelText(/Nội dung giải trình gửi Admin/i), {
       target: { value: 'Gia đình bận đi cấp cứu người thân nên không kịp mở cửa.' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Gửi giải trình cho Ban quản trị' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi giải trình cho Admin' }));
 
     await waitFor(() => {
       expect(reviewsApi.submitFamilyExplanation).toHaveBeenCalledWith('doc-filed-fam-view', {

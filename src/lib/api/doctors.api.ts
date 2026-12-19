@@ -134,6 +134,7 @@ export interface SubmitDoctorCredentialItemPayload {
 }
 
 export interface SubmitCredentialsPayload {
+  doctorName?: string;
   academicTitle?: string;
   degreeId?: string;
   academicTitleId?: string;
@@ -391,6 +392,9 @@ export interface DoctorFamilyDetailDto
 /** Multipart dùng chung cho nộp hồ sơ lần đầu và bản chỉnh sửa. */
 export function buildCredentialsFormData(payload: SubmitCredentialsPayload): FormData {
   const formData = new FormData();
+  if (payload.doctorName !== undefined && payload.doctorName.trim()) {
+    formData.append('doctorName', payload.doctorName.trim());
+  }
   if (payload.academicTitle !== undefined && payload.academicTitle.trim()) {
     formData.append('academicTitle', payload.academicTitle.trim());
   }
@@ -741,5 +745,27 @@ export const doctorsApi = {
       maxPanelCapacity: number;
       activePanelCount: number;
     };
+  },
+
+  deleteFacilityDoctor: async (
+    doctorId: string,
+    reason: string
+  ): Promise<{ id: string; deleted: boolean }> => {
+    const res = await httpClient.delete<unknown>(
+      `/api/v1/facilities/doctors/${encodeURIComponent(doctorId)}`,
+      { body: JSON.stringify({ reason }) }
+    );
+    return unwrapApiEnvelope<{ id: string; deleted: boolean }>(res);
+  },
+
+  suspendFacilityDoctor: async (
+    doctorId: string,
+    reason: string
+  ): Promise<{ id: string; onboardingStatus: 'SUSPENDED' }> => {
+    const res = await httpClient.post<unknown>(
+      `/api/v1/facilities/doctors/${encodeURIComponent(doctorId)}/suspend`,
+      { reason }
+    );
+    return unwrapApiEnvelope<{ id: string; onboardingStatus: 'SUSPENDED' }>(res);
   },
 };

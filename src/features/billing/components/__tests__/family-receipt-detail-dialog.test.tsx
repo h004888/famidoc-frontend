@@ -70,6 +70,12 @@ describe('FamilyReceiptDetailDialog', () => {
       screen.getByText('FAMIDOC INV20261101882 NGUYEN VAN AN'),
     ).toBeInTheDocument();
     expect(screen.getAllByText(/2\.850\.000/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Giá gói dịch vụ')).toBeInTheDocument();
+    expect(screen.getByText('Thuế VAT')).toBeInTheDocument();
+    expect(screen.getByText('Đã khớp giao dịch')).toBeInTheDocument();
+    expect(screen.queryByText(/\(Gross\)/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/GTGT/)).not.toBeInTheDocument();
+    expect(screen.queryByText('#HD-2026-0042')).not.toBeInTheDocument();
   });
 
   it('renders addendum label when invoice belongs to a contract addendum', () => {

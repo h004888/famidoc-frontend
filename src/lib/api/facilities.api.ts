@@ -77,6 +77,32 @@ export interface CreateFacilityByAdminPayload {
   address: string;
 }
 
+export interface FacilityLegalSnapshotDocRef {
+  id: string;
+  fileKey: string;
+}
+
+export interface FacilityLegalSnapshot {
+  facilityName: string;
+  representativeName: string;
+  licenseNumber: string;
+  licenseIssuer: string;
+  licenseDate: string | null;
+  taxCode: string;
+  hotline: string;
+  address: string;
+  provinceName: string | null;
+  wardName: string | null;
+  bankName: string;
+  bankBin: string | null;
+  bankCode: string | null;
+  bankAccountNumber: string;
+  bankAccountHolder: string;
+  avatarKey: string | null;
+  operatingDocs: FacilityLegalSnapshotDocRef[];
+  businessDocs: FacilityLegalSnapshotDocRef[];
+}
+
 export interface AdminFacilityItem {
   id: string;
   userId?: string;
@@ -114,6 +140,7 @@ export interface AdminFacilityItem {
   licenseIssuer?: string;
   licenseDate?: string;
   legalRejectionReason?: string | null;
+  legalRejectedSnapshot?: FacilityLegalSnapshot | null;
   suspensionReason?: string | null;
   suspendedAt?: string | null;
   hasLegalDocument?: boolean;
@@ -295,6 +322,8 @@ function normalizeFacility(item: any): AdminFacilityItem {
     updatedAt: item.updatedAt || item.updated_at || undefined,
     legalSubmittedAt:
       item.legalSubmittedAt ?? item.legal_submitted_at ?? null,
+    legalRejectedSnapshot:
+      item.legalRejectedSnapshot ?? item.legal_rejected_snapshot ?? null,
     facilityTierId: item.facilityTierId ?? item.facility_tier_id ?? null,
     technicalLevel: item.technicalLevel ?? item.technical_level ?? null,
     facilityTierCatalog: item.facilityTierCatalog ?? null,
