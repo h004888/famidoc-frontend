@@ -83,6 +83,7 @@ export type PatientMembershipStatus =
 export interface PatientLockedContractDto {
   id: string;
   contractNumber: string;
+  packageName?: string | null;
   careGroupName: string | null;
   doctorName: string | null;
   status: string;

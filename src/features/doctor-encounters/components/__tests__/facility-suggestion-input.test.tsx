@@ -87,4 +87,25 @@ describe('FacilitySuggestionInput', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onChange).toHaveBeenCalledWith('Bệnh viện Bạch Mai');
   });
+
+  it('hiển thị tùy chọn sử dụng cơ sở tự nhập khi không có trong danh sách gợi ý', async () => {
+    const onChange = vi.fn();
+    render(
+      <FacilitySuggestionInput
+        id="ref-fac"
+        value="Phòng khám Ngoài Hệ Thống XYZ"
+        onChange={onChange}
+      />,
+    );
+
+    const input = screen.getByRole('combobox');
+    fireEvent.focus(input);
+
+    const customOption = await screen.findByRole('option', {
+      name: /Sử dụng:.*Phòng khám Ngoài Hệ Thống XYZ/i,
+    });
+    expect(customOption).toBeInTheDocument();
+    fireEvent.mouseDown(customOption);
+    expect(onChange).toHaveBeenCalledWith('Phòng khám Ngoài Hệ Thống XYZ');
+  });
 });

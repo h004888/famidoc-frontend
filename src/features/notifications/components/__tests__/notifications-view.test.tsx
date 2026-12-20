@@ -94,7 +94,7 @@ describe('UT-NOTIF: Multi-Channel Notification Hub', () => {
       isRead: false,
       createdAt: '2026-11-22T09:00:00Z',
     });
-    expect(action?.href).toBe('/family/doctor-notes');
+    expect(action?.href).toBe('/family/medical-book');
   });
 
   it('renders real ADMIN notifications with disputes/reconciliation links and no self-loop link', async () => {

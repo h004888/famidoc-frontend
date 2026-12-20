@@ -30,6 +30,7 @@ import { publicApi } from '@/lib/api';
 import { matchingApi } from '@/lib/api/matching.api';
 import {
   FACILITY_TIER_OPTIONS,
+  pricingPolicyApi,
   type FacilityTier,
 } from '@/lib/api/pricing-policy.api';
 import {
@@ -82,6 +83,9 @@ export function FacilitiesDirectoryView() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [tierOptions, setTierOptions] = useState<Array<{ value: string; label: string }>>(
+    FACILITY_TIER_OPTIONS,
+  );
 
   const listSectionRef = useRef<HTMLElement | null>(null);
 
@@ -94,6 +98,14 @@ export function FacilitiesDirectoryView() {
       .then((res) => {
         if (!cancelled && Array.isArray(res?.areas)) {
           setCityOptions(res.areas.map((a) => a.city).filter(Boolean));
+        }
+      })
+      .catch(() => undefined);
+    pricingPolicyApi
+      .getPublic()
+      .then((res) => {
+        if (!cancelled && Array.isArray(res?.facilityTiers) && res.facilityTiers.length > 0) {
+          setTierOptions(res.facilityTiers.map((t) => ({ value: t.tier, label: t.label })));
         }
       })
       .catch(() => undefined);
@@ -344,7 +356,7 @@ export function FacilitiesDirectoryView() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Tất cả hạng cơ sở y tế</SelectItem>
-                    {FACILITY_TIER_OPTIONS.map((opt) => (
+                    {tierOptions.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value}>
                         {opt.label}
                       </SelectItem>

@@ -3,11 +3,11 @@ import { extractErrorMessage } from '@/lib/api/error-handler';
 import { ApiError } from '@/lib/http/errors';
 
 const maxPrice = 9_999_999_999;
-const maxVisits = 100_000;
+const maxVisits = 365;
 const integerFormat = new Intl.NumberFormat('vi-VN');
 
 export const packageNumberFields = {
-  durationMonths: { label: 'Thời hạn gói (tháng)', min: 1, max: 1200 },
+  durationMonths: { label: 'Thời hạn gói (tháng)', min: 1, max: 36 },
   includedMembers: { label: 'Số thành viên mặc định', min: 1, max: 10 },
   maxMembers: { label: 'Số thành viên tối đa', min: 1, max: 10 },
   additionalMemberMonthlyPriceVnd: { label: 'Phụ phí mỗi người thêm / tháng (VND)', min: 0, max: maxPrice },

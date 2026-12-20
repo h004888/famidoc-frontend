@@ -396,3 +396,12 @@ it('xóa gói ngừng bán sau khi xác nhận và hiển thị lỗi tiếng Vi
   expect(toast.success).toHaveBeenCalledWith('Đã xóa gói dịch vụ.');
   expect(await screen.findByText('Không có gói phù hợp.')).toBeInTheDocument();
 });
+
+it('hiển thị lỗi validate ngay khi blur ở cả Tạo gói và Chỉnh sửa gói', async () => {
+  const { dialog, change } = await openCreatePackage();
+  const nameInput = dialog.getByLabelText('Tên gói');
+  change('Tên gói', 'abc');
+  fireEvent.blur(nameInput);
+  expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+  expect(nameInput).toHaveAccessibleDescription(/Tên gói phải có từ 5 đến 50 ký tự/);
+});

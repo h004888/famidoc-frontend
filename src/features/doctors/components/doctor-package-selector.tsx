@@ -374,22 +374,56 @@ export function DoctorPackageSelector({
           </div>
         )}
         {quote && tierTotal > 0 && (
-          <div data-testid="selector-tier-surcharge" className="space-y-0.5 text-xs text-foreground-secondary">
-            <div className="flex items-center justify-between">
+          <div data-testid="selector-tier-surcharge" className="space-y-1 text-xs text-foreground-secondary">
+            <div className="flex items-center justify-between gap-2">
               <span>
                 Phụ thu hạng ({facilityTierLabel(quote.pricing.facilityTier)} ·{' '}
                 {doctorGroupLabel(quote.pricing.doctorGroup)})
               </span>
-              <span className="tabular-nums font-medium text-foreground">
+              <span className="tabular-nums font-medium text-foreground shrink-0">
                 +{tierTotal.toLocaleString('vi-VN')}đ
               </span>
             </div>
-            <p className="text-xs text-muted-foreground">
-              {quote.benefits.quotas.homeVisits} lượt tại nhà ×{' '}
-              {(quote.pricing.doctorSurchargePerVisitVnd ?? 0).toLocaleString('vi-VN')}đ
-              {(quote.benefits.quotas.videoConsultations ?? 0) > 0 &&
-                ` + ${quote.benefits.quotas.videoConsultations} lượt video × ${(quote.pricing.tierSurchargePerVideoVnd ?? 0).toLocaleString('vi-VN')}đ`}
-            </p>
+            <div className="space-y-0.5 pl-2.5 border-l-2 border-border text-[11px] text-muted-foreground">
+              {quote.benefits.quotas.homeVisits > 0 && (
+                <div
+                  data-testid="selector-tier-home-surcharge"
+                  className="flex items-center justify-between gap-2"
+                >
+                  <span>
+                    {quote.benefits.quotas.homeVisits} lượt tại nhà ×{' '}
+                    {(quote.pricing.doctorSurchargePerVisitVnd ?? 0).toLocaleString('vi-VN')}đ
+                  </span>
+                  <span className="tabular-nums shrink-0">
+                    +
+                    {(
+                      quote.benefits.quotas.homeVisits *
+                      (quote.pricing.doctorSurchargePerVisitVnd ?? 0)
+                    ).toLocaleString('vi-VN')}
+                    đ
+                  </span>
+                </div>
+              )}
+              {(quote.benefits.quotas.videoConsultations ?? 0) > 0 && (
+                <div
+                  data-testid="selector-tier-video-surcharge"
+                  className="flex items-center justify-between gap-2"
+                >
+                  <span>
+                    {quote.benefits.quotas.videoConsultations} lượt video ×{' '}
+                    {(quote.pricing.tierSurchargePerVideoVnd ?? 0).toLocaleString('vi-VN')}đ
+                  </span>
+                  <span className="tabular-nums shrink-0">
+                    +
+                    {(
+                      (quote.benefits.quotas.videoConsultations ?? 0) *
+                      (quote.pricing.tierSurchargePerVideoVnd ?? 0)
+                    ).toLocaleString('vi-VN')}
+                    đ
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
         )}
         <div className="flex items-center justify-between pt-1">

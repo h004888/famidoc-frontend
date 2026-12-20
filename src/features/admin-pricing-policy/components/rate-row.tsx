@@ -15,8 +15,6 @@ export interface RateRowProps {
   details?: string;
   value: RateForm;
   base?: boolean;
-  /** Dòng mức cơ bản: khóa 0, không cho sửa. */
-  locked?: boolean;
   /** Câu lỗi inline của từng ô; hợp lệ thì không render. */
   homeError?: string | null;
   videoError?: string | null;
@@ -29,7 +27,6 @@ export function RateRow({
   details,
   value,
   base,
-  locked,
   homeError,
   videoError,
   onChange,
@@ -58,9 +55,8 @@ export function RateRow({
           inputMode="numeric"
           aria-label={`${label} – phụ thu mỗi lượt khám tại nhà`}
           aria-invalid={homeError ? true : undefined}
-          disabled={locked}
           className={inputClassName(!!homeError)}
-          value={locked ? '0' : value.homeVisitVnd}
+          value={value.homeVisitVnd}
           onChange={(e) => onChange({ ...value, homeVisitVnd: reformatAmountInput(e.target.value) })}
         />
         {homeError && <p className="text-xs text-red-600">{homeError}</p>}
@@ -74,9 +70,8 @@ export function RateRow({
           inputMode="numeric"
           aria-label={`${label} – phụ thu mỗi lượt tư vấn video`}
           aria-invalid={videoError ? true : undefined}
-          disabled={locked}
           className={inputClassName(!!videoError)}
-          value={locked ? '0' : value.videoVnd}
+          value={value.videoVnd}
           onChange={(e) => onChange({ ...value, videoVnd: reformatAmountInput(e.target.value) })}
         />
         {videoError && <p className="text-xs text-red-600">{videoError}</p>}

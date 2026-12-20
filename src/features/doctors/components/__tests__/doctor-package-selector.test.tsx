@@ -364,6 +364,14 @@ describe('DoctorPackageSelector', () => {
     const tierBreakdown = screen.getByTestId('selector-tier-surcharge');
     expect(tierBreakdown).toHaveTextContent('Phụ thu hạng');
     expect(tierBreakdown).toHaveTextContent('+280.000đ');
+    expect(screen.getByTestId('selector-tier-home-surcharge')).toHaveTextContent(
+      /1 lượt tại nhà × 200\.000đ/i
+    );
+    expect(screen.getByTestId('selector-tier-home-surcharge')).toHaveTextContent('200.000đ');
+    expect(screen.getByTestId('selector-tier-video-surcharge')).toHaveTextContent(
+      /1 lượt video × 80\.000đ/i
+    );
+    expect(screen.getByTestId('selector-tier-video-surcharge')).toHaveTextContent('80.000đ');
   });
 
   it('không hiện giá của bác sĩ cũ khi đổi doctorId và quote mới chưa về', async () => {

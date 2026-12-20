@@ -34,6 +34,7 @@ import {
   type DoctorIncidentReason,
 } from '@/lib/api';
 import { useAuth } from '@/features/auth/context/auth-context';
+import { InitialHealthAssessmentPanel } from '@/features/doctor-dashboard/components/initial-health-assessment-panel';
 
 export interface ActiveContractSummary {
   id: string;
@@ -49,6 +50,7 @@ interface DoctorContinuityPanelProps {
 }
 
 const OPEN_INCIDENT_STATUSES = new Set([
+  'AWAITING_FAMILY_CHOICE',
   'OPEN',
   'PENDING_DOCTOR_ACCEPT',
   'PENDING_FAMILY_CONSENT',
@@ -90,6 +92,8 @@ export function DoctorContinuityPanel({
   // Modal xem tóm tắt hồ sơ sức khỏe gia đình
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [summaryContractId, setSummaryContractId] = useState<string | null>(null);
   const [careSummary, setCareSummary] = useState<CareNeedsSummaryDto | null>(null);
 
   // Modal từ chối tiếp nhận bàn giao
@@ -268,15 +272,19 @@ export function DoctorContinuityPanel({
   const handleInspectCareSummary = async (contractId: string) => {
     setSummaryOpen(true);
     setSummaryLoading(true);
+    setSummaryError(null);
+    setSummaryContractId(contractId);
     setCareSummary(null);
     try {
       const summary = await contractsApi.getCareSummary(contractId);
       setCareSummary(summary);
     } catch (err) {
-      toast.error(
-        extractErrorMessage(err, 'Không thể tải tóm tắt hồ sơ sức khỏe gia đình.'),
+      const msg = extractErrorMessage(
+        err,
+        'Không thể tải tóm tắt hồ sơ sức khỏe gia đình.',
       );
-      setSummaryOpen(false);
+      setSummaryError(msg);
+      toast.error(msg);
     } finally {
       setSummaryLoading(false);
     }
@@ -473,6 +481,21 @@ export function DoctorContinuityPanel({
                       {DOCTOR_INCIDENT_REASON_LABELS[incident.reasonCategory]} —{' '}
                       {incident.reasonDetail}
                     </p>
+                    {(incident.conflictEncounters?.length ?? 0) > 0 && (
+                      <div
+                        className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-[11px] text-amber-900"
+                        data-testid={`doctor-handover-conflicts-${incident.id}`}
+                      >
+                        <strong>Lưu ý trùng lịch:</strong> Có{' '}
+                        {incident.conflictEncounters!.length} lịch hẹn sắp tới trùng khung giờ của bạn (
+                        {incident
+                          .conflictEncounters!.map(
+                            (c) => `${c.scheduledDate} (${c.slotWindow})`,
+                          )
+                          .join(', ')}
+                        ) — sẽ được đánh dấu dời lịch nếu gia đình đồng ý.
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -789,74 +812,45 @@ export function DoctorContinuityPanel({
         </DialogContent>
       </Dialog>
 
-      {/* Dialog xem tóm tắt hồ sơ sức khỏe gia đình */}
+      {/* Dialog xem hồ sơ sức khỏe gia đình giống bước duyệt trước ký HĐ 4 bên */}
       <Dialog open={summaryOpen} onOpenChange={setSummaryOpen}>
-        <DialogContent className="sm:max-w-xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Tóm tắt hồ sơ sức khỏe hộ gia đình</DialogTitle>
+            <DialogTitle>Hồ sơ sức khỏe hộ gia đình</DialogTitle>
             <DialogDescription>
-              Thông tin sức khỏe dọc phục vụ thẩm định trước khi nhận bàn giao hợp đồng.
+              Thông tin sức khỏe ban đầu phục vụ thẩm định trước khi nhận bàn giao hợp đồng.
             </DialogDescription>
           </DialogHeader>
           {summaryLoading ? (
             <p className="py-6 text-center text-xs text-slate-500">
               Đang tải hồ sơ sức khỏe...
             </p>
-          ) : careSummary ? (
-            <div className="space-y-3 text-xs">
-              <div className="rounded-xl bg-slate-50 p-3 space-y-1">
-                <p>
-                  <strong>Gói dịch vụ:</strong> {careSummary.packageName}
-                </p>
-                {careSummary.familyAddress && (
-                  <p>
-                    <strong>Địa chỉ:</strong> {careSummary.familyAddress}
-                  </p>
-                )}
-              </div>
-              <div className="space-y-2">
-                {(careSummary.members ?? []).map((member) => (
-                  <div
-                    key={member.patientId}
-                    className="rounded-xl border border-slate-200 p-3 space-y-1"
-                  >
-                    <p className="font-semibold text-slate-900">
-                      {member.fullName} ({member.relationshipToHead})
-                    </p>
-                    {member.chronicConditions &&
-                    member.chronicConditions.length > 0 ? (
-                      <p className="text-slate-600">
-                        Bệnh mạn tính:{' '}
-                        {member.chronicConditions
-                          .map((c) =>
-                            c.icd10Code
-                              ? `${c.conditionName} (${c.icd10Code})`
-                              : c.conditionName,
-                          )
-                          .join(', ')}
-                      </p>
-                    ) : member.chronicDiseases ? (
-                      <p className="text-slate-600">
-                        Bệnh mạn tính: {member.chronicDiseases}
-                      </p>
-                    ) : null}
-                    {member.currentMedications && (
-                      <p className="text-slate-600">
-                        Thuốc đang dùng: {member.currentMedications}
-                      </p>
-                    )}
-                    {member.allergies?.length > 0 && (
-                      <p className="text-rose-700">
-                        Dị ứng:{' '}
-                        {member.allergies
-                          .map((a) => a.allergenName || a.allergen)
-                          .join(', ')}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
+          ) : summaryError ? (
+            <div className="space-y-3 py-4 text-center">
+              <p
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+              >
+                {summaryError}
+              </p>
+              {summaryContractId && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void handleInspectCareSummary(summaryContractId)}
+                  className="text-xs"
+                >
+                  Thử lại
+                </Button>
+              )}
             </div>
+          ) : summaryContractId ? (
+            <InitialHealthAssessmentPanel
+              contractId={summaryContractId}
+              defaultExpanded
+              isPendingClinicalReview
+            />
           ) : null}
         </DialogContent>
       </Dialog>

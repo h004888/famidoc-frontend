@@ -458,10 +458,15 @@ function PendingDoctorReviewCard({
   const [isCancelling, setIsCancelling] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
-  const doctorName =
+  const rawDoctorName =
     contract.doctor?.doctorName?.trim() ||
     contract.doctor?.user?.fullName?.trim() ||
     'Bác sĩ Gia đình phụ trách';
+  const doctorName = /^(?:Bác sĩ(?:\s|$)|(?:BS\.?|ThS|TS|PGS|GS|CKI|CKII)(?:[\s.]|$))/i.test(
+    rawDoctorName
+  )
+    ? rawDoctorName
+    : `Bác sĩ ${rawDoctorName}`;
   const reviewDeadline = formatVietnameseDateTime(contract.approvalDeadlineAt ?? contract.holdExpiresAt);
   const snapshot = contract.initialHealthSnapshot as
     | {

@@ -1362,4 +1362,43 @@ describe('DoctorContractInitiationPanel', () => {
     });
     expect(contractsApi.initiateFourPartyContract).not.toHaveBeenCalled();
   });
+
+  it('ẩn mã hợp đồng (#MC...) ở nút Trực tiếp tham gia và hiển thị tên gói + tên nhóm', async () => {
+    vi.spyOn(publicApi, 'getDoctorDetail').mockResolvedValueOnce(mockDoctor);
+    vi.spyOn(patientsApi, 'getFamilyMembers').mockResolvedValueOnce([
+      {
+        ...readyMembersFixture[0],
+        membershipStatus: 'LOCKED_ACTIVE',
+        lockedContract: {
+          id: 'ctr-locked-1',
+          contractNumber: 'MC25D8DDB25C84485BBD6974E387D42A74',
+          packageName: 'Gói Trải nghiệm',
+          careGroupName: 'HĐ #MC25D8DDB25C84485BBD6974E387D42A74',
+          doctorName: 'BS. Trần Hoàng Thành',
+          status: 'ACTIVE',
+        },
+      },
+      readyMembersFixture[1],
+      readyMembersFixture[2],
+    ] as never);
+
+    render(
+      <DoctorContractInitiationPanel
+        packageId="pkg-3m"
+        doctorId="doc-1"
+        facilityId="fac-1"
+        requestedMembers={2}
+      />
+    );
+
+    const selfBtn = await screen.findByTestId('registration-mode-self');
+    await waitFor(() => {
+      expect(selfBtn).toBeDisabled();
+    });
+    expect(selfBtn).toHaveTextContent('Gói Trải nghiệm');
+    expect(selfBtn).not.toHaveTextContent('#MC');
+    expect(selfBtn).not.toHaveTextContent('HĐ #');
+    expect(screen.getByTestId('self-locked-proxy-notice')).toHaveTextContent('Gói Trải nghiệm');
+    expect(screen.getByTestId('self-locked-proxy-notice')).not.toHaveTextContent('#MC');
+  });
 });

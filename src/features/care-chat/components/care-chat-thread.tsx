@@ -94,7 +94,11 @@ export function CareChatThread({
 
   const handleOpenAttachment = async (msg: CareMessageDto) => {
     try {
-      const blob = await careChatApi.fetchAttachmentBlob(contractId, msg.id);
+      const blob = await careChatApi.fetchAttachmentBlob(
+        contractId,
+        msg.id,
+        conversation.conversationId ?? undefined,
+      );
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank', 'noopener,noreferrer');
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
@@ -114,11 +118,13 @@ export function CareChatThread({
       : 'bg-slate-100 text-slate-600 border-slate-200';
 
   const readOnlyNotice =
-    conversation.readOnlyReason === 'CONTRACT_ENDED'
-      ? 'Gói chăm sóc đã kết thúc — bạn chỉ có thể xem lại lịch sử tin nhắn.'
-      : conversation.readOnlyReason === 'AWAITING_DOCTOR'
-        ? 'Gói chăm sóc đang chờ điều phối bác sĩ phụ trách.'
-        : 'Gói chăm sóc chưa kích hoạt để gửi tin nhắn.';
+    conversation.readOnlyReason === 'DOCTOR_REPLACED'
+      ? 'Cuộc trò chuyện với bác sĩ cũ chỉ ở chế độ xem lại — không thể gửi tin nhắn mới.'
+      : conversation.readOnlyReason === 'CONTRACT_ENDED'
+        ? 'Gói chăm sóc đã kết thúc — bạn chỉ có thể xem lại lịch sử tin nhắn.'
+        : conversation.readOnlyReason === 'AWAITING_DOCTOR'
+          ? 'Gói chăm sóc đang chờ điều phối bác sĩ phụ trách.'
+          : 'Gói chăm sóc chưa kích hoạt để gửi tin nhắn.';
 
   return (
     <div className="flex h-[calc(100dvh-13.5rem)] min-h-[480px] max-h-[760px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">

@@ -10,12 +10,21 @@ export type DoctorIncidentReason =
   | 'OTHER_FORCE_MAJEURE';
 
 export type DoctorContinuityIncidentStatus =
+  | 'AWAITING_FAMILY_CHOICE'
   | 'OPEN'
   | 'PENDING_DOCTOR_ACCEPT'
   | 'PENDING_FAMILY_CONSENT'
   | 'RESOLVED_REPLACED'
   | 'ESCALATED_NO_REPLACEMENT'
   | 'CANCELLED';
+
+export const OPEN_INCIDENT_STATUSES = [
+  'AWAITING_FAMILY_CHOICE',
+  'OPEN',
+  'PENDING_DOCTOR_ACCEPT',
+  'PENDING_FAMILY_CONSENT',
+  'ESCALATED_NO_REPLACEMENT',
+] as const;
 
 export const DOCTOR_INCIDENT_REASON_LABELS: Record<DoctorIncidentReason, string> = {
   ILLNESS: 'Ốm đau / điều trị y tế',
@@ -29,6 +38,7 @@ export const DOCTOR_INCIDENT_STATUS_LABELS: Record<
   DoctorContinuityIncidentStatus,
   string
 > = {
+  AWAITING_FAMILY_CHOICE: 'Chờ Gia đình chọn hướng xử lý',
   OPEN: 'Chờ CSYT bố trí BS thay thế',
   PENDING_DOCTOR_ACCEPT: 'Chờ BS thay thế xác nhận',
   PENDING_FAMILY_CONSENT: 'Chờ Gia đình đồng thuận',
@@ -63,6 +73,14 @@ export interface IncidentUpcomingEncounter {
   willConflictWithProposedDoctor: boolean;
 }
 
+export interface IncidentConflictEncounter {
+  id: string;
+  scheduledDate: string;
+  slotWindow: SlotWindow;
+  encounterType: string;
+  encounterStatus: string;
+}
+
 export interface DoctorContinuityIncidentDto {
   id: string;
   incidentCode: string;
@@ -77,6 +95,11 @@ export interface DoctorContinuityIncidentDto {
   reasonDetail: string;
   evidenceNote?: string | null;
   status: DoctorContinuityIncidentStatus;
+  familyChoiceDeadlineAt?: string | null;
+  familyChoiceRemindedAt?: string | null;
+  familyChosenAt?: string | null;
+  familyChoice?: string | null;
+  familyRejectCount?: number;
   slaDeadlineAt: string;
   isOverdue: boolean;
   proposedAt?: string | null;
@@ -93,7 +116,11 @@ export interface DoctorContinuityIncidentDto {
     conflictCount: number;
     transferredEncounterIds: string[];
     conflictEncounterIds: string[];
+    expiredCancelledCount?: number;
+    refundedHomeVisits?: number;
+    refundedTelehealth?: number;
   } | null;
+  conflictEncounters?: IncidentConflictEncounter[];
   resolvedAt?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -162,6 +189,7 @@ export interface ReplacementCandidateDoctorDto {
   isTierEquivalentOrHigher: boolean;
   conflictCount: number;
   conflictDates: string[];
+  conflictEncounters?: IncidentConflictEncounter[];
   totalFutureEncounters: number;
 }
 
@@ -292,6 +320,20 @@ export const doctorContinuityApi = {
   ): Promise<DoctorContinuityIncidentDto> {
     const raw = await httpClient.post<unknown>(
       `/api/v1/contracts/doctor-incidents/${incidentId}/doctor-decision`,
+      payload
+    );
+    return unwrapApiEnvelope<DoctorContinuityIncidentDto>(raw);
+  },
+
+  async submitFamilyChoice(
+    incidentId: string,
+    payload: {
+      choice: 'WAIT_FACILITY' | 'TERMINATE';
+      reason?: string;
+    }
+  ): Promise<DoctorContinuityIncidentDto> {
+    const raw = await httpClient.post<unknown>(
+      `/api/v1/contracts/doctor-incidents/${incidentId}/family-choice`,
       payload
     );
     return unwrapApiEnvelope<DoctorContinuityIncidentDto>(raw);

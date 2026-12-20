@@ -20,6 +20,7 @@ import {
 } from '@/lib/api';
 import {
   AllergyEditorBlock,
+  type AllergyRowValidationErrors,
   ChronicQuickChips,
 } from '@/features/family-members/components/member-form-blocks';
 import type { DraftAllergyItem } from '@/features/family-members/components/family-members.utils';
@@ -36,6 +37,7 @@ export interface PreContractHealthIntakeState {
   selfLockedByOtherContract?: {
     contractId: string;
     contractNumber?: string;
+    packageName?: string | null;
     careGroupName?: string | null;
     doctorName?: string | null;
   } | null;
@@ -245,6 +247,39 @@ const MEMBER_EDITOR_FIELDS: MemberEditorField[] = [
   'allergies',
 ];
 
+function hasMeaningfulText(value: string, minLen: number, maxLen: number): boolean {
+  const trimmed = value.trim();
+  if (trimmed.length < minLen || trimmed.length > maxLen) return false;
+  return /\p{L}/u.test(trimmed);
+}
+
+function validateAllergyRow(
+  row: DraftAllergyItem,
+  allRows: DraftAllergyItem[]
+): AllergyRowValidationErrors {
+  const errs: AllergyRowValidationErrors = {};
+  const name = row.allergenName.trim();
+  if (!name) {
+    errs.allergenName = 'Vui lòng nhập tên dị nguyên hoặc xóa dòng trống.';
+  } else if (!hasMeaningfulText(name, 2, 150)) {
+    errs.allergenName = 'Tên dị nguyên phải có ít nhất 2 ký tự (tối đa 150) và chứa chữ cái.';
+  } else {
+    const normalized = name.toLowerCase();
+    const dupCount = allRows.filter(
+      (r) => r.allergenName.trim().toLowerCase() === normalized
+    ).length;
+    if (dupCount > 1) {
+      errs.allergenName = `Dị nguyên "${name}" đang bị trùng lặp, vui lòng gộp hoặc xóa bớt.`;
+    }
+  }
+  const symptom = row.clinicalManifestation.trim();
+  if (symptom && !hasMeaningfulText(symptom, 2, 500)) {
+    errs.clinicalManifestation =
+      'Triệu chứng dị ứng phải có ít nhất 2 ký tự (tối đa 500) và chứa chữ cái.';
+  }
+  return errs;
+}
+
 function validateMemberField(
   field: MemberEditorField,
   draft: MemberEditorDraft
@@ -268,11 +303,18 @@ function validateMemberField(
       });
     case 'gender':
       return draft.gender ? null : 'Vui lòng chọn giới tính.';
-    case 'bloodType':
-      // Máy chủ chỉ chấp nhận 8 nhóm máu ABO/Rh chuẩn hoặc để trống ("Chưa rõ").
-      return BLOOD_TYPES.includes(draft.bloodType.trim())
+    case 'bloodType': {
+      const bt = draft.bloodType.trim();
+      if (draft.isCustomBloodType) {
+        return hasMeaningfulText(bt, 2, 50)
+          ? null
+          : 'Nhóm máu tùy chỉnh phải có từ 2 đến 50 ký tự và chứa chữ cái.';
+      }
+      if (!bt || BLOOD_TYPES.includes(bt)) return null;
+      return hasMeaningfulText(bt, 2, 50)
         ? null
-        : 'Nhóm máu không hợp lệ, vui lòng chọn trong danh sách hoặc "Chưa rõ".';
+        : 'Nhóm máu không hợp lệ, vui lòng chọn trong danh sách hoặc "Khác".';
+    }
     case 'heightCm': {
       const rawHeight = draft.heightCm.trim();
       if (!rawHeight) return null;
@@ -308,9 +350,19 @@ function validateMemberField(
       }
       if (chronic) {
         const tokens = chronic.split(/[,;]/).map((item) => item.trim()).filter(Boolean);
-        const tooLongToken = tokens.find((token) => token.length > 150);
-        if (tooLongToken) {
-          return 'Mỗi tên bệnh nền (ngăn cách bằng dấu phẩy hoặc chấm phẩy) không được vượt quá 150 ký tự.';
+        if (tokens.length === 0) {
+          return 'Mỗi tên bệnh nền phải có ít nhất 2 ký tự và chứa chữ cái.';
+        }
+        const seen = new Set<string>();
+        for (const token of tokens) {
+          if (!hasMeaningfulText(token, 2, 150)) {
+            return 'Mỗi tên bệnh nền phải có ít nhất 2 ký tự (tối đa 150) và chứa chữ cái.';
+          }
+          const key = token.toLowerCase();
+          if (seen.has(key)) {
+            return `Bệnh nền "${token}" đang bị trùng lặp, vui lòng xóa bớt.`;
+          }
+          seen.add(key);
         }
       }
       return null;
@@ -324,23 +376,10 @@ function validateMemberField(
         ? 'Tiền sử phẫu thuật / nhập viện không được vượt quá 2000 ký tự.'
         : null;
     case 'allergies': {
-      const seenAllergens = new Set<string>();
       for (const row of draft.allergies) {
-        const allergenName = row.allergenName.trim();
-        if (!allergenName) {
-          return 'Vui lòng nhập tên dị nguyên cho tất cả các dòng dị ứng hoặc xóa dòng trống.';
-        }
-        if (allergenName.length > 150) {
-          return 'Tên dị nguyên không được vượt quá 150 ký tự.';
-        }
-        const normalizedAllergen = allergenName.toLowerCase();
-        if (seenAllergens.has(normalizedAllergen)) {
-          return `Dị nguyên "${allergenName}" đang bị trùng lặp, vui lòng gộp hoặc xóa bớt.`;
-        }
-        seenAllergens.add(normalizedAllergen);
-        if (row.clinicalManifestation.trim().length > 500) {
-          return 'Biểu hiện dị ứng không được vượt quá 500 ký tự.';
-        }
+        const rowErr = validateAllergyRow(row, draft.allergies);
+        if (rowErr.allergenName) return rowErr.allergenName;
+        if (rowErr.clinicalManifestation) return rowErr.clinicalManifestation;
       }
       return null;
     }
@@ -496,10 +535,10 @@ function draftFromMember(
     dateOfBirth: toInputDate(member.dateOfBirth),
     gender: member.gender ?? '',
     relationshipToHead: member.relationshipToHead || 'OTHER',
-    // Giá trị cũ ngoài danh sách chuẩn máy chủ không còn chấp nhận: đưa về "Chưa rõ" để chọn lại.
-    bloodType:
-      member.bloodType && BLOOD_TYPES.includes(member.bloodType) ? member.bloodType : '',
-    isCustomBloodType: false,
+    bloodType: member.bloodType?.trim() || '',
+    isCustomBloodType: Boolean(
+      member.bloodType?.trim() && !BLOOD_TYPES.includes(member.bloodType.trim())
+    ),
     heightCm: member.heightCm != null ? String(member.heightCm) : '',
     weightKg: member.weightKg != null ? String(member.weightKg) : '',
     chronicDiseases:
@@ -538,7 +577,27 @@ export function PreContractHealthIntakeSection({
   const [editorDraft, setEditorDraft] = useState<MemberEditorDraft | null>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<MemberEditorField, string>>>({});
+  const [allergyRowErrors, setAllergyRowErrors] = useState<
+    Record<string, AllergyRowValidationErrors>
+  >({});
   const [isSavingMember, setIsSavingMember] = useState(false);
+
+  const handleBlurAllergyRow = (
+    rowId: string,
+    field: 'allergenName' | 'clinicalManifestation'
+  ) => {
+    if (!editorDraft) return;
+    const row = editorDraft.allergies.find((r) => r.id === rowId);
+    if (!row) return;
+    const rowErr = validateAllergyRow(row, editorDraft.allergies);
+    setAllergyRowErrors((prev) => ({
+      ...prev,
+      [rowId]: {
+        ...prev[rowId],
+        [field]: rowErr[field],
+      },
+    }));
+  };
 
   const handleBlurField = (field: MemberEditorField, draftOverride?: MemberEditorDraft) => {
     const targetDraft = draftOverride ?? editorDraft;
@@ -620,6 +679,7 @@ export function PreContractHealthIntakeSection({
     return {
       contractId: selfLocked.lockedContract?.id ?? '',
       contractNumber: selfLocked.lockedContract?.contractNumber,
+      packageName: selfLocked.lockedContract?.packageName ?? null,
       careGroupName: selfLocked.lockedContract?.careGroupName ?? null,
       doctorName: selfLocked.lockedContract?.doctorName ?? null,
     };
@@ -1296,12 +1356,27 @@ export function PreContractHealthIntakeSection({
           <div className="space-y-1">
             <label className="block text-xs font-semibold text-slate-700">Nhóm máu (tùy chọn)</label>
             <select
-              value={editorDraft.bloodType}
+              value={editorDraft.isCustomBloodType ? 'OTHER' : editorDraft.bloodType}
               onChange={(e) => {
                 clearFieldError('bloodType');
-                setEditorDraft({ ...editorDraft, bloodType: e.target.value });
+                const val = e.target.value;
+                if (val === 'OTHER') {
+                  setEditorDraft({
+                    ...editorDraft,
+                    isCustomBloodType: true,
+                    bloodType: '',
+                  });
+                } else {
+                  setEditorDraft({
+                    ...editorDraft,
+                    isCustomBloodType: false,
+                    bloodType: val,
+                  });
+                }
               }}
-              onBlur={() => handleBlurField('bloodType')}
+              onBlur={() => {
+                if (!editorDraft.isCustomBloodType) handleBlurField('bloodType');
+              }}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
             >
               {BLOOD_TYPES.map((bt) => (
@@ -1309,7 +1384,22 @@ export function PreContractHealthIntakeSection({
                   {bt || 'Chưa rõ'}
                 </option>
               ))}
+              <option value="OTHER">Khác (tự nhập)</option>
             </select>
+            {editorDraft.isCustomBloodType && (
+              <input
+                type="text"
+                maxLength={50}
+                value={editorDraft.bloodType}
+                onChange={(e) => {
+                  clearFieldError('bloodType');
+                  setEditorDraft({ ...editorDraft, bloodType: e.target.value });
+                }}
+                onBlur={() => handleBlurField('bloodType')}
+                placeholder="Nhập nhóm máu (VD: Rh null, A chưa rõ Rh)"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+              />
+            )}
             {fieldErrors.bloodType && (
               <p className="text-[11px] font-medium text-rose-600">{fieldErrors.bloodType}</p>
             )}
@@ -1319,10 +1409,9 @@ export function PreContractHealthIntakeSection({
             <div className="space-y-1">
               <label className="block text-xs font-semibold text-slate-700">Chiều cao (cm)</label>
               <input
-                type="number"
-                min={30}
-                max={250}
-                step="0.5"
+                type="text"
+                inputMode="decimal"
+                maxLength={6}
                 value={editorDraft.heightCm}
                 onChange={(e) => {
                   clearFieldError('heightCm');
@@ -1339,10 +1428,9 @@ export function PreContractHealthIntakeSection({
             <div className="space-y-1">
               <label className="block text-xs font-semibold text-slate-700">Cân nặng (kg)</label>
               <input
-                type="number"
-                min={1}
-                max={300}
-                step="0.5"
+                type="text"
+                inputMode="decimal"
+                maxLength={6}
                 value={editorDraft.weightKg}
                 onChange={(e) => {
                   clearFieldError('weightKg');
@@ -1420,6 +1508,8 @@ export function PreContractHealthIntakeSection({
           <AllergyEditorBlock
             rows={editorDraft.allergies}
             optionalHint={false}
+            rowErrors={allergyRowErrors}
+            onRowBlur={handleBlurAllergyRow}
             onAdd={() =>
               setEditorDraft({
                 ...editorDraft,
@@ -1436,14 +1526,23 @@ export function PreContractHealthIntakeSection({
                 ],
               })
             }
-            onUpdate={(rowId, patch) =>
+            onUpdate={(rowId, patch) => {
+              setAllergyRowErrors((prev) => {
+                if (!prev[rowId]) return prev;
+                const next = { ...prev };
+                const rowErr = { ...next[rowId] };
+                if ('allergenName' in patch) delete rowErr.allergenName;
+                if ('clinicalManifestation' in patch) delete rowErr.clinicalManifestation;
+                next[rowId] = rowErr;
+                return next;
+              });
               setEditorDraft({
                 ...editorDraft,
                 allergies: editorDraft.allergies.map((r) =>
                   r.id === rowId ? { ...r, ...patch } : r
                 ),
-              })
-            }
+              });
+            }}
             onRemove={(rowId) => {
               const target = editorDraft.allergies.find((r) => r.id === rowId);
               setEditorDraft({

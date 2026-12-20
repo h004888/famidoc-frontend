@@ -91,4 +91,19 @@ describe('package-form (rule mới)', () => {
       videoConsultations: 'Số lượt tư vấn video phải lớn hơn 0.',
     });
   });
+
+  it('từ chối durationMonths > 36, homeVisits > 365 và videoConsultations > 365', () => {
+    const form = createPackageForm(null);
+    form.name = 'Gói chăm sóc chuẩn';
+    form.description = 'Mô tả đầy đủ cho gói chăm sóc gia đình tiêu chuẩn.';
+    form.amounts.priceVnd = '1000000';
+    form.amounts.durationMonths = '37';
+    form.amounts.homeVisits = '366';
+    form.amounts.videoConsultations = '366';
+
+    const errors = validatePackageForm(form, null);
+    expect(errors.durationMonths).toBeDefined();
+    expect(errors.homeVisits).toBeDefined();
+    expect(errors.videoConsultations).toBeDefined();
+  });
 });

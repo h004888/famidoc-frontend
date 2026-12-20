@@ -1,9 +1,16 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Plus } from 'lucide-react';
+import { Eye, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import type { EncounterItem } from '@/lib/api/encounters.api';
 import type { BookVisitDetail } from '@/lib/api/medical-books.api';
@@ -17,6 +24,7 @@ import {
   type ConsultNoteDto,
   type TelehealthMemberDto,
 } from '@/lib/api/telehealth.api';
+import { patientAgeMonths } from '@/lib/prescription-rules';
 import {
   PrescriptionLineEditor,
   type DraftDrugLine,
@@ -28,45 +36,69 @@ import {
 import { BachMaiPrescriptionSheet } from './bach-mai-prescription-sheet';
 import { emptyDrugLine } from './member-exam-wizard.utils';
 import { buildClinicalContext } from '../lib/prescription-context';
+import {
+  readVideoPrescriptionUiDraft,
+  writeVideoPrescriptionUiDraft,
+} from '../lib/video-prescription-draft';
 
 export type VideoPrescriptionDraft = Parameters<typeof prescriptionsApi.share>[1];
+export type VideoPrescriptionDraftStatus = 'empty' | 'incomplete' | 'valid';
 
 function draftLinesFromPayload(
   draft: VideoPrescriptionDraft,
 ): DraftDrugLine[] {
-  const lines = (draft.details ?? []).map((line) => ({
-    medicationName: line.medicationName ?? '',
-    medicationType: line.medicationType ?? 'SINGLE_INGREDIENT',
-    activeIngredient: line.activeIngredient ?? '',
-    strength: line.strength ?? '',
-    administrationRoute: line.administrationRoute ?? '',
-    dosage: line.dosage ?? '',
-    frequency: line.frequency ?? '',
-    usageNote: '',
-    durationDays: String(line.durationDays ?? ''),
-    quantity: String(line.quantity ?? ''),
-    unit: line.unit ?? '',
-    changeType: line.changeType ?? 'NEW',
-    ...(line.medicationCode ? { medicationCode: line.medicationCode } : {}),
-  })) as DraftDrugLine[];
+  const lines = (draft.details ?? []).map((line) => {
+    const catalogId = (line as { drugCatalogItemId?: string }).drugCatalogItemId;
+    return {
+      medicationName: line.medicationName ?? '',
+      medicationType: line.medicationType ?? 'SINGLE_INGREDIENT',
+      activeIngredient: line.activeIngredient ?? '',
+      strength: line.strength ?? '',
+      administrationRoute: line.administrationRoute ?? '',
+      dosage: line.dosage ?? '',
+      frequency: line.frequency ?? '',
+      usageNote: '',
+      durationDays: String(line.durationDays ?? ''),
+      quantity: String(line.quantity ?? ''),
+      unit: line.unit ?? '',
+      changeType: line.changeType ?? 'NEW',
+      ...(catalogId ? { drugCatalogItemId: catalogId } : {}),
+      ...(line.medicationCode ? { medicationCode: line.medicationCode } : {}),
+    };
+  }) as DraftDrugLine[];
   return lines.length > 0 ? lines : [emptyDrugLine()];
 }
 
-function contextFromPayload(
-  draft: VideoPrescriptionDraft | null | undefined,
+function defaultContextFromEncounter(
+  encounter: EncounterItem,
+  draft?: VideoPrescriptionDraft | null,
 ): typeof emptyPrescriptionContext {
   const source = (draft?.clinicalContext ?? {}) as Record<string, unknown>;
-  return Object.fromEntries(
+  const repPhone =
+    encounter.contract?.familyUnit?.representativeUser?.phone ??
+    encounter.contract?.onSiteContactPhone ??
+    '';
+  const familyAddress =
+    encounter.contract?.familyUnit?.homeAddress ??
+    encounter.contract?.homeVisitAddress ??
+    '';
+  const base = Object.fromEntries(
     Object.entries(emptyPrescriptionContext).map(([key, fallback]) => [
       key,
       source[key] != null ? String(source[key]) : fallback,
     ]),
   ) as typeof emptyPrescriptionContext;
+
+  return {
+    ...base,
+    phone: base.phone || repPhone,
+    address: base.address || familyAddress,
+  };
 }
 
 /**
- * Khối kê đơn dùng chung cho ca Tư vấn Video — hiển thị cả trong phòng gọi
- * và ở trang hoàn tất hồ sơ; dùng đúng giao diện kê đơn của khám tại nhà.
+ * Khối kê đơn dùng chung cho ca Tư vấn Video — hiển thị trong phòng gọi
+ * và ở trang hoàn tất hồ sơ.
  */
 export function VideoPrescriptionSection({
   encounter,
@@ -78,6 +110,7 @@ export function VideoPrescriptionSection({
   mode = 'immediate',
   initialDraft = null,
   onDraftChange,
+  onDraftStatusChange,
 }: {
   encounter: EncounterItem;
   defaultPatientId?: string;
@@ -88,6 +121,7 @@ export function VideoPrescriptionSection({
   mode?: 'immediate' | 'draft';
   initialDraft?: VideoPrescriptionDraft | null;
   onDraftChange?: (draft: VideoPrescriptionDraft | null) => void;
+  onDraftStatusChange?: (status: VideoPrescriptionDraftStatus) => void;
 }) {
   const encounterId = encounter.id;
   const [members, setMembers] = useState<TelehealthMemberDto[]>(initialMembers ?? []);
@@ -96,20 +130,29 @@ export function VideoPrescriptionSection({
     selectedPatientId ?? initialDraft?.patientId ?? defaultPatientId ?? '',
   );
   const rxPatientId = selectedPatientId ?? internalRxPatientId;
+
   const [includeRx, setIncludeRx] = useState(Boolean(initialDraft));
   const [drugs, setDrugs] = useState<DraftDrugLine[]>(() =>
     draftLinesFromPayload(initialDraft ?? ({} as VideoPrescriptionDraft)),
   );
   const [rxContext, setRxContext] = useState(() =>
-    contextFromPayload(initialDraft),
+    defaultContextFromEncounter(encounter, initialDraft),
   );
   const [prescriptionInstructions, setPrescriptionInstructions] = useState(
     initialDraft?.instructions ?? '',
   );
   const [rxSaving, setRxSaving] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [contextErrors, setContextErrors] = useState<
+    Partial<Record<'weightKg' | 'phone' | 'address', string>>
+  >({});
+  const [rxFieldErrors, setRxFieldErrors] = useState<
+    Record<number, Partial<Record<'medicationName' | 'administrationRoute', string>>>
+  >({});
   const [existingPrescription, setExistingPrescription] = useState<{
     code: string;
   } | null>(null);
+  const loadedPatientRef = useRef<string>('');
 
   useEffect(() => {
     if (initialMembers && initialMembers.length > 0) {
@@ -148,7 +191,70 @@ export function VideoPrescriptionSection({
     };
   }, [encounterId]);
 
-  // Kiểm tra ca đã có đơn cho thành viên này chưa (tránh kê trùng sau khi đã gửi).
+  // Nạp lại nháp UI theo đúng thành viên khi đổi thành viên hoặc mount lại tab.
+  useEffect(() => {
+    if (!rxPatientId || loadedPatientRef.current === rxPatientId) return;
+    const prevLoaded = loadedPatientRef.current;
+    loadedPatientRef.current = rxPatientId;
+    const savedUi = readVideoPrescriptionUiDraft(encounterId, rxPatientId);
+    if (savedUi) {
+      setIncludeRx(savedUi.includeRx);
+      setDrugs(savedUi.drugs.length > 0 ? savedUi.drugs : [emptyDrugLine()]);
+      setRxContext({
+        ...defaultContextFromEncounter(encounter),
+        ...savedUi.rxContext,
+        phone:
+          savedUi.rxContext.phone ||
+          defaultContextFromEncounter(encounter).phone,
+        address:
+          savedUi.rxContext.address ||
+          defaultContextFromEncounter(encounter).address,
+      });
+      setPrescriptionInstructions(savedUi.instructions);
+      return;
+    }
+    if (initialDraft && initialDraft.patientId === rxPatientId) {
+      setIncludeRx(true);
+      setDrugs(draftLinesFromPayload(initialDraft));
+      setRxContext(defaultContextFromEncounter(encounter, initialDraft));
+      setPrescriptionInstructions(initialDraft.instructions ?? '');
+      return;
+    }
+    // Chỉ reset khi chuyển từ thành viên này sang thành viên khác, không ghi đè tick ban đầu.
+    if (prevLoaded) {
+      setIncludeRx(false);
+      setDrugs([emptyDrugLine()]);
+      setPrescriptionInstructions('');
+    }
+    setRxContext(defaultContextFromEncounter(encounter));
+  }, [encounter, encounterId, initialDraft, rxPatientId]);
+
+  // Lưu nháp UI vào sessionStorage theo từng thành viên.
+  useEffect(() => {
+    if (mode !== 'draft' || !rxPatientId || loadedPatientRef.current !== rxPatientId) {
+      return;
+    }
+    if (!includeRx) {
+      writeVideoPrescriptionUiDraft(encounterId, rxPatientId, null);
+      return;
+    }
+    writeVideoPrescriptionUiDraft(encounterId, rxPatientId, {
+      includeRx,
+      drugs,
+      rxContext,
+      instructions: prescriptionInstructions,
+    });
+  }, [
+    drugs,
+    encounterId,
+    includeRx,
+    mode,
+    prescriptionInstructions,
+    rxContext,
+    rxPatientId,
+  ]);
+
+  // Kiểm tra ca đã có đơn cho thành viên này chưa (tránh kê trùng).
   useEffect(() => {
     if (!rxPatientId) {
       setExistingPrescription(null);
@@ -165,7 +271,6 @@ export function VideoPrescriptionSection({
         if (cancelled) return;
         const code = detail?.prescription?.prescriptionCode;
         setExistingPrescription(code ? { code } : null);
-        // Đã có đơn thì mở sẵn mục Kê đơn để bác sĩ thấy thông báo, tránh kê trùng.
         if (code) setIncludeRx(true);
       } catch {
         if (!cancelled) setExistingPrescription(null);
@@ -183,6 +288,18 @@ export function VideoPrescriptionSection({
     [drugs],
   );
 
+  const todayVn = useMemo(
+    () => new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    [],
+  );
+  const ageMonths = rxMember
+    ? patientAgeMonths(rxMember.dateOfBirth ?? null, todayVn)
+    : null;
+  const isMissingProfile = Boolean(
+    rxMember && (!rxMember.dateOfBirth || !rxMember.gender || ageMonths === null),
+  );
+  const isYoungChild = ageMonths !== null && ageMonths < 72;
+
   const visitForRx = useMemo(() => {
     const rep = encounter.contract?.familyUnit?.representativeUser;
     return {
@@ -191,6 +308,7 @@ export function VideoPrescriptionSection({
       scheduledDate: encounter.scheduledDate ?? '',
       scheduledTime: encounter.scheduledTime ?? '',
       doctorName: encounter.doctor?.doctorName ?? '',
+      facility: encounter.doctor?.facility,
       isFinalized: true,
       finalizedAt: null,
       patient: {
@@ -207,11 +325,7 @@ export function VideoPrescriptionSection({
     } as unknown as BookVisitDetail;
   }, [encounterId, encounter, rxPatientId, rxMember]);
 
-  const isUnstartedConfirmed =
-    String(encounter.encounterStatus || '').toUpperCase() === 'CONFIRMED';
-
   const buildDraftPayload = useCallback((): VideoPrescriptionDraft | null => {
-    // Ca đã có đơn thì không giữ nháp nữa — tránh gửi trùng khi hoàn tất.
     if (existingPrescription) return null;
     if (!includeRx || !rxPatientId || namedDrugs.length === 0) return null;
     const recipientId =
@@ -258,12 +372,77 @@ export function VideoPrescriptionSection({
     rxPatientId,
   ]);
 
-  // Trong phòng gọi, đơn thuốc là nháp: đồng bộ liên tục lên khung cha để
-  // "Kết thúc ca khám" luôn có bản mới nhất, kể cả khi bác sĩ đổi tab.
-  useEffect(() => {
-    if (mode !== 'draft') return;
-    onDraftChange?.(buildDraftPayload());
-  }, [buildDraftPayload, mode, onDraftChange]);
+  const validateContextField = useCallback(
+    (field: 'weightKg' | 'phone' | 'address', val: string): string | undefined => {
+      const trimmed = val.trim();
+      if (field === 'phone') {
+        if (!trimmed) return 'Vui lòng nhập số điện thoại liên hệ.';
+        const cleaned = trimmed.replace(/[\s.-]/g, '');
+        if (!/^(?:0[235789]\d{8,9}|\+84[235789]\d{8,9})$/.test(cleaned)) {
+          return 'Số điện thoại không hợp lệ.';
+        }
+        return undefined;
+      }
+      if (field === 'address') {
+        if (!trimmed) return 'Vui lòng nhập nơi cư trú.';
+        if (!/\p{L}/u.test(trimmed) || trimmed.length < 5) {
+          return 'Nơi cư trú phải có ít nhất 5 ký tự và chứa chữ cái.';
+        }
+        return undefined;
+      }
+      if (field === 'weightKg') {
+        if (!trimmed) {
+          return isYoungChild ? 'Trẻ dưới 72 tháng tuổi cần nhập cân nặng (kg).' : undefined;
+        }
+        const n = Number(trimmed);
+        if (!/^\d+(\.\d{1,2})?$/.test(trimmed) || !Number.isFinite(n) || n < 0.5 || n > 300) {
+          return 'Cân nặng phải từ 0.5 đến 300 kg.';
+        }
+      }
+      return undefined;
+    },
+    [isYoungChild],
+  );
+
+  const handleContextBlur = useCallback(
+    (field: 'weightKg' | 'phone' | 'address') => {
+      const err = validateContextField(field, rxContext[field]);
+      setContextErrors((prev) => ({ ...prev, [field]: err }));
+    },
+    [rxContext, validateContextField],
+  );
+
+  const handleDrugBlur = useCallback(
+    (idx: number, field: string) => {
+      const drug = drugs[idx];
+      if (!drug) return;
+      if (field === 'medicationName') {
+        const val = drug.medicationName.trim();
+        const err = !val
+          ? 'Vui lòng nhập tên thuốc.'
+          : /\p{L}/u.test(val)
+            ? undefined
+            : 'Tên thuốc phải chứa chữ cái hợp lệ.';
+        setRxFieldErrors((prev) => ({
+          ...prev,
+          [idx]: { ...prev[idx], medicationName: err },
+        }));
+      } else if (field === 'administrationRoute') {
+        const val = drug.administrationRoute.trim();
+        const err =
+          !val || val === 'Khác'
+            ? 'Vui lòng chọn hoặc nhập đường dùng.'
+            : /\p{L}/u.test(val)
+              ? undefined
+              : 'Đường dùng phải chứa chữ cái hợp lệ.';
+        setRxFieldErrors((prev) => ({
+          ...prev,
+          [idx]: { ...prev[idx], administrationRoute: err },
+        }));
+      }
+    },
+    [drugs],
+  );
 
   const validateDraft = useCallback((): string | null => {
     const recipientId =
@@ -271,18 +450,27 @@ export function VideoPrescriptionSection({
     if (!rxPatientId) return 'Vui lòng chọn thành viên nhận đơn.';
     if (!recipientId)
       return 'Hộ gia đình chưa có người đại diện nhận đơn — không thể gửi đơn thuốc.';
-    const address = rxContext.address.trim();
-    const phone = rxContext.phone.trim();
-    if (!address || !phone)
-      return 'Vui lòng nhập nơi cư trú và số điện thoại liên hệ.';
+    if (isMissingProfile) {
+      return `Hồ sơ của ${rxMember?.fullName ?? 'thành viên'} thiếu ngày sinh hoặc giới tính — vui lòng cập nhật trước khi kê đơn.`;
+    }
+    const addressErr = validateContextField('address', rxContext.address);
+    if (addressErr) return addressErr;
+    const phoneErr = validateContextField('phone', rxContext.phone);
+    if (phoneErr) return phoneErr;
+    const weightErr = validateContextField('weightKg', rxContext.weightKg);
+    if (weightErr) return weightErr;
     if (namedDrugs.length === 0) return 'Vui lòng kê ít nhất 1 thuốc.';
     for (const [idx, drug] of namedDrugs.entries()) {
       const label = `Thuốc ${idx + 1}`;
+      if (!/\p{L}/u.test(drug.medicationName.trim())) {
+        return `${label}: tên thuốc phải chứa chữ cái hợp lệ.`;
+      }
       if (
         (drug.medicationType === 'SINGLE_INGREDIENT' &&
           !drug.activeIngredient.trim()) ||
         !drug.strength.trim() ||
         !drug.administrationRoute.trim() ||
+        drug.administrationRoute.trim() === 'Khác' ||
         !drug.dosage.trim() ||
         !drug.frequency.trim() ||
         !drug.unit.trim()
@@ -304,9 +492,39 @@ export function VideoPrescriptionSection({
     return null;
   }, [
     encounter.contract?.familyUnit?.representativeUser?.id,
+    isMissingProfile,
     namedDrugs,
     rxContext,
+    rxMember?.fullName,
     rxPatientId,
+    validateContextField,
+  ]);
+
+  // Chỉ đồng bộ payload lên khung cha khi đã hợp lệ, tránh làm kẹt nút tắt Video.
+  useEffect(() => {
+    if (mode !== 'draft') return;
+    if (existingPrescription || !includeRx || namedDrugs.length === 0) {
+      onDraftStatusChange?.('empty');
+      onDraftChange?.(null);
+      return;
+    }
+    const err = validateDraft();
+    if (err) {
+      onDraftStatusChange?.('incomplete');
+      onDraftChange?.(null);
+      return;
+    }
+    onDraftStatusChange?.('valid');
+    onDraftChange?.(buildDraftPayload());
+  }, [
+    buildDraftPayload,
+    existingPrescription,
+    includeRx,
+    mode,
+    namedDrugs.length,
+    onDraftChange,
+    onDraftStatusChange,
+    validateDraft,
   ]);
 
   const handlePrescribe = useCallback(async () => {
@@ -320,8 +538,9 @@ export function VideoPrescriptionSection({
 
     if (mode === 'draft') {
       onDraftChange?.(payload);
+      onDraftStatusChange?.('valid');
       toast.success(
-        'Đã lưu nháp đơn thuốc — sẽ gửi cho gia đình khi bác sĩ kết thúc ca khám.',
+        'Đã lưu nháp đơn thuốc hợp lệ — sẽ gửi cho gia đình khi kết thúc ca khám.',
       );
       return;
     }
@@ -333,6 +552,7 @@ export function VideoPrescriptionSection({
       if (saved.prescriptionCode) {
         setExistingPrescription({ code: saved.prescriptionCode });
       }
+      writeVideoPrescriptionUiDraft(encounterId, rxPatientId, null);
       setDrugs([emptyDrugLine()]);
       setPrescriptionInstructions('');
     } catch (err) {
@@ -347,31 +567,26 @@ export function VideoPrescriptionSection({
     encounterId,
     mode,
     onDraftChange,
+    onDraftStatusChange,
+    rxPatientId,
     validateDraft,
   ]);
 
   return (
-    <div className="space-y-2">
-      <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-3">
-        <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={includeRx}
-            onChange={(e) => setIncludeRx(e.target.checked)}
-            className="h-4 w-4 rounded border-slate-300 text-primary shrink-0"
-          />
-          <span>Kê đơn thuốc</span>
-        </label>
+    <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5">
+      <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={includeRx}
+          onChange={(e) => setIncludeRx(e.target.checked)}
+          className="h-4 w-4 rounded border-slate-300 text-primary shrink-0"
+        />
+        <span>Kê đơn thuốc</span>
+      </label>
 
-        {includeRx && (
-          <div className="space-y-3 pt-1">
-            {mode === 'draft' && (
-              <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] text-sky-900">
-                Đơn thuốc và lời dặn chỉ được lưu, gửi cho gia đình khi bác sĩ
-                kết thúc ca khám.
-              </p>
-            )}
-            {!hideMemberSelector && (
+      {includeRx && (
+        <div className="space-y-3 border-t border-slate-100 pt-3">
+          {!hideMemberSelector && (
             <label className="space-y-1 text-xs block">
               <span className="font-semibold text-slate-700">Thành viên nhận đơn</span>
               <select
@@ -390,127 +605,164 @@ export function VideoPrescriptionSection({
                 ))}
               </select>
             </label>
-            )}
-            {existingPrescription ? (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
-                Ca này đã có đơn thuốc <strong>#{existingPrescription.code}</strong>. Gia đình đã
-                nhận được đơn — không cần gửi lại.
-              </div>
-            ) : (
-              <>
+          )}
 
-            {drugs.map((drug, idx) => (
-              <PrescriptionLineEditor
-                key={idx}
-                index={idx}
-                drug={drug}
-                canRemove={drugs.length > 1}
-                conflicts={[]}
-                onChange={(updater) =>
-                  setDrugs((prev) =>
-                    prev.map((d, i) => (i === idx ? updater(d) : d)),
-                  )
-                }
-                onRemove={() =>
-                  setDrugs((prev) => prev.filter((_, i) => i !== idx))
-                }
-              />
-            ))}
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setDrugs((prev) => [...prev, emptyDrugLine()])}
+          {isMissingProfile && (
+            <div
+              role="alert"
+              className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
             >
-              <Plus className="mr-1 h-3.5 w-3.5" />
-              Thêm thuốc
-            </Button>
+              Hồ sơ của <strong>{rxMember?.fullName}</strong> chưa có ngày sinh hoặc giới tính nên
+              chưa thể phát hành đơn thuốc hợp lệ.
+            </div>
+          )}
 
-            {namedDrugs.length > 0 && (
-              <div className="space-y-4">
-                <div className="rounded-xl border border-slate-200 bg-white p-3">
+          {existingPrescription ? (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+              Ca này đã có đơn thuốc <strong>#{existingPrescription.code}</strong>. Gia đình đã nhận
+              được đơn — không cần gửi lại.
+            </div>
+          ) : (
+            <>
+              <div className="space-y-3">
+                {drugs.map((drug, idx) => (
+                  <PrescriptionLineEditor
+                    key={idx}
+                    index={idx}
+                    drug={drug}
+                    canRemove={drugs.length > 1}
+                    conflicts={[]}
+                    showRequiredMarks
+                    fieldErrors={rxFieldErrors[idx]}
+                    onFieldBlur={(field) => handleDrugBlur(idx, field)}
+                    onChange={(updater) => {
+                      setRxFieldErrors((prev) => {
+                        if (!prev[idx]) return prev;
+                        return { ...prev, [idx]: {} };
+                      });
+                      setDrugs((prev) =>
+                        prev.map((d, i) => (i === idx ? updater(d) : d)),
+                      );
+                    }}
+                    onRemove={() =>
+                      setDrugs((prev) => prev.filter((_, i) => i !== idx))
+                    }
+                  />
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDrugs((prev) => [...prev, emptyDrugLine()])}
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  Thêm thuốc
+                </Button>
+
+                {namedDrugs.length > 0 && (
+                  <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+                    <DialogTrigger asChild>
+                      <Button type="button" variant="ghost" size="sm">
+                        <Eye className="mr-1.5 h-3.5 w-3.5" />
+                        Xem trước đơn thuốc
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="z-[70] max-h-[85dvh] overflow-y-auto sm:max-w-3xl">
+                      <DialogHeader>
+                        <DialogTitle className="text-base">
+                          Xem trước Đơn thuốc
+                        </DialogTitle>
+                      </DialogHeader>
+                      <BachMaiPrescriptionSheet
+                        facilityName={visitForRx.facility?.facilityName}
+                        facilityAddress={visitForRx.facility?.address}
+                        departmentLabel="Khám từ xa"
+                        prescriptionCode={visitForRx.prescription?.prescriptionCode}
+                        patientCode={rxPatientId.slice(0, 10).toUpperCase()}
+                        orderCode={encounterId.slice(0, 12).toUpperCase()}
+                        patientName={visitForRx.patient.fullName}
+                        dateOfBirth={visitForRx.patient.dateOfBirth}
+                        gender={visitForRx.patient.gender}
+                        phone={rxContext.phone}
+                        address={rxContext.address}
+                        diagnosis={rxNote?.conditionSummary || '—'}
+                        weightKg={rxContext.weightKg}
+                        prescribedDate={encounter.scheduledDate}
+                        doctorName={visitForRx.doctorName}
+                        instructions={prescriptionInstructions}
+                        drugs={namedDrugs}
+                      />
+                    </DialogContent>
+                  </Dialog>
+                )}
+              </div>
+
+              {namedDrugs.length > 0 && (
+                <div className="border-t border-slate-100 pt-3">
                   <PrescriptionContextFields
                     visit={visitForRx}
                     idPrefix="video-rx"
                     value={rxContext}
-                    onChange={setRxContext}
+                    fieldErrors={contextErrors}
+                    onFieldBlur={handleContextBlur}
+                    onChange={(next) => {
+                      setContextErrors((prev) => ({
+                        ...prev,
+                        phone: next.phone !== rxContext.phone ? undefined : prev.phone,
+                        address: next.address !== rxContext.address ? undefined : prev.address,
+                        weightKg: next.weightKg !== rxContext.weightKg ? undefined : prev.weightKg,
+                      }));
+                      setRxContext(next);
+                    }}
                     hideFollowUpDaysInput
                     compactForSheet
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <p className="text-xs font-semibold text-slate-600">
-                    Xem trước Đơn thuốc (tự động đồng bộ theo dữ liệu vừa nhập)
-                  </p>
-                  <BachMaiPrescriptionSheet
-                    facilityName={visitForRx.facility?.facilityName}
-                    facilityAddress={visitForRx.facility?.address}
-                    departmentLabel="Khám từ xa"
-                    prescriptionCode={visitForRx.prescription?.prescriptionCode}
-                    patientCode={rxPatientId.slice(0, 10).toUpperCase()}
-                    orderCode={encounterId.slice(0, 12).toUpperCase()}
-                    patientName={visitForRx.patient.fullName}
-                    dateOfBirth={visitForRx.patient.dateOfBirth}
-                    gender={visitForRx.patient.gender}
-                    phone={rxContext.phone}
-                    address={rxContext.address}
-                    diagnosis={rxNote?.conditionSummary || '—'}
-                    weightKg={rxContext.weightKg}
-                    prescribedDate={encounter.scheduledDate}
-                    doctorName={visitForRx.doctorName}
-                    instructions={prescriptionInstructions}
-                    drugs={namedDrugs}
-                  />
-                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="video-rx-instructions"
+                  className="text-xs font-semibold text-slate-700"
+                >
+                  Lời dặn dùng thuốc
+                </label>
+                <Textarea
+                  id="video-rx-instructions"
+                  value={prescriptionInstructions}
+                  onChange={(e) => setPrescriptionInstructions(e.target.value)}
+                  placeholder="Uống sau ăn, theo dõi tác dụng phụ..."
+                  rows={2}
+                  className="text-xs"
+                />
               </div>
-            )}
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="video-rx-instructions"
-                className="text-xs font-semibold text-slate-700"
-              >
-                Lời dặn dùng thuốc
-              </label>
-              <Textarea
-                id="video-rx-instructions"
-                value={prescriptionInstructions}
-                onChange={(e) => setPrescriptionInstructions(e.target.value)}
-                placeholder="Uống sau ăn, theo dõi tác dụng phụ..."
-                rows={2}
-                className="text-xs"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[11px] text-slate-500">
-                Gia đình nhận thông báo và xem đơn trong Sổ khám. Đơn có hiệu lực lĩnh
-                thuốc 05 ngày.
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                disabled={rxSaving || isUnstartedConfirmed || members.length === 0}
-                onClick={() => void handlePrescribe()}
-              >
-                {rxSaving
-                  ? 'Đang gửi...'
-                  : mode === 'draft'
-                    ? 'Lưu nháp đơn thuốc'
-                    : 'Kê & gửi đơn thuốc'}
-              </Button>
-            </div>
-            {isUnstartedConfirmed && (
-              <p className="text-[11px] text-amber-700">
-                Cần vào phòng Video ít nhất 1 lần trước khi kê đơn.
-              </p>
-            )}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <p className="text-[11px] text-slate-500">
+                  {mode === 'draft'
+                    ? 'Đơn thuốc hợp lệ sẽ được gửi cho gia đình khi kết thúc ca khám.'
+                    : 'Gia đình nhận thông báo và xem đơn trong Sổ khám (hiệu lực 05 ngày).'}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={rxSaving || members.length === 0}
+                  onClick={() => void handlePrescribe()}
+                >
+                  {rxSaving
+                    ? 'Đang gửi...'
+                    : mode === 'draft'
+                      ? 'Kiểm tra & lưu nháp'
+                      : 'Kê & gửi đơn thuốc'}
+                </Button>
+              </div>
             </>
-            )}
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

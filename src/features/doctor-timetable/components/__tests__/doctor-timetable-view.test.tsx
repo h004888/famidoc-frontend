@@ -448,4 +448,37 @@ describe('DoctorTimetableView (D2)', () => {
       );
     });
   });
+
+  it('không hiển thị dòng Tiến độ: Gia đình đã đề xuất ở đề xuất đổi lịch chờ bác sĩ duyệt', async () => {
+    vi.mocked(encountersApi.getDoctorTimetable).mockResolvedValueOnce({
+      items: [],
+      pagination: { page: 1, pageSize: 50, totalItems: 0, totalPages: 1 },
+    } as any);
+    vi.mocked(encountersApi.getPendingRescheduleRequests).mockResolvedValueOnce([
+      {
+        id: 'rr-doc-1',
+        encounterId: 'enc-1',
+        status: 'PENDING',
+        familyDecision: 'APPROVED',
+        doctorDecision: 'PENDING',
+        requestedByRole: 'FAMILY',
+        proposedDate: '2099-06-22',
+        proposedTime: '08:00',
+        reason: 'Gia đình bận việc đột xuất',
+        encounter: {
+          id: 'enc-1',
+          encounterType: 'HOME_VISIT',
+          scheduledDate: '2099-06-20',
+          scheduledTime: '08:00',
+        },
+      } as any,
+    ]);
+
+    render(<DoctorTimetableView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Gia đình bận việc đột xuất')).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Tiến độ: Gia đình đã đề xuất/i)).not.toBeInTheDocument();
+  });
 });

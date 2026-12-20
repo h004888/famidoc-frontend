@@ -286,6 +286,10 @@ describe('FamilyTelemedicineView', () => {
 
       const joinWaitingBtn = await screen.findByRole('button', { name: 'Vào phòng chờ' });
       expect(joinWaitingBtn).toBeEnabled();
+      expect(
+        screen.getByRole('heading', { name: 'Phòng chờ Tư vấn Video' }),
+      ).toBeTruthy();
+      expect(screen.queryByText(/Pre-Join/i)).toBeNull();
 
       fireEvent.click(joinWaitingBtn);
 

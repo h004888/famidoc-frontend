@@ -353,9 +353,11 @@ export function VisitRecordSections({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
-              <p>
+              <p className="sm:col-span-2">
                 <span className="text-slate-500">Cơ sở / Chuyên khoa gợi ý: </span>
-                <strong className="text-slate-900">{referral.targetFacilityName}</strong>
+                <strong className="text-slate-900 break-words">
+                  {referral.targetFacilityName}
+                </strong>
               </p>
               {referral.transportationMethod && (
                 <p>

@@ -81,10 +81,10 @@ export function getNotificationAction(item: FamilyNotification) {
     type === 'TELEHEALTH_ENCOUNTER_COMPLETED'
   ) {
     return {
-      href: '/family/doctor-notes',
-      label: 'Xem lời dặn của bác sĩ',
+      href: '/family/medical-book',
+      label: 'Xem kết quả trong Sổ khám',
       icon: 'medication',
-      type: 'Lời dặn bác sĩ',
+      type: 'Kết quả khám',
     };
   }
   if (type === 'TELEHEALTH_ROOM_OPENED' || type === 'ENCOUNTER_VIDEO_DUE_NOW') {

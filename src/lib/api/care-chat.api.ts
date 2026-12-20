@@ -24,6 +24,8 @@ export interface CareConversationSummaryDto {
   doctorId: string | null;
   doctorName: string | null;
   doctorSpecialty: string | null;
+  isReadOnly?: boolean;
+  closedAt?: string | null;
   members: CareMemberDto[];
   lastMessageAt: string | null;
   lastMessagePreview: string | null;
@@ -125,11 +127,12 @@ export const careChatApi = {
 
   listMessages: async (
     contractId: string,
-    params?: { cursor?: string; limit?: number },
+    params?: { cursor?: string; limit?: number; conversationId?: string },
   ): Promise<CareMessagesPageDto> => {
     const query = new URLSearchParams();
     if (params?.cursor) query.set('cursor', params.cursor);
     if (params?.limit) query.set('limit', String(params.limit));
+    if (params?.conversationId) query.set('conversationId', params.conversationId);
     const qs = query.toString();
     const res = await httpClient.get<any>(
       `/api/v1/care-chat/conversations/${encodeURIComponent(contractId)}/messages${qs ? `?${qs}` : ''}`,
@@ -139,9 +142,16 @@ export const careChatApi = {
     return unwrapApiEnvelope<CareMessagesPageDto>(res);
   },
 
-  sendMessage: async (contractId: string, content: string): Promise<CareMessageDto> => {
+  sendMessage: async (
+    contractId: string,
+    content: string,
+    conversationId?: string,
+  ): Promise<CareMessageDto> => {
+    const qs = conversationId
+      ? `?conversationId=${encodeURIComponent(conversationId)}`
+      : '';
     const res = await httpClient.post<any>(
-      `/api/v1/care-chat/conversations/${encodeURIComponent(contractId)}/messages`,
+      `/api/v1/care-chat/conversations/${encodeURIComponent(contractId)}/messages${qs}`,
       { content },
     );
     return unwrapApiEnvelope<CareMessageDto>(res);
@@ -151,28 +161,46 @@ export const careChatApi = {
     contractId: string,
     file: File,
     caption?: string,
+    conversationId?: string,
   ): Promise<CareMessageDto> => {
     const formData = new FormData();
     formData.append('file', file);
     if (caption?.trim()) {
       formData.append('caption', caption.trim());
     }
+    const qs = conversationId
+      ? `?conversationId=${encodeURIComponent(conversationId)}`
+      : '';
     const res = await httpClient.upload<any>(
-      `/api/v1/care-chat/conversations/${encodeURIComponent(contractId)}/attachments`,
+      `/api/v1/care-chat/conversations/${encodeURIComponent(contractId)}/attachments${qs}`,
       formData,
     );
     return unwrapApiEnvelope<CareMessageDto>(res);
   },
 
-  fetchAttachmentBlob: async (contractId: string, messageId: string): Promise<Blob> => {
+  fetchAttachmentBlob: async (
+    contractId: string,
+    messageId: string,
+    conversationId?: string,
+  ): Promise<Blob> => {
+    const qs = conversationId
+      ? `?conversationId=${encodeURIComponent(conversationId)}`
+      : '';
     return httpClient.getBlob(
-      `/api/v1/care-chat/conversations/${encodeURIComponent(contractId)}/messages/${encodeURIComponent(messageId)}/attachment`,
+      `/api/v1/care-chat/conversations/${encodeURIComponent(contractId)}/messages/${encodeURIComponent(messageId)}/attachment${qs}`,
     );
   },
 
-  markAsRead: async (contractId: string, lastReadMessageId?: string) => {
+  markAsRead: async (
+    contractId: string,
+    lastReadMessageId?: string,
+    conversationId?: string,
+  ) => {
+    const qs = conversationId
+      ? `?conversationId=${encodeURIComponent(conversationId)}`
+      : '';
     const res = await httpClient.post<any>(
-      `/api/v1/care-chat/conversations/${encodeURIComponent(contractId)}/read`,
+      `/api/v1/care-chat/conversations/${encodeURIComponent(contractId)}/read${qs}`,
       lastReadMessageId ? { lastReadMessageId } : {},
     );
     return unwrapApiEnvelope<{ contractId: string; lastReadAt: string }>(res);

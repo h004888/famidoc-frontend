@@ -429,13 +429,13 @@ export function TelehealthVideoStage({
         )}
       </div>
 
-      {/* Controls — luôn gọn trong 1 hàng: Media (2-3) + Menu thêm (1) + Kết thúc (1) */}
+      {/* Controls — luôn gọn, tự xuống dòng nếu hẹp để không bao giờ bị cắt nút */}
       <div
-        className={`flex items-center justify-between gap-2 border-t border-slate-800/80 bg-slate-900/95 ${
+        className={`flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 bg-slate-900/95 ${
           isMini ? 'px-2 py-2' : 'px-3 py-2.5 sm:px-4'
         }`}
       >
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <Button
             type="button"
             variant={roomState.isMicEnabled ? 'secondary' : 'outline'}
@@ -450,7 +450,7 @@ export function TelehealthVideoStage({
             title={roomState.isMicEnabled ? 'Tắt micro (M / Alt+M)' : 'Bật micro (M / Alt+M)'}
           >
             {roomState.isMicEnabled ? <Mic className="h-4 w-4 sm:mr-1.5" /> : <MicOff className="h-4 w-4 sm:mr-1.5" />}
-            {!isMini && <span className="hidden sm:inline">{roomState.isMicEnabled ? 'Micro' : 'Đang tắt mic'}</span>}
+            {!isMini && <span className="hidden sm:inline">{roomState.isMicEnabled ? 'Mic' : 'Tắt mic'}</span>}
           </Button>
 
           <Button
@@ -467,7 +467,7 @@ export function TelehealthVideoStage({
             title={roomState.isCamEnabled ? 'Tắt camera (V / Alt+V)' : 'Bật camera (V / Alt+V)'}
           >
             {roomState.isCamEnabled ? <Video className="h-4 w-4 sm:mr-1.5" /> : <VideoOff className="h-4 w-4 sm:mr-1.5" />}
-            {!isMini && <span className="hidden sm:inline">{roomState.isCamEnabled ? 'Camera' : 'Đang tắt cam'}</span>}
+            {!isMini && <span className="hidden sm:inline">{roomState.isCamEnabled ? 'Cam' : 'Tắt cam'}</span>}
           </Button>
 
           {allowScreenShare && !isMini && (

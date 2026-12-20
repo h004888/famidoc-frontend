@@ -2,6 +2,14 @@ import { VITAL_RANGES } from './vital-ranges';
 
 export type ExamField =
   | 'reasonForVisit'
+  | 'anamnesis'
+  | 'personalHistory'
+  | 'familyHistory'
+  | 'medicationAdherence'
+  | 'informantName'
+  | 'informantRelation'
+  | 'prescriptionInstructions'
+  | 'referralTransportation'
   | 'pulse'
   | 'bloodPressure'
   | 'temperature'
@@ -9,9 +17,14 @@ export type ExamField =
   | 'primaryDiagnosis'
   | 'treatmentPlan'
   | `rx.${number}.name`
+  | `rx.${number}.activeIngredient`
+  | `rx.${number}.strength`
+  | `rx.${number}.administrationRoute`
   | `rx.${number}.dosage`
   | `rx.${number}.frequency`
-  | `rx.${number}.durationDays`;
+  | `rx.${number}.durationDays`
+  | `rx.${number}.quantity`
+  | `rx.${number}.unit`;
 
 export interface ExamFormValidationInput {
   reasonForVisit: string;
@@ -34,6 +47,31 @@ export interface ExamValidationContext {
   requireVitals?: boolean;
 }
 
+const OPTIONAL_TEXT_LIMITS: Record<
+  | 'anamnesis'
+  | 'personalHistory'
+  | 'familyHistory'
+  | 'medicationAdherence'
+  | 'informantName'
+  | 'informantRelation'
+  | 'prescriptionInstructions'
+  | 'referralTransportation',
+  { label: string; min: number; max: number }
+> = {
+  anamnesis: { label: 'Bệnh sử', min: 2, max: 2000 },
+  personalHistory: { label: 'Tiền sử bản thân', min: 2, max: 2000 },
+  familyHistory: { label: 'Tiền sử gia đình', min: 2, max: 2000 },
+  medicationAdherence: { label: 'Tuân thủ thuốc', min: 2, max: 500 },
+  informantName: { label: 'Người cung cấp thông tin', min: 2, max: 100 },
+  informantRelation: { label: 'Quan hệ với người bệnh', min: 2, max: 100 },
+  prescriptionInstructions: { label: 'Lời dặn dùng thuốc', min: 2, max: 2000 },
+  referralTransportation: { label: 'Lưu ý di chuyển', min: 2, max: 250 },
+};
+
+function hasLetters(str: string): boolean {
+  return /\p{L}/u.test(str);
+}
+
 export function validateExamField(
   field: ExamField,
   value: unknown,
@@ -43,18 +81,41 @@ export function validateExamField(
 
   if (field === 'reasonForVisit') {
     if (!str) return 'Vui lòng nhập lý do khám.';
-    return str.length < 10 ? 'Lý do khám phải có ít nhất 10 ký tự.' : null;
+    if (str.length < 10) return 'Lý do khám phải có ít nhất 10 ký tự.';
+    if (str.length > 1000) return 'Lý do khám không được vượt quá 1000 ký tự.';
+    if (!hasLetters(str)) return 'Lý do khám phải chứa chữ cái hợp lệ.';
+    return null;
   }
   if (field === 'examFindings') {
     if (!str) return 'Vui lòng nhập kết quả thăm khám.';
-    return str.length < 10 ? 'Kết quả thăm khám phải có ít nhất 10 ký tự.' : null;
+    if (str.length < 10) return 'Kết quả thăm khám phải có ít nhất 10 ký tự.';
+    if (str.length > 2000) return 'Kết quả thăm khám không được vượt quá 2000 ký tự.';
+    if (!hasLetters(str)) return 'Kết quả thăm khám phải chứa chữ cái hợp lệ.';
+    return null;
   }
   if (field === 'primaryDiagnosis') {
     return null;
   }
   if (field === 'treatmentPlan') {
     if (!str) return 'Vui lòng nhập kế hoạch điều trị.';
-    return str.length < 10 ? 'Kế hoạch điều trị phải có ít nhất 10 ký tự.' : null;
+    if (str.length < 10) return 'Kế hoạch điều trị phải có ít nhất 10 ký tự.';
+    if (str.length > 2000) return 'Kế hoạch điều trị không được vượt quá 2000 ký tự.';
+    if (!hasLetters(str)) return 'Kế hoạch điều trị phải chứa chữ cái hợp lệ.';
+    return null;
+  }
+  if (field in OPTIONAL_TEXT_LIMITS) {
+    if (!str) return null;
+    const rule = OPTIONAL_TEXT_LIMITS[field as keyof typeof OPTIONAL_TEXT_LIMITS];
+    if (str.length < rule.min) {
+      return `${rule.label} phải có ít nhất ${rule.min} ký tự.`;
+    }
+    if (str.length > rule.max) {
+      return `${rule.label} không được vượt quá ${rule.max} ký tự.`;
+    }
+    if (!hasLetters(str)) {
+      return `${rule.label} phải chứa chữ cái hợp lệ.`;
+    }
+    return null;
   }
   if (field === 'pulse') {
     if (!str) return ctx.requireVitals ? 'Vui lòng nhập mạch.' : null;
@@ -91,12 +152,37 @@ export function validateExamField(
     return null;
   }
 
-  const rxMatch = field.match(/^rx\.(\d+)\.(name|dosage|frequency|durationDays)$/);
+  const rxMatch = field.match(
+    /^rx\.(\d+)\.(name|activeIngredient|strength|administrationRoute|dosage|frequency|durationDays|quantity|unit)$/,
+  );
   if (rxMatch) {
     const prop = rxMatch[2];
-    if (prop === 'name') return str ? null : 'Vui lòng nhập tên thuốc.';
+    if (prop === 'name') {
+      if (!str) return 'Vui lòng nhập tên thuốc.';
+      return hasLetters(str) ? null : 'Tên thuốc phải chứa chữ cái hợp lệ.';
+    }
+    if (prop === 'activeIngredient') {
+      if (!str) return 'Vui lòng nhập hoạt chất.';
+      return hasLetters(str) ? null : 'Hoạt chất phải chứa chữ cái hợp lệ.';
+    }
+    if (prop === 'strength') return str ? null : 'Vui lòng nhập hàm lượng.';
+    if (prop === 'administrationRoute') {
+      if (!str || str === 'Khác') return 'Vui lòng chọn hoặc nhập đường dùng.';
+      return hasLetters(str) ? null : 'Đường dùng phải chứa chữ cái hợp lệ.';
+    }
     if (prop === 'dosage') return str ? null : 'Vui lòng nhập liều mỗi lần.';
     if (prop === 'frequency') return str ? null : 'Vui lòng nhập số lần/ngày.';
+    if (prop === 'unit') {
+      if (!str) return 'Vui lòng nhập đơn vị.';
+      return hasLetters(str) ? null : 'Đơn vị phải chứa chữ cái hợp lệ.';
+    }
+    if (prop === 'quantity') {
+      const qty = Number(str);
+      if (!str || !Number.isInteger(qty) || qty < 1) {
+        return 'Tổng số lượng phải là số nguyên >= 1.';
+      }
+      return null;
+    }
     if (prop === 'durationDays') {
       const days = Number(str);
       if (!str || !Number.isFinite(days) || days < 1 || days > 90) {

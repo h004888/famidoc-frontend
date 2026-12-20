@@ -40,6 +40,7 @@ import { findAllergyConflicts } from '../lib/drug-allergy-check';
 import { isNegativeDoseText } from '../lib/prescription-quantity';
 import {
   getRequiredVitalKeys,
+  validateExamField,
   validateExamForm,
   validateReferralFields,
   VITAL_REQUIRED_MESSAGES,
@@ -303,9 +304,33 @@ export function MemberExamWizard({
           referralReason,
         })
       : {};
+    const optionalChecks: Array<[Parameters<typeof validateExamField>[0], string]> = [
+      ['anamnesis', anamnesis],
+      ['personalHistory', personalHistory],
+      ['familyHistory', familyHistory],
+      ['medicationAdherence', medicationAdherence],
+      ['informantName', informantName],
+      ['informantRelation', informantRelation],
+      ['prescriptionInstructions', prescriptionInstructions],
+      ...(includeReferral
+        ? [['referralTransportation', referralTransportation] as [Parameters<typeof validateExamField>[0], string]]
+        : []),
+    ];
+    for (const [f, val] of optionalChecks) {
+      const err = validateExamField(f, val);
+      if (err) base[f] = err;
+    }
     return { ...base, ...referralErrors, ...apiErrors };
   }, [
     chiefComplaint,
+    anamnesis,
+    personalHistory,
+    familyHistory,
+    medicationAdherence,
+    informantName,
+    informantRelation,
+    prescriptionInstructions,
+    referralTransportation,
     clinicalFindings,
     primaryDiagnosis,
     treatmentPlan,
@@ -333,6 +358,13 @@ export function MemberExamWizard({
         return 'Chiều cao phải từ 30 đến 250 cm.';
       }
       return undefined;
+    }
+    if (parsed === undefined) {
+      const label =
+        fieldKey in VITAL_RANGES
+          ? VITAL_RANGES[fieldKey as keyof typeof VITAL_RANGES].label
+          : 'Giá trị';
+      return `${label} phải là số hợp lệ.`;
     }
     const errs = validateVitals({ [fieldKey]: parsed });
     return errs[fieldKey];
@@ -961,30 +993,48 @@ export function MemberExamWizard({
             <Label htmlFor="anamnesis">Bệnh sử</Label>
             <Textarea
               id="anamnesis"
+              aria-invalid={Boolean(getExamError('anamnesis'))}
               value={anamnesis}
-              onChange={(e) => setAnamnesis(e.target.value)}
+              onChange={(e) => {
+                setAnamnesis(e.target.value);
+                clearApiError('anamnesis');
+              }}
+              onBlur={() => markTouched('anamnesis')}
               placeholder="Quá trình khởi phát và diễn biến bệnh..."
               rows={2}
             />
+            <FieldError message={getExamError('anamnesis')} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="personal-history">Tiền sử bản thân</Label>
               <Input
                 id="personal-history"
+                aria-invalid={Boolean(getExamError('personalHistory'))}
                 value={personalHistory}
-                onChange={(e) => setPersonalHistory(e.target.value)}
+                onChange={(e) => {
+                  setPersonalHistory(e.target.value);
+                  clearApiError('personalHistory');
+                }}
+                onBlur={() => markTouched('personalHistory')}
                 placeholder="Bệnh lý nền, phẫu thuật, dị ứng..."
               />
+              <FieldError message={getExamError('personalHistory')} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="family-history">Tiền sử gia đình</Label>
               <Input
                 id="family-history"
+                aria-invalid={Boolean(getExamError('familyHistory'))}
                 value={familyHistory}
-                onChange={(e) => setFamilyHistory(e.target.value)}
+                onChange={(e) => {
+                  setFamilyHistory(e.target.value);
+                  clearApiError('familyHistory');
+                }}
+                onBlur={() => markTouched('familyHistory')}
                 placeholder="Bệnh di truyền, tim mạch, ĐTĐ..."
               />
+              <FieldError message={getExamError('familyHistory')} />
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -992,28 +1042,46 @@ export function MemberExamWizard({
               <Label htmlFor="medication-adherence">Tuân thủ thuốc</Label>
               <Input
                 id="medication-adherence"
+                aria-invalid={Boolean(getExamError('medicationAdherence'))}
                 value={medicationAdherence}
-                onChange={(e) => setMedicationAdherence(e.target.value)}
+                onChange={(e) => {
+                  setMedicationAdherence(e.target.value);
+                  clearApiError('medicationAdherence');
+                }}
+                onBlur={() => markTouched('medicationAdherence')}
                 placeholder="Đều đặn / Quên liều / Tự ý ngừng"
               />
+              <FieldError message={getExamError('medicationAdherence')} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="informant-name">Người cung cấp thông tin</Label>
               <Input
                 id="informant-name"
+                aria-invalid={Boolean(getExamError('informantName'))}
                 value={informantName}
-                onChange={(e) => setInformantName(e.target.value)}
+                onChange={(e) => {
+                  setInformantName(e.target.value);
+                  clearApiError('informantName');
+                }}
+                onBlur={() => markTouched('informantName')}
                 placeholder="Họ tên người khai"
               />
+              <FieldError message={getExamError('informantName')} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="informant-relation">Quan hệ với người bệnh</Label>
               <Input
                 id="informant-relation"
+                aria-invalid={Boolean(getExamError('informantRelation'))}
                 value={informantRelation}
-                onChange={(e) => setInformantRelation(e.target.value)}
+                onChange={(e) => {
+                  setInformantRelation(e.target.value);
+                  clearApiError('informantRelation');
+                }}
+                onBlur={() => markTouched('informantRelation')}
                 placeholder="Bản thân / Con / Vợ chồng"
               />
+              <FieldError message={getExamError('informantRelation')} />
             </div>
           </div>
         </section>
@@ -1062,10 +1130,11 @@ export function MemberExamWizard({
                   </div>
                   <Input
                     id={field.id}
-                    type="number"
-                    min={field.min}
-                    max={field.max}
-                    step={field.step}
+                    type={field.key === 'weightKg' ? 'text' : 'number'}
+                    inputMode={field.key === 'weightKg' ? 'decimal' : undefined}
+                    min={field.key === 'weightKg' ? undefined : field.min}
+                    max={field.key === 'weightKg' ? undefined : field.max}
+                    step={field.key === 'weightKg' ? undefined : field.step}
                     aria-invalid={Boolean(vitalErr)}
                     value={field.value}
                     onChange={(e) => {
@@ -1351,11 +1420,17 @@ export function MemberExamWizard({
                   <Label htmlFor="rx-instructions">Lời dặn dùng thuốc</Label>
                   <Textarea
                     id="rx-instructions"
+                    aria-invalid={Boolean(getExamError('prescriptionInstructions'))}
                     value={prescriptionInstructions}
-                    onChange={(e) => setPrescriptionInstructions(e.target.value)}
+                    onChange={(e) => {
+                      setPrescriptionInstructions(e.target.value);
+                      clearApiError('prescriptionInstructions');
+                    }}
+                    onBlur={() => markTouched('prescriptionInstructions')}
                     placeholder="Uống sau ăn, theo dõi tác dụng phụ..."
                     rows={2}
                   />
+                  <FieldError message={getExamError('prescriptionInstructions')} />
                 </div>
 
                 {allergyConflicts.length > 0 && (
@@ -1433,10 +1508,16 @@ export function MemberExamWizard({
                     </Label>
                     <Input
                       id="referral-transportation"
+                      aria-invalid={Boolean(getExamError('referralTransportation'))}
                       value={referralTransportation}
-                      onChange={(e) => setReferralTransportation(e.target.value)}
+                      onChange={(e) => {
+                        setReferralTransportation(e.target.value);
+                        clearApiError('referralTransportation');
+                      }}
+                      onBlur={() => markTouched('referralTransportation')}
                       placeholder="VD: Tự di chuyển / Cần người nhà đi cùng"
                     />
+                    <FieldError message={getExamError('referralTransportation')} />
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
                     <RequiredLabel htmlFor="referral-reason" className="text-xs">
