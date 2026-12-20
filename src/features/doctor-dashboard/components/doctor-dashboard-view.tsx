@@ -697,7 +697,7 @@ export function DoctorDashboardView() {
                     <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge className="bg-teal-700 text-white">ĐANG DIỄN RA (ACTIVE)</Badge>
+                          <Badge className="bg-teal-700 text-white">ĐANG DIỄN RA</Badge>
                           <span className="text-xs font-semibold text-slate-700">
                             {formatEncounterTime(enc.scheduledTime)} •{' '}
                             {enc.encounterType === 'HOME_VISIT' ? 'Khám tại nhà' : 'Video'}
@@ -719,7 +719,7 @@ export function DoctorDashboardView() {
                         }
                         className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white hover:bg-teal-800"
                       >
-                        {isTelehealthEncounter(enc) ? 'Vào phòng Video' : 'Mở Workspace Ca khám'}
+                        {isTelehealthEncounter(enc) ? 'Vào phòng Video' : 'Mở sổ khám'}
                       </Link>
                     </div>
                   </Card>

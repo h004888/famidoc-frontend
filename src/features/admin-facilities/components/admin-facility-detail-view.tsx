@@ -4,7 +4,12 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { facilitiesApi, type AdminFacilityItem, type FacilityLegalDocumentItem } from '@/lib/api/facilities.api';
+import {
+  facilitiesApi,
+  type AdminFacilityItem,
+  type FacilityLegalDocumentItem,
+  type FacilityTierCatalogItem,
+} from '@/lib/api/facilities.api';
 import { adminApi } from '@/lib/api/admin.api';
 import { useVietQrBanks } from '@/hooks/use-vietqr-banks';
 import {
@@ -58,6 +63,8 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
     business: FacilityLegalDocumentItem[];
   }>({ operating: [], business: [] });
   const [isLoading, setIsLoading] = useState(true);
+  const [tierOptions, setTierOptions] = useState<FacilityTierCatalogItem[]>([]);
+  const [isUpdatingTier, setIsUpdatingTier] = useState(false);
   const [activeTab, setActiveTab] = useState<FacilityTabKey>('LEGAL_CONTACT');
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [loadError, setLoadError] = useState<string>();
@@ -208,10 +215,36 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
       }
     }
     loadData();
+    if (typeof facilitiesApi.getFacilityTiers === 'function') {
+      void facilitiesApi
+        .getFacilityTiers()
+        .then((tiers) => {
+          if (isMounted) setTierOptions(tiers);
+        })
+        .catch(() => undefined);
+    }
     return () => {
       isMounted = false;
     };
   }, [facilityId, fetchStaffingContracts]);
+
+  const handleChangeFacilityTier = async (facilityTierId: string) => {
+    if (!facility) return;
+    setIsUpdatingTier(true);
+    try {
+      await facilitiesApi.setFacilityTier(facility.id, {
+        facilityTierId,
+        verified: true,
+      });
+      const updated = await facilitiesApi.getAdminFacilityDetail(facility.id);
+      if (updated) setFacility(updated);
+      toast.success('Đã cập nhật phân hạng cơ sở y tế.');
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'Không thể cập nhật phân hạng cơ sở y tế.'));
+    } finally {
+      setIsUpdatingTier(false);
+    }
+  };
 
   const handleVerifyLegal = async () => {
     if (!facility) return;
@@ -607,6 +640,10 @@ export function AdminFacilityDetailView({ facilityId }: AdminFacilityDetailViewP
               facility.facilityTierCatalog?.technicalLevel ??
               null
             }
+            selectedTierId={facility.facilityTierId ?? facility.facilityTierCatalog?.id ?? null}
+            tierOptions={tierOptions}
+            isSaving={isUpdatingTier}
+            onChangeTier={handleChangeFacilityTier}
           />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">

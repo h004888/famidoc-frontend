@@ -55,6 +55,10 @@ describe('doctor-verification-validation (khớp backend)', () => {
     expect(resolveCanonicalTitle('bs.ckii', undefined)).toBe('BS.CKII');
     expect(resolveCanonicalTitle('TTƯT.BS', null)).toBe('');
     expect(resolveCanonicalTitle(null, 'THS')).toBe('ThS.BS');
+    expect(resolveCanonicalTitle('Bác sĩ (BS)', null)).toBe('BS');
+    expect(resolveCanonicalTitle('Thạc sĩ Bác sĩ', null)).toBe('ThS.BS');
+    expect(resolveCanonicalTitle('Phó Giáo sư · Tiến sĩ (PGS.TS.BS)', null)).toBe('PGS.TS.BS');
+    expect(resolveCanonicalTitle('Tiến sĩ Bác sĩ (TS.BS)', null)).toBe('TS.BS');
   });
 
   it('ánh xạ chuyên khoa theo tên/mã, bỏ dấu và tiền tố "Khoa"', () => {

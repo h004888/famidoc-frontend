@@ -92,11 +92,13 @@ export function ReferralOrderCard({
   familyId,
   patientId,
   onUpdated,
+  readOnly = false,
 }: {
   referral: ReferralOrderSummary;
   familyId: string;
   patientId: string;
   onUpdated: () => void;
+  readOnly?: boolean;
 }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [progress, setProgress] = useState<ReferralPatientProgress>(
@@ -371,7 +373,7 @@ export function ReferralOrderCard({
           </p>
         )}
 
-        {referral.status !== 'REVIEWED' && (
+        {!readOnly && referral.status !== 'REVIEWED' && (
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
             <Button
               type="button"

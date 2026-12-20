@@ -352,8 +352,9 @@ describe('DoctorDashboardView — Daily Clinical Hub (5s Scanability IA)', () =>
     render(<DoctorDashboardView />);
 
     await waitFor(() => {
-      expect(screen.getByText(/ĐANG DIỄN RA \(ACTIVE\)/i)).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: /Mở Workspace Ca khám/i })).toHaveAttribute(
+      expect(screen.getByText('ĐANG DIỄN RA')).toBeInTheDocument();
+      expect(screen.queryByText(/\(ACTIVE\)/i)).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Mở sổ khám/i })).toHaveAttribute(
         'href',
         '/doctor/encounters?encounterId=enc-active-today',
       );

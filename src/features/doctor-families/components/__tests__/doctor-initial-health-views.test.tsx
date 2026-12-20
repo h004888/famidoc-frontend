@@ -288,4 +288,94 @@ describe('DoctorFamilyDetailView & MemberEhrView — Hiển thị sức khỏe b
       '/doctor/families/ctr-2/members/pat-1',
     );
   });
+
+  it('MemberEhrView ấn vào node Hồ sơ mở modal xem chi tiết lần khám hoặc tài liệu mà không chặn nút tải tệp', async () => {
+    vi.spyOn(medicalBooksApi, 'timeline').mockResolvedValue({
+      items: [
+        {
+          id: 'visit-1',
+          type: 'VISIT',
+          occurredAt: '2026-11-20T09:00:00.000Z',
+          title: 'Khám định kỳ tăng huyết áp tại nhà',
+          summary: 'Huyết áp 125/80 mmHg.',
+          actorName: 'BS. Lê Hoàng Nam',
+          source: 'CLINICAL',
+          link: { encounterId: 'enc-1' },
+          canOpenDetail: true,
+          attachments: [
+            {
+              id: 'att-1',
+              name: 'don-thuoc.pdf',
+              downloadAvailable: true,
+              isImage: false,
+            },
+          ],
+        },
+        {
+          id: 'doc-1',
+          type: 'DOCUMENT',
+          occurredAt: '2026-11-18T08:00:00.000Z',
+          title: 'Kết quả xét nghiệm máu',
+          summary: 'Chỉ số bình thường',
+          actorName: null,
+          source: 'FAMILY_UPLOAD',
+          link: { documentId: 'doc-1' },
+          canOpenDetail: true,
+          attachments: [],
+        },
+      ],
+      nextCursor: null,
+    });
+    const visitSpy = vi.spyOn(medicalBooksApi, 'visit').mockResolvedValue({
+      encounterId: 'enc-1',
+      encounterDate: '2026-11-20',
+      encounterType: 'HOME_VISIT',
+      doctorName: 'BS. Lê Hoàng Nam',
+      patient: { id: 'pat-1', fullName: 'Nguyễn Văn An', familyId: 'fam-101' },
+      exam: {
+        reasonForVisit: 'Đau đầu nhẹ',
+        examFindings: 'Tim phổi bình thường',
+        treatmentPlan: 'Tiếp tục theo dõi',
+        conclusion: 'Tăng huyết áp ổn định',
+      },
+      diagnoses: [
+        { icd10Code: 'I10', diagnosisName: 'Tăng huyết áp vô căn', isPrimary: true },
+      ],
+      vitals: {
+        systolicBp: 125,
+        diastolicBp: 80,
+        heartRate: 76,
+        recordedAt: '2026-11-20T09:00:00.000Z',
+        source: 'DRAFT',
+      },
+      finalizedAt: '2026-11-20T10:00:00.000Z',
+      recipient: null,
+      prescription: null,
+      referralOrder: null,
+    } as any);
+
+    render(<MemberEhrView familyId="fam-101" memberId="pat-1" />);
+
+    const visitTitle = await screen.findByText('Khám định kỳ tăng huyết áp tại nhà');
+
+    // Click nút tải tệp không mở modal chi tiết
+    fireEvent.click(screen.getByRole('button', { name: 'Tải don-thuoc.pdf' }));
+    expect(visitSpy).not.toHaveBeenCalled();
+
+    // Click vào node Khám -> mở modal và gọi medicalBooksApi.visit (hiển thị 3 sub-tab Lâm sàng / Đơn thuốc / Phiếu chỉ định)
+    fireEvent.click(visitTitle);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Khám định kỳ tăng huyết áp tại nhà');
+    expect(await screen.findByRole('button', { name: 'Lâm sàng' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Đơn thuốc' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Phiếu chỉ định' })).toBeInTheDocument();
+    expect(visitSpy).toHaveBeenCalledWith('enc-1', expect.any(AbortSignal), 'pat-1');
+
+    // Đóng modal và click node Tài liệu -> mở modal chi tiết tài liệu
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    fireEvent.click(screen.getByText('Kết quả xét nghiệm máu'));
+    const docDialog = await screen.findByRole('dialog');
+    expect(docDialog).toHaveTextContent('Kết quả xét nghiệm máu');
+    expect(docDialog).toHaveTextContent('Chỉ số bình thường');
+  });
 });

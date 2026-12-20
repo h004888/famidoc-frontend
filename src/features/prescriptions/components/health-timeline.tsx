@@ -45,6 +45,7 @@ function TimelineItem({
   event,
   downloading,
   onOpenVisit,
+  onSelectEvent,
   onDownload,
 }: {
   event: TimelineEvent;
@@ -53,8 +54,27 @@ function TimelineItem({
     encounterId: string,
     defaultSubTab?: 'clinical' | 'prescription' | 'referral',
   ) => void;
+  onSelectEvent?: (event: TimelineEvent) => void;
   onDownload: (id: string, name: string) => void;
 }) {
+  const canClickCard = Boolean(
+    onSelectEvent || (event.canOpenDetail && event.link.encounterId),
+  );
+  const handleCardSelect = () => {
+    if (onSelectEvent) {
+      onSelectEvent(event);
+      return;
+    }
+    if (event.canOpenDetail && event.link.encounterId) {
+      if (event.type === 'PRESCRIPTION') {
+        onOpenVisit(event.link.encounterId, 'prescription');
+      } else if (event.type === 'REFERRAL') {
+        onOpenVisit(event.link.encounterId, 'referral');
+      } else {
+        onOpenVisit(event.link.encounterId);
+      }
+    }
+  };
   return (
     <li className="flex gap-4">
       <div className="w-24 shrink-0 pt-1 text-right text-xs text-slate-600">
@@ -71,7 +91,26 @@ function TimelineItem({
         </div>
         <div className="w-px flex-1 bg-slate-200" />
       </div>
-      <div className="flex-1 rounded-xl border border-slate-200 bg-white p-4">
+      <div
+        role={canClickCard ? 'button' : undefined}
+        tabIndex={canClickCard ? 0 : undefined}
+        onClick={canClickCard ? handleCardSelect : undefined}
+        onKeyDown={
+          canClickCard
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleCardSelect();
+                }
+              }
+            : undefined
+        }
+        className={`flex-1 rounded-xl border border-slate-200 bg-white p-4 ${
+          canClickCard
+            ? 'cursor-pointer transition-colors hover:border-blue-200 hover:bg-slate-50/80'
+            : ''
+        }`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-semibold text-slate-900">{event.title}</h3>
           {event.source === 'FAMILY_UPLOAD' && (
@@ -96,13 +135,16 @@ function TimelineItem({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() =>
-                  event.type === 'PRESCRIPTION'
-                    ? onOpenVisit(event.link.encounterId!, 'prescription')
-                    : event.type === 'REFERRAL'
-                      ? onOpenVisit(event.link.encounterId!, 'referral')
-                      : onOpenVisit(event.link.encounterId!)
-                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (event.type === 'PRESCRIPTION') {
+                    onOpenVisit(event.link.encounterId!, 'prescription');
+                  } else if (event.type === 'REFERRAL') {
+                    onOpenVisit(event.link.encounterId!, 'referral');
+                  } else {
+                    onOpenVisit(event.link.encounterId!);
+                  }
+                }}
               >
                 Xem chi tiết
               </Button>
@@ -116,7 +158,10 @@ function TimelineItem({
                   size="sm"
                   variant="outline"
                   disabled={downloading === att.id}
-                  onClick={() => onDownload(att.id, att.name)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDownload(att.id, att.name);
+                  }}
                 >
                   Tải xuống
                 </Button>
@@ -133,6 +178,7 @@ export function HealthTimeline({
   patientId,
   contractId,
   onOpenVisit,
+  onSelectEvent,
 }: {
   familyId: string;
   patientId: string;
@@ -141,6 +187,7 @@ export function HealthTimeline({
     encounterId: string,
     defaultSubTab?: 'clinical' | 'prescription' | 'referral',
   ) => void;
+  onSelectEvent?: (event: TimelineEvent) => void;
 }) {
   const [items, setItems] = useState<TimelineEvent[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -279,6 +326,7 @@ export function HealthTimeline({
             event={event}
             downloading={downloading}
             onOpenVisit={onOpenVisit}
+            onSelectEvent={onSelectEvent}
             onDownload={handleDownload}
           />
         ))}

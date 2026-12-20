@@ -1346,7 +1346,7 @@ export function DoctorTimetableView() {
                     selectedWeeklyEnc.encounterType === 'HOME_VISIT' && (
                       <Button asChild size="sm" className="bg-teal-700 hover:bg-teal-800 text-white">
                         <Link href={`/doctor/encounters?encounterId=${selectedWeeklyEnc.id}`}>
-                          Mở Workspace Ca khám
+                          Mở sổ khám
                         </Link>
                       </Button>
                     )}

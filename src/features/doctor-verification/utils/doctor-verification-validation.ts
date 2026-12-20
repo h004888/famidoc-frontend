@@ -1,6 +1,7 @@
 import type { CatalogItemDto } from '@/lib/api/catalogs.api';
 import type { DoctorCredentialDto } from '@/lib/api';
 import {
+  DOCTOR_ACADEMIC_TITLE_OPTIONS,
   DOCTOR_DEGREE_TO_TITLE,
   DOCTOR_TITLE_CODE_MAP,
   isCatalogUuid,
@@ -141,17 +142,56 @@ function compactTitle(value: string): string {
   return value.replace(/[\s.]/g, '').toUpperCase();
 }
 
+function normalizeTitleText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+}
+
 /** Đưa học hàm/học vị hiện có về một trong các giá trị chuẩn của danh sách chọn ('' nếu không xác định). */
 export function resolveCanonicalTitle(
   academicTitle: string | null | undefined,
   doctorDegree: string | null | undefined,
+  academicTitleId?: string | null,
+  academicTitleCatalog?: CatalogItemDto[],
 ): string {
   if (doctorDegree && DOCTOR_DEGREE_TO_TITLE[doctorDegree]) {
     return DOCTOR_DEGREE_TO_TITLE[doctorDegree];
   }
+  if (academicTitleId && academicTitleCatalog?.length) {
+    const matchedCatalog = academicTitleCatalog.find((item) => item.id === academicTitleId);
+    if (matchedCatalog) {
+      if (DOCTOR_DEGREE_TO_TITLE[matchedCatalog.code]) {
+        return DOCTOR_DEGREE_TO_TITLE[matchedCatalog.code];
+      }
+      const fromCatalogName = resolveCanonicalTitle(matchedCatalog.nameVi, null);
+      if (fromCatalogName) return fromCatalogName;
+    }
+  }
   if (!academicTitle) return '';
   const key = compactTitle(academicTitle);
-  return Object.keys(DOCTOR_TITLE_CODE_MAP).find((option) => compactTitle(option) === key) ?? '';
+  const byExactCode = Object.keys(DOCTOR_TITLE_CODE_MAP).find((option) => compactTitle(option) === key);
+  if (byExactCode) return byExactCode;
+
+  const parenMatch = /\(([^)]+)\)/.exec(academicTitle);
+  if (parenMatch?.[1]) {
+    const parenKey = compactTitle(parenMatch[1]);
+    const byParenCode = Object.keys(DOCTOR_TITLE_CODE_MAP).find((option) => compactTitle(option) === parenKey);
+    if (byParenCode) return byParenCode;
+  }
+
+  const normalizedInput = normalizeTitleText(academicTitle);
+  if (!normalizedInput) return '';
+  const byLabel = DOCTOR_ACADEMIC_TITLE_OPTIONS.find((opt) => {
+    const fullLabelNorm = normalizeTitleText(opt.label);
+    const shortLabelNorm = normalizeTitleText(opt.label.replace(/\s*\([^)]*\)/, ''));
+    return fullLabelNorm === normalizedInput || shortLabelNorm === normalizedInput;
+  });
+  return byLabel?.value ?? '';
 }
 
 function normalizeSpecialtyKey(value: string): string {

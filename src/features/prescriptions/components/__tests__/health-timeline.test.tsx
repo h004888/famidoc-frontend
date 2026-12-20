@@ -239,4 +239,28 @@ describe('HealthTimeline', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
     expect(onOpenVisit).toHaveBeenCalledWith('enc-1', 'referral');
   });
+
+  it('cho phép click trực tiếp vào card (kể cả DOCUMENT) để gọi onSelectEvent và không kích hoạt khi bấm Tải xuống', async () => {
+    const onSelectEvent = vi.fn();
+    vi.mocked(medicalBooksApi.timeline).mockResolvedValueOnce({
+      items: [docEvent],
+      nextCursor: null,
+    });
+
+    render(
+      <HealthTimeline
+        familyId="fam-1"
+        patientId="pat-1"
+        onOpenVisit={vi.fn()}
+        onSelectEvent={onSelectEvent}
+      />,
+    );
+
+    const title = await screen.findByText('X-quang phổi');
+    fireEvent.click(screen.getByRole('button', { name: 'Tải xuống' }));
+    expect(onSelectEvent).not.toHaveBeenCalled();
+
+    fireEvent.click(title);
+    expect(onSelectEvent).toHaveBeenCalledWith(docEvent);
+  });
 });

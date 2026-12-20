@@ -34,6 +34,7 @@ export interface OversightEncounter {
   slotWindow: string | null;
   doctor: OversightDoctor;
   contract: { id: string; contractNumber: string };
+  familyId?: string;
   familyRepresentative: string;
   patients: Array<{ id: string; fullName: string }>;
   doctorCompletedAt: string | null;

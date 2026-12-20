@@ -221,7 +221,7 @@ describe('DoctorTimetableView (D2)', () => {
     expect(normalModalRescheduleLink).toBeUndefined();
   });
 
-  it('ẩn nút Mở ca / Mở Workspace Ca khám và nút Chi tiết dẫn vào xem hồ sơ khám khi ca khám hôm nay đã hoàn tất (COMPLETED / doctorCompletedAt)', async () => {
+  it('ẩn nút Mở ca / Mở sổ khám và nút Chi tiết dẫn vào xem hồ sơ khám khi ca khám hôm nay đã hoàn tất (COMPLETED / doctorCompletedAt)', async () => {
     const vnDateFmt = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Ho_Chi_Minh',
       year: 'numeric',

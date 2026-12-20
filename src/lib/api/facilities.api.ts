@@ -400,6 +400,18 @@ export const facilitiesApi = {
     return Array.isArray(unwrapped) ? unwrapped : [];
   },
 
+  // Admin đặt/đổi phân hạng CSYT (PATCH /api/v1/admin/facility-tiers/:facilityId)
+  setFacilityTier: async (
+    facilityId: string,
+    payload: { facilityTierId: string; verified: boolean },
+  ): Promise<unknown> => {
+    const res = await httpClient.patch<unknown>(
+      `/api/v1/admin/facility-tiers/${encodeURIComponent(facilityId)}`,
+      payload,
+    );
+    return unwrapApiEnvelope<unknown>(res);
+  },
+
   // Admin tạo mới tài khoản Cơ sở Y tế đối tác và gửi email mật khẩu ngẫu nhiên
   createFacilityByAdmin: async (
     payload: CreateFacilityByAdminPayload,

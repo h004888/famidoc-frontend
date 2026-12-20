@@ -215,4 +215,83 @@ describe('inferMedicationType & PrescriptionLineEditor (Task 4)', () => {
     fireEvent.change(customRouteInput, { target: { value: 'Khí dung' } });
     expect((customRouteInput as HTMLInputElement).value).toBe('Khí dung');
   });
+
+  it('hiển thị dấu * cho tất cả trường bắt buộc khi showRequiredMarks=true và gọi onFieldBlur / hiển thị fieldErrors', () => {
+    const onFieldBlur = vi.fn();
+    render(
+      <PrescriptionLineEditor
+        index={0}
+        drug={{ ...baseDrug, medicationType: 'SINGLE_INGREDIENT' }}
+        canRemove={false}
+        conflicts={[]}
+        showRequiredMarks
+        fieldErrors={{
+          strength: 'Vui lòng nhập hàm lượng.',
+          unit: 'Vui lòng nhập đơn vị.',
+          dosage: 'Vui lòng nhập liều mỗi lần.',
+          durationDays: 'Vui lòng nhập số ngày.',
+          quantity: 'Vui lòng nhập tổng số lượng.',
+          frequency: 'Vui lòng chọn ít nhất 1 buổi dùng thuốc.',
+          activeIngredient: 'Vui lòng nhập hoạt chất (INN).',
+        }}
+        onFieldBlur={onFieldBlur}
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+
+    const requiredLabels = [
+      'Tên thuốc',
+      'Hoạt chất',
+      'Hàm lượng',
+      'Đường dùng',
+      'Đơn vị',
+      'Liều mỗi lần',
+      'Số ngày',
+      'Tổng số lượng',
+      'Số lần/ngày',
+    ];
+    for (const label of requiredLabels) {
+      const labelEl = screen.getByText(label);
+      expect(labelEl.parentElement).toHaveTextContent('*');
+    }
+
+    expect(screen.getByText('Vui lòng nhập hàm lượng.')).toBeInTheDocument();
+    expect(screen.getByText('Vui lòng nhập đơn vị.')).toBeInTheDocument();
+    expect(screen.getByText('Vui lòng nhập liều mỗi lần.')).toBeInTheDocument();
+    expect(screen.getByText('Vui lòng nhập số ngày.')).toBeInTheDocument();
+    expect(screen.getByText('Vui lòng nhập tổng số lượng.')).toBeInTheDocument();
+    expect(screen.getByText('Vui lòng chọn ít nhất 1 buổi dùng thuốc.')).toBeInTheDocument();
+    expect(screen.getByText('Vui lòng nhập hoạt chất (INN).')).toBeInTheDocument();
+
+    fireEvent.blur(screen.getByLabelText('Hoạt chất'));
+    fireEvent.blur(screen.getByLabelText('Hàm lượng'));
+    fireEvent.blur(screen.getByLabelText('Đơn vị'));
+    fireEvent.blur(screen.getByLabelText('Liều mỗi lần'));
+    fireEvent.blur(screen.getByLabelText('Số ngày'));
+    fireEvent.blur(screen.getByLabelText('Tổng số lượng'));
+
+    expect(onFieldBlur).toHaveBeenCalledWith('activeIngredient');
+    expect(onFieldBlur).toHaveBeenCalledWith('strength');
+    expect(onFieldBlur).toHaveBeenCalledWith('unit');
+    expect(onFieldBlur).toHaveBeenCalledWith('dosage');
+    expect(onFieldBlur).toHaveBeenCalledWith('durationDays');
+    expect(onFieldBlur).toHaveBeenCalledWith('quantity');
+  });
+
+  it('không gắn dấu * ở Hoạt chất khi medicationType là COMBINATION', () => {
+    render(
+      <PrescriptionLineEditor
+        index={0}
+        drug={{ ...baseDrug, medicationType: 'COMBINATION' }}
+        canRemove={false}
+        conflicts={[]}
+        showRequiredMarks
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+    const ingredientLabel = screen.getByText('Hoạt chất');
+    expect(ingredientLabel.parentElement).not.toHaveTextContent('*');
+  });
 });

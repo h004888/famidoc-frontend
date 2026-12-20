@@ -639,4 +639,54 @@ describe('DoctorVerificationView: chế độ bản chỉnh sửa', () => {
     expect(doctorsApi.submitMyCredentials).not.toHaveBeenCalled();
     expect(cchnInput).toHaveValue('CCHN-888');
   });
+
+  it('nạp học hàm/học vị từ tên đầy đủ hoặc academicTitleId và hiển thị đúng tên bác sĩ trong modal xác nhận', async () => {
+    vi.clearAllMocks();
+    vi.mocked(catalogsApi.getCatalogs).mockResolvedValue({
+      ...CATALOGS,
+      doctorAcademicTitles: [
+        { id: 'title-pgs-id', code: 'PGS', nameVi: 'Phó Giáo sư', sortOrder: 1 },
+      ],
+    } as any);
+    vi.mocked(doctorsApi.getDoctorMe).mockResolvedValue({
+      ...baseDoctor,
+      doctorName: 'BS. Nguyễn Văn Minh',
+      academicTitle: 'Thạc sĩ Bác sĩ',
+      doctorDegree: null,
+      academicTitleId: null,
+      experienceYears: 5,
+      credentials: existingCredentials,
+    } as any);
+
+    render(<DoctorVerificationView />);
+    const titleSelect = await screen.findByLabelText(/Học hàm \/ Học vị/i);
+    await waitFor(() => expect(titleSelect).toHaveValue('ThS.BS'));
+
+    fireEvent.click(screen.getByRole('button', { name: /Gửi Thẩm Định/i }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('BS. Nguyễn Văn Minh');
+    expect(dialog).not.toHaveTextContent('Bác sĩ—');
+  });
+
+  it('nạp học hàm/học vị từ academicTitleId khi academicTitle và doctorDegree rỗng', async () => {
+    vi.clearAllMocks();
+    vi.mocked(catalogsApi.getCatalogs).mockResolvedValue({
+      ...CATALOGS,
+      doctorAcademicTitles: [
+        { id: 'title-pgs-id', code: 'PGS', nameVi: 'Phó Giáo sư', sortOrder: 1 },
+      ],
+    } as any);
+    vi.mocked(doctorsApi.getDoctorMe).mockResolvedValue({
+      ...baseDoctor,
+      academicTitle: null,
+      doctorDegree: null,
+      academicTitleId: 'title-pgs-id',
+      experienceYears: 5,
+      credentials: existingCredentials,
+    } as any);
+
+    render(<DoctorVerificationView />);
+    const titleSelect = await screen.findByLabelText(/Học hàm \/ Học vị/i);
+    await waitFor(() => expect(titleSelect).toHaveValue('PGS.TS.BS'));
+  });
 });
