@@ -259,6 +259,7 @@ export interface DoctorTimetableResponse {
 
 export interface ListEncountersQueryDto {
   contractId?: string;
+  includeChildRenewals?: boolean;
   status?: EncounterStatus | string;
   category?: EncounterCategory | string;
   encounterType?: EncounterType | string;
@@ -496,10 +497,17 @@ export const encountersApi = {
 
   getPendingRescheduleRequests: async (
     contractId?: string,
+    includeChildRenewals?: boolean,
   ): Promise<EncounterRescheduleRequestItem[]> => {
+    const query = contractId
+      ? {
+          contractId,
+          ...(includeChildRenewals !== undefined ? { includeChildRenewals } : {}),
+        }
+      : undefined;
     const raw = await httpClient.get<EncounterRescheduleRequestItem[]>(
       '/api/v1/encounters/reschedule-requests/pending',
-      contractId ? { contractId } : undefined,
+      query,
     );
     const unwrapped = unwrapApiEnvelope(raw);
     return Array.isArray(unwrapped) ? unwrapped : [];
@@ -509,7 +517,8 @@ export const encountersApi = {
     fromDate?: string,
     toDate?: string,
     /** Chỉ Admin dùng; bỏ trống để xem toàn bộ nền tảng. CSYT luôn bị giới hạn ở cơ sở của mình. */
-    facilityId?: string
+    facilityId?: string,
+    encounterType?: EncounterType,
   ): Promise<{
     facilityId: string | null;
     encounters: EncounterItem[];
@@ -519,6 +528,7 @@ export const encountersApi = {
       fromDate,
       toDate,
       facilityId,
+      ...(encounterType ? { encounterType } : {}),
     });
     return unwrapApiEnvelope(raw) as {
       facilityId: string | null;

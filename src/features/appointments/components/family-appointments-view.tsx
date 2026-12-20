@@ -126,9 +126,6 @@ export function FamilyAppointmentsView() {
   const [rejectRescheduleTarget, setRejectRescheduleTarget] =
     useState<EncounterRescheduleRequestItem | null>(null);
   const [rejectRescheduleNote, setRejectRescheduleNote] = useState('');
-  const [cancelEncounterTarget, setCancelEncounterTarget] = useState<EncounterItem | null>(null);
-  const [cancelEncounterReason, setCancelEncounterReason] = useState('');
-  const [cancellingEncounter, setCancellingEncounter] = useState(false);
 
   const [viewMode, setViewMode] = useState<'week' | 'month'>('month');
   const [statusTab, setStatusTab] = useState<'today' | 'upcoming' | 'history'>('today');
@@ -150,10 +147,14 @@ export function FamilyAppointmentsView() {
     try {
       const [res, pendingList] = await Promise.all([
         encountersApi.getFamilyTimetable({
-          ...(effectiveContractId ? { contractId: effectiveContractId } : {}),
+          ...(effectiveContractId
+            ? { contractId: effectiveContractId, includeChildRenewals: true }
+            : {}),
           pageSize: 50,
         }),
-        encountersApi.getPendingRescheduleRequests(effectiveContractId || undefined).catch(() => []),
+        effectiveContractId
+          ? encountersApi.getPendingRescheduleRequests(effectiveContractId, true).catch(() => [])
+          : encountersApi.getPendingRescheduleRequests(undefined).catch(() => []),
       ]);
       const pendingOnly = (pendingList ?? []).filter((r) => r.status === 'PENDING');
       const pendingByEncounter = new Map(pendingOnly.map((r) => [r.encounterId, r]));
@@ -317,27 +318,6 @@ export function FamilyAppointmentsView() {
     }
   };
 
-  const handleConfirmCancelEncounter = async () => {
-    if (!cancelEncounterTarget) return;
-    const trimmed = cancelEncounterReason.trim();
-    if (trimmed.length < 3) {
-      toast.error('Vui lòng nhập lý do hủy lịch (tối thiểu 3 ký tự).');
-      return;
-    }
-    setCancellingEncounter(true);
-    try {
-      await encountersApi.cancelEncounter(cancelEncounterTarget.id, trimmed);
-      toast.success('Đã hủy lịch khám và cập nhật bảng lịch.');
-      setCancelEncounterTarget(null);
-      setCancelEncounterReason('');
-      await refreshScheduleAndQuotas();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Không thể hủy lịch khám.');
-    } finally {
-      setCancellingEncounter(false);
-    }
-  };
-
   const handleWithdrawReschedule = async (encounterId: string, requestId: string) => {
     setDecidingRescheduleId(requestId);
     try {
@@ -357,12 +337,27 @@ export function FamilyAppointmentsView() {
       quotas.videoPolicy === 'CONTRACT' ||
       quotas.telehealth > 0);
 
+  const isVisibleForSelectedContract = (
+    contractId?: string | null,
+    contractStatus?: string | null,
+  ) =>
+    !contractId ||
+    contractId === effectiveContractId ||
+    contractStatus === 'PENDING_ACTIVATION';
+
   const visibleAppointments = effectiveContractId
-    ? appointments.filter((a) => !a.contractId || a.contractId === effectiveContractId)
+    ? appointments.filter((a) =>
+        isVisibleForSelectedContract(a.contractId, a.contractStatus),
+      )
     : appointments;
 
   const visibleRawEncounters = effectiveContractId
-    ? rawEncounters.filter((e) => !e.contractId || e.contractId === effectiveContractId)
+    ? rawEncounters.filter((e) =>
+        isVisibleForSelectedContract(
+          e.contractId,
+          e.contractStatus ?? e.contract?.contractStatus,
+        ),
+      )
     : rawEncounters;
 
   const hasUpcomingOrActiveTelehealth = visibleRawEncounters.some(
@@ -813,6 +808,15 @@ export function FamilyAppointmentsView() {
                       >
                         {lane.familyStatusLabel}
                       </Badge>
+                      {(enc.contractStatus ?? enc.contract?.contractStatus) ===
+                        'PENDING_ACTIVATION' && (
+                        <Badge
+                          variant="outline"
+                          className="border-sky-300 bg-sky-50 text-sky-900 text-[11px] font-semibold"
+                        >
+                          Kỳ gia hạn · Chờ hiệu lực
+                        </Badge>
+                      )}
                     </div>
                   </div>
 
@@ -1024,34 +1028,6 @@ export function FamilyAppointmentsView() {
                     }
                     return null;
                   })()}
-                  {(() => {
-                    const statusUpper = String(enc.encounterStatus || '').toUpperCase();
-                    const contractStatus = enc.contractStatus ?? enc.contract?.contractStatus;
-                    const isPendingActivation = contractStatus === 'PENDING_ACTIVATION';
-                    const canCancelCard =
-                      !isPendingActivation &&
-                      !lane.hasFinalizedRecord &&
-                      !lane.familyConfirmed &&
-                      !lane.familyReportedNoShow &&
-                      (statusUpper === 'REQUESTED' ||
-                        (statusUpper === 'CONFIRMED' &&
-                          (isHome || !isTelehealthJoinWindowExpired(enc, now))));
-                    if (!canCancelCard) return null;
-                    return (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-8 rounded-lg border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-50"
-                        onClick={() => {
-                          setCancelEncounterTarget(enc);
-                          setCancelEncounterReason('');
-                        }}
-                      >
-                        Hủy lịch
-                      </Button>
-                    );
-                  })()}
                   {lane.hasFinalizedRecord && !lane.familyReportedNoShow && (
                     <Link
                       href="/family/medical-book"
@@ -1226,66 +1202,6 @@ export function FamilyAppointmentsView() {
         onConfirmArrival={(encounter) => setConfirmModal({ encounter, mode: 'ARRIVED' })}
         onReload={refreshScheduleAndQuotas}
       />
-
-      {/* Dialog: Hủy lịch khám (bắt buộc nhập lý do) */}
-      <Dialog
-        open={Boolean(cancelEncounterTarget)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setCancelEncounterTarget(null);
-            setCancelEncounterReason('');
-          }
-        }}
-      >
-        <DialogContent className="sm:max-w-md rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold text-slate-900">
-              Hủy lịch khám
-            </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              Vui lòng nhập lý do hủy để bác sĩ nắm thông tin và cập nhật lại bảng lịch.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 text-xs">
-            <div className="space-y-1.5">
-              <Label htmlFor="family-cancel-reason" className="text-xs font-semibold text-slate-800">
-                Lý do hủy lịch *
-              </Label>
-              <Textarea
-                id="family-cancel-reason"
-                rows={3}
-                value={cancelEncounterReason}
-                onChange={(e) => setCancelEncounterReason(e.target.value)}
-                placeholder="VD: Gia đình có việc bận đột xuất, xin phép hủy để đặt lại khung giờ khác..."
-                className="text-xs"
-              />
-            </div>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={cancellingEncounter}
-                onClick={() => {
-                  setCancelEncounterTarget(null);
-                  setCancelEncounterReason('');
-                }}
-              >
-                Quay lại
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="destructive"
-                disabled={cancellingEncounter || cancelEncounterReason.trim().length < 3}
-                onClick={() => void handleConfirmCancelEncounter()}
-              >
-                {cancellingEncounter ? 'Đang hủy...' : 'Xác nhận hủy lịch'}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {/* Dialog: Từ chối đề xuất đổi lịch & giữ lịch cũ (bắt buộc nhập lý do) */}
       <Dialog

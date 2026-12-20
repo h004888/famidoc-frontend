@@ -709,38 +709,45 @@ function DashboardSidebarInner({ initialRole }: { initialRole?: LoginRole }) {
         {!isCollapsedState &&
           !isFamilyLocked &&
           (effectiveRole === 'FAMILY' || effectiveRole === 'PATIENT') &&
-          effectivePendingContracts.length > 0 && (
-            <div
-              className="space-y-2 rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-xs"
-              data-testid="sidebar-pending-contracts-notice"
-            >
-              <div className="flex items-center justify-between gap-2 font-semibold text-blue-950">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[15px] text-primary">
-                    pending_actions
+          (() => {
+            const processingContracts = effectivePendingContracts.filter(
+              (item) => item.contractStatus !== 'PENDING_ACTIVATION',
+            );
+            if (processingContracts.length === 0) return null;
+
+            return (
+              <div
+                className="space-y-2 rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-xs"
+                data-testid="sidebar-pending-contracts-notice"
+              >
+                <div className="flex items-center justify-between gap-2 font-semibold text-blue-950">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[15px] text-primary">
+                      pending_actions
+                    </span>
+                    <span>Gói đang xử lý ({processingContracts.length})</span>
                   </span>
-                  <span>Gói đang xử lý ({effectivePendingContracts.length})</span>
-                </span>
+                </div>
+                <div className="space-y-1.5">
+                  {processingContracts.map((item) => (
+                    <Link
+                      key={item.id}
+                      href={buildPendingContractHref(item)}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-blue-200/80 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 hover:border-primary hover:text-primary transition-colors"
+                    >
+                      <span className="truncate">
+                        {item.careGroupName || item.contractNumber || 'Hợp đồng mới'}
+                      </span>
+                      <span className="shrink-0 text-[10px] font-bold text-primary">
+                        {item.contractStatus === 'PENDING_PAYMENT' ? 'Thanh toán' : 'Theo dõi'} →
+                      </span>
+                    </Link>
+                  ))}
+                </div>
               </div>
-              <div className="space-y-1.5">
-                {effectivePendingContracts.map((item) => (
-                  <Link
-                    key={item.id}
-                    href={buildPendingContractHref(item)}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-blue-200/80 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 hover:border-primary hover:text-primary transition-colors"
-                  >
-                    <span className="truncate">
-                      {item.careGroupName || item.contractNumber || 'Hợp đồng mới'}
-                    </span>
-                    <span className="shrink-0 text-[10px] font-bold text-primary">
-                      {item.contractStatus === 'PENDING_PAYMENT' ? 'Thanh toán' : 'Theo dõi'} →
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
+            );
+          })()}
 
         {/* Global Settings */}
         <div className="space-y-1 border-t border-slate-100 pt-2">

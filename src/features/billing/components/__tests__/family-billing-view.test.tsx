@@ -6,7 +6,10 @@ import { FamilyBillingDetailView } from '../family-billing-detail-view';
 import { FamilyBillingView } from '../family-billing-view';
 
 let query: URLSearchParams;
-let pending: { id: string; contractStatus: string } | undefined;
+let pending:
+  | { id: string; contractStatus: string; upgradedFromId?: string | null }
+  | undefined;
+let selectedContractIdMock: string | null = null;
 let activeContract:
   | {
       id: string;
@@ -27,8 +30,11 @@ vi.mock('@/components/layout/family-subscription-gate', () => ({
     gateStatus: {
       hasActiveContract: Boolean(activeContract),
       activeContract: activeContract ?? null,
+      activeContracts: activeContract ? [activeContract] : [],
       pendingContract: pending ?? null,
+      pendingContracts: pending ? [pending] : [],
     },
+    selectedContractId: selectedContractIdMock,
     isLoadingGate: false,
     gateError: null,
   }),
@@ -61,6 +67,7 @@ describe('FamilyBillingView & FamilyBillingDetailView', () => {
     query = new URLSearchParams();
     pending = undefined;
     activeContract = undefined;
+    selectedContractIdMock = null;
     vi.mocked(paymentsApi.listMyPaymentRequests).mockResolvedValue([]);
     vi.mocked(supportCasesApi.list).mockResolvedValue({
       items: [],
@@ -372,5 +379,78 @@ describe('FamilyBillingView & FamilyBillingDetailView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xem biên lai phụ lục' }));
     const receiptDialog = within(await screen.findByRole('dialog'));
     expect(receiptDialog.getByText('FD-ADD-011')).toBeInTheDocument();
+  });
+
+  it('không khởi tạo BookingPaymentStep khi queryContractId là kỳ gia hạn PENDING_ACTIVATION và hiển thị đủ biên lai PAID của kỳ gia hạn', async () => {
+    activeContract = {
+      id: 'ctr-active-1',
+      contractNumber: 'MC-ACTIVE-01',
+      memberCount: 2,
+      endDate: '2027-01-21T00:00:00.000Z',
+      packageName: 'Trải nghiệm',
+    };
+    pending = {
+      id: 'ctr-renewal-1',
+      contractStatus: 'PENDING_ACTIVATION',
+      upgradedFromId: 'ctr-active-1',
+    };
+    selectedContractIdMock = 'ctr-active-1';
+    query = new URLSearchParams('contractId=ctr-renewal-1');
+
+    vi.mocked(paymentsApi.listMyPaymentRequests).mockResolvedValue([
+      {
+        id: 'inv-renewal-paid',
+        contractId: 'ctr-renewal-1',
+        contractNumber: 'MC-RENEW-01',
+        contractStatus: 'PENDING_ACTIVATION',
+        packageName: 'Trải nghiệm',
+        facilityName: 'Phòng khám FamiDoc',
+        paymentCode: 'FD-RENEW-PAID',
+        transferContent: 'FAMIDOC RENEW',
+        amountVnd: 220000,
+        status: 'PAID',
+        expectedAccountNumber: '0123456789',
+        expectedGateway: 'MBBank',
+        createdAt: '2026-12-21T01:00:00Z',
+        expiresAt: '2026-12-21T01:15:00Z',
+        paidAt: '2026-12-21T01:05:00Z',
+        latestTransaction: null,
+        openSupportCase: null,
+      },
+      {
+        id: 'inv-active-paid',
+        contractId: 'ctr-active-1',
+        contractNumber: 'MC-ACTIVE-01',
+        contractStatus: 'ACTIVE',
+        packageName: 'Trải nghiệm',
+        facilityName: 'Phòng khám FamiDoc',
+        paymentCode: 'FD-ACTIVE-PAID',
+        transferContent: 'FAMIDOC ACTIVE',
+        amountVnd: 220000,
+        status: 'PAID',
+        expectedAccountNumber: '0123456789',
+        expectedGateway: 'MBBank',
+        createdAt: '2026-11-21T01:00:00Z',
+        expiresAt: '2026-11-21T01:15:00Z',
+        paidAt: '2026-11-21T01:05:00Z',
+        latestTransaction: null,
+        openSupportCase: null,
+      },
+    ]);
+
+    const { unmount } = render(<FamilyBillingView />);
+
+    expect(screen.queryByTestId('payment-step')).not.toBeInTheDocument();
+    expect(await screen.findByText('FD-RENEW-PAID')).toBeInTheDocument();
+    unmount();
+
+    // Khi vào /family/billing (không có query contractId, đang chọn HĐ gốc ctr-active-1):
+    // hiển thị cả biên lai HĐ gốc lẫn biên lai kỳ gia hạn PENDING_ACTIVATION
+    query = new URLSearchParams();
+    render(<FamilyBillingView />);
+
+    expect(screen.queryByTestId('payment-step')).not.toBeInTheDocument();
+    expect(await screen.findByText('FD-RENEW-PAID')).toBeInTheDocument();
+    expect(screen.getByText('FD-ACTIVE-PAID')).toBeInTheDocument();
   });
 });

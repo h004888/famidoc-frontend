@@ -658,12 +658,8 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     expect(lockNotice).toHaveTextContent('01/07/2099');
   });
 
-  it('ẩn lịch CANCELLED (gia đình hủy / bác sĩ từ chối) khỏi bảng lịch và bắt buộc nhập lý do khi Hủy lịch', async () => {
+  it('ẩn lịch CANCELLED (gia đình hủy / bác sĩ từ chối) khỏi bảng lịch và không hiển thị nút Hủy lịch trên card', async () => {
     const user = userEvent.setup();
-    vi.mocked(encountersApi.cancelEncounter).mockResolvedValue({
-      id: 'enc-req-today',
-      encounterStatus: 'CANCELLED',
-    } as any);
     vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValue({
       data: [
         {
@@ -702,24 +698,8 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     expect(screen.queryByTitle(/14:30.*BS\. Đã Từ Chối/i)).not.toBeInTheDocument();
     expect(screen.getByTitle(/09:00.*BS\. Đang Chờ/i)).toBeInTheDocument();
 
-    // Bấm Hủy lịch -> bắt buộc nhập lý do
-    await user.click(screen.getByRole('button', { name: 'Hủy lịch' }));
-    const confirmCancelBtn = screen.getByRole('button', { name: 'Xác nhận hủy lịch' });
-    expect(confirmCancelBtn).toBeDisabled();
-
-    await user.type(
-      screen.getByLabelText(/Lý do hủy lịch/i),
-      'Gia đình đổi sang tuần sau',
-    );
-    expect(confirmCancelBtn).not.toBeDisabled();
-    await user.click(confirmCancelBtn);
-
-    await waitFor(() => {
-      expect(encountersApi.cancelEncounter).toHaveBeenCalledWith(
-        'enc-req-today',
-        'Gia đình đổi sang tuần sau',
-      );
-    });
+    // Nút Hủy lịch trên card trong tab đã bị xóa
+    expect(screen.queryByRole('button', { name: 'Hủy lịch' })).not.toBeInTheDocument();
 
     // Tab Đã hoàn tất vẫn hiển thị lý do hủy / từ chối
     await user.click(screen.getByRole('tab', { name: /Đã hoàn tất \(1\)/i }));
@@ -791,5 +771,61 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
 
     render(<FamilyAppointmentsView />);
     expect(await screen.findByRole('link', { name: /Phòng tư vấn Video/i })).toBeInTheDocument();
+  });
+
+  it('truyền includeChildRenewals=true và hiển thị badge Kỳ gia hạn cho lịch PENDING_ACTIVATION', async () => {
+    const user = userEvent.setup();
+    vi.mocked(contractsApi.getFamilyGateStatus).mockResolvedValue({
+      hasActiveContract: true,
+      activeContracts: [{ id: 'c-1', contractStatus: 'ACTIVE' }],
+    } as any);
+    vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValue({
+      id: 'c-1',
+      remainingHomeVisits: 1,
+      remainingTelehealth: 1,
+      servicePackage: {
+        packageName: 'Gói Cơ Bản',
+        periodicVisitsQuota: 2,
+        telehealthQuota: 2,
+        videoQuotaPolicy: 'FIXED',
+        quotaPeriod: 'PER_TERM',
+      },
+    } as any);
+    vi.mocked(encountersApi.getFamilyTimetable).mockResolvedValue({
+      data: [
+        {
+          id: 'enc-renewal-1',
+          contractId: 'c-renewal-1',
+          contractStatus: 'PENDING_ACTIVATION',
+          contractStartDate: '2099-06-15',
+          doctorId: 'd-1',
+          scheduledDate: '2099-06-20',
+          scheduledTime: '08:00',
+          slotWindow: 'MORNING',
+          encounterType: 'HOME_VISIT',
+          category: 'PERIODIC_ROUTINE',
+          encounterStatus: 'CONFIRMED',
+          clinicalEmrs: [],
+          doctor: { id: 'd-1', doctorName: 'BS. Tâm' },
+        },
+      ] as any,
+      pagination: { page: 1, pageSize: 50, totalItems: 1, totalPages: 1 },
+    });
+
+    render(<FamilyAppointmentsView />);
+
+    await waitFor(() => {
+      expect(encountersApi.getFamilyTimetable).toHaveBeenCalledWith(
+        expect.objectContaining({
+          contractId: 'c-1',
+          includeChildRenewals: true,
+        }),
+      );
+    });
+    expect(encountersApi.getPendingRescheduleRequests).toHaveBeenCalledWith('c-1', true);
+    const upcomingTab = await screen.findByRole('tab', { name: /Sắp tới \(1\)/i });
+    await user.click(upcomingTab);
+    expect(await screen.findByText('Kỳ gia hạn · Chờ hiệu lực')).toBeInTheDocument();
+    expect(screen.getByTestId('pending-activation-lock-notice')).toBeInTheDocument();
   });
 });

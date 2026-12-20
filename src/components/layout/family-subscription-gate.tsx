@@ -41,9 +41,17 @@ export function hasAnyActiveFamilyContract(
 export function buildPendingContractHref(contract: {
   id: string;
   contractStatus?: string;
+  upgradedFromId?: string | null;
 }): string {
   const encodedContractId = encodeURIComponent(contract.id);
+  if (contract.contractStatus === 'PENDING_ACTIVATION') {
+    const targetId = contract.upgradedFromId || contract.id;
+    return `/family/subscription/${encodeURIComponent(targetId)}`;
+  }
   if (contract.contractStatus === 'PENDING_PAYMENT') {
+    if (contract.upgradedFromId) {
+      return `/family/subscription/${encodeURIComponent(contract.upgradedFromId)}`;
+    }
     return `/booking/payment?contractId=${encodedContractId}`;
   }
   return `/booking/tracking?contractId=${encodedContractId}`;

@@ -31,6 +31,7 @@ interface FacilityScheduleItem {
   encounterType: string;
   patientName: string;
   contractNumber: string;
+  contractEnded: boolean;
   assignedDoctor: string;
   rawDate: string;
   rawTime: string;
@@ -39,6 +40,8 @@ interface FacilityScheduleItem {
   rawStatus: string;
   pendingReschedule: EncounterRescheduleRequestItem | null;
 }
+
+const ENDED_CONTRACT_STATUSES = new Set(['EXPIRED', 'CANCELLED', 'TERMINATED']);
 
 function formatDayHeading(isoDate: string, todayIso: string): string {
   const parsed = new Date(`${isoDate}T00:00:00`);
@@ -171,6 +174,17 @@ const PROGRESS_STEPS = [
   { label: 'Hoàn thành', step: 3 },
 ];
 
+const VIDEO_PROGRESS_STEPS = [
+  { label: 'Đã xếp', step: 0 },
+  { label: 'Đang khám', step: 2 },
+  { label: 'Hoàn thành', step: 3 },
+];
+
+function isVideoEncounter(encounterType?: string | null): boolean {
+  const normalized = String(encounterType || '').toUpperCase();
+  return normalized === 'TELEHEALTH' || normalized === 'TELEMEDICINE';
+}
+
 export function FacilityCoordinationView() {
   const [appointments, setAppointments] = useState<FacilityScheduleItem[]>([]);
   const router = useRouter();
@@ -179,6 +193,7 @@ export function FacilityCoordinationView() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [doctorFilter, setDoctorFilter] = useState<string>('__ALL__');
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'HOME_VISIT' | 'TELEHEALTH'>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'CONFIRMED' | 'LIVE' | 'COMPLETED'>('ALL');
   const [viewMode, setViewMode] = useState<'timeline' | 'weekly' | 'reconciliation'>('timeline');
   const [decidingId, setDecidingId] = useState<string | null>(null);
@@ -199,12 +214,11 @@ export function FacilityCoordinationView() {
     setLoadError(null);
     try {
       const board = await encountersApi.getFacilityScheduleBoard();
-      const homeVisits = (board.encounters ?? []).filter(
-        (enc: EncounterItem) =>
-          enc.encounterType !== 'TELEHEALTH' && enc.encounterStatus !== 'CANCELLED'
+      const activeEncounters = (board.encounters ?? []).filter(
+        (enc: EncounterItem) => enc.encounterStatus !== 'CANCELLED'
       );
-      setRawEncounters(homeVisits);
-      const mapped: FacilityScheduleItem[] = homeVisits
+      setRawEncounters(activeEncounters);
+      const mapped: FacilityScheduleItem[] = activeEncounters
         .map((enc: EncounterItem) => {
           const rawTime = enc.scheduledTime?.includes('T')
             ? enc.scheduledTime.slice(11, 16)
@@ -229,6 +243,10 @@ export function FacilityCoordinationView() {
             encounterType: enc.encounterType,
             patientName,
             contractNumber: enc.contract?.contractNumber || enc.contractId,
+            contractEnded: Boolean(
+              enc.contract?.contractStatus &&
+                ENDED_CONTRACT_STATUSES.has(String(enc.contract.contractStatus).toUpperCase()),
+            ),
             assignedDoctor: enc.doctor?.doctorName || 'Bác sĩ phụ trách',
             rawDate: enc.scheduledDate?.slice(0, 10) ?? '',
             rawTime,
@@ -278,7 +296,7 @@ export function FacilityCoordinationView() {
       return true;
     }
     return (
-      a.encounterType === 'HOME_VISIT' &&
+      (a.encounterType === 'HOME_VISIT' || isVideoEncounter(a.encounterType)) &&
       isEncounterActiveToday({
         scheduledDate: a.rawDate,
         encounterStatus: a.rawStatus,
@@ -296,6 +314,8 @@ export function FacilityCoordinationView() {
   const filteredAppointments = useMemo(() => {
     return appointments.filter((apt) => {
       if (doctorFilter !== '__ALL__' && apt.assignedDoctor !== doctorFilter) return false;
+      if (typeFilter === 'HOME_VISIT' && apt.encounterType !== 'HOME_VISIT') return false;
+      if (typeFilter === 'TELEHEALTH' && !isVideoEncounter(apt.encounterType)) return false;
       if (statusFilter === 'CONFIRMED' && apt.rawStatus !== 'CONFIRMED') return false;
       if (statusFilter === 'LIVE' && !isLiveAppointment(apt)) {
         return false;
@@ -303,7 +323,7 @@ export function FacilityCoordinationView() {
       if (statusFilter === 'COMPLETED' && apt.rawStatus !== 'COMPLETED') return false;
       return true;
     });
-  }, [appointments, doctorFilter, statusFilter, isLiveAppointment]);
+  }, [appointments, doctorFilter, typeFilter, statusFilter, isLiveAppointment]);
 
   const groupedByDate = useMemo(() => {
     const groups = new Map<string, FacilityScheduleItem[]>();
@@ -404,6 +424,33 @@ export function FacilityCoordinationView() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <div
+              role="group"
+              aria-label="Lọc theo loại hình khám"
+              className="inline-flex items-center p-1 bg-white rounded-xl border border-slate-200/80 shadow-2xs"
+            >
+              {(
+                [
+                  { key: 'ALL', label: 'Tất cả' },
+                  { key: 'HOME_VISIT', label: 'Tại nhà' },
+                  { key: 'TELEHEALTH', label: 'Khám video' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setTypeFilter(item.key)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    typeFilter === item.key
+                      ? 'bg-primary text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
             {doctorOptions.length > 0 && (
               <select
                 aria-label="Lọc theo bác sĩ"
@@ -614,11 +661,11 @@ export function FacilityCoordinationView() {
           <Card className="bg-white rounded-2xl border-slate-200 p-10 text-center space-y-2">
             <span className="material-symbols-outlined text-4xl text-slate-300">event_note</span>
             <h3 className="text-sm font-bold text-slate-900">
-              Chưa có ca khám tại nhà nào trong bộ lọc này
+              Chưa có ca khám nào trong bộ lọc này
             </h3>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Các buổi khám tại nhà tự động theo gói hợp đồng 4 bên thuộc cơ sở y tế sẽ hiển thị
-              tại đây để điều phối và theo dõi tiến độ.
+              Các buổi khám tại nhà và tư vấn video thuộc cơ sở y tế sẽ hiển thị tại đây để điều
+              phối và theo dõi tiến độ.
             </p>
           </Card>
         ) : viewMode === 'weekly' ? (
@@ -703,25 +750,41 @@ export function FacilityCoordinationView() {
                             <div className="space-y-1.5">
                               {cellItems.map((apt) => {
                                 const info = getStatusBadge(apt.rawStatus);
+                                const isVideo = isVideoEncounter(apt.encounterType);
+                                const canFacilityReschedule =
+                                  apt.encounterType === 'HOME_VISIT' &&
+                                  apt.rawStatus === 'CONFIRMED' &&
+                                  !apt.pendingReschedule;
                                 return (
                                   <button
                                     key={apt.id}
                                     type="button"
                                     onClick={() => {
-                                      if (apt.rawStatus === 'CONFIRMED' && !apt.pendingReschedule) {
+                                      if (canFacilityReschedule) {
                                         handleOpenFacilityReschedule(apt);
                                       }
                                     }}
                                     className={`w-full text-left rounded-lg border p-2 transition-colors ${
-                                      apt.rawStatus === 'CONFIRMED' && !apt.pendingReschedule
+                                      canFacilityReschedule
                                         ? 'border-primary/25 bg-primary/5 hover:bg-primary/10 cursor-pointer'
                                         : 'border-slate-200 bg-slate-50 cursor-default'
                                     }`}
                                   >
-                                    <div className="font-bold text-primary tabular-nums">
-                                      {apt.rawTime}
+                                    <div className="flex items-center justify-between gap-1">
+                                      <span className="font-bold text-primary tabular-nums">
+                                        {apt.rawTime}
+                                      </span>
+                                      <span
+                                        className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                                          isVideo
+                                            ? 'bg-primary-soft text-primary'
+                                            : 'bg-emerald-50 text-emerald-800'
+                                        }`}
+                                      >
+                                        {isVideo ? 'Khám video' : 'Tại nhà'}
+                                      </span>
                                     </div>
-                                    <div className="font-medium text-slate-900 truncate">
+                                    <div className="font-medium text-slate-900 truncate mt-0.5">
                                       {apt.patientName}
                                     </div>
                                     <div className="text-[10px] text-slate-500 mt-0.5">
@@ -756,6 +819,8 @@ export function FacilityCoordinationView() {
                 <div className="space-y-3">
                   {dayItems.map((apt) => {
                     const statusInfo = getStatusBadge(apt.rawStatus);
+                    const isVideo = isVideoEncounter(apt.encounterType);
+                    const progressSteps = isVideo ? VIDEO_PROGRESS_STEPS : PROGRESS_STEPS;
                     return (
                       <Card
                         key={apt.id}
@@ -785,29 +850,54 @@ export function FacilityCoordinationView() {
                             </div>
                           </div>
 
-                          {/* Column 3: Family & Address */}
+                          {/* Column 3: Family & Address / Video mode */}
                           <div className="min-w-0 space-y-1">
-                            <div className="text-sm font-semibold text-slate-900 truncate">
-                              {apt.patientName}
-                            </div>
-                            <div className="flex items-center gap-1.5 text-xs text-slate-600">
-                              <span className="material-symbols-outlined text-[15px] text-slate-400 shrink-0">
-                                location_on
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-semibold text-slate-900 truncate">
+                                {apt.patientName}
                               </span>
                               <span
-                                className={
-                                  apt.address === 'Chưa cập nhật địa chỉ'
-                                    ? 'text-slate-400'
-                                    : 'text-slate-600'
-                                }
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                  isVideo
+                                    ? 'bg-primary-soft text-primary border-primary/20'
+                                    : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                }`}
                               >
-                                {apt.address}
+                                <span className="material-symbols-outlined text-[13px]">
+                                  {isVideo ? 'videocam' : 'home_health'}
+                                </span>
+                                <span>{isVideo ? 'Khám video' : 'Tại nhà'}</span>
                               </span>
                             </div>
-                            {apt.onSiteContact && (
-                              <div className="text-[11px] text-slate-500">
-                                Người liên hệ: {apt.onSiteContact}
+                            {isVideo ? (
+                              <div className="flex items-center gap-1.5 text-xs text-primary font-medium">
+                                <span className="material-symbols-outlined text-[15px] shrink-0">
+                                  videocam
+                                </span>
+                                <span>Khám video trực tuyến</span>
                               </div>
+                            ) : (
+                              <>
+                                <div className="flex items-center gap-1.5 text-xs text-slate-600">
+                                  <span className="material-symbols-outlined text-[15px] text-slate-400 shrink-0">
+                                    location_on
+                                  </span>
+                                  <span
+                                    className={
+                                      apt.address === 'Chưa cập nhật địa chỉ'
+                                        ? 'text-slate-400'
+                                        : 'text-slate-600'
+                                    }
+                                  >
+                                    {apt.address}
+                                  </span>
+                                </div>
+                                {apt.onSiteContact && (
+                                  <div className="text-[11px] text-slate-500">
+                                    Người liên hệ: {apt.onSiteContact}
+                                  </div>
+                                )}
+                              </>
                             )}
                           </div>
 
@@ -823,21 +913,38 @@ export function FacilityCoordinationView() {
                             </span>
 
                             <div className="flex flex-wrap items-center justify-end gap-2">
-                              <Button
-                                asChild
-                                variant="outline"
-                                size="sm"
-                                className="h-8 rounded-xl text-xs font-semibold gap-1.5"
-                              >
-                                <Link href={`/facility/encounters/${encodeURIComponent(apt.id)}`}>
-                                  <span className="material-symbols-outlined text-[15px] text-slate-600">
-                                    visibility
-                                  </span>
-                                  <span>Xem chi tiết</span>
-                                </Link>
-                              </Button>
+                              {apt.contractEnded ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled
+                                  title="Hợp đồng y tế đã kết thúc, Cơ sở y tế không còn quyền xem hồ sơ bệnh án"
+                                  className="h-8 rounded-xl text-xs font-semibold gap-1.5 text-slate-500"
+                                >
+                                  <span className="material-symbols-outlined text-[15px]">lock</span>
+                                  <span>Hợp đồng đã kết thúc</span>
+                                </Button>
+                              ) : (
+                                <Button
+                                  asChild
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 rounded-xl text-xs font-semibold gap-1.5"
+                                >
+                                  <Link href={`/facility/encounters/${encodeURIComponent(apt.id)}`}>
+                                    <span className="material-symbols-outlined text-[15px] text-slate-600">
+                                      visibility
+                                    </span>
+                                    <span>Xem chi tiết</span>
+                                  </Link>
+                                </Button>
+                              )}
 
-                              {apt.rawStatus === 'CONFIRMED' && !apt.pendingReschedule && (
+                              {!apt.contractEnded &&
+                                apt.encounterType === 'HOME_VISIT' &&
+                                apt.rawStatus === 'CONFIRMED' &&
+                                !apt.pendingReschedule && (
                                 <Button
                                   type="button"
                                   variant="outline"
@@ -870,13 +977,13 @@ export function FacilityCoordinationView() {
                           </div>
                         )}
 
-                        {/* 4-stage arrival & visit progress bar */}
+                        {/* Encounter progress bar */}
                         {statusInfo.stepIndex >= 0 && (
                           <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[11px]">
                             <span className="font-semibold text-slate-500 mr-1">
-                              Tiến độ thực địa:
+                              {isVideo ? 'Tiến độ tư vấn video:' : 'Tiến độ thực địa:'}
                             </span>
-                            {PROGRESS_STEPS.map((st, index) => {
+                            {progressSteps.map((st, index) => {
                               const isDone = statusInfo.stepIndex > st.step;
                               const isCurrent = statusInfo.stepIndex === st.step;
                               return (
@@ -901,7 +1008,7 @@ export function FacilityCoordinationView() {
                                     />
                                     <span>{st.label}</span>
                                   </span>
-                                  {index < PROGRESS_STEPS.length - 1 && (
+                                  {index < progressSteps.length - 1 && (
                                     <span aria-hidden="true" className="text-slate-300">
                                       —
                                     </span>

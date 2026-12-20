@@ -563,6 +563,16 @@ export function SubscriptionContractDetailView({
                   Tiếp tục thanh toán
                 </Button>
               )}
+              {activeChildRenewal.contractStatus === 'PENDING_ACTIVATION' && (
+                <Button
+                  asChild
+                  className="rounded-xl text-xs font-semibold"
+                >
+                  <Link href="/family/appointments">
+                    Xem lịch khám tại nhà kỳ mới
+                  </Link>
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"
