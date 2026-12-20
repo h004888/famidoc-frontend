@@ -286,7 +286,7 @@ describe('DoctorDetailView (API-only rendering)', () => {
       phone: '1900 1234',
       workingHours: '07:00 - 16:30',
       imageUrl: '/images/facilities/cho-ray.jpg',
-      specialties: ['Nội tổng quát', 'Tim mạch', 'Cơ xương khớp'],
+      specialties: ['Nội khoa', 'Tim mạch', 'Cơ xương khớp'],
       privileges: ['Ưu tiên Fast-Track', 'Bảo lãnh viện phí'],
       bedCount: '1000+ giường',
     };
@@ -330,7 +330,7 @@ describe('DoctorDetailView (API-only rendering)', () => {
           {
             id: 'doc-cr-02',
             doctorName: 'BS. CKII Hoàng Minh Tuấn',
-            specialty: 'Cơ Xương Khớp',
+            specialty: 'Phục hồi chức năng',
             academicTitle: 'BS. CKII',
             experienceYears: 16,
             ratingAvg: 4.92,
@@ -353,7 +353,7 @@ describe('DoctorDetailView (API-only rendering)', () => {
         expect(screen.getByText('TS. Bác sĩ Phạm Minh Đức')).toBeInTheDocument();
         expect(screen.getByText('BS. CKII Hoàng Minh Tuấn')).toBeInTheDocument();
         expect(screen.getByText('Tim Mạch & Huyết Áp')).toBeInTheDocument();
-        expect(screen.getByText('Cơ Xương Khớp')).toBeInTheDocument();
+        expect(screen.getByText('Phục hồi chức năng')).toBeInTheDocument();
       });
 
       // Verify links to doctors' profile

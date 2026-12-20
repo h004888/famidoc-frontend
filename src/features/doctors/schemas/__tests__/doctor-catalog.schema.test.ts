@@ -11,7 +11,7 @@ describe('UT-Schema-DoctorCatalog: Doctor Catalog Schemas', () => {
     const validDoctorData = {
       id: 'DOC-001',
       name: 'BSCKII Nguyễn Văn An',
-      specialty: 'Nội tổng quát',
+      specialty: 'Nội khoa',
       title: 'BSCKII',
       rating: 4.8,
       experience: 15,
@@ -122,8 +122,8 @@ describe('UT-Schema-DoctorCatalog: Doctor Catalog Schemas', () => {
 
     it('has doctors from multiple specialties', () => {
       const specialties = new Set(mockDoctorsList.map((d) => d.specialty));
-      // Must have at least Nội tổng quát, Nhi khoa, Lão khoa, Tim mạch
-      expect(specialties.has('Nội tổng quát')).toBe(true);
+      // Must have at least Nội khoa, Nhi khoa, Lão khoa, Tim mạch
+      expect(specialties.has('Nội khoa')).toBe(true);
       expect(specialties.has('Nhi khoa')).toBe(true);
       expect(specialties.has('Lão khoa')).toBe(true);
       expect(specialties.has('Tim mạch')).toBe(true);

@@ -17,7 +17,7 @@ describe('FamilyDoctorReplacementCard', () => {
         id: 'doc-2',
         doctorName: 'Nguyễn Văn B',
         academicTitle: 'ThS. BS',
-        specialty: 'Nội tổng quát',
+        specialty: 'Nội khoa',
       },
       affectedEncounters: [],
     };

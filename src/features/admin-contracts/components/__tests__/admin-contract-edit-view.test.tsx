@@ -79,7 +79,7 @@ describe('AdminContractEditView (Sửa / Cập nhật Hợp đồng bên Admin)'
 
     vi.mocked(doctorsApi.getAdminDoctors).mockResolvedValue([
       { id: 'doc-1', doctorName: 'BS. Nguyễn Lan', specialty: 'Y học gia đình' },
-      { id: 'doc-2', doctorName: 'BS. Trần Minh Khoa', specialty: 'Nội tổng quát' },
+      { id: 'doc-2', doctorName: 'BS. Trần Minh Khoa', specialty: 'Nội khoa' },
     ]);
 
     vi.mocked(contractsApi.updateMedicalContract).mockResolvedValue({

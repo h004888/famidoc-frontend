@@ -39,7 +39,7 @@ const mockContracts: FourPartyContract[] = [
     facilityName: 'Bệnh viện Nhi Đồng 1',
     doctorId: 'doc-01',
     doctorName: 'BS. CKII Trần Minh Tuấn',
-    doctorTitle: 'Nội tổng quát & Lão khoa',
+    doctorTitle: 'Nội khoa & Lão khoa',
     createdAt: '2026-11-17T09:14:00.000Z',
     signatures: {
       family: {

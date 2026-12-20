@@ -59,7 +59,7 @@ const sampleVisit: BookVisitDetail = {
     id: 'ref-1',
     referralCode: 'REF-001',
     targetFacilityName: 'Bệnh viện Bạch Mai',
-    reasonForReferral: 'Khám chuyên khoa Tai Mũi Họng',
+    reasonForReferral: 'Khám chuyên khoa Tai mũi họng',
     clinicalSummary: 'Viêm họng kéo dài',
     status: 'ISSUED',
     patientProgress: 'PENDING',

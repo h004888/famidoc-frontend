@@ -323,7 +323,7 @@ describe('DoctorDirectoryView Component', () => {
         {
           id: 'doc-full',
           doctorName: 'BS. Kín Lịch',
-          specialty: 'Nội tổng quát',
+          specialty: 'Nội khoa',
           isQuotaFull: true,
           remainingSlots: 0,
           maxPanelCapacity: 5,

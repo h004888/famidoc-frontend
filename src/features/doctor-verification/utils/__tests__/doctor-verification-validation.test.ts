@@ -64,10 +64,10 @@ describe('doctor-verification-validation (khớp backend)', () => {
   it('ánh xạ chuyên khoa theo tên/mã, bỏ dấu và tiền tố "Khoa"', () => {
     const list = [
       { id: 'a', code: 'FAMILY_MEDICINE', nameVi: 'Y học gia đình', sortOrder: 1 },
-      { id: 'b', code: 'ENDOCRINOLOGY', nameVi: 'Nội tiết & Đái tháo đường', sortOrder: 2 },
+      { id: 'b', code: 'ENDOCRINOLOGY', nameVi: 'Nội tiết', sortOrder: 2 },
     ];
     expect(matchSpecialtyId('Khoa Y học Gia đình', list)).toBe('a');
-    expect(matchSpecialtyId('noi tiet va dai thao duong', list)).toBe('b');
+    expect(matchSpecialtyId('noi tiet', list)).toBe('b');
     expect(matchSpecialtyId('family medicine', list)).toBe('a');
     expect(matchSpecialtyId('sdadcasa', list)).toBe('');
   });

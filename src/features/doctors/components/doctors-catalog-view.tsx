@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 
 const SPECIALTIES = [
   'Tất cả',
-  'Nội tổng quát',
+  'Nội khoa',
   'Nhi khoa',
   'Lão khoa',
   'Tim mạch',

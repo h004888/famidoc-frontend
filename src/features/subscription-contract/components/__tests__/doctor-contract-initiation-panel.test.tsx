@@ -17,7 +17,7 @@ const mockDoctor = {
   id: 'doc-1',
   doctorName: 'Trương Hán Siêu',
   academicTitle: 'ThS. BS',
-  specialty: 'Cơ Xương Khớp',
+  specialty: 'Cơ xương khớp',
   specialtyKey: 'general',
   isVerified: true,
   isAvailable: true,
@@ -632,7 +632,7 @@ describe('DoctorContractInitiationPanel', () => {
       doctor: {
         id: 'doc-1',
         doctorName: 'Trương Hán Siêu',
-        specialty: 'Cơ Xương Khớp',
+        specialty: 'Cơ xương khớp',
         academicTitle: 'ThS. BS',
         experienceYears: 21,
         clinicalTier: 'SENIOR',

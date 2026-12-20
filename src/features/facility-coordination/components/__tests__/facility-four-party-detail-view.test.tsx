@@ -42,7 +42,7 @@ const baseDetail: MedicalContractDetailDto = {
   doctor: {
     id: 'doc-1',
     doctorName: 'BS. CKII Trần Minh Tuấn',
-    specialty: 'Nội tổng quát & Lão khoa',
+    specialty: 'Nội khoa & Lão khoa',
     cchnNumber: '004821/SYT-HCM',
     experienceYears: 14,
   },

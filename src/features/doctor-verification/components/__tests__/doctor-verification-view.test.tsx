@@ -38,7 +38,7 @@ const CATALOGS = {
   ...FALLBACK_PUBLIC_CATALOGS,
   medicalSpecialties: [
     { id: SPEC_FM, code: 'FAMILY_MEDICINE', nameVi: 'Y học gia đình', sortOrder: 1 },
-    { id: SPEC_IM, code: 'INTERNAL_MEDICINE', nameVi: 'Nội tổng quát', sortOrder: 2 },
+    { id: SPEC_IM, code: 'INTERNAL_MEDICINE', nameVi: 'Nội khoa', sortOrder: 2 },
     { id: SPEC_PED, code: 'PEDIATRICS', nameVi: 'Nhi khoa', sortOrder: 3 },
   ],
   doctorDegrees: [
@@ -185,7 +185,7 @@ describe('DoctorVerificationView Component (Full-Page Inline Form)', () => {
           academicTitle: 'PGS.TS.BS',
           degreeId: DEG_TS,
           academicTitleId: TITLE_PGS,
-          specialty: 'Nội tổng quát',
+          specialty: 'Nội khoa',
           specialtyIds: [SPEC_IM, SPEC_PED],
           experienceYears: 7,
           bio: 'Kinh nghiệm chăm sóc sức khỏe ban đầu',
