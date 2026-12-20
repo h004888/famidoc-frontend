@@ -158,6 +158,23 @@ export function PricingTierPicker({
   tierAvailability,
   packageTotalBaseVnd,
 }: PricingTierPickerProps) {
+  const facilityOptions =
+    policy?.facilityTiers?.length
+      ? policy.facilityTiers.map((t) => ({
+          value: t.tier,
+          label: t.label,
+          hint: t.homeVisitVnd === 0 && t.videoVnd === 0 ? 'Mức cơ bản' : '',
+        }))
+      : FACILITY_TIER_OPTIONS;
+  const doctorOptions =
+    policy?.doctorGroups?.length
+      ? policy.doctorGroups.map((g) => ({
+          value: g.group,
+          label: g.label,
+          hint: g.homeVisitVnd === 0 && g.videoVnd === 0 ? 'Mức cơ bản' : '',
+        }))
+      : DOCTOR_GROUP_OPTIONS;
+
   const perVisit = combineSurcharge(policy, facilityTier, doctorGroup);
   const videoCount = videoQuotaPolicy === 'CONTRACT' ? 0 : videoVisits;
   const total = perVisit.homeVisitVnd * homeVisits + perVisit.videoVnd * videoCount;
@@ -169,7 +186,7 @@ export function PricingTierPicker({
       <OptionGrid
         legend="Hạng cơ sở y tế"
         name="facility-tier"
-        options={FACILITY_TIER_OPTIONS}
+        options={facilityOptions}
         value={facilityTier}
         rateOf={(t) => policy?.facilityTiers.find((x) => x.tier === t)}
         countOf={(t) => tierAvailability?.facilityTiers?.[t]}
@@ -178,7 +195,7 @@ export function PricingTierPicker({
       <OptionGrid
         legend="Trình độ bác sĩ tối thiểu"
         name="doctor-group"
-        options={DOCTOR_GROUP_OPTIONS}
+        options={doctorOptions}
         value={doctorGroup}
         rateOf={(g) => policy?.doctorGroups.find((x) => x.group === g)}
         countOf={(g) => tierAvailability?.doctorGroups?.[g]}

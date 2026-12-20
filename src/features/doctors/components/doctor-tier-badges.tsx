@@ -35,7 +35,12 @@ export function DoctorTierBadges({
   const tier = facilityTier ?? 'STANDARD_CLINIC';
   const group = doctorGroup ?? 'BASIC';
   const surcharge = policy ? combineSurcharge(policy, tier, group) : null;
-  if (tier === 'STANDARD_CLINIC' && group === 'BASIC' && !surcharge?.homeVisitVnd) {
+  if (
+    tier === 'STANDARD_CLINIC' &&
+    group === 'BASIC' &&
+    !surcharge?.homeVisitVnd &&
+    !surcharge?.videoVnd
+  ) {
     if (!showStandardBadge) return null;
     return (
       <div data-testid="doctor-tier-badges" className={`flex flex-wrap items-center justify-center gap-1.5 ${className ?? ''}`}>
@@ -67,7 +72,11 @@ export function DoctorTierBadges({
       ),
     });
   }
-  if (surcharge && surcharge.homeVisitVnd > 0) {
+  if (surcharge && (surcharge.homeVisitVnd > 0 || surcharge.videoVnd > 0)) {
+    const surchargeLabel =
+      surcharge.homeVisitVnd > 0
+        ? `+${surcharge.homeVisitVnd.toLocaleString('vi-VN')}đ/lượt tại nhà`
+        : `+${surcharge.videoVnd.toLocaleString('vi-VN')}đ/lượt video`;
     badges.push({
       key: 'home-surcharge',
       node: (
@@ -77,7 +86,7 @@ export function DoctorTierBadges({
               type="button"
               className="rounded-full border border-border bg-background hover:bg-surface-subtle px-2.5 py-0.5 text-xs font-medium tabular-nums text-foreground-secondary inline-flex items-center gap-1 cursor-pointer transition-colors"
             >
-              <span>+{surcharge.homeVisitVnd.toLocaleString('vi-VN')}đ/lượt tại nhà</span>
+              <span>{surchargeLabel}</span>
               <Info className="size-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
             </button>
           </PopoverTrigger>

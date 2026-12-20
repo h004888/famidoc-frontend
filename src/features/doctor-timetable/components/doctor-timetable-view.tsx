@@ -841,9 +841,6 @@ export function DoctorTimetableView() {
                         {originalText ? `Từ ${originalText} → Đổi sang ${targetText}` : `Đổi sang ${targetText}`}
                       </p>
                       <p className="text-slate-700">{req.reason}</p>
-                      <p className="text-[11px] text-slate-500">
-                        Tiến độ: Gia đình đã đề xuất ✓ · Chờ Bác sĩ xác nhận
-                      </p>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">

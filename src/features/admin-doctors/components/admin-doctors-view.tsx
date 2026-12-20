@@ -80,6 +80,7 @@ interface FacilityOption {
 }
 
 const OPEN_INCIDENT_STATUSES = new Set([
+  'AWAITING_FAMILY_CHOICE',
   'OPEN',
   'PENDING_DOCTOR_ACCEPT',
   'PENDING_FAMILY_CONSENT',

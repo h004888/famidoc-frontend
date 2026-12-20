@@ -70,13 +70,13 @@ vi.mock('@/lib/api', async (importOriginal) => {
         facilityTiers: [
           { tier: 'STANDARD_CLINIC', label: 'Phòng khám thông thường', homeVisitVnd: 0, videoVnd: 0 },
           { tier: 'PREMIUM_PRIVATE', label: 'Tư nhân cao cấp', homeVisitVnd: 150000, videoVnd: 50000 },
-          { tier: 'PROVINCIAL', label: 'Tuyến tỉnh/huyện', homeVisitVnd: 100000, videoVnd: 30000 },
-          { tier: 'CENTRAL', label: 'Tuyến trung ương', homeVisitVnd: 200000, videoVnd: 60000 },
+          { tier: 'PROVINCIAL', label: 'CSYT tuyến tỉnh/huyện', homeVisitVnd: 100000, videoVnd: 30000 },
+          { tier: 'CENTRAL', label: 'CSYT tuyến trung ương', homeVisitVnd: 200000, videoVnd: 60000 },
         ],
         doctorGroups: [
           { group: 'BASIC', label: 'BS', homeVisitVnd: 0, videoVnd: 0 },
           { group: 'GROUP_1', label: 'ThS/CKI', homeVisitVnd: 50000, videoVnd: 20000 },
-          { group: 'GROUP_2', label: 'CKII/TS', homeVisitVnd: 100000, videoVnd: 40000 },
+          { group: 'GROUP_2', label: 'CKII / Tiến sĩ', homeVisitVnd: 100000, videoVnd: 40000 },
           { group: 'GROUP_3', label: 'PGS/GS', homeVisitVnd: 200000, videoVnd: 80000 },
         ],
       }),

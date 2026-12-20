@@ -595,17 +595,10 @@ export function FamilyAppointmentsView() {
                     <p>
                       {originalText && (
                         <>
-                          Lịch cũ: <span className="tabular-nums">{originalText}</span> →{' '}
+                          Lịch cũ: <span className="font-bold tabular-nums">{originalText}</span> →{' '}
                         </>
                       )}
                       Đổi sang: <strong className="tabular-nums">{targetText}</strong>
-                    </p>
-                    <p className="text-sky-800">
-                      {req.encounter?.doctor?.doctorName
-                        ? `${req.encounter.doctor.doctorName} · `
-                        : ''}
-                      Tiến độ: Gia đình ✓ · Bác sĩ ⏳ (tạm giữ khung tối đa 24 giờ){' '}
-                      {req.reason ? `· Lý do: ${req.reason}` : ''}
                     </p>
                   </div>
                   <Button
@@ -1029,11 +1022,7 @@ export function FamilyAppointmentsView() {
                         </Button>
                       );
                     }
-                    return (
-                      <span className="text-[11px] text-slate-500">
-                        Đã quá hạn đổi lịch (trước 20:00 hôm trước)
-                      </span>
-                    );
+                    return null;
                   })()}
                   {(() => {
                     const statusUpper = String(enc.encounterStatus || '').toUpperCase();
@@ -1065,10 +1054,10 @@ export function FamilyAppointmentsView() {
                   })()}
                   {lane.hasFinalizedRecord && !lane.familyReportedNoShow && (
                     <Link
-                      href={isHome ? '/family/medical-book' : '/family/doctor-notes'}
+                      href="/family/medical-book"
                       className="inline-flex h-8 items-center rounded-lg border border-teal-300 bg-teal-50 px-3 text-xs font-semibold text-teal-900 hover:bg-teal-100"
                     >
-                      {isHome ? 'Xem kết quả & Đơn thuốc' : 'Xem lời dặn của bác sĩ'}
+                      {isHome ? 'Xem kết quả & Đơn thuốc' : 'Xem kết quả & Lời dặn'}
                     </Link>
                   )}
                   {enc.doctorReview && lane.allowReview ? (

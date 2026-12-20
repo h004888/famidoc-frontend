@@ -130,6 +130,22 @@ function normalizePhoneInput(raw: string): string {
   return raw.replace(/[\s.-]/g, '').trim();
 }
 
+function formatLockedContractLabel(
+  packageName?: string | null,
+  careGroupName?: string | null
+): string | null {
+  const pkg = packageName?.trim() || '';
+  const rawGroup = careGroupName?.trim() || '';
+  const isInternalContractCode =
+    /^(?:HĐ\s*)?#?[A-Z]{1,4}[0-9A-Z-]{6,}$/i.test(rawGroup) ||
+    /^HĐ\s*#/i.test(rawGroup);
+  const group = isInternalContractCode ? '' : rawGroup;
+  if (pkg && group && pkg.toLowerCase() !== group.toLowerCase()) {
+    return `${pkg} · ${group}`;
+  }
+  return pkg || group || null;
+}
+
 /** Kiểm tra một ô của form; dùng chung cho lúc rời ô (blur) và lúc bấm gửi. */
 function validatePanelField(field: PanelField, v: PanelFieldValues): string | null {
   switch (field) {
@@ -1376,7 +1392,15 @@ export function DoctorContractInitiationPanel({
                   <span className="text-xs font-bold">Trực tiếp tham gia</span>
                   <span className="text-[11px] text-slate-600">
                     {selfLockedByOther
-                      ? `Hồ sơ Chủ hộ đang thuộc ${selfLockedByOther.careGroupName || 'một hợp đồng khác'}`
+                      ? (() => {
+                          const label = formatLockedContractLabel(
+                            selfLockedByOther.packageName,
+                            selfLockedByOther.careGroupName
+                          );
+                          return label
+                            ? `Hồ sơ Chủ hộ đang thuộc gói ${label}`
+                            : 'Hồ sơ Chủ hộ đang thuộc một gói chăm sóc khác';
+                        })()
                       : 'Bạn là một trong các thành viên được chăm sóc trong gói này'}
                   </span>
                 </button>
@@ -1403,7 +1427,10 @@ export function DoctorContractInitiationPanel({
                 >
                   Hồ sơ Chủ hộ của bạn đã thuộc gói{' '}
                   <strong>
-                    {selfLockedByOther.careGroupName || 'chăm sóc đang hoạt động'}
+                    {formatLockedContractLabel(
+                      selfLockedByOther.packageName,
+                      selfLockedByOther.careGroupName
+                    ) || 'chăm sóc đang hoạt động'}
                   </strong>
                   . Gói mới này tự động áp dụng chế độ <strong>Đăng ký hộ cho người thân</strong>.
                 </p>

@@ -97,4 +97,22 @@ describe('monotonicWarnings', () => {
     };
     expect(monotonicWarnings(facility, ascendingGroup)).toEqual([]);
   });
+
+  it('(e5) cảnh báo khi không có hạng CSYT nào bằng 0 đ', () => {
+    const facility: Record<FacilityTier, SurchargeRate> = {
+      ...ascendingFacility,
+      STANDARD_CLINIC: rates(20_000, 0),
+    };
+    const warnings = monotonicWarnings(facility, ascendingGroup);
+    expect(warnings.some((w) => w.includes('hạng CSYT') && w.includes('0 đ'))).toBe(true);
+  });
+
+  it('(e6) cảnh báo khi không có nhóm bác sĩ nào bằng 0 đ', () => {
+    const group: Record<DoctorPriceGroup, SurchargeRate> = {
+      ...ascendingGroup,
+      BASIC: rates(0, 10_000),
+    };
+    const warnings = monotonicWarnings(ascendingFacility, group);
+    expect(warnings.some((w) => w.includes('nhóm bác sĩ') && w.includes('0 đ'))).toBe(true);
+  });
 });

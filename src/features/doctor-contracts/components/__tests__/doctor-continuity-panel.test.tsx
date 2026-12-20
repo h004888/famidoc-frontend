@@ -228,7 +228,8 @@ describe('DoctorContinuityPanel (Task 4.2)', () => {
     });
     fireEvent.click(inspectBtn);
 
-    expect(await screen.findByText(/Tăng huyết áp \(I10\)/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Tăng huyết áp/i)).toBeInTheDocument();
+    expect(screen.getByText(/I10/i)).toBeInTheDocument();
     expect(screen.getByText(/Penicillin/i)).toBeInTheDocument();
   });
 
@@ -280,5 +281,21 @@ describe('DoctorContinuityPanel (Task 4.2)', () => {
     expect(banner).toHaveTextContent('Tài khoản đang tạm ngưng nhận gia đình mới');
     expect(banner).toHaveTextContent('Nghỉ ốm đột xuất');
     expect(screen.getByTestId('btn-open-report-incident')).toBeDisabled();
+  });
+
+  it('giữ modal mở và hiển thị lỗi kèm nút Thử lại khi getCareSummary thất bại', async () => {
+    mockGetCareNeedsSummary.mockRejectedValueOnce(
+      new Error('Không có quyền truy cập hồ sơ gia đình.'),
+    );
+
+    render(<DoctorContinuityPanel currentDoctorId="doc-me" />);
+    const inspectBtn = await screen.findByRole('button', {
+      name: /Xem hồ sơ gia đình/i,
+    });
+    fireEvent.click(inspectBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Không có quyền truy cập hồ sơ gia đình.');
+    expect(screen.getByRole('button', { name: /Thử lại/i })).toBeInTheDocument();
   });
 });

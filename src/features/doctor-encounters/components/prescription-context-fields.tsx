@@ -54,6 +54,8 @@ export function PrescriptionContextFields({
   onChange,
   hideFollowUpDaysInput = false,
   compactForSheet = false,
+  fieldErrors,
+  onFieldBlur,
 }: {
   visit: BookVisitDetail;
   idPrefix: string;
@@ -61,6 +63,8 @@ export function PrescriptionContextFields({
   onChange: (value: ContextForm) => void;
   hideFollowUpDaysInput?: boolean;
   compactForSheet?: boolean;
+  fieldErrors?: Partial<Record<'weightKg' | 'phone' | 'address', string>>;
+  onFieldBlur?: (field: 'weightKg' | 'phone' | 'address') => void;
 }) {
   const [today] = useState(() =>
     new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10),
@@ -116,7 +120,13 @@ export function PrescriptionContextFields({
           </div>
         </>
       )}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div
+        className={
+          compactForSheet
+            ? "grid grid-cols-1 gap-3 sm:grid-cols-2"
+            : "grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        }
+      >
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-rx-name`}>Họ tên</Label>
           <Input
@@ -178,12 +188,19 @@ export function PrescriptionContextFields({
                 key === "phone" ||
                 (key === "weightKg" && isYoungChild)
               }
+              aria-invalid={Boolean(fieldErrors?.[key])}
               id={`${idPrefix}-rx-${key}`}
               value={value[key]}
               onChange={(event) =>
                 onChange({ ...value, [key]: event.target.value })
               }
+              onBlur={() => onFieldBlur?.(key)}
             />
+            {fieldErrors?.[key] && (
+              <p className="text-[11px] font-medium text-rose-600">
+                {fieldErrors[key]}
+              </p>
+            )}
           </div>
         ))}
       </div>

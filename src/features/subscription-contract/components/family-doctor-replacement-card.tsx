@@ -82,6 +82,18 @@ export function FamilyDoctorReplacementCard({
   const [terminateAck, setTerminateAck] = useState(false);
   const [rejectFormError, setRejectFormError] = useState<string | null>(null);
 
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelAck, setCancelAck] = useState(false);
+  const [cancelFormError, setCancelFormError] = useState<string | null>(null);
+
+  const resetCancelModal = () => {
+    setCancelModalOpen(false);
+    setCancelReason('');
+    setCancelAck(false);
+    setCancelFormError(null);
+  };
+
   const resetRejectModal = () => {
     setRejectOpen(false);
     setRejectReason('');
@@ -151,11 +163,80 @@ export function FamilyDoctorReplacementCard({
   }
 
   const isOpenIncident = [
+    'AWAITING_FAMILY_CHOICE',
     'OPEN',
     'PENDING_DOCTOR_ACCEPT',
     'PENDING_FAMILY_CONSENT',
     'ESCALATED_NO_REPLACEMENT',
   ].includes(incident.status);
+
+  const canCancelWhileWaiting = [
+    'AWAITING_FAMILY_CHOICE',
+    'OPEN',
+    'PENDING_DOCTOR_ACCEPT',
+  ].includes(incident.status);
+
+  const formatChoiceCountdown = (deadlineIso?: string | null): string => {
+    if (!deadlineIso) return '24 giờ';
+    const ms = Date.parse(deadlineIso) - Date.now();
+    if (!Number.isFinite(ms)) return '—';
+    if (ms <= 0) return 'Sắp tự chuyển sang chờ CSYT xử lý';
+    const h = Math.floor(ms / 3_600_000);
+    const m = Math.floor((ms % 3_600_000) / 60_000);
+    return `Còn ${h}h ${m}p`;
+  };
+
+  const handleChooseWaitFacility = async () => {
+    setSubmitting(true);
+    try {
+      await doctorContinuityApi.submitFamilyChoice(incident.id, {
+        choice: 'WAIT_FACILITY',
+      });
+      toast.success(
+        'Đã gửi yêu cầu sang Cơ sở y tế để đề xuất bác sĩ thay thế.',
+      );
+      await loadIncident();
+      onReplaced?.();
+    } catch (err) {
+      toast.error(
+        extractErrorMessage(err, 'Không thể gửi lựa chọn đợi CSYT xử lý.'),
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleConfirmCancelContract = async () => {
+    const trimmed = cancelReason.trim();
+    if (trimmed.length < 10) {
+      setCancelFormError('Vui lòng nhập lý do hủy hợp đồng tối thiểu 10 ký tự.');
+      return;
+    }
+    if (!cancelAck) {
+      setCancelFormError(
+        'Vui lòng xác nhận đã hiểu hệ quả của việc hủy hợp đồng.',
+      );
+      return;
+    }
+    setCancelFormError(null);
+    setSubmitting(true);
+    try {
+      await doctorContinuityApi.submitFamilyChoice(incident.id, {
+        choice: 'TERMINATE',
+        reason: trimmed,
+      });
+      toast.success('Đã hủy hợp đồng thành công.');
+      resetCancelModal();
+      await loadIncident();
+      onReplaced?.();
+    } catch (err) {
+      const msg = extractErrorMessage(err, 'Không thể hủy hợp đồng.');
+      setCancelFormError(msg);
+      toast.error(msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const shouldShowResolvedCard =
     showResolvedCard &&
@@ -270,7 +351,72 @@ export function FamilyDoctorReplacementCard({
                   Toàn bộ hồ sơ bệnh án dọc, sinh hiệu và đơn thuốc của gia đình vẫn được bảo toàn tuyệt đối.
                 </span>
               </p>
+              {canCancelWhileWaiting && incident.status !== 'AWAITING_FAMILY_CHOICE' && (
+                <div className="pt-2 flex flex-wrap items-center justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={submitting}
+                    onClick={() => setCancelModalOpen(true)}
+                    className="rounded-lg text-xs border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
+                    data-testid="btn-family-cancel-while-waiting"
+                  >
+                    <XCircle className="mr-1.5 size-3.5" />
+                    Hủy hợp đồng
+                  </Button>
+                </div>
+              )}
             </div>
+          </div>
+        </Card>
+      )}
+
+      {/* Bước gia đình chọn hướng xử lý sau báo sự cố (đếm ngược 24h) */}
+      {incident.status === 'AWAITING_FAMILY_CHOICE' && (
+        <Card
+          className="rounded-2xl border-sky-300 bg-white p-5 space-y-4 shadow-xs"
+          data-testid="family-choice-card"
+        >
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-slate-900">
+                Chọn hướng xử lý cho hợp đồng
+              </h3>
+              <Badge
+                className="bg-amber-100 text-amber-900 border-amber-300 text-[11px]"
+                data-testid="family-choice-countdown"
+              >
+                {formatChoiceCountdown(incident.familyChoiceDeadlineAt)}
+              </Badge>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Vui lòng chọn trong vòng 24 giờ: đợi Cơ sở y tế{' '}
+              <strong>{incident.facility?.facilityName}</strong> đề xuất bác sĩ thay thế phù hợp, hoặc hủy hợp đồng ngay. Nếu quá 24 giờ gia đình chưa chọn, hệ thống sẽ tự động chuyển yêu cầu sang Cơ sở y tế để tìm bác sĩ thay thế.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={submitting}
+              onClick={() => setCancelModalOpen(true)}
+              className="rounded-xl text-xs border-rose-200 text-rose-700 hover:bg-rose-50"
+              data-testid="btn-family-choice-terminate"
+            >
+              <XCircle className="mr-1.5 size-4" />
+              Hủy hợp đồng
+            </Button>
+            <Button
+              type="button"
+              disabled={submitting}
+              onClick={handleChooseWaitFacility}
+              className="rounded-xl text-xs bg-sky-600 hover:bg-sky-700 text-white"
+              data-testid="btn-family-choice-wait"
+            >
+              <CheckCircle2 className="mr-1.5 size-4" />
+              {submitting ? 'Đang gửi...' : 'Đợi CSYT đề xuất bác sĩ khác'}
+            </Button>
           </div>
         </Card>
       )}
@@ -289,7 +435,7 @@ export function FamilyDoctorReplacementCard({
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900">
-                    Đề xuất Bác sĩ thay thế (Cần đồng thuận của Gia đình — Điều 5.2.a)
+                    Đề xuất Bác sĩ thay thế
                   </h3>
                   <p className="text-xs text-slate-600 mt-0.5">
                     Cơ sở y tế <strong>{incident.facility?.facilityName}</strong> đề xuất và bác sĩ thay thế đã xem hồ sơ, xác nhận sẵn sàng tiếp nhận hộ gia đình.
@@ -524,6 +670,77 @@ export function FamilyDoctorReplacementCard({
               {rejectAction === 'TERMINATE'
                 ? 'Xác nhận chấm dứt hợp đồng'
                 : 'Gửi phản hồi từ chối'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog hủy hợp đồng ở bước chờ lựa chọn / chờ CSYT / chờ BS đề xuất */}
+      <Dialog
+        open={cancelModalOpen}
+        onOpenChange={(open) => {
+          if (!open) resetCancelModal();
+          else setCancelModalOpen(true);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Xác nhận hủy hợp đồng</DialogTitle>
+            <DialogDescription>
+              Hợp đồng sẽ được chấm dứt và các lịch hẹn sắp tới sẽ bị hủy. Nếu đang có bác sĩ được đề xuất chờ phản hồi, hệ thống sẽ tự động rút đề xuất.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            {cancelFormError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+              >
+                {cancelFormError}
+              </p>
+            )}
+            <div className="space-y-1.5">
+              <Label htmlFor="family-cancel-reason" className="text-xs font-semibold">
+                Lý do hủy hợp đồng (bắt buộc, 10–2000 ký tự)
+              </Label>
+              <Textarea
+                id="family-cancel-reason"
+                rows={3}
+                maxLength={2000}
+                value={cancelReason}
+                onChange={(e) => {
+                  setCancelReason(e.target.value);
+                  setCancelFormError(null);
+                }}
+                placeholder="Nêu lý do gia đình muốn hủy hợp đồng..."
+              />
+            </div>
+            <label className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900 cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={cancelAck}
+                onChange={(e) => {
+                  setCancelAck(e.target.checked);
+                  setCancelFormError(null);
+                }}
+              />
+              <span>
+                Tôi hiểu rằng việc hủy hợp đồng sẽ làm mất quyền lợi còn lại và hủy các lịch hẹn tương lai.
+              </span>
+            </label>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={resetCancelModal}>
+              Đóng
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={submitting}
+              onClick={handleConfirmCancelContract}
+              data-testid="btn-family-confirm-cancel"
+            >
+              Xác nhận hủy hợp đồng
             </Button>
           </DialogFooter>
         </DialogContent>

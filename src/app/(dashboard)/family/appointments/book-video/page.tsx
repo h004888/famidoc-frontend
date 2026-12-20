@@ -462,39 +462,6 @@ export default function BookVideoConsultationPage() {
           </div>
         </div>
 
-        {activeContracts.length > 1 && (
-          <Card
-            data-testid="book-video-contract-selector"
-            className="p-4 flex flex-wrap items-center justify-between gap-3"
-          >
-            <div className="space-y-0.5">
-              <p className="text-xs font-bold text-slate-800">
-                Chọn gói chăm sóc để đặt Tư vấn Video
-              </p>
-              <p className="text-[11px] text-slate-500">
-                Lượt Tư vấn Video sẽ được trừ trực tiếp từ gói và kết nối đúng bác sĩ phụ trách của gói đó.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {activeContracts.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => void handleSelectContract(c.id)}
-                  className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    contractId === c.id
-                      ? 'border-primary bg-primary text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-primary/40'
-                  }`}
-                >
-                  {c.careGroupName || c.packageName || c.contractNumber}
-                  {c.doctor?.fullName ? ` · ${c.doctor.fullName}` : ''}
-                </button>
-              ))}
-            </div>
-          </Card>
-        )}
-
         {loading ? (
           <Card className="p-10 text-center text-xs text-slate-500">
             Đang tải lịch trống của Bác sĩ...

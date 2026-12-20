@@ -91,6 +91,9 @@ export function FamilyMessagesView() {
   const [localContractId, setLocalContractId] = useState<string | null>(
     urlContractId ?? selectedContractId ?? null,
   );
+  const [localConversationId, setLocalConversationId] = useState<string | null>(
+    null,
+  );
   const [filter, setFilter] = useState<CareConversationFilter>('ALL');
   const [search, setSearch] = useState('');
   const [activeConversation, setActiveConversation] =
@@ -127,12 +130,24 @@ export function FamilyMessagesView() {
       .then((items) => {
         if (!active) return;
         setConversations(items);
+        const firstVisible = items.find(
+          (c) => !(c.contractStatus === 'CANCELLED' && !c.lastMessageAt),
+        );
+        const target =
+          (urlContractId &&
+            items.find((c) => c.contractId === urlContractId && !c.isReadOnly)) ||
+          (selectedContractId &&
+            items.find((c) => c.contractId === selectedContractId && !c.isReadOnly)) ||
+          firstVisible ||
+          items[0] ||
+          null;
         setLocalContractId((prev) => {
           if (prev && items.some((c) => c.contractId === prev)) return prev;
-          const firstVisible = items.find(
-            (c) => !(c.contractStatus === 'CANCELLED' && !c.lastMessageAt),
-          );
-          return (firstVisible ?? items[0])?.contractId ?? null;
+          return target?.contractId ?? null;
+        });
+        setLocalConversationId((prev) => {
+          if (prev && items.some((c) => c.conversationId === prev)) return prev;
+          return target?.conversationId ?? null;
         });
         setLoadError(null);
       })
@@ -172,7 +187,10 @@ export function FamilyMessagesView() {
     setIsLoadingMessages(true);
 
     careChatApi
-      .listMessages(effectiveContractId)
+      .listMessages(
+        effectiveContractId,
+        localConversationId ? { conversationId: localConversationId } : undefined,
+      )
       .then((page) => {
         if (!active) return;
         setActiveConversation(page.conversation);
@@ -184,7 +202,11 @@ export function FamilyMessagesView() {
         void markContractReadRef.current(effectiveContractId, latestId);
         setConversations((prev) =>
           prev.map((c) =>
-            c.contractId === effectiveContractId ? { ...c, unreadCount: 0 } : c,
+            (localConversationId
+              ? c.conversationId === localConversationId
+              : c.contractId === effectiveContractId)
+              ? { ...c, unreadCount: 0 }
+              : c,
           ),
         );
       })
@@ -201,7 +223,7 @@ export function FamilyMessagesView() {
     return () => {
       active = false;
     };
-  }, [effectiveContractId, hasProvider, isLoadingGate]);
+  }, [effectiveContractId, localConversationId, hasProvider, isLoadingGate]);
 
   useEffect(() => {
     return subscribeEvents((event) => {
@@ -311,12 +333,16 @@ export function FamilyMessagesView() {
   const handleSendMessage = useCallback(
     async (content: string) => {
       if (!effectiveContractId) return;
-      const created = await careChatApi.sendMessage(effectiveContractId, content);
+      const created = await careChatApi.sendMessage(
+        effectiveContractId,
+        content,
+        localConversationId ?? undefined,
+      );
       setMessages((prev) =>
         prev.some((m) => m.id === created.id) ? prev : [...prev, created],
       );
     },
-    [effectiveContractId],
+    [effectiveContractId, localConversationId],
   );
 
   const handleUploadAttachment = useCallback(
@@ -326,12 +352,13 @@ export function FamilyMessagesView() {
         effectiveContractId,
         file,
         caption,
+        localConversationId ?? undefined,
       );
       setMessages((prev) =>
         prev.some((m) => m.id === created.id) ? prev : [...prev, created],
       );
     },
-    [effectiveContractId],
+    [effectiveContractId, localConversationId],
   );
 
   return (
@@ -407,18 +434,23 @@ export function FamilyMessagesView() {
                 </p>
               ) : (
                 filteredConversations.map((conv) => {
-                  const isSelected = conv.contractId === effectiveContractId;
-                  const unread =
-                    conv.contractId === effectiveContractId
-                      ? 0
-                      : (unreadByContractId[conv.contractId] ?? conv.unreadCount);
+                  const convKey = `${conv.contractId}-${conv.conversationId ?? 'default'}`;
+                  const isSelected = localConversationId
+                    ? conv.conversationId === localConversationId &&
+                      conv.contractId === effectiveContractId
+                    : conv.contractId === effectiveContractId;
+                  const unread = isSelected
+                    ? 0
+                    : (unreadByContractId[conv.contractId] ?? conv.unreadCount);
                   return (
                     <button
-                      key={conv.contractId}
+                      key={convKey}
                       type="button"
                       data-testid={`family-chat-item-${conv.contractId}`}
+                      data-conversation-id={conv.conversationId ?? undefined}
                       onClick={() => {
                         setLocalContractId(conv.contractId);
+                        setLocalConversationId(conv.conversationId ?? null);
                         setMobileShowThread(true);
                       }}
                       className={`flex w-full flex-col gap-1 px-3.5 py-3 text-left transition-colors ${
@@ -441,6 +473,14 @@ export function FamilyMessagesView() {
                           {conv.lastMessagePreview || 'Chưa có tin nhắn'}
                         </span>
                         <div className="flex shrink-0 items-center gap-1">
+                          {conv.isReadOnly && (
+                            <span
+                              className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800"
+                              data-testid="chat-readonly-badge"
+                            >
+                              Chỉ đọc (BS cũ)
+                            </span>
+                          )}
                           {conv.contractStatus !== 'ACTIVE' && (
                             <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
                               {getEndedStatusLabel(conv.contractStatus)}
@@ -464,7 +504,7 @@ export function FamilyMessagesView() {
           <section className={mobileShowThread ? 'block' : 'hidden lg:block'}>
             {activeConversation ? (
               <CareChatThread
-                key={activeConversation.contractId}
+                key={activeConversation.conversationId ?? activeConversation.contractId}
                 contractId={activeConversation.contractId}
                 currentRole="FAMILY_REP"
                 conversation={activeConversation}

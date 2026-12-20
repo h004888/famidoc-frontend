@@ -229,7 +229,9 @@ export function FacilitySuggestionInput({
         </button>
       </div>
 
-      {open && !disabled && (loading || suggestions.length > 0) && (
+      {open &&
+        !disabled &&
+        (loading || suggestions.length > 0 || value.trim().length > 0) && (
         <div
           role="listbox"
           aria-label="Danh sách bệnh viện và cơ sở y tế gợi ý"
@@ -278,6 +280,30 @@ export function FacilitySuggestionInput({
               );
             })
           )}
+          {value.trim().length > 0 &&
+            !suggestions.some(
+              (f) =>
+                getFacilityDisplayName(f).toLowerCase() ===
+                value.trim().toLowerCase(),
+            ) && (
+              <button
+                type="button"
+                role="option"
+                aria-selected={false}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  onChange(value.trim());
+                  setOpen(false);
+                  setHighlightIndex(-1);
+                }}
+                className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2 text-left text-xs font-medium text-teal-800 hover:bg-teal-50"
+              >
+                <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  Sử dụng: &ldquo;{value.trim()}&rdquo;
+                </span>
+              </button>
+            )}
         </div>
       )}
     </div>

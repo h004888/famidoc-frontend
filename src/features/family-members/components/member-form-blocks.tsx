@@ -89,12 +89,19 @@ export function ChronicQuickChips({
   );
 }
 
+export interface AllergyRowValidationErrors {
+  allergenName?: string;
+  clinicalManifestation?: string;
+}
+
 export function AllergyEditorBlock({
   rows,
   onAdd,
   onUpdate,
   onRemove,
   optionalHint = true,
+  rowErrors,
+  onRowBlur,
 }: {
   rows: DraftAllergyItem[];
   onAdd: () => void;
@@ -104,6 +111,11 @@ export function AllergyEditorBlock({
   ) => void;
   onRemove: (id: string) => void;
   optionalHint?: boolean;
+  rowErrors?: Record<string, AllergyRowValidationErrors>;
+  onRowBlur?: (
+    rowId: string,
+    field: 'allergenName' | 'clinicalManifestation',
+  ) => void;
 }) {
   return (
     <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2.5">
@@ -143,10 +155,12 @@ export function AllergyEditorBlock({
                   type="text"
                   maxLength={150}
                   aria-label={`Chất hoặc thuốc gây dị ứng ${idx + 1}`}
+                  aria-invalid={Boolean(rowErrors?.[row.id]?.allergenName)}
                   value={row.allergenName}
                   onChange={(e) =>
                     onUpdate(row.id, { allergenName: e.target.value })
                   }
+                  onBlur={() => onRowBlur?.(row.id, 'allergenName')}
                   placeholder="Chất hoặc thuốc gây dị ứng (VD: Penicillin, Tôm cua)"
                   className="min-h-11 sm:h-9 rounded-lg bg-slate-50/50 text-slate-900 text-base sm:text-xs flex-1"
                 />
@@ -164,6 +178,11 @@ export function AllergyEditorBlock({
                   </span>
                 </button>
               </div>
+              {rowErrors?.[row.id]?.allergenName && (
+                <p className="text-[11px] font-medium text-rose-600">
+                  {rowErrors[row.id].allergenName}
+                </p>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <select
@@ -205,13 +224,20 @@ export function AllergyEditorBlock({
                 type="text"
                 maxLength={500}
                 aria-label={`Triệu chứng gặp phải ${idx + 1}`}
+                aria-invalid={Boolean(rowErrors?.[row.id]?.clinicalManifestation)}
                 value={row.clinicalManifestation}
                 onChange={(e) =>
                   onUpdate(row.id, { clinicalManifestation: e.target.value })
                 }
+                onBlur={() => onRowBlur?.(row.id, 'clinicalManifestation')}
                 placeholder="Triệu chứng gặp phải (VD: Nổi mề đay, khó thở...)"
                 className="min-h-11 sm:h-9 rounded-lg bg-slate-50/50 text-slate-900 text-base sm:text-xs"
               />
+              {rowErrors?.[row.id]?.clinicalManifestation && (
+                <p className="text-[11px] font-medium text-rose-600">
+                  {rowErrors[row.id].clinicalManifestation}
+                </p>
+              )}
             </div>
           ))}
         </div>

@@ -125,7 +125,7 @@ describe('DoctorTelemedicineView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Kết Thúc Ca Khám' }));
     const confirmEndBtn = await screen.findByRole('button', {
-      name: /Kết thúc hẳn & Ghi hồ sơ/i,
+      name: /Đóng phòng, hoàn tất sau/i,
     });
     fireEvent.click(confirmEndBtn);
     await waitFor(() => {

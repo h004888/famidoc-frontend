@@ -223,4 +223,57 @@ describe('PreContractHealthIntakeSection (inline validation, bloodType clear, ed
     fireEvent.click(screen.getByRole('button', { name: /^1$/ }));
     expect(dobInput.value).toMatch(/^01\/\d{2}\/\d{4}$/);
   });
+
+  it('chặn dấu "-" ở Chiều cao/Cân nặng, hỗ trợ Nhóm máu Khác, validate Bệnh nền và Dị ứng từng dòng khi blur', async () => {
+    const onChange = vi.fn();
+    render(
+      <PreContractHealthIntakeSection
+        requiredMemberCount={1}
+        onChange={onChange}
+      />
+    );
+
+    await screen.findByText('Nguyễn Văn An');
+    fireEvent.click(screen.getByTestId('add-intake-member-btn'));
+    const editor = await screen.findByTestId('intake-member-editor');
+
+    // 1. Chiều cao nhập "-"
+    const heightInput = editor.querySelector('input[placeholder="165"]') as HTMLInputElement;
+    fireEvent.change(heightInput, { target: { value: '-' } });
+    fireEvent.blur(heightInput);
+    expect(screen.getByText(/Chiều cao phải là số từ 30 đến 250 cm/i)).toBeInTheDocument();
+
+    // 2. Nhóm máu chọn "Khác" -> hiện ô nhập tay
+    const bloodSelect = editor.querySelectorAll('select')[2] as HTMLSelectElement;
+    fireEvent.change(bloodSelect, { target: { value: 'OTHER' } });
+    const customBloodInput = await screen.findByPlaceholderText(/Nhập nhóm máu/i);
+    fireEvent.change(customBloodInput, { target: { value: '-' } });
+    fireEvent.blur(customBloodInput);
+    expect(screen.getByText(/Nhóm máu tùy chỉnh/i)).toBeInTheDocument();
+    fireEvent.change(customBloodInput, { target: { value: 'Rh null' } });
+    fireEvent.blur(customBloodInput);
+    expect(screen.queryByText(/Nhóm máu tùy chỉnh/i)).toBeNull();
+
+    // 3. Bệnh nền nhập "-" và trùng lặp
+    const chronicInput = editor.querySelector('input[placeholder*="Tăng huyết áp"]') as HTMLInputElement;
+    fireEvent.change(chronicInput, { target: { value: '-' } });
+    fireEvent.blur(chronicInput);
+    expect(screen.getByText(/Mỗi tên bệnh nền/i)).toBeInTheDocument();
+
+    fireEvent.change(chronicInput, { target: { value: 'Tăng huyết áp, Tăng huyết áp' } });
+    fireEvent.blur(chronicInput);
+    expect(screen.getByText(/bị trùng lặp/i)).toBeInTheDocument();
+
+    // 4. Dị ứng validate từng dòng khi blur
+    fireEvent.click(screen.getByRole('button', { name: /\+ Thêm dị ứng/i }));
+    const allergenInput = screen.getByLabelText('Chất hoặc thuốc gây dị ứng 1');
+    fireEvent.change(allergenInput, { target: { value: '-' } });
+    fireEvent.blur(allergenInput);
+    expect(screen.getByText(/Tên dị nguyên phải có ít nhất 2 ký tự/i)).toBeInTheDocument();
+
+    const symptomInput = screen.getByLabelText('Triệu chứng gặp phải 1');
+    fireEvent.change(symptomInput, { target: { value: '-' } });
+    fireEvent.blur(symptomInput);
+    expect(screen.getByText(/Triệu chứng dị ứng/i)).toBeInTheDocument();
+  });
 });

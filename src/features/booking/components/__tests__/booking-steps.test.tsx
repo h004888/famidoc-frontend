@@ -234,6 +234,7 @@ describe('BookingTrackingStep', () => {
   it('hiển thị đúng tiêu đề, cột tiến trình thẩm định, bệnh nền có cấu trúc và yêu cầu xác nhận trước khi hủy khi PENDING_DOCTOR_REVIEW', async () => {
     vi.mocked(contractsApi.getMedicalContractDetail).mockResolvedValueOnce({
       ...contractDetailFixture,
+      doctor: { ...contractDetailFixture.doctor, doctorName: 'Trần Hoàng Thành' },
       contractStatus: 'PENDING_DOCTOR_REVIEW',
       approvalDeadlineAt: new Date(Date.now() + 10 * 3_600_000).toISOString(),
       initialHealthSnapshot: {
@@ -256,6 +257,11 @@ describe('BookingTrackingStep', () => {
 
     expect(
       await screen.findByRole('heading', { name: /Chờ bác sĩ thẩm định hồ sơ sức khỏe/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        name: /Đang chờ Bác sĩ .* thẩm định hồ sơ sức khỏe ban đầu/i,
+      })
     ).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /Ký hợp đồng điện tử 4 bên/i })).toBeNull();
     expect(screen.getByTestId('booking-clinical-review-sidebar')).toBeInTheDocument();

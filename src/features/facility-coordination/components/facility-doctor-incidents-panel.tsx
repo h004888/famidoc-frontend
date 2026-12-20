@@ -52,6 +52,7 @@ const REASON_OPTIONS: DoctorIncidentReason[] = [
 ];
 
 const OPEN_INCIDENT_STATUSES = new Set([
+  'AWAITING_FAMILY_CHOICE',
   'OPEN',
   'PENDING_DOCTOR_ACCEPT',
   'PENDING_FAMILY_CONSENT',
@@ -609,6 +610,15 @@ export function FacilityDoctorIncidentsPanel({
                             incident.slaDeadlineAt,
                             incident.isOverdue,
                           )}
+                        </span>
+                      )}
+                      {incident.status === 'AWAITING_FAMILY_CHOICE' && (
+                        <span
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800"
+                          data-testid="facility-awaiting-family-choice-note"
+                        >
+                          <Clock className="size-3" />
+                          Chờ gia đình chọn hướng xử lý (CSYT chưa thể đề xuất)
                         </span>
                       )}
                     </div>

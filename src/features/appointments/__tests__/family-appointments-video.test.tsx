@@ -264,4 +264,16 @@ describe('BookVideoConsultationPage (2 ca trọn khung + SLOT_TAKEN)', () => {
     expect(screen.getByRole('button', { name: /Xác nhận đặt lịch/i })).toBeDisabled();
     expect(createAdHocEncounterMock).not.toHaveBeenCalled();
   });
+
+  it('(g) không hiển thị khối chọn gói trùng lặp ở giữa trang khi có nhiều hợp đồng', async () => {
+    render(<BookVideoConsultationPage />);
+
+    await waitFor(() => {
+      expect(getDoctorVideoAvailabilityMock).toHaveBeenCalled();
+    });
+    expect(screen.queryByTestId('book-video-contract-selector')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Chọn gói chăm sóc để đặt Tư vấn Video/i),
+    ).not.toBeInTheDocument();
+  });
 });

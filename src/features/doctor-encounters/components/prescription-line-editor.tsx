@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,6 +40,8 @@ export interface DraftDrugLine {
   quantityManual?: boolean;
 }
 
+const STANDARD_ROUTES = ['Uống', 'Tiêm', 'Bôi', 'Nhỏ'] as const;
+
 export function PrescriptionLineEditor({
   index,
   drug,
@@ -48,6 +50,9 @@ export function PrescriptionLineEditor({
   onChange,
   onRemove,
   renderNameInput,
+  showRequiredMarks = false,
+  fieldErrors,
+  onFieldBlur,
 }: {
   index: number;
   drug: DraftDrugLine;
@@ -60,7 +65,48 @@ export function PrescriptionLineEditor({
     disabled: boolean;
     value: string;
   }) => React.ReactNode;
+  showRequiredMarks?: boolean;
+  fieldErrors?: Partial<
+    Record<
+      | 'medicationName'
+      | 'activeIngredient'
+      | 'strength'
+      | 'administrationRoute'
+      | 'dosage'
+      | 'frequency'
+      | 'durationDays'
+      | 'quantity'
+      | 'unit',
+      string
+    >
+  >;
+  onFieldBlur?: (
+    field:
+      | 'medicationName'
+      | 'activeIngredient'
+      | 'strength'
+      | 'administrationRoute'
+      | 'dosage'
+      | 'frequency'
+      | 'durationDays'
+      | 'quantity'
+      | 'unit',
+  ) => void;
 }) {
+  const [customRouteMode, setCustomRouteMode] = useState(
+    () =>
+      Boolean(drug.administrationRoute) &&
+      !STANDARD_ROUTES.includes(
+        drug.administrationRoute as (typeof STANDARD_ROUTES)[number],
+      ),
+  );
+  const selectRouteValue = customRouteMode
+    ? 'Khác'
+    : STANDARD_ROUTES.includes(
+          drug.administrationRoute as (typeof STANDARD_ROUTES)[number],
+        )
+      ? drug.administrationRoute
+      : '';
   const isKeep = drug.changeType === 'KEEP';
   const isFromOngoing =
     drug.changeType === 'KEEP' || drug.changeType === 'DOSE_CHANGED';
@@ -181,10 +227,18 @@ export function PrescriptionLineEditor({
             Thuốc
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label htmlFor={`rx-${index}-name`} className="text-xs">
-                Tên thuốc
-              </Label>
+            <div
+              className="space-y-1"
+              onBlur={() => onFieldBlur?.('medicationName')}
+            >
+              <div className="flex items-center gap-0.5">
+                <Label htmlFor={`rx-${index}-name`} className="text-xs">
+                  Tên thuốc
+                </Label>
+                {showRequiredMarks && (
+                  <span aria-hidden="true" className="text-rose-600 text-xs font-bold">*</span>
+                )}
+              </div>
               {renderNameInput ? (
                 renderNameInput({
                   id: `rx-${index}-name`,
@@ -215,6 +269,11 @@ export function PrescriptionLineEditor({
                     }))
                   }
                 />
+              )}
+              {fieldErrors?.medicationName && (
+                <p className="text-[11px] font-medium text-rose-600">
+                  {fieldErrors.medicationName}
+                </p>
               )}
             </div>
             <div className="space-y-1">
@@ -254,17 +313,39 @@ export function PrescriptionLineEditor({
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`rx-${index}-route`} className="text-xs">
-                Đường dùng
-              </Label>
+              <div className="flex items-center gap-0.5">
+                <Label htmlFor={`rx-${index}-route`} className="text-xs">
+                  Đường dùng
+                </Label>
+                {showRequiredMarks && (
+                  <span aria-hidden="true" className="text-rose-600 text-xs font-bold">*</span>
+                )}
+              </div>
               <select
                 id={`rx-${index}-route`}
                 aria-label={`Đường dùng ${index + 1}`}
                 disabled={isFromOngoing}
-                value={drug.administrationRoute}
-                onChange={(e) =>
-                  onChange((d) => ({ ...d, administrationRoute: e.target.value }))
-                }
+                value={selectRouteValue}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === 'Khác') {
+                    setCustomRouteMode(true);
+                    onChange((d) => ({
+                      ...d,
+                      administrationRoute: STANDARD_ROUTES.includes(
+                        d.administrationRoute as (typeof STANDARD_ROUTES)[number],
+                      )
+                        ? ''
+                        : d.administrationRoute,
+                    }));
+                  } else {
+                    setCustomRouteMode(false);
+                    onChange((d) => ({ ...d, administrationRoute: val }));
+                  }
+                }}
+                onBlur={() => {
+                  if (!customRouteMode) onFieldBlur?.('administrationRoute');
+                }}
                 className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 py-0 text-sm leading-9 disabled:opacity-60"
               >
                 <option value="">-- Đường dùng --</option>
@@ -274,6 +355,28 @@ export function PrescriptionLineEditor({
                 <option value="Nhỏ">Nhỏ</option>
                 <option value="Khác">Khác</option>
               </select>
+              {customRouteMode && (
+                <Input
+                  id={`rx-${index}-route-custom`}
+                  disabled={isFromOngoing}
+                  maxLength={50}
+                  placeholder="Nhập đường dùng (VD: Khí dung, Đặt...)"
+                  value={drug.administrationRoute}
+                  onChange={(e) =>
+                    onChange((d) => ({
+                      ...d,
+                      administrationRoute: e.target.value,
+                    }))
+                  }
+                  onBlur={() => onFieldBlur?.('administrationRoute')}
+                  className="mt-1.5"
+                />
+              )}
+              {fieldErrors?.administrationRoute && (
+                <p className="text-[11px] font-medium text-rose-600">
+                  {fieldErrors.administrationRoute}
+                </p>
+              )}
             </div>
             <div className="space-y-1">
               <Label htmlFor={`rx-${index}-unit`} className="text-xs">

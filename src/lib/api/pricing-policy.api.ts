@@ -1,13 +1,9 @@
 import { httpClient } from './http-client';
 import { unwrapApiEnvelope } from './envelope';
 
-export type FacilityTier =
-  | 'STANDARD_CLINIC'
-  | 'PREMIUM_PRIVATE'
-  | 'PROVINCIAL'
-  | 'CENTRAL';
+export type FacilityTier = string;
 
-export type DoctorPriceGroup = 'BASIC' | 'GROUP_1' | 'GROUP_2' | 'GROUP_3';
+export type DoctorPriceGroup = string;
 
 export type DoctorDegree =
   | 'BS'
@@ -67,14 +63,20 @@ export interface PricingPolicySnapshot {
 export interface PricingFacilityTierOption {
   tier: FacilityTier;
   label: string;
+  isBase?: boolean;
+  sortOrder?: number;
   /** Tên các hạng catalog gộp về tier này (VD: Hạng Đặc biệt, Hạng I). */
   items: string[];
 }
 
-/** Một dòng phụ thu theo nhóm trình độ bác sĩ, nạp từ enum DoctorPriceGroup. */
+/** Một dòng phụ thu theo nhóm trình độ bác sĩ, nạp từ DB. */
 export interface PricingDoctorGroupOption {
   group: DoctorPriceGroup;
   label: string;
+  rankOrder?: number;
+  isBase?: boolean;
+  sortOrder?: number;
+  items?: string[];
 }
 
 export interface PricingPolicyOptions {
@@ -84,8 +86,18 @@ export interface PricingPolicyOptions {
 
 export interface PublicPricingPolicy {
   version: number;
-  facilityTiers: Array<{ tier: FacilityTier; label: string } & SurchargeRate>;
-  doctorGroups: Array<{ group: DoctorPriceGroup; label: string } & SurchargeRate>;
+  facilityTiers: Array<
+    { tier: FacilityTier; label: string; isBase?: boolean; sortOrder?: number } & SurchargeRate
+  >;
+  doctorGroups: Array<
+    {
+      group: DoctorPriceGroup;
+      label: string;
+      rankOrder?: number;
+      isBase?: boolean;
+      sortOrder?: number;
+    } & SurchargeRate
+  >;
 }
 
 export interface PublishPricingPolicyPayload {
@@ -155,6 +167,132 @@ export const pricingPolicyApi = {
     const res = await httpClient.post<unknown>('/api/v1/admin/pricing-policy', payload);
     return unwrapApiEnvelope<PricingPolicySnapshot>(res);
   },
+};
+
+export interface FacilityPricingTierItem {
+  id: string;
+  code: string;
+  nameVi: string;
+  description: string | null;
+  isBase: boolean;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface DoctorPricingGroupItem {
+  id: string;
+  code: string;
+  nameVi: string;
+  description: string | null;
+  rankOrder: number;
+  isBase: boolean;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface FacilityTierCatalogAdminItem {
+  id: string;
+  code: string;
+  nameVi: string;
+  hospitalGrade: 'SPECIAL' | 'GRADE_1' | 'GRADE_2' | 'GRADE_3' | 'GRADE_4' | 'UNRANKED';
+  technicalLevel: 'INITIAL' | 'BASIC' | 'SPECIALIZED';
+  facilityCategory: 'HOSPITAL' | 'POLYCLINIC' | 'SPECIALTY_CLINIC' | 'HEALTH_STATION';
+  ownershipType: 'PUBLIC' | 'PRIVATE' | 'ANY';
+  pricingTier: string;
+  sortOrder: number;
+  isActive: boolean;
+  description: string | null;
+}
+
+export interface DoctorGroupMappedCatalogItem {
+  id: string;
+  code: string;
+  nameVi: string;
+  shortName: string | null;
+  priceGroup: string;
+  sortOrder: number;
+  isActive: boolean;
+  description: string | null;
+}
+
+export interface DoctorClinicalTierCatalogItem {
+  id: string;
+  code: string;
+  clinicalTier: 'JUNIOR' | 'STANDARD' | 'SENIOR';
+  nameVi: string;
+  shortName: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  description: string | null;
+}
+
+export interface DeleteOrDeactivateResponse {
+  deleted: boolean;
+  deactivated: boolean;
+  id: string;
+  message?: string;
+}
+
+function makeCrud<TItem, TCreate, TUpdate>(segment: string) {
+  const base = `/api/v1/admin/tier-catalogs/${segment}`;
+  return {
+    list: async (activeOnly = false): Promise<TItem[]> => {
+      const res = await httpClient.get<unknown>(
+        activeOnly ? `${base}?activeOnly=true` : base,
+      );
+      return unwrapApiEnvelope<TItem[]>(res);
+    },
+    create: async (payload: TCreate): Promise<TItem> => {
+      const res = await httpClient.post<unknown>(base, payload);
+      return unwrapApiEnvelope<TItem>(res);
+    },
+    update: async (id: string, payload: TUpdate): Promise<TItem> => {
+      const res = await httpClient.patch<unknown>(
+        `${base}/${encodeURIComponent(id)}`,
+        payload,
+      );
+      return unwrapApiEnvelope<TItem>(res);
+    },
+    remove: async (id: string): Promise<DeleteOrDeactivateResponse> => {
+      const res = await httpClient.delete<unknown>(
+        `${base}/${encodeURIComponent(id)}`,
+      );
+      return unwrapApiEnvelope<DeleteOrDeactivateResponse>(res);
+    },
+  };
+}
+
+export const tierCatalogsApi = {
+  facilityPricingTiers: makeCrud<
+    FacilityPricingTierItem,
+    { code: string; nameVi: string; description?: string; sortOrder?: number },
+    { nameVi?: string; description?: string; sortOrder?: number; isActive?: boolean }
+  >('facility-pricing-tiers'),
+  doctorPricingGroups: makeCrud<
+    DoctorPricingGroupItem,
+    { code: string; nameVi: string; description?: string; rankOrder: number; sortOrder?: number },
+    { nameVi?: string; description?: string; rankOrder?: number; sortOrder?: number; isActive?: boolean }
+  >('doctor-pricing-groups'),
+  facilityTiers: makeCrud<
+    FacilityTierCatalogAdminItem,
+    Omit<FacilityTierCatalogAdminItem, 'id' | 'isActive' | 'description'> & { description?: string },
+    Partial<Omit<FacilityTierCatalogAdminItem, 'id' | 'code' | 'description'>> & { description?: string }
+  >('facility-tiers'),
+  doctorDegrees: makeCrud<
+    DoctorGroupMappedCatalogItem,
+    { code: string; nameVi: string; shortName?: string; priceGroup: string; sortOrder?: number; description?: string },
+    { nameVi?: string; shortName?: string; priceGroup?: string; sortOrder?: number; isActive?: boolean; description?: string }
+  >('doctor-degrees'),
+  doctorAcademicTitles: makeCrud<
+    DoctorGroupMappedCatalogItem,
+    { code: string; nameVi: string; shortName?: string; priceGroup: string; sortOrder?: number; description?: string },
+    { nameVi?: string; shortName?: string; priceGroup?: string; sortOrder?: number; isActive?: boolean; description?: string }
+  >('doctor-academic-titles'),
+  doctorClinicalTiers: makeCrud<
+    DoctorClinicalTierCatalogItem,
+    { code: string; clinicalTier: 'JUNIOR' | 'STANDARD' | 'SENIOR'; nameVi: string; shortName?: string; sortOrder?: number; description?: string },
+    { nameVi?: string; shortName?: string; sortOrder?: number; isActive?: boolean; description?: string }
+  >('doctor-clinical-tiers'),
 };
 
 export interface CarePackageQuoteDto {

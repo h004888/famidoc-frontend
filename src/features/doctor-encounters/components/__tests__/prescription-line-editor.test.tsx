@@ -190,4 +190,29 @@ describe('inferMedicationType & PrescriptionLineEditor (Task 4)', () => {
     expect(screen.getByLabelText('Số ngày')).not.toBeDisabled();
     expect(screen.getByLabelText('Tổng số lượng')).not.toBeDisabled();
   });
+
+  it('cho phép nhập tay đường dùng cụ thể khi chọn Khác ở select#rx-0-route', () => {
+    function Harness() {
+      const [drug, setDrug] = React.useState<DraftDrugLine>({ ...baseDrug });
+      return (
+        <PrescriptionLineEditor
+          index={0}
+          drug={drug}
+          canRemove={false}
+          conflicts={[]}
+          onChange={(updater) => setDrug((prev) => updater(prev))}
+          onRemove={vi.fn()}
+        />
+      );
+    }
+
+    render(<Harness />);
+    fireEvent.change(screen.getByLabelText('Đường dùng 1'), {
+      target: { value: 'Khác' },
+    });
+    const customRouteInput = screen.getByPlaceholderText(/Nhập đường dùng/i);
+    expect(customRouteInput).toBeInTheDocument();
+    fireEvent.change(customRouteInput, { target: { value: 'Khí dung' } });
+    expect((customRouteInput as HTMLInputElement).value).toBe('Khí dung');
+  });
 });

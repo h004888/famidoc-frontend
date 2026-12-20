@@ -524,6 +524,7 @@ function PackageFormField({ field, label, error, help, className, children }: {
 function PackageDialog({ item, close, onSaved }: { item: AdminCarePackageItem | null; close: () => void; onSaved: () => void }) {
   const [form, setForm] = useState(() => createPackageForm(item));
   const [submitted, setSubmitted] = useState(false);
+  const [touchedFields, setTouchedFields] = useState<Partial<Record<PackageField, boolean>>>({});
   const [invalidNumbers, setInvalidNumbers] = useState<PackageFieldErrors>({});
   const [apiFieldErrors, setApiFieldErrors] = useState<PackageFieldErrors>({});
   const [error, setError] = useState('');
@@ -531,7 +532,12 @@ function PackageDialog({ item, close, onSaved }: { item: AdminCarePackageItem | 
   const requiresUnitPrice = item?.homeVisitUnitPriceVnd !== undefined;
   const calculatesPrice = requiresUnitPrice || form.amounts.homeVisitUnitPriceVnd !== '';
   const price = getPackagePrice(form, requiresUnitPrice);
-  const clientErrors = submitted ? validatePackageForm(form, item) : {};
+  const allClientErrors = validatePackageForm(form, item);
+  const clientErrors: PackageFieldErrors = submitted
+    ? allClientErrors
+    : Object.fromEntries(
+        Object.entries(allClientErrors).filter(([k]) => touchedFields[k as PackageField]),
+      );
   const inputErrors = { ...invalidNumbers };
   if (calculatesPrice) delete inputErrors.priceVnd;
   const errors: PackageFieldErrors = { ...apiFieldErrors, ...clientErrors, ...inputErrors };
@@ -581,7 +587,16 @@ function PackageDialog({ item, close, onSaved }: { item: AdminCarePackageItem | 
   function fieldProps(field: PackageField, help?: string) {
     const id = `package-${field}`;
     const describedBy = [help && `${id}-help`, errors[field] && `${id}-error`].filter(Boolean).join(' ');
-    return { id, name: field, 'aria-invalid': Boolean(errors[field]), 'aria-describedby': describedBy || undefined };
+    return {
+      id,
+      name: field,
+      'aria-invalid': Boolean(errors[field]),
+      'aria-describedby': describedBy || undefined,
+      onBlur: () =>
+        setTouchedFields((previous) =>
+          previous[field] ? previous : { ...previous, [field]: true },
+        ),
+    };
   }
 
   function numberField(field: PackageNumberField, options: {

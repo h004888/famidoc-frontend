@@ -8,7 +8,7 @@ import type { B2bAppliedPricingDto } from '@/lib/api/contracts.api';
 
 function formatSurcharge(vnd: number): string {
   const safe = Number.isFinite(vnd) ? Math.max(0, Math.round(vnd)) : 0;
-  return safe === 0 ? '0đ (Mức cơ bản)' : `+${safe.toLocaleString('vi-VN')}đ`;
+  return safe === 0 ? '0đ' : `+${safe.toLocaleString('vi-VN')}đ`;
 }
 
 export function B2bPricingTierCard({

@@ -5,6 +5,7 @@ const listMembersMock = vi.fn();
 const listConsultNotesMock = vi.fn();
 const sharePrescriptionMock = vi.fn();
 const onDraftChangeMock = vi.fn();
+const onDraftStatusChangeMock = vi.fn();
 
 vi.mock('@/lib/api/telehealth.api', () => ({
   telehealthApi: {
@@ -39,7 +40,12 @@ const encounter = {
   contract: {
     familyUnit: {
       id: 'fam-1',
-      representativeUser: { id: 'fam-user-1', fullName: 'Nguyễn Văn A' },
+      homeAddress: '12 Nguyễn Trãi, Hà Nội',
+      representativeUser: {
+        id: 'fam-user-1',
+        fullName: 'Nguyễn Văn A',
+        phone: '0912345678',
+      },
     },
   },
 } as unknown as EncounterItem;
@@ -47,6 +53,7 @@ const encounter = {
 describe('VideoPrescriptionSection — chế độ nháp trong phòng gọi', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.sessionStorage.clear();
     listMembersMock.mockResolvedValue([
       {
         id: 'pat-1',
@@ -60,12 +67,13 @@ describe('VideoPrescriptionSection — chế độ nháp trong phòng gọi', ()
     listConsultNotesMock.mockResolvedValue([]);
   });
 
-  it('chỉ lưu nháp, không gửi đơn hay tạo thông báo khi chưa kết thúc ca', async () => {
+  it('tự điền SĐT/địa chỉ và đồng bộ nháp hợp lệ lên khung cha, không gửi ngay', async () => {
     render(
       <VideoPrescriptionSection
         encounter={encounter}
         mode="draft"
         onDraftChange={onDraftChangeMock}
+        onDraftStatusChange={onDraftStatusChangeMock}
       />,
     );
 
@@ -99,22 +107,24 @@ describe('VideoPrescriptionSection — chế độ nháp trong phòng gọi', ()
     fireEvent.change(screen.getByLabelText('Tổng số lượng'), {
       target: { value: '5' },
     });
-    fireEvent.change(screen.getByLabelText('Nơi cư trú'), {
-      target: { value: '12 Nguyễn Trãi, Hà Nội' },
-    });
-    fireEvent.change(screen.getByLabelText('Số điện thoại'), {
-      target: { value: '0912345678' },
-    });
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /Lưu nháp đơn thuốc/i }),
+    expect((screen.getByLabelText('Nơi cư trú') as HTMLInputElement).value).toBe(
+      '12 Nguyễn Trãi, Hà Nội',
+    );
+    expect((screen.getByLabelText('Số điện thoại') as HTMLInputElement).value).toBe(
+      '0912345678',
     );
 
     await waitFor(() => {
-      expect(onDraftChangeMock).toHaveBeenCalledWith(
+      expect(onDraftStatusChangeMock).toHaveBeenLastCalledWith('valid');
+      expect(onDraftChangeMock).toHaveBeenLastCalledWith(
         expect.objectContaining({
           patientId: 'pat-1',
           recipientUserId: 'fam-user-1',
+          clinicalContext: expect.objectContaining({
+            address: '12 Nguyễn Trãi, Hà Nội',
+            phone: '0912345678',
+          }),
           details: [
             expect.objectContaining({
               medicationName: 'Paracetamol',
@@ -127,12 +137,13 @@ describe('VideoPrescriptionSection — chế độ nháp trong phòng gọi', ()
     expect(sharePrescriptionMock).not.toHaveBeenCalled();
   });
 
-  it('tự đồng bộ nháp lên khung cha ngay khi nhập, không cần bấm lưu', async () => {
+  it('nháp chưa đủ trường thì báo incomplete và không đẩy payload lỗi lên khung cha', async () => {
     render(
       <VideoPrescriptionSection
         encounter={encounter}
         mode="draft"
         onDraftChange={onDraftChangeMock}
+        onDraftStatusChange={onDraftStatusChangeMock}
       />,
     );
 
@@ -145,15 +156,35 @@ describe('VideoPrescriptionSection — chế độ nháp trong phòng gọi', ()
     });
 
     await waitFor(() => {
-      expect(onDraftChangeMock).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          patientId: 'pat-1',
-          details: [
-            expect.objectContaining({ medicationName: 'Paracetamol' }),
-          ],
-        }),
-      );
+      expect(onDraftStatusChangeMock).toHaveBeenLastCalledWith('incomplete');
+      expect(onDraftChangeMock).toHaveBeenLastCalledWith(null);
     });
     expect(sharePrescriptionMock).not.toHaveBeenCalled();
+  });
+
+  it('validate từng ô khi blur: chặn SĐT sai định dạng và tên thuốc không có chữ cái', async () => {
+    render(
+      <VideoPrescriptionSection
+        encounter={encounter}
+        mode="draft"
+        onDraftChange={onDraftChangeMock}
+        onDraftStatusChange={onDraftStatusChangeMock}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Kê đơn thuốc/i)).toBeTruthy();
+    });
+    fireEvent.click(screen.getByLabelText(/Kê đơn thuốc/i));
+
+    const drugInput = screen.getByLabelText(/Tên thuốc/i);
+    fireEvent.change(drugInput, { target: { value: '-' } });
+    fireEvent.blur(drugInput);
+    expect(screen.getByText(/Tên thuốc phải chứa chữ cái hợp lệ/i)).toBeInTheDocument();
+
+    const phoneInput = screen.getByLabelText(/Số điện thoại/i);
+    fireEvent.change(phoneInput, { target: { value: '123' } });
+    fireEvent.blur(phoneInput);
+    expect(screen.getByText(/Số điện thoại không hợp lệ/i)).toBeInTheDocument();
   });
 });

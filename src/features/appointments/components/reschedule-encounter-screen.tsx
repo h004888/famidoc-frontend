@@ -90,7 +90,29 @@ export function RescheduleEncounterScreen({ role }: { role: 'FAMILY' | 'DOCTOR' 
   const [slotWindow, setSlotWindow] = useState<SlotWindow>('MORNING');
   const [videoTime, setVideoTime] = useState<string>('08:00');
   const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const validateRescheduleReason = (raw: string): string | null => {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      return isDoctor
+        ? 'Vui lòng nhập lý do đổi lịch để thông báo cho gia đình.'
+        : 'Vui lòng nhập lý do đổi lịch để gửi tới bác sĩ.';
+    }
+    if (trimmed.length < 5) {
+      return isDoctor
+        ? 'Vui lòng nhập lý do đổi lịch tối thiểu 5 ký tự để thông báo cho gia đình.'
+        : 'Vui lòng nhập lý do đổi lịch tối thiểu 5 ký tự để gửi tới bác sĩ.';
+    }
+    if (trimmed.length > 500) {
+      return 'Lý do đổi lịch tối đa 500 ký tự.';
+    }
+    if (!/\p{L}/u.test(trimmed)) {
+      return 'Lý do đổi lịch phải chứa chữ cái, không chỉ gồm số hoặc ký tự đặc biệt.';
+    }
+    return null;
+  };
 
   useEffect(() => {
     if (!encounterId) return;
@@ -263,24 +285,10 @@ export function RescheduleEncounterScreen({ role }: { role: 'FAMILY' | 'DOCTOR' 
       return;
     }
     const trimmedReason = reason.trim();
-    if (!trimmedReason) {
-      setAlertMessage(
-        isDoctor
-          ? 'Vui lòng nhập lý do đổi lịch để thông báo cho gia đình.'
-          : 'Vui lòng nhập lý do đổi lịch để gửi tới bác sĩ.',
-      );
-      return;
-    }
-    if (trimmedReason.length < 5) {
-      setAlertMessage(
-        isDoctor
-          ? 'Vui lòng nhập lý do đổi lịch tối thiểu 5 ký tự để thông báo cho gia đình.'
-          : 'Vui lòng nhập lý do đổi lịch tối thiểu 5 ký tự để gửi tới bác sĩ.',
-      );
-      return;
-    }
-    if (trimmedReason.length > 500) {
-      setAlertMessage('Lý do đổi lịch tối đa 500 ký tự.');
+    const reasonValidationErr = validateRescheduleReason(reason);
+    if (reasonValidationErr) {
+      setReasonError(reasonValidationErr);
+      setAlertMessage(reasonValidationErr);
       return;
     }
     setSubmitting(true);
@@ -580,18 +588,27 @@ export function RescheduleEncounterScreen({ role }: { role: 'FAMILY' | 'DOCTOR' 
               <Textarea
                 rows={3}
                 maxLength={500}
+                aria-invalid={Boolean(reasonError)}
                 value={reason}
                 onChange={(e) => {
-                  setReason(e.target.value);
+                  const next = e.target.value;
+                  setReason(next);
+                  if (reasonError) {
+                    setReasonError(validateRescheduleReason(next));
+                  }
                   if (alertMessage) setAlertMessage(null);
                 }}
+                onBlur={() => setReasonError(validateRescheduleReason(reason))}
                 placeholder={
                   isDoctor
                     ? 'VD: Bác sĩ có ca hội chẩn đột xuất buổi sáng...'
                     : 'VD: Sáng thứ 5 gia đình có việc bận, xin đổi sang thứ 7...'
                 }
-                className="rounded-xl text-xs"
+                className="rounded-xl text-xs aria-invalid:border-rose-400 aria-invalid:bg-rose-50/40"
               />
+              {reasonError && (
+                <p className="text-[11px] font-medium text-rose-600">{reasonError}</p>
+              )}
             </div>
 
             <Button

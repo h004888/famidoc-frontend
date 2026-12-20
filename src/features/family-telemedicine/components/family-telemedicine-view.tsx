@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Calendar, NotebookPen, Stethoscope, User, VideoOff } from 'lucide-react';
+import { Calendar, FileText, NotebookPen, Pill, Stethoscope, User, VideoOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -173,10 +173,37 @@ export function FamilyTelemedicineView() {
     void reloadNotes();
   }, [reloadNotes]);
 
-  // Khi bác sĩ kết thúc ca, ghi chú được chia sẻ tự động → tải lại và mở tab Lời dặn.
+  // Khi bác sĩ kết thúc ca, ghi chú được chia sẻ tự động → tải lại và mở tab Kết quả.
   useEffect(() => {
     if (roomState.sessionEnded) handleNoteShared();
   }, [roomState.sessionEnded, handleNoteShared]);
+
+  // Dự phòng khi rớt DataChannel SESSION_ENDED: kiểm tra lại trạng thái ca khi bác sĩ rời phòng.
+  useEffect(() => {
+    if (!activeEncounterId || !roomState.remoteLeft || roomState.sessionEnded) return;
+    let cancelled = false;
+    encountersApi
+      .getEncounterDetail(activeEncounterId)
+      .then((fresh) => {
+        if (cancelled) return;
+        setEncounter(fresh);
+        if (['WRAP_UP', 'COMPLETED'].includes(fresh.encounterStatus)) {
+          handleNoteShared();
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeEncounterId, roomState.remoteLeft, roomState.sessionEnded, handleNoteShared]);
+
+  const issuedPrescriptions = (encounter?.clinicalEmrs ?? []).flatMap(
+    (emr) =>
+      (emr.prescriptions ?? []) as Array<{
+        id: string;
+        prescriptionCode?: string;
+      }>,
+  );
 
   const primaryPatientId = encounter?.patientId ?? encounter?.patient?.id;
   const doctorName =
@@ -307,15 +334,15 @@ export function FamilyTelemedicineView() {
             </h2>
             <p className="text-xs text-muted-foreground">
               {['WRAP_UP', 'COMPLETED'].includes(encounter.encounterStatus)
-                ? 'Xem lời dặn của bác sĩ ở thẻ "Lời dặn" (thuốc cần mua, ăn uống, vận động).'
+                ? 'Xem lời dặn và đơn thuốc của bác sĩ ở thẻ "Kết quả" bên cạnh.'
                 : joinWindowClosed
                   ? 'Đã quá thời gian vào phòng (cho phép trễ tối đa 120 phút sau giờ hẹn). Vui lòng đặt lại lịch tư vấn.'
                   : `Trạng thái hiện tại: ${encounter.encounterStatus}. Phòng chỉ mở khi bác sĩ đã xác nhận lịch.`}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button asChild variant="outline" size="sm" className="w-fit">
-                <Link href={joinWindowClosed ? appointmentsHref : '/family/doctor-notes'}>
-                  {joinWindowClosed ? 'Về Lịch hẹn Gia đình' : 'Xem tất cả lời dặn của bác sĩ'}
+                <Link href={joinWindowClosed ? appointmentsHref : '/family/medical-book'}>
+                  {joinWindowClosed ? 'Về Lịch hẹn Gia đình' : 'Xem trong Sổ khám bệnh'}
                 </Link>
               </Button>
               {canReportVideoAbsent && !absentSubmitted && !showAbsentForm && (
@@ -377,7 +404,7 @@ export function FamilyTelemedicineView() {
         ) : !hasJoined ? (
           <Card className="space-y-4 p-4 sm:p-6">
             <div className="space-y-1">
-              <h2 className="text-base font-bold">Phòng chờ Tư vấn Video (Pre-Join)</h2>
+              <h2 className="text-base font-bold">Phòng chờ Tư vấn Video</h2>
               <p className="text-xs text-muted-foreground">
                 Bác sĩ: {doctorName} · Trình duyệt sẽ hỏi quyền Micro &amp; Camera khi vào phòng.
                 Nếu bạn rời phòng giữa chừng, phòng vẫn mở để quay lại.
@@ -420,7 +447,7 @@ export function FamilyTelemedicineView() {
             remoteLabel={doctorName}
             endCallLabel="Rời phòng"
             onEndCall={() => void handleEndCall()}
-            sessionEndedMessage="Bác sĩ đã kết thúc buổi tư vấn. Lời dặn của bác sĩ (thuốc, ăn uống, vận động) hiển thị ở thẻ “Lời dặn” bên cạnh."
+            sessionEndedMessage="Bác sĩ đã kết thúc buổi tư vấn. Lời dặn và đơn thuốc của bác sĩ hiển thị ở thẻ “Kết quả” bên cạnh."
           />
         )}
       </div>
@@ -430,19 +457,50 @@ export function FamilyTelemedicineView() {
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="chat" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Chat</TabsTrigger>
             <TabsTrigger value="notes" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">
-              Lời dặn{notes.length > 0 ? ` (${notes.length})` : ''}
+              Kết quả{notes.length + issuedPrescriptions.length > 0 ? ` (${notes.length + issuedPrescriptions.length})` : ''}
             </TabsTrigger>
             <TabsTrigger value="doctor" className="px-1 text-xs sm:text-sm xl:text-xs 2xl:text-sm">Bác sĩ</TabsTrigger>
           </TabsList>
 
           <TabsContent value="notes" className="mt-3 flex-1 space-y-3 overflow-y-auto">
-            {notes.length === 0 ? (
+            {issuedPrescriptions.length > 0 && (
+              <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50/50 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-900">
+                    <Pill className="h-4 w-4 text-teal-700" />
+                    Đơn thuốc chính thức ({issuedPrescriptions.length})
+                  </span>
+                  <Button asChild size="sm" variant="outline" className="h-7 text-xs">
+                    <Link href="/family/medical-book">
+                      <FileText className="mr-1 h-3.5 w-3.5" />
+                      Mở Sổ khám
+                    </Link>
+                  </Button>
+                </div>
+                <div className="space-y-1">
+                  {issuedPrescriptions.map((rx, idx) => (
+                    <Link
+                      key={rx.id}
+                      href={`/family/prescriptions/${rx.id}`}
+                      className="flex items-center justify-between rounded-lg border border-teal-200/80 bg-white px-3 py-2 text-xs font-medium text-slate-800 hover:bg-teal-50"
+                    >
+                      <span>
+                        {issuedPrescriptions.length > 1
+                          ? `Đơn thuốc #${idx + 1}`
+                          : 'Đơn thuốc đã kê'}
+                      </span>
+                      <span className="text-primary font-semibold">Xem chi tiết →</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+            {notes.length === 0 && issuedPrescriptions.length === 0 ? (
               <Card>
                 <CardContent className="flex flex-col items-center gap-2 p-6 text-center">
                   <NotebookPen className="h-6 w-6 text-muted-foreground" />
                   <p className="text-sm text-muted-foreground">
-                    Bác sĩ chưa gửi lời dặn. Sau buổi tư vấn, bạn sẽ thấy tình trạng bác sĩ ghi
-                    nhận, thuốc cần mua, cách ăn uống và vận động tại đây.
+                    Bác sĩ chưa gửi kết quả. Sau buổi tư vấn, bạn sẽ thấy lời dặn và đơn thuốc tại đây.
                   </p>
                 </CardContent>
               </Card>

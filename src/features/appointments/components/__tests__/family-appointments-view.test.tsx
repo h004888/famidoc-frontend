@@ -452,6 +452,12 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
         proposedDate: '2099-06-22',
         proposedTime: '09:00',
         reason: 'Xin dời sang thứ 3',
+        encounter: {
+          id: 'enc-pending-req-conflict',
+          encounterType: 'HOME_VISIT',
+          scheduledDate: '2099-06-20',
+          scheduledTime: '14:00',
+        },
       } as any,
     ]);
 
@@ -463,6 +469,11 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     expect(screen.queryByTestId('family-needs-reschedule-banner')).not.toBeInTheDocument();
     expect(screen.queryByTestId('family-needs-reschedule-badge-enc-completed-conflict')).not.toBeInTheDocument();
     expect(screen.queryByTestId('family-needs-reschedule-badge-enc-pending-req-conflict')).not.toBeInTheDocument();
+    expect(screen.queryByText(/tạm giữ khung tối đa 24 giờ/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Lý do: Xin dời sang thứ 3/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Đã quá hạn đổi lịch/i)).not.toBeInTheDocument();
+    const originalSlotEl = screen.getByText(/Lịch cũ:/i).querySelector('span.tabular-nums');
+    expect(originalSlotEl).toHaveClass('font-bold');
   });
 
   it('xếp lịch tạo mới hơn / giờ sau lên đầu danh sách theo trạng thái', async () => {
@@ -578,9 +589,9 @@ describe('FamilyAppointmentsView (F2) & FamilyPrescriptionDetailView (F4)', () =
     await user.click(historyTab);
 
     expect(screen.getByText('BS. Hoàn Tất Video')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Xem lời dặn của bác sĩ/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Xem kết quả & Lời dặn/i })).toHaveAttribute(
       'href',
-      '/family/doctor-notes',
+      '/family/medical-book',
     );
     expect(screen.getByRole('button', { name: /Đánh giá bác sĩ/i })).toBeInTheDocument();
   });

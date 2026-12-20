@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminPricingPolicyView } from '../admin-pricing-policy-view';
-import { pricingPolicyApi } from '@/lib/api';
+import { pricingPolicyApi, tierCatalogsApi } from '@/lib/api';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('next/link', () => ({
@@ -28,6 +28,21 @@ vi.mock('@/lib/api', async () => {
       getAdmin: vi.fn(),
       publish: vi.fn(),
       getAdminOptions: vi.fn(),
+    },
+    tierCatalogsApi: {
+      ...actual.tierCatalogsApi,
+      facilityPricingTiers: {
+        list: vi.fn().mockResolvedValue([]),
+        create: vi.fn(),
+        update: vi.fn(),
+        remove: vi.fn(),
+      },
+      facilityTiers: {
+        list: vi.fn().mockResolvedValue([]),
+        create: vi.fn(),
+        update: vi.fn(),
+        remove: vi.fn(),
+      },
     },
   };
 });
@@ -118,18 +133,43 @@ describe('AdminPricingPolicyView', () => {
     });
   });
 
-  it('khóa dòng mức cơ bản = 0', async () => {
+  it('mở khóa dòng mức cơ bản, cho phép sửa và lưu giá > 0 đ kèm cảnh báo vàng nếu không còn dòng 0 đ', async () => {
+    vi.mocked(pricingPolicyApi.publish).mockResolvedValue({ ...policy, version: 3 });
     render(<AdminPricingPolicyView />);
     const baseHome = await screen.findByLabelText(
       'Phòng khám thông thường – phụ thu mỗi lượt khám tại nhà',
     );
-    expect(baseHome).toBeDisabled();
+    expect(baseHome).toBeEnabled();
     expect(baseHome).toHaveValue('0');
     const baseVideo = screen.getByLabelText(
       'Bác sĩ đa khoa (BS) – phụ thu mỗi lượt tư vấn video',
     );
-    expect(baseVideo).toBeDisabled();
+    expect(baseVideo).toBeEnabled();
     expect(baseVideo).toHaveValue('0');
+
+    fireEvent.change(baseHome, { target: { value: '30.000' } });
+    fireEvent.change(baseVideo, { target: { value: '20.000' } });
+    expect(
+      screen.getByText(/Không có hạng CSYT nào ở mức 0 đ/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Không có nhóm bác sĩ nào ở mức 0 đ/),
+    ).toBeInTheDocument();
+    const saveBtn = screen.getByRole('button', { name: 'Lưu phiên bản mới' });
+    expect(saveBtn).toBeEnabled();
+    fireEvent.click(saveBtn);
+    await waitFor(() => {
+      expect(pricingPolicyApi.publish).toHaveBeenCalledWith(
+        expect.objectContaining({
+          facilityTierSurcharges: expect.objectContaining({
+            STANDARD_CLINIC: { homeVisitVnd: 30000, videoVnd: 0 },
+          }),
+          doctorGroupSurcharges: expect.objectContaining({
+            BASIC: { homeVisitVnd: 0, videoVnd: 20000 },
+          }),
+        }),
+      );
+    });
   });
 
   it('hiện lỗi inline và chặn lưu khi nhập 1.234 (không là bội số 1.000)', async () => {
@@ -184,5 +224,61 @@ describe('AdminPricingPolicyView', () => {
     );
     render(<AdminPricingPolicyView />);
     expect(await screen.findByText('BSNT / ThS / CKI')).toBeInTheDocument();
+  });
+
+  it('chuyển sang Tab Phân hạng CSYT và reload options về Tab Bảng phụ thu sau khi thêm bậc mới', async () => {
+    vi.mocked(tierCatalogsApi.facilityPricingTiers.list).mockResolvedValue([
+      {
+        id: 'ft-base',
+        code: 'STANDARD_CLINIC',
+        nameVi: 'Phòng khám thông thường',
+        description: null,
+        isBase: true,
+        sortOrder: 1,
+        isActive: true,
+      },
+    ]);
+    vi.mocked(tierCatalogsApi.facilityPricingTiers.create).mockResolvedValue({
+      id: 'ft-new',
+      code: 'INTL',
+      nameVi: 'Bệnh viện Quốc tế',
+      description: null,
+      isBase: false,
+      sortOrder: 5,
+      isActive: true,
+    });
+
+    render(<AdminPricingPolicyView />);
+    await screen.findByText('Đang áp dụng: phiên bản 2');
+
+    // Chuyển sang Tab Phân hạng CSYT bằng nút điều hướng nhanh
+    fireEvent.click(screen.getByRole('button', { name: /Quản lý hạng CSYT/i }));
+    await screen.findByText('Bậc giá CSYT (nhóm tính phụ thu)');
+
+    // Cập nhật mock options để phản ánh bậc mới vừa thêm
+    vi.mocked(pricingPolicyApi.getAdminOptions).mockResolvedValue({
+      ...dbOptions,
+      facilityTiers: [
+        ...dbOptions.facilityTiers,
+        { tier: 'INTL', label: 'Bệnh viện Quốc tế', isBase: false, sortOrder: 5, items: [] },
+      ],
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Thêm bậc CSYT/i }));
+    fireEvent.change(screen.getByLabelText(/Mã bậc giá/i), { target: { value: 'INTL' } });
+    fireEvent.change(screen.getByLabelText(/Tên hiển thị/i), {
+      target: { value: 'Bệnh viện Quốc tế' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo mới' }));
+
+    await waitFor(() => {
+      expect(pricingPolicyApi.getAdminOptions).toHaveBeenCalledTimes(2);
+    });
+
+    // Quay lại Tab Bảng phụ thu và thấy dòng bậc mới
+    const surchargesTab = screen.getByRole('tab', { name: 'Bảng phụ thu' });
+    fireEvent.mouseDown(surchargesTab, { button: 0 });
+    fireEvent.click(surchargesTab);
+    expect(await screen.findByLabelText('Bệnh viện Quốc tế – phụ thu mỗi lượt khám tại nhà')).toBeInTheDocument();
   });
 });

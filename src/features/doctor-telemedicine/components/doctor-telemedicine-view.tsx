@@ -10,7 +10,6 @@ import {
   ClipboardEdit,
   Clock,
   HeartPulse,
-  HelpCircle,
   Loader2,
   RefreshCw,
   Users,
@@ -51,12 +50,18 @@ import {
   type PreJoinPreferences,
 } from '@/features/telehealth-shared';
 import { VideoPrescriptionSection } from '@/features/doctor-encounters/components/video-prescription-section';
-import type { VideoPrescriptionDraft } from '@/features/doctor-encounters/components/video-prescription-section';
+import type {
+  VideoPrescriptionDraft,
+  VideoPrescriptionDraftStatus,
+} from '@/features/doctor-encounters/components/video-prescription-section';
 import {
   prescriptionErrorMessage,
   prescriptionsApi,
 } from '@/lib/api/prescriptions.api';
-import { writeVideoPrescriptionDraft } from '@/features/doctor-encounters/lib/video-prescription-draft';
+import {
+  writeVideoPrescriptionDraft,
+  writeVideoPrescriptionUiDraft,
+} from '@/features/doctor-encounters/lib/video-prescription-draft';
 
 function extractList(res: unknown): EncounterItem[] {
   if (Array.isArray(res)) return res as EncounterItem[];
@@ -131,6 +136,9 @@ export function DoctorTelemedicineView() {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [prescriptionDraft, setPrescriptionDraft] =
     useState<VideoPrescriptionDraft | null>(null);
+  const [prescriptionDraftStatus, setPrescriptionDraftStatus] =
+    useState<VideoPrescriptionDraftStatus>('empty');
+  const [attendedPatientIds, setAttendedPatientIds] = useState<string[]>([]);
   const [preJoinPrefs, setPreJoinPrefs] = useState<PreJoinPreferences>({
     micEnabled: true,
     camEnabled: true,
@@ -219,6 +227,16 @@ export function DoctorTelemedicineView() {
           if (cancelled) return;
           const members = res?.members ?? [];
           setSnapshotMembers(members);
+          const participants = members.filter((m) => m.isParticipant).map((m) => m.patientId);
+          setAttendedPatientIds((prev) =>
+            prev.length > 0
+              ? prev
+              : participants.length > 0
+                ? participants
+                : members[0]?.patientId
+                  ? [members[0].patientId]
+                  : [],
+          );
           setActivePatientId((prev) => {
             if (prev && members.some((m) => m.patientId === prev)) return prev;
             return members.find((m) => m.isParticipant)?.patientId ?? members[0]?.patientId ?? prev;
@@ -323,20 +341,57 @@ export function DoctorTelemedicineView() {
       );
     }
     setRxCommitted(true);
+    if (prescriptionDraft.patientId) {
+      writeVideoPrescriptionUiDraft(encounter.id, prescriptionDraft.patientId, null);
+    }
     setPrescriptionDraft(null);
     writeVideoPrescriptionDraft(encounter.id, null);
   };
 
+  const toggleAttendedMember = (patientId: string) => {
+    setAttendedPatientIds((prev) =>
+      prev.includes(patientId) ? prev.filter((id) => id !== patientId) : [...prev, patientId],
+    );
+  };
+
   const handleConfirmDefinitiveEnd = async () => {
+    if (!encounter) return;
+    if (attendedPatientIds.length === 0) {
+      setEndError('Vui lòng chọn ít nhất 1 thành viên đã được tư vấn.');
+      return;
+    }
     setEnding(true);
     setEndError(null);
     try {
+      // Đóng phòng Video trước (nếu đang mở) — lỗi đơn thuốc không bao giờ chặn tắt phòng.
+      if ((roomState.session || hasJoined) && !roomState.sessionEnded && !roomState.error) {
+        await roomState.endCall();
+      }
       await commitPrescriptionDraft();
-      await roomState.endCall();
+      await telehealthApi.completeEncounter(encounter.id, attendedPatientIds);
+      writeVideoPrescriptionDraft(encounter.id, null);
       setEndConfirmOpen(false);
-      router.push(`/doctor/encounters/${encounter?.id ?? ''}/wrap-up`);
+      toast.success('Đã hoàn tất buổi Tư vấn Video và gửi kết quả cho gia đình.');
+      router.push('/doctor/encounters');
     } catch (err) {
-      setEndError(err instanceof Error ? err.message : 'Không thể kết thúc phiên khám.');
+      setEndError(err instanceof Error ? err.message : 'Không thể hoàn tất phiên khám.');
+    } finally {
+      setEnding(false);
+    }
+  };
+
+  const handleEndOnlyToWrapUp = async () => {
+    if (!encounter) return;
+    setEnding(true);
+    setEndError(null);
+    try {
+      if ((roomState.session || hasJoined) && !roomState.sessionEnded && !roomState.error) {
+        await roomState.endCall();
+      }
+      setEndConfirmOpen(false);
+      router.push(`/doctor/encounters/${encounter.id}/wrap-up`);
+    } catch (err) {
+      setEndError(err instanceof Error ? err.message : 'Không thể đóng phòng khám.');
     } finally {
       setEnding(false);
     }
@@ -514,19 +569,7 @@ export function DoctorTelemedicineView() {
               Hộ gia đình: {householdName}
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setGuideOpen((v) => !v)}
-            aria-expanded={guideOpen}
-          >
-            <HelpCircle className="mr-1.5 h-4 w-4 text-slate-600" />
-            Hướng dẫn
-          </Button>
         </div>
-
-        {guideOpen && <TelemedicineWorkflowGuide />}
 
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
           <div className="lg:col-span-7">
@@ -616,16 +659,6 @@ export function DoctorTelemedicineView() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setGuideOpen((v) => !v)}
-              aria-expanded={guideOpen}
-            >
-              <HelpCircle className="mr-1.5 h-3.5 w-3.5 text-slate-600" />
-              Hướng dẫn
-            </Button>
             {['IN_PROGRESS', 'WRAP_UP'].includes(String(encounter.encounterStatus || '').toUpperCase()) &&
               (!isJoinable || roomState.sessionEnded) && (
                 <Button type="button" size="sm" onClick={() => void handleGoWrapUp()}>
@@ -635,8 +668,6 @@ export function DoctorTelemedicineView() {
               )}
           </div>
         </div>
-
-        {guideOpen && <TelemedicineWorkflowGuide />}
 
         {!isJoinable ? (
           <Card className="space-y-3 p-4 sm:p-6">
@@ -680,24 +711,62 @@ export function DoctorTelemedicineView() {
           <DialogContent className="z-[70] sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-base">
-                Bạn muốn xử lý phiên Video này như thế nào?
+                Kết thúc &amp; hoàn tất buổi Tư vấn Video
               </DialogTitle>
               <DialogDescription className="text-xs">
-                Khi kết thúc hẳn, ghi chú tư vấn và đơn thuốc nháp sẽ được lưu, gửi cho gia đình.
+                Phòng Video sẽ đóng và gửi lời dặn + đơn thuốc hợp lệ cho gia đình.
               </DialogDescription>
             </DialogHeader>
+            {snapshotMembers.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-slate-700">
+                  Thành viên đã được tư vấn (*bắt buộc ≥ 1):
+                </p>
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {snapshotMembers.map((m) => {
+                    const checked = attendedPatientIds.includes(m.patientId);
+                    return (
+                      <label
+                        key={m.patientId}
+                        className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium ${
+                          checked
+                            ? 'border-primary bg-primary/5 text-primary'
+                            : 'border-slate-200 bg-white text-slate-700'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleAttendedMember(m.patientId)}
+                        />
+                        <span className="truncate">{m.fullName}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-              Ghi chú tư vấn tự động lưu nháp · Đơn thuốc nháp:{' '}
-              <strong className="text-slate-900">
-                {prescriptionDraft ? 'Có đơn nháp sẽ gửi' : 'Chưa kê đơn'}
-              </strong>
+              {prescriptionDraftStatus === 'valid' ? (
+                <span>
+                  Đơn thuốc: <strong className="text-emerald-700">Hợp lệ — sẽ gửi khi hoàn tất</strong>
+                </span>
+              ) : prescriptionDraftStatus === 'incomplete' ? (
+                <span className="text-amber-800">
+                  Đơn thuốc đang nhập dở chưa đủ thông tin — sẽ <strong>không gửi</strong> khi đóng phòng (có thể hoàn tất sau).
+                </span>
+              ) : (
+                <span>
+                  Đơn thuốc: <strong className="text-slate-900">Chưa kê đơn</strong>
+                </span>
+              )}
             </div>
             {endError && (
               <div role="alert" className="space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700">
                 <p>{endError}</p>
                 {rxCommitted && (
                   <p className="font-medium text-rose-800">
-                    Lưu ý: Đơn thuốc đã được gửi cho gia đình. Bạn có thể thử đóng phòng lại hoặc chuyển sang Hoàn tất hồ sơ.
+                    Lưu ý: Đơn thuốc đã được gửi cho gia đình.
                   </p>
                 )}
               </div>
@@ -715,28 +784,18 @@ export function DoctorTelemedicineView() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  setEndConfirmOpen(false);
-                  setHasJoined(false);
-                }}
+                disabled={ending}
+                onClick={() => void handleEndOnlyToWrapUp()}
               >
-                Tạm rời phòng (Giữ phòng mở)
+                Đóng phòng, hoàn tất sau
               </Button>
-              {rxCommitted && endError && (
-                <Button asChild type="button" variant="secondary" size="sm">
-                  <Link href={`/doctor/encounters/${encounter.id}/wrap-up`}>
-                    Chuyển sang hoàn tất hồ sơ
-                  </Link>
-                </Button>
-              )}
               <Button
                 type="button"
-                variant="destructive"
                 size="sm"
-                disabled={ending}
+                disabled={ending || attendedPatientIds.length === 0}
                 onClick={() => void handleConfirmDefinitiveEnd()}
               >
-                {ending ? 'Đang kết thúc...' : rxCommitted ? 'Thử đóng phòng lại' : 'Kết thúc hẳn & Ghi hồ sơ'}
+                {ending ? 'Đang hoàn tất...' : 'Kết thúc & Hoàn tất ca'}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -910,6 +969,7 @@ export function DoctorTelemedicineView() {
               hideMemberSelector={snapshotMembers.length > 0}
               initialDraft={prescriptionDraft}
               onDraftChange={handlePrescriptionDraftChange}
+              onDraftStatusChange={setPrescriptionDraftStatus}
             />
           </TabsContent>
 

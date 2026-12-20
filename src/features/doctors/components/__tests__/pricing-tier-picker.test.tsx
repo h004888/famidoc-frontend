@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { PricingTierPicker } from '../pricing-tier-picker';
+import { DoctorTierBadges } from '../doctor-tier-badges';
 import type { PublicPricingPolicy } from '@/lib/api/pricing-policy.api';
 
 const policy: PublicPricingPolicy = {
@@ -95,5 +96,53 @@ describe('PricingTierPicker', () => {
     // 6.000.000 + 2.900.000 = 8.900.000đ
     expect(estimate).toHaveTextContent('8.900.000đ');
     expect(estimate).toHaveTextContent('2.900.000đ');
+  });
+
+  it('hiển thị phụ thu cộng thêm và không gắn hint "Mức cơ bản" khi STANDARD_CLINIC/BASIC có phụ thu > 0 đ', () => {
+    const nonZeroBasePolicy: PublicPricingPolicy = {
+      ...policy,
+      facilityTiers: [
+        { tier: 'STANDARD_CLINIC', label: 'Phòng khám thông thường', isBase: true, homeVisitVnd: 30000, videoVnd: 0 },
+        ...policy.facilityTiers.slice(1),
+      ],
+      doctorGroups: [
+        { group: 'BASIC', label: 'BS', isBase: true, homeVisitVnd: 0, videoVnd: 20000 },
+        ...policy.doctorGroups.slice(1),
+      ],
+    };
+    renderPicker({
+      policy: nonZeroBasePolicy,
+      facilityTier: 'STANDARD_CLINIC',
+      doctorGroup: 'BASIC',
+      homeVisits: 2,
+      videoVisits: 5,
+      packageTotalBaseVnd: 1000000,
+    });
+    const estimate = screen.getByTestId('pricing-tier-estimate');
+    // 2 * 30.000 + 5 * 20.000 = 160.000đ -> tổng 1.160.000đ
+    expect(estimate).toHaveTextContent('1.160.000đ');
+    expect(estimate).toHaveTextContent('160.000đ');
+    expect(estimate).not.toHaveTextContent(/không phụ thu hạng/i);
+    expect(screen.queryByText('Mức cơ bản')).toBeNull();
+  });
+
+  it('DoctorTierBadges không hiển thị "Không phụ thu hạng" khi STANDARD_CLINIC/BASIC có phụ thu video > 0 đ', () => {
+    const videoOnlyPolicy: PublicPricingPolicy = {
+      ...policy,
+      doctorGroups: [
+        { group: 'BASIC', label: 'BS', isBase: true, homeVisitVnd: 0, videoVnd: 20000 },
+        ...policy.doctorGroups.slice(1),
+      ],
+    };
+    render(
+      <DoctorTierBadges
+        facilityTier="STANDARD_CLINIC"
+        doctorGroup="BASIC"
+        policy={videoOnlyPolicy}
+        showStandardBadge
+      />,
+    );
+    expect(screen.queryByText(/Không phụ thu hạng/)).toBeNull();
+    expect(screen.getByText(/\+20\.000đ\/lượt video/)).toBeInTheDocument();
   });
 });

@@ -70,6 +70,10 @@ const GROUP_ORDER: DoctorPriceGroup[] = DOCTOR_GROUP_OPTIONS.map((o) => o.value)
 export function monotonicWarnings(
   facility: Record<FacilityTier, SurchargeRate>,
   group: Record<DoctorPriceGroup, SurchargeRate>,
+  options?: {
+    facilityTiers?: Array<{ tier: FacilityTier; label: string }>;
+    doctorGroups?: Array<{ group: DoctorPriceGroup; label: string }>;
+  },
 ): string[] {
   const warnings: string[] = [];
   const comparePairs = <K extends string>(
@@ -94,13 +98,39 @@ export function monotonicWarnings(
       }
     }
   };
+  const facilityOrder =
+    options?.facilityTiers?.map((o) => o.tier) ?? FACILITY_ORDER;
+  const groupOrder =
+    options?.doctorGroups?.map((o) => o.group) ?? GROUP_ORDER;
   const facilityLabels = Object.fromEntries(
-    FACILITY_TIER_OPTIONS.map((o) => [o.value, o.label]),
+    (options?.facilityTiers ?? FACILITY_TIER_OPTIONS.map((o) => ({ tier: o.value, label: o.label }))).map(
+      (o) => [o.tier, o.label],
+    ),
   ) as Record<FacilityTier, string>;
   const groupLabels = Object.fromEntries(
-    DOCTOR_GROUP_OPTIONS.map((o) => [o.value, o.label]),
+    (options?.doctorGroups ?? DOCTOR_GROUP_OPTIONS.map((o) => ({ group: o.value, label: o.label }))).map(
+      (o) => [o.group, o.label],
+    ),
   ) as Record<DoctorPriceGroup, string>;
-  comparePairs(FACILITY_ORDER, facility, facilityLabels, 'thứ tự hạng CSYT');
-  comparePairs(GROUP_ORDER, group, groupLabels, 'thứ tự trình độ bác sĩ');
+  const warnIfNoZeroTier = <K extends string>(
+    order: K[],
+    rates: Record<K, SurchargeRate>,
+    dimensionLabel: string,
+  ) => {
+    if (order.length === 0) return;
+    const hasZero = order.some((code) => {
+      const rate = rates[code];
+      return rate && rate.homeVisitVnd === 0 && rate.videoVnd === 0;
+    });
+    if (!hasZero) {
+      warnings.push(
+        `Không có ${dimensionLabel} nào ở mức 0 đ — giá gói thực tế sẽ luôn cộng thêm phụ thu.`,
+      );
+    }
+  };
+  comparePairs(facilityOrder, facility, facilityLabels, 'thứ tự hạng CSYT');
+  comparePairs(groupOrder, group, groupLabels, 'thứ tự trình độ bác sĩ');
+  warnIfNoZeroTier(facilityOrder, facility, 'hạng CSYT');
+  warnIfNoZeroTier(groupOrder, group, 'nhóm bác sĩ');
   return warnings;
 }

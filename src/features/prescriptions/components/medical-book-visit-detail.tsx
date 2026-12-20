@@ -267,12 +267,6 @@ function ReadVisit({
               <Video size={16} className="text-indigo-600" aria-hidden="true" />
               Ghi chú &amp; lời dặn Tư vấn Video
             </h4>
-            <Link
-              href="/family/doctor-notes"
-              className="text-xs font-semibold text-primary hover:underline"
-            >
-              Mở trang Lời dặn bác sĩ →
-            </Link>
           </div>
           {consultSections.length > 0 ? (
             <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">

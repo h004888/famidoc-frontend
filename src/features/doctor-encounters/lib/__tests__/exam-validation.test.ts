@@ -97,4 +97,15 @@ describe('getRequiredVitalKeys (Task 3)', () => {
     expect(VITAL_REQUIRED_MESSAGES.systolicBp).toBe('Vui lòng nhập huyết áp tâm thu.');
     expect(VITAL_REQUIRED_MESSAGES.weightKg).toBe('Vui lòng nhập cân nặng.');
   });
+
+  it('chặn chuỗi không có chữ cái hoặc vượt độ dài tối đa ở reasonForVisit, examFindings, treatmentPlan và các trường phụ', () => {
+    expect(validateExamField('reasonForVisit', '----------')).toBeTruthy();
+    expect(validateExamField('reasonForVisit', '1234567890')).toBeTruthy();
+    expect(validateExamField('reasonForVisit', 'A'.repeat(1001))).toBeTruthy();
+    expect(validateExamField('examFindings', '----------')).toBeTruthy();
+    expect(validateExamField('treatmentPlan', '----------')).toBeTruthy();
+    expect(validateExamField('anamnesis' as any, '---')).toBeTruthy();
+    expect(validateExamField('informantName' as any, '123')).toBeTruthy();
+    expect(validateExamField('anamnesis' as any, '')).toBeNull();
+  });
 });

@@ -79,6 +79,9 @@ export function DoctorMessagesView() {
   const [selectedContractId, setSelectedContractId] = useState<string | null>(
     searchParams?.get('contractId') ?? null,
   );
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(
+    null,
+  );
   const [filter, setFilter] = useState<CareConversationFilter>('ALL');
   const [search, setSearch] = useState('');
   const [activeConversation, setActiveConversation] =
@@ -136,7 +139,10 @@ export function DoctorMessagesView() {
     setIsLoadingMessages(true);
 
     careChatApi
-      .listMessages(selectedContractId)
+      .listMessages(
+        selectedContractId,
+        selectedConversationId ? { conversationId: selectedConversationId } : undefined,
+      )
       .then((page) => {
         if (!active) return;
         setActiveConversation(page.conversation);
@@ -347,18 +353,22 @@ export function DoctorMessagesView() {
               </p>
             ) : (
               filteredConversations.map((conv) => {
-                const isSelected = conv.contractId === selectedContractId;
-                const unread =
-                  conv.contractId === selectedContractId
-                    ? 0
-                    : (unreadByContractId[conv.contractId] ?? conv.unreadCount);
+                const convKey = `${conv.contractId}-${conv.conversationId ?? 'default'}`;
+                const isSelected = selectedConversationId
+                  ? conv.conversationId === selectedConversationId &&
+                    conv.contractId === selectedContractId
+                  : conv.contractId === selectedContractId;
+                const unread = isSelected
+                  ? 0
+                  : (unreadByContractId[conv.contractId] ?? conv.unreadCount);
                 return (
                   <button
-                    key={conv.contractId}
+                    key={convKey}
                     type="button"
                     data-testid={`doctor-chat-item-${conv.contractId}`}
                     onClick={() => {
                       setSelectedContractId(conv.contractId);
+                      setSelectedConversationId(conv.conversationId ?? null);
                       setMobileShowThread(true);
                     }}
                     className={`flex w-full flex-col gap-1 px-3.5 py-3 text-left transition-colors ${
@@ -385,6 +395,11 @@ export function DoctorMessagesView() {
                         {conv.lastMessagePreview || 'Chưa có tin nhắn'}
                       </span>
                       <div className="flex shrink-0 items-center gap-1">
+                        {conv.isReadOnly && (
+                          <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                            Chỉ đọc (BS cũ)
+                          </span>
+                        )}
                         {conv.contractStatus !== 'ACTIVE' && (
                           <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
                             {conv.contractStatus}

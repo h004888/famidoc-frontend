@@ -38,6 +38,7 @@ import {
 
 type AdminIncidentFilter =
   | 'ALL'
+  | 'AWAITING_FAMILY_CHOICE'
   | 'OPEN'
   | 'PENDING_DOCTOR_ACCEPT'
   | 'PENDING_FAMILY_CONSENT'
@@ -59,6 +60,7 @@ export interface AdminDoctorIncidentsPanelProps {
 const INCIDENTS_PAGE_SIZE = 10;
 
 const OPEN_INCIDENT_STATUSES = new Set<DoctorContinuityIncidentStatus>([
+  'AWAITING_FAMILY_CHOICE',
   'OPEN',
   'PENDING_DOCTOR_ACCEPT',
   'PENDING_FAMILY_CONSENT',
@@ -347,6 +349,7 @@ export function AdminDoctorIncidentsPanel({
           [
             ['ALL', 'Tất cả'],
             ['OPEN', 'Chờ CSYT'],
+            ['AWAITING_FAMILY_CHOICE', 'Chờ GĐ chọn'],
             ['PENDING_DOCTOR_ACCEPT', 'Chờ BS mới'],
             ['PENDING_FAMILY_CONSENT', 'Chờ Gia đình'],
             ['ESCALATED_NO_REPLACEMENT', 'Chưa có BS thay thế'],

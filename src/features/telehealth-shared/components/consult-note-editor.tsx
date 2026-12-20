@@ -16,7 +16,7 @@ import { CONSULT_NOTE_FIELDS, type ConsultNoteField } from './consult-note-field
 type Draft = Record<ConsultNoteField, string>;
 type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
-const PRIMARY_NOTE_KEYS = new Set<ConsultNoteField>(['conditionSummary', 'medicationAdvice']);
+const PRIMARY_NOTE_KEYS = new Set<ConsultNoteField>(['conditionSummary']);
 
 const EMPTY_DRAFT: Draft = {
   conditionSummary: '',
@@ -228,8 +228,8 @@ export function ConsultNoteEditor({
     () =>
       CONSULT_NOTE_FIELDS.filter(
         (f) =>
-          PRIMARY_NOTE_KEYS.has(f.key) ||
-          Boolean(expandedSecondary[f.key]) ||
+          (f.key !== 'medicationAdvice' &&
+            (PRIMARY_NOTE_KEYS.has(f.key) || Boolean(expandedSecondary[f.key]))) ||
           draft[f.key].trim().length > 0,
       ),
     [draft, expandedSecondary],
@@ -239,6 +239,7 @@ export function ConsultNoteEditor({
     () =>
       CONSULT_NOTE_FIELDS.filter(
         (f) =>
+          f.key !== 'medicationAdvice' &&
           !PRIMARY_NOTE_KEYS.has(f.key) &&
           !expandedSecondary[f.key] &&
           draft[f.key].trim().length === 0,
