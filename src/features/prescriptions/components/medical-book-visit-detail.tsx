@@ -58,6 +58,7 @@ function mergeSnapshotPatient<T extends object>(
 function buildBachMaiPropsForPrescription(
   visit: BookVisitDetail,
   rx: NonNullable<BookVisitDetail['prescription']>,
+  hideInternalMeta = true,
 ): BachMaiPrescriptionSheetProps {
   const ctx = rx.clinicalContext;
   const exam = rx.recordSnapshot?.exam
@@ -90,20 +91,25 @@ function buildBachMaiPropsForPrescription(
     doctorName: rx.recordSnapshot?.doctorName ?? visit.doctorName,
     instructions: rx.instructions,
     drugs: rx.details,
-    hideInternalMeta: true,
+    hideInternalMeta,
   };
 }
 
 export type VisitDetailSubTab = 'clinical' | 'prescription' | 'referral';
+export type VisitViewerRole = 'FAMILY_REP' | 'DOCTOR' | 'HEALTHCARE_FACILITY' | 'ADMIN';
 
 function ReadVisit({
   visit: currentVisit,
   initialSubTab = 'clinical',
   onRefresh,
+  viewerRole = 'FAMILY_REP',
+  hidePrescriptionCodes = false,
 }: {
   visit: BookVisitDetail;
   initialSubTab?: VisitDetailSubTab;
   onRefresh?: () => void;
+  viewerRole?: VisitViewerRole;
+  hidePrescriptionCodes?: boolean;
 }) {
   const [visitSubTab, setVisitSubTab] = useState<VisitDetailSubTab>(
     initialSubTab,
@@ -174,7 +180,7 @@ function ReadVisit({
     : null;
 
   const bachMaiProps: BachMaiPrescriptionSheetProps | null = prescription
-    ? buildBachMaiPropsForPrescription(visit, prescription)
+    ? buildBachMaiPropsForPrescription(visit, prescription, hidePrescriptionCodes)
     : null;
 
   const handleExportPng = async () => {
@@ -598,6 +604,7 @@ function ReadVisit({
             familyId={visit.patient.familyId}
             patientId={visit.patient.id}
             onUpdated={() => onRefresh?.()}
+            readOnly={viewerRole !== 'FAMILY_REP'}
           />
         </section>
       )}
@@ -639,8 +646,12 @@ function ReadVisit({
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 space-y-0.5">
               <p className="font-medium">
                 {prescription.replacedBy
-                  ? `Đơn này đã được thay thế bởi ${prescription.replacedBy.prescriptionCode}. Không sử dụng bản cũ này.`
-                  : `Đơn này được bác sĩ cập nhật nối tiếp / thay thế cho đơn trước (${prescription.replaces?.prescriptionCode}). Hãy sử dụng đơn này.`}
+                  ? hidePrescriptionCodes
+                    ? 'Đơn này đã được thay thế bởi đơn mới hơn. Không sử dụng bản cũ này.'
+                    : `Đơn này đã được thay thế bởi ${prescription.replacedBy.prescriptionCode}. Không sử dụng bản cũ này.`
+                  : hidePrescriptionCodes
+                    ? 'Đơn này được bác sĩ cập nhật nối tiếp / thay thế cho đơn trước. Hãy sử dụng đơn này.'
+                    : `Đơn này được bác sĩ cập nhật nối tiếp / thay thế cho đơn trước (${prescription.replaces?.prescriptionCode}). Hãy sử dụng đơn này.`}
               </p>
               {prescription.replacementReason && (
                 <p className="text-xs text-amber-900">
@@ -680,8 +691,8 @@ function ReadVisit({
                         <span>
                           {isFromEarlierVisit
                             ? `Đơn từ lần khám trước (${dateLabel(previous.prescribedDate)}) đã được nối tiếp`
-                            : `Bản đơn cũ cùng buổi khám (${dateLabel(previous.prescribedDate)}) đã cập nhật`}{' '}
-                          · {previous.prescriptionCode}
+                            : `Bản đơn cũ cùng buổi khám (${dateLabel(previous.prescribedDate)}) đã cập nhật`}
+                          {!hidePrescriptionCodes && ` · ${previous.prescriptionCode}`}
                         </span>
                         <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
                           Đã thay thế · Chỉ đối chiếu
@@ -739,11 +750,15 @@ export function VisitPage({
   patientId,
   initialSubTab = 'clinical',
   inModal = false,
+  viewerRole = 'FAMILY_REP',
+  hidePrescriptionCodes = false,
 }: {
   id: string;
   patientId?: string;
   initialSubTab?: VisitDetailSubTab;
   inModal?: boolean;
+  viewerRole?: VisitViewerRole;
+  hidePrescriptionCodes?: boolean;
 }) {
   const request = useCallback(
     (signal: AbortSignal) =>
@@ -811,6 +826,8 @@ export function VisitPage({
         visit={visit}
         initialSubTab={initialSubTab}
         onRefresh={query.reload}
+        viewerRole={viewerRole}
+        hidePrescriptionCodes={hidePrescriptionCodes}
       />
     </article>
   );

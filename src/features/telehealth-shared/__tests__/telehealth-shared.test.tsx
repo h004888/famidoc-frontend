@@ -451,4 +451,15 @@ describe('FamilyClinicalSnapshotPanel (Hồ sơ từng thành viên)', () => {
     getSnapshotSpy.mockRestore();
     getFamilySpy.mockRestore();
   });
+
+  it('CONSULT_NOTE_FIELDS không gắn dấu * bắt buộc ở nhãn Tình trạng / bệnh ghi nhận', async () => {
+    const { CONSULT_NOTE_FIELDS } = await import(
+      '../components/consult-note-fields'
+    );
+    const conditionField = CONSULT_NOTE_FIELDS.find(
+      (f) => f.key === 'conditionSummary',
+    );
+    expect(conditionField?.label).toBe('Tình trạng / bệnh ghi nhận');
+    expect(conditionField?.label).not.toContain('*');
+  });
 });

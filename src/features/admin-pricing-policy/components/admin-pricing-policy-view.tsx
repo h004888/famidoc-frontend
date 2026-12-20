@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { DashboardPageShell } from '@/components/shared/dashboard-page-shell';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   DOCTOR_GROUP_OPTIONS,
   FACILITY_TIER_OPTIONS,
@@ -20,8 +19,6 @@ import {
 } from '@/lib/api';
 import { catalogsApi, type PublicCatalogsResponse } from '@/lib/api/catalogs.api';
 import { amountError, monotonicWarnings } from '../lib/pricing-rules';
-import { DoctorTiersCrudTab } from './doctor-tiers-crud-tab';
-import { FacilityTiersCrudTab } from './facility-tiers-crud-tab';
 import { PricingSurchargesTab } from './pricing-surcharges-tab';
 import { type RateForm } from './rate-row';
 
@@ -74,7 +71,6 @@ function buildFallbackOptions(catalogs?: PublicCatalogsResponse | null): Pricing
 }
 
 export function AdminPricingPolicyView() {
-  const [activeTab, setActiveTab] = useState('surcharges');
   const [active, setActive] = useState<PricingPolicySnapshot | null>(null);
   const [facilityForm, setFacilityForm] = useState<Record<FacilityTier, RateForm>>({});
   const [groupForm, setGroupForm] = useState<Record<DoctorPriceGroup, RateForm>>({});
@@ -194,7 +190,7 @@ export function AdminPricingPolicyView() {
               Giá theo hạng CSYT và trình độ bác sĩ
             </h1>
             <p className="mt-1 text-sm text-slate-500">
-              Quản lý bậc phân hạng, danh mục chuẩn và mức phụ thu áp dụng cho hợp đồng mới.
+              Cấu hình mức phụ thu theo phân hạng CSYT và trình độ bác sĩ chuẩn Bộ Y tế Việt Nam, áp dụng cho hợp đồng mới.
             </p>
           </div>
           {active && (
@@ -206,41 +202,22 @@ export function AdminPricingPolicyView() {
           )}
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="surcharges">Bảng phụ thu</TabsTrigger>
-            <TabsTrigger value="facility-tiers">Phân hạng CSYT</TabsTrigger>
-            <TabsTrigger value="doctor-tiers">Phân hạng &amp; Trình độ BS</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="surcharges">
-            <PricingSurchargesTab
-              isLoading={isLoading}
-              isSaving={isSaving}
-              canSave={Boolean(parsed.facility && parsed.group && !hasFieldErrors)}
-              facilityRows={resolvedOptions.facilityTiers}
-              groupRows={resolvedOptions.doctorGroups}
-              facilityForm={facilityForm}
-              groupForm={groupForm}
-              note={note}
-              warnings={warnings}
-              onFacilityFormChange={setFacilityForm}
-              onGroupFormChange={setGroupForm}
-              onNoteChange={setNote}
-              onSave={handleSave}
-              onReset={() => active && fillForm(active, resolvedOptions)}
-              onNavigateTab={(tab) => setActiveTab(tab)}
-            />
-          </TabsContent>
-
-          <TabsContent value="facility-tiers">
-            <FacilityTiersCrudTab onMutated={() => void load()} />
-          </TabsContent>
-
-          <TabsContent value="doctor-tiers">
-            <DoctorTiersCrudTab onMutated={() => void load()} />
-          </TabsContent>
-        </Tabs>
+        <PricingSurchargesTab
+          isLoading={isLoading}
+          isSaving={isSaving}
+          canSave={Boolean(parsed.facility && parsed.group && !hasFieldErrors)}
+          facilityRows={resolvedOptions.facilityTiers}
+          groupRows={resolvedOptions.doctorGroups}
+          facilityForm={facilityForm}
+          groupForm={groupForm}
+          note={note}
+          warnings={warnings}
+          onFacilityFormChange={setFacilityForm}
+          onGroupFormChange={setGroupForm}
+          onNoteChange={setNote}
+          onSave={handleSave}
+          onReset={() => active && fillForm(active, resolvedOptions)}
+        />
       </div>
     </DashboardPageShell>
   );

@@ -1633,4 +1633,34 @@ describe('MemberExamWizard — sinh hiệu bắt buộc theo độ tuổi (Task 
       expect(medicalBooksApi.confirm).toHaveBeenCalledTimes(1);
     });
   });
+
+  it('hiển thị dấu * cho các trường bắt buộc của dòng thuốc và validate realtime khi blur / sửa ô', async () => {
+    render(
+      <MemberExamWizard
+        encounterId="enc-1"
+        encounter={baseEncounter}
+        member={baseMember}
+        initialVisitDetail={makeVisitDetail()}
+        onBackToOverview={vi.fn()}
+        onFinalized={vi.fn()}
+      />,
+    );
+
+    openPrescriptionSection();
+
+    for (const label of ['Tên thuốc', 'Hàm lượng', 'Đường dùng', 'Đơn vị', 'Liều mỗi lần', 'Số ngày', 'Tổng số lượng', 'Số lần/ngày']) {
+      expect(screen.getByText(label).parentElement).toHaveTextContent('*');
+    }
+
+    const strengthInput = screen.getByLabelText('Hàm lượng');
+    fireEvent.blur(strengthInput);
+    expect(screen.getByText('Vui lòng nhập hàm lượng.')).toBeInTheDocument();
+
+    fireEvent.change(strengthInput, { target: { value: '500mg' } });
+    expect(screen.queryByText('Vui lòng nhập hàm lượng.')).not.toBeInTheDocument();
+
+    const unitInput = screen.getByLabelText('Đơn vị');
+    fireEvent.blur(unitInput);
+    expect(screen.getByText('Vui lòng nhập đơn vị.')).toBeInTheDocument();
+  });
 });

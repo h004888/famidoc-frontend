@@ -255,7 +255,12 @@ export function DoctorVerificationView({
     }
 
     setFormDoctorName(data.doctorName || '');
-    const canonicalTitle = resolveCanonicalTitle(data.academicTitle, data.doctorDegree);
+    const canonicalTitle = resolveCanonicalTitle(
+      data.academicTitle,
+      data.doctorDegree,
+      data.academicTitleId,
+      catalogs.doctorAcademicTitles,
+    );
     setFormAcademicTitle(canonicalTitle);
     const notices: string[] = [];
     if (!canonicalTitle && data.academicTitle) {
@@ -336,6 +341,20 @@ export function DoctorVerificationView({
       isMounted = false;
     };
   }, []);
+
+  // Ánh xạ học hàm/học vị từ academicTitleId khi danh mục thật đã tải xong.
+  useEffect(() => {
+    if (!catalogsLoaded || !profile?.academicTitleId || formAcademicTitle) return;
+    const resolved = resolveCanonicalTitle(
+      profile.academicTitle,
+      profile.doctorDegree,
+      profile.academicTitleId,
+      catalogs.doctorAcademicTitles,
+    );
+    if (resolved) {
+      setFormAcademicTitle(resolved);
+    }
+  }, [catalogsLoaded, catalogs.doctorAcademicTitles, profile, formAcademicTitle]);
 
   // Ánh xạ chuyên khoa hiện có của bác sĩ về danh mục chuẩn (chỉ khi danh mục thật đã tải).
   useEffect(() => {
@@ -1452,11 +1471,7 @@ export function DoctorVerificationView({
             ? [
                 {
                   label: 'Bác sĩ',
-                  value:
-                    (profile as { fullName?: string; name?: string; user?: { fullName?: string } } | null)?.fullName ||
-                    (profile as { fullName?: string; name?: string; user?: { fullName?: string } } | null)?.user?.fullName ||
-                    (profile as { name?: string } | null)?.name ||
-                    '—',
+                  value: formDoctorName.trim() || profile?.doctorName || '—',
                 },
                 {
                   label: 'Số CCHN',

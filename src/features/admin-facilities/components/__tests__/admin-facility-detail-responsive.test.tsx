@@ -35,6 +35,8 @@ vi.mock('@/features/pricing-tiers', () => ({
 vi.mock('@/lib/api/facilities.api', () => ({
   facilitiesApi: {
     getAdminFacilityDetail: vi.fn(),
+    getFacilityTiers: vi.fn().mockResolvedValue([]),
+    setFacilityTier: vi.fn().mockResolvedValue({}),
     fetchLegalDocumentBlobUrl: vi.fn().mockResolvedValue('blob:mock-doc'),
     fetchLegalDocumentBlobUrlFromPath: vi.fn().mockResolvedValue('blob:mock-doc'),
     getAdminLegalDocuments: vi.fn().mockResolvedValue({ operating: [], business: [] }),

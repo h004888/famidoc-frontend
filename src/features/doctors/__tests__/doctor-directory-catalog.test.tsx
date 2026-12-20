@@ -26,11 +26,11 @@ describe('Task 6: DoctorDirectoryView & formatDoctorSpecialties Catalog Sync', (
       formatDoctorSpecialties({
         specialty: null,
         specialties: [
-          { id: 's1', code: 'RHEUMATOLOGY', nameVi: 'Cơ Xương Khớp', isPrimary: true },
+          { id: 's1', code: 'RHEUMATOLOGY', nameVi: 'Cơ xương khớp', isPrimary: true },
           { id: 's2', code: 'REHABILITATION', nameVi: 'Phục hồi chức năng', isPrimary: false },
         ],
       }),
-    ).toBe('Cơ Xương Khớp & Phục hồi chức năng');
+    ).toBe('Cơ xương khớp & Phục hồi chức năng');
 
     expect(formatDoctorSpecialties({ specialty: 'Tim mạch' })).toBe('Tim mạch');
     expect(formatDoctorSpecialties({ specialty: null, specialties: [] })).toBe('Y học Gia đình');

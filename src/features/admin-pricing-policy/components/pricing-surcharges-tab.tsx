@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -49,7 +48,6 @@ interface PricingSurchargesTabProps {
   onNoteChange: (note: string) => void;
   onSave: () => void;
   onReset: () => void;
-  onNavigateTab: (tab: 'facility-tiers' | 'doctor-tiers') => void;
 }
 
 export function PricingSurchargesTab({
@@ -67,7 +65,6 @@ export function PricingSurchargesTab({
   onNoteChange,
   onSave,
   onReset,
-  onNavigateTab,
 }: PricingSurchargesTabProps) {
   if (isLoading) {
     return (
@@ -81,24 +78,12 @@ export function PricingSurchargesTab({
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <CardTitle className="text-base">Phụ thu theo hạng cơ sở y tế</CardTitle>
-            <CardDescription>
-              Chỉ áp dụng cho CSYT đã được Admin xác nhận hạng; chưa xác nhận thì tính như phòng
-              khám thông thường.
-            </CardDescription>
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="text-[#0037c1]"
-            onClick={() => onNavigateTab('facility-tiers')}
-          >
-            Quản lý hạng CSYT
-            <ArrowRight className="ml-1 h-4 w-4" />
-          </Button>
+        <CardHeader>
+          <CardTitle className="text-base">Phụ thu theo hạng cơ sở y tế</CardTitle>
+          <CardDescription>
+            Chỉ áp dụng cho CSYT đã được Admin xác nhận hạng; chưa xác nhận thì tính như phòng
+            khám thông thường.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <ColumnHeader />
@@ -125,24 +110,12 @@ export function PricingSurchargesTab({
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <CardTitle className="text-base">Phụ thu theo trình độ bác sĩ</CardTitle>
-            <CardDescription>
-              Chỉ áp dụng khi văn bằng của bác sĩ đã được nền tảng duyệt; chưa duyệt thì tính mức
-              bác sĩ đa khoa.
-            </CardDescription>
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="text-[#0037c1]"
-            onClick={() => onNavigateTab('doctor-tiers')}
-          >
-            Quản lý hạng BS
-            <ArrowRight className="ml-1 h-4 w-4" />
-          </Button>
+        <CardHeader>
+          <CardTitle className="text-base">Phụ thu theo trình độ bác sĩ</CardTitle>
+          <CardDescription>
+            Chỉ áp dụng khi văn bằng của bác sĩ đã được nền tảng duyệt; chưa duyệt thì tính mức
+            bác sĩ đa khoa.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <ColumnHeader />

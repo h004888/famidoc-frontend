@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import {
   AlertCircle,
   Building2,
@@ -8,6 +9,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  Download,
   ExternalLink,
   FileText,
   HeartPulse,
@@ -27,7 +29,15 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  BachMaiPrescriptionSheet,
+  type BachMaiPrescriptionSheetProps,
+} from '@/features/doctor-encounters/components/bach-mai-prescription-sheet';
+import { exportBachMaiPrescriptionPng } from '@/features/prescriptions/components/export-bach-mai-prescription-png';
+import { ReferralOrderCard } from '@/features/prescriptions/components/referral-order-card';
+import type { ReferralOrderSummary } from '@/lib/api/medical-books.api';
 import { encountersApi } from '@/lib/api/encounters.api';
 import {
   Dialog,
@@ -60,6 +70,7 @@ interface AdminEncounterDetailDialogProps {
   onCopyMeetingLink: (url?: string | null) => void;
   renderStatusBadge: (status: EncounterStatus) => React.ReactNode;
   onRecovered?: () => void;
+  viewerRole?: 'ADMIN' | 'HEALTHCARE_FACILITY';
 }
 
 const ENCOUNTER_TYPE_LABELS: Record<string, string> = {
@@ -455,98 +466,49 @@ function ConsultNoteCard({ note }: { note: AdminEncounterConsultNoteDto }) {
   );
 }
 
-function PrescriptionCard({
+function mapAdminRxToBachMaiProps({
   prescription,
+  emr,
   patientName,
+  data,
+  facility,
+  contract,
+  hideInternalMeta,
 }: {
   prescription: AdminEncounterPrescriptionDto;
+  emr?: AdminEncounterClinicalEmrDto;
   patientName?: string;
-}) {
-  const statusInfo = PRESCRIPTION_STATUS_LABELS[prescription.status] ?? {
-    label: prescription.status,
-    className: 'border-slate-200 bg-slate-100 text-slate-700',
+  data: AdminEncounterDetailDto | TelehealthEncounterItem;
+  facility?: { facilityName?: string; address?: string | null } | null;
+  contract?: TelehealthEncounterItem['contract'];
+  hideInternalMeta: boolean;
+}): BachMaiPrescriptionSheetProps {
+  return {
+    facilityName: facility?.facilityName,
+    facilityAddress: facility?.address ?? undefined,
+    prescriptionCode: prescription.prescriptionCode,
+    patientName: emr?.patient?.fullName || patientName || 'Thành viên',
+    dateOfBirth: emr?.patient?.dateOfBirth ?? undefined,
+    gender: emr?.patient?.gender ?? undefined,
+    address: contract?.homeVisitAddress || contract?.familyUnit?.homeAddress || undefined,
+    diagnosis: [emr?.icd10Code, emr?.icd10Diagnosis].filter(Boolean).join(' - ') || undefined,
+    prescribedDate: prescription.prescribedDate,
+    doctorName: data.doctor?.doctorName || data.doctor?.user?.fullName,
+    instructions: prescription.instructions ?? undefined,
+    followUpDate: emr?.followUpDate ?? undefined,
+    drugs: (prescription.details || []).map((d) => ({
+      medicationName: d.medicationName,
+      activeIngredient: d.activeIngredient,
+      strength: d.strength,
+      administrationRoute: d.administrationRoute,
+      dosage: d.dosage,
+      frequency: d.frequency,
+      durationDays: d.durationDays,
+      quantity: d.quantity,
+      unit: d.unit,
+    })),
+    hideInternalMeta,
   };
-
-  return (
-    <div className="space-y-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/30 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-emerald-200/60 pb-2.5">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold text-slate-900 tabular-nums">{prescription.prescriptionCode}</span>
-            <Badge variant="outline" className={statusInfo.className}>
-              {statusInfo.label}
-            </Badge>
-            {prescription.hasDoctorSignature && (
-              <Badge variant="outline" className="gap-1 border-blue-200 bg-blue-50 text-blue-800">
-                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                Bác sĩ đã ký
-              </Badge>
-            )}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-600">
-            {patientName && (
-              <span>
-                Bệnh nhân: <strong className="text-slate-800">{patientName}</strong>
-              </span>
-            )}
-            <span>Ngày kê: {formatDateVN(prescription.prescribedDate)}</span>
-            {prescription.validUntil && <span>Hiệu lực đến: {formatDateVN(prescription.validUntil)}</span>}
-          </div>
-        </div>
-      </div>
-
-      {prescription.details && prescription.details.length > 0 ? (
-        <div className="overflow-x-auto rounded-xl border border-slate-200/80 bg-white">
-          <table className="w-full min-w-[520px] text-left text-xs">
-            <thead className="bg-slate-50 text-slate-600">
-              <tr>
-                <th className="px-3 py-2 font-semibold">Thuốc / Hoạt chất</th>
-                <th className="px-3 py-2 font-semibold">Liều dùng &amp; Đường dùng</th>
-                <th className="px-3 py-2 font-semibold">Tần suất</th>
-                <th className="px-3 py-2 font-semibold text-right">Số ngày</th>
-                <th className="px-3 py-2 font-semibold text-right">Số lượng</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {prescription.details.map((line) => (
-                <tr key={line.id}>
-                  <td className="px-3 py-2">
-                    <div className="font-semibold text-slate-900">{line.medicationName}</div>
-                    {(line.activeIngredient || line.strength) && (
-                      <div className="text-[11px] text-slate-500">
-                        {[line.activeIngredient, line.strength].filter(Boolean).join(' · ')}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 text-slate-700">
-                    <div>{line.dosage}</div>
-                    {line.administrationRoute && (
-                      <div className="text-[11px] text-slate-500">{line.administrationRoute}</div>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 text-slate-700">{line.frequency}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-slate-700">
-                    {line.durationDays} ngày
-                  </td>
-                  <td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-900">
-                    {line.quantity} {line.unit}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="text-xs text-slate-500">Đơn thuốc chưa có danh mục thuốc chi tiết.</p>
-      )}
-
-      {prescription.instructions && (
-        <div className="rounded-xl border border-emerald-200/60 bg-white px-3 py-2 text-xs text-slate-700">
-          <strong className="text-slate-900">Hướng dẫn dùng thuốc:</strong> {prescription.instructions}
-        </div>
-      )}
-    </div>
-  );
 }
 
 export function AdminEncounterDetailDialog({
@@ -560,7 +522,12 @@ export function AdminEncounterDetailDialog({
   onCopyMeetingLink,
   renderStatusBadge,
   onRecovered,
+  viewerRole = 'ADMIN',
 }: AdminEncounterDetailDialogProps) {
+  const [activeTab, setActiveTab] = useState<'overview' | 'clinical' | 'prescription' | 'referral'>(
+    'overview',
+  );
+  const [exportingRxId, setExportingRxId] = useState<string | null>(null);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [recoveryMode, setRecoveryMode] = useState<'REFUND_ONLY' | 'RESCHEDULE_MAKEUP'>(
     'RESCHEDULE_MAKEUP',
@@ -594,13 +561,25 @@ export function AdminEncounterDetailDialog({
 
   const allPrescriptionsWithPatient: Array<{
     prescription: AdminEncounterPrescriptionDto;
+    emr: AdminEncounterClinicalEmrDto;
     patientName?: string;
   }> = clinicalEmrs.flatMap((emr) =>
     (emr.prescriptions ?? []).map((rx) => ({
       prescription: rx,
+      emr,
       patientName: emr.patient?.fullName,
     })),
   );
+
+  const referralEntries = clinicalEmrs
+    .filter((emr) => Boolean(emr.referralOrder))
+    .map((emr) => ({
+      emr,
+      referral: emr.referralOrder!,
+      patientName: emr.patient?.fullName,
+    }));
+
+  const hideInternalMeta = viewerRole !== 'ADMIN';
 
   const hasPrescription =
     detail?.adminSummary?.hasPrescription ?? allPrescriptionsWithPatient.length > 0;
@@ -643,7 +622,30 @@ export function AdminEncounterDetailDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="max-h-[68vh] space-y-5 overflow-y-auto p-4 text-xs sm:p-6 sm:text-sm">
+        <Tabs
+          value={activeTab}
+          onValueChange={(val) => setActiveTab(val as typeof activeTab)}
+          className="flex min-h-0 flex-1 flex-col gap-0"
+        >
+          <div className="border-b border-slate-200/80 bg-slate-50/80 px-4 py-2 sm:px-6">
+            <TabsList className="grid w-full grid-cols-4 rounded-xl bg-slate-200/60 p-1">
+              <TabsTrigger value="overview" className="rounded-lg text-xs font-semibold">
+                Tổng quan
+              </TabsTrigger>
+              <TabsTrigger value="clinical" className="rounded-lg text-xs font-semibold">
+                Lâm sàng
+              </TabsTrigger>
+              <TabsTrigger value="prescription" className="rounded-lg text-xs font-semibold">
+                Đơn thuốc ({prescriptionCount})
+              </TabsTrigger>
+              <TabsTrigger value="referral" className="rounded-lg text-xs font-semibold">
+                Phiếu chỉ định ({referralEntries.length})
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          <div className="max-h-[62vh] space-y-5 overflow-y-auto p-4 text-xs sm:p-6 sm:text-sm">
+          <TabsContent value="overview" className="mt-0 space-y-5">
           {/* Trạng thái tổng quan & Tóm tắt đơn thuốc / mục khám */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50/50 p-4">
             <div className="space-y-1.5">
@@ -901,6 +903,16 @@ export function AdminEncounterDetailDialog({
                   {participants.map((p) => {
                     const att =
                       ATTENDANCE_LABELS[p.attendanceStatus || 'PLANNED'] || ATTENDANCE_LABELS.PLANNED;
+                    const contractIdForEhr = contract?.id || data.contractId;
+                    const patientIdForEhr = p.patientId || p.patient?.id;
+                    const familyIdForEhr =
+                      contract?.familyUnit?.id ||
+                      (contract as { familyId?: string } | undefined)?.familyId ||
+                      '';
+                    const ehrHref =
+                      viewerRole === 'ADMIN' && contractIdForEhr && patientIdForEhr
+                        ? `/admin/families/${contractIdForEhr}/members/${patientIdForEhr}${familyIdForEhr ? `?familyId=${familyIdForEhr}` : ''}`
+                        : null;
                     return (
                       <div
                         key={p.id || p.patientId}
@@ -915,9 +927,19 @@ export function AdminEncounterDetailDialog({
                             {p.absenceReason ? ` · Vắng: ${p.absenceReason}` : ''}
                           </div>
                         </div>
-                        <Badge variant="outline" className={`text-[10px] ${att.className}`}>
-                          {att.label}
-                        </Badge>
+                        <div className="flex items-center gap-2">
+                          {ehrHref && (
+                            <Link
+                              href={ehrHref}
+                              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100"
+                            >
+                              Hồ sơ EHR
+                            </Link>
+                          )}
+                          <Badge variant="outline" className={`text-[10px] ${att.className}`}>
+                            {att.label}
+                          </Badge>
+                        </div>
                       </div>
                     );
                   })}
@@ -1203,7 +1225,9 @@ export function AdminEncounterDetailDialog({
               </div>
             )}
           </section>
+          </TabsContent>
 
+          <TabsContent value="clinical" className="mt-0 space-y-5">
           {/* 4. Nội dung đã khám (Khám những mục gì - áp dụng cho cả tại nhà & online) */}
           <section className="space-y-3">
             <h3 className="flex items-center gap-2 border-b border-slate-100 pb-2 font-bold text-slate-900">
@@ -1308,7 +1332,9 @@ export function AdminEncounterDetailDialog({
               </div>
             )}
           </section>
+          </TabsContent>
 
+          <TabsContent value="prescription" className="mt-0 space-y-5">
           {/* 5. Đơn thuốc (Có hay không & chi tiết thuốc cho cả tại nhà và online) */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
@@ -1329,14 +1355,44 @@ export function AdminEncounterDetailDialog({
             </div>
 
             {allPrescriptionsWithPatient.length > 0 ? (
-              <div className="space-y-3">
-                {allPrescriptionsWithPatient.map(({ prescription, patientName }) => (
-                  <PrescriptionCard
-                    key={prescription.id}
-                    prescription={prescription}
-                    patientName={patientName}
-                  />
-                ))}
+              <div className="space-y-4">
+                {allPrescriptionsWithPatient.map(({ prescription, emr, patientName }) => {
+                  const sheetProps = mapAdminRxToBachMaiProps({
+                    prescription,
+                    emr,
+                    patientName,
+                    data,
+                    facility,
+                    contract,
+                    hideInternalMeta,
+                  });
+                  return (
+                    <div key={prescription.id} className="space-y-2.5">
+                      <div className="flex justify-end">
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={exportingRxId === prescription.id}
+                          onClick={async () => {
+                            setExportingRxId(prescription.id);
+                            try {
+                              await exportBachMaiPrescriptionPng(sheetProps);
+                            } catch {
+                              toast.error('Chưa xuất được ảnh đơn thuốc. Vui lòng thử lại.');
+                            } finally {
+                              setExportingRxId(null);
+                            }
+                          }}
+                          className="gap-1.5 text-xs font-semibold"
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          {exportingRxId === prescription.id ? 'Đang xuất ảnh…' : 'Tải ảnh đơn (PNG)'}
+                        </Button>
+                      </div>
+                      <BachMaiPrescriptionSheet {...sheetProps} />
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <div className="flex items-center gap-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-slate-600">
@@ -1350,7 +1406,52 @@ export function AdminEncounterDetailDialog({
               </div>
             )}
           </section>
+          </TabsContent>
+
+          <TabsContent value="referral" className="mt-0 space-y-5">
+            <section className="space-y-3">
+              <h3 className="flex items-center gap-2 border-b border-slate-100 pb-2 font-bold text-slate-900">
+                <ClipboardList className="h-4 w-4 text-primary" aria-hidden="true" />
+                <span>Phiếu chỉ định khám thêm / Chuyển tuyến</span>
+              </h3>
+              {referralEntries.length > 0 ? (
+                <div className="space-y-4">
+                  {referralEntries.map(({ emr, referral, patientName }) => (
+                    <div key={referral.id} className="space-y-1.5">
+                      {patientName && (
+                        <div className="text-xs font-semibold text-slate-700">
+                          Thành viên: {patientName}
+                        </div>
+                      )}
+                      <ReferralOrderCard
+                        referral={referral as unknown as ReferralOrderSummary}
+                        familyId={
+                          contract?.familyUnit?.id ||
+                          (contract as { familyId?: string } | undefined)?.familyId ||
+                          ''
+                        }
+                        patientId={emr.patientId}
+                        onUpdated={onRetry}
+                        readOnly={true}
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center gap-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-slate-600">
+                  <FileText className="h-5 w-5 shrink-0 text-slate-400" aria-hidden="true" />
+                  <div>
+                    <div className="font-semibold text-slate-800">Không có phiếu chỉ định</div>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Buổi khám này không có phiếu chỉ định khám thêm / chuyển tuyến.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </section>
+          </TabsContent>
         </div>
+        </Tabs>
 
         <DialogFooter className="flex-row items-center justify-between border-t border-slate-200/80 bg-slate-50 px-4 py-3.5 sm:px-6">
           <Button

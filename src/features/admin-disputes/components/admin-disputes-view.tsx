@@ -468,6 +468,7 @@ export function AdminDisputesView({ facility = false }: { facility?: boolean } =
             }}
             onCopyMeetingLink={handleCopyMeetingLink}
             renderStatusBadge={renderEncounterStatusBadge}
+            viewerRole={facility ? 'HEALTHCARE_FACILITY' : 'ADMIN'}
             onRecovered={() => {
               if (selectedEncounter) {
                 void loadEncounterDetail(selectedEncounter.id);

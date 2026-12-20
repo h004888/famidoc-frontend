@@ -18,7 +18,10 @@ import {
   type BookFamily,
   type BookMember,
   type BookVisit,
+  type TimelineEvent,
 } from '@/lib/api/medical-books.api';
+import { downloadBookDocument } from './download-book-document';
+import { SharedEhrDetailModal } from './shared-ehr-detail-modal';
 import { HealthTimeline } from './health-timeline';
 import { VisitPage } from './medical-book-visit-detail';
 import {
@@ -384,6 +387,10 @@ function MemberBook({
   visitsError?: string;
   retryVisits: () => void;
 }) {
+  const [selectedTimelineEvent, setSelectedTimelineEvent] =
+    useState<TimelineEvent | null>(null);
+  const [downloadingDocId, setDownloadingDocId] = useState('');
+
   return (
     <section
       className="min-w-0 space-y-4"
@@ -398,6 +405,35 @@ function MemberBook({
             onOpenVisit={(visitId, defaultSubTab = 'clinical') =>
               setTimelineModal({ visitId, initialSubTab: defaultSubTab })
             }
+            onSelectEvent={(event) => {
+              if (event.canOpenDetail && event.link.encounterId) {
+                const subTab =
+                  event.type === 'PRESCRIPTION'
+                    ? 'prescription'
+                    : event.type === 'REFERRAL'
+                      ? 'referral'
+                      : 'clinical';
+                setTimelineModal({
+                  visitId: event.link.encounterId,
+                  initialSubTab: subTab,
+                });
+                return;
+              }
+              setSelectedTimelineEvent(event);
+            }}
+          />
+          <SharedEhrDetailModal
+            event={selectedTimelineEvent}
+            patientId={member.id}
+            viewerRole="FAMILY_REP"
+            busyId={downloadingDocId}
+            onClose={() => setSelectedTimelineEvent(null)}
+            onDownload={(docId, name) => {
+              setDownloadingDocId(docId);
+              void downloadBookDocument(familyId, member.id, docId, name).finally(
+                () => setDownloadingDocId(''),
+              );
+            }}
           />
           <Dialog
             open={Boolean(timelineModal)}

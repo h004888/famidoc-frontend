@@ -27,7 +27,9 @@ import {
 import { patientAgeMonths } from '@/lib/prescription-rules';
 import {
   PrescriptionLineEditor,
+  validateDrugLineField,
   type DraftDrugLine,
+  type DrugLineFieldKey,
 } from './prescription-line-editor';
 import {
   PrescriptionContextFields,
@@ -413,33 +415,14 @@ export function VideoPrescriptionSection({
   );
 
   const handleDrugBlur = useCallback(
-    (idx: number, field: string) => {
+    (idx: number, field: DrugLineFieldKey) => {
       const drug = drugs[idx];
       if (!drug) return;
-      if (field === 'medicationName') {
-        const val = drug.medicationName.trim();
-        const err = !val
-          ? 'Vui lòng nhập tên thuốc.'
-          : /\p{L}/u.test(val)
-            ? undefined
-            : 'Tên thuốc phải chứa chữ cái hợp lệ.';
-        setRxFieldErrors((prev) => ({
-          ...prev,
-          [idx]: { ...prev[idx], medicationName: err },
-        }));
-      } else if (field === 'administrationRoute') {
-        const val = drug.administrationRoute.trim();
-        const err =
-          !val || val === 'Khác'
-            ? 'Vui lòng chọn hoặc nhập đường dùng.'
-            : /\p{L}/u.test(val)
-              ? undefined
-              : 'Đường dùng phải chứa chữ cái hợp lệ.';
-        setRxFieldErrors((prev) => ({
-          ...prev,
-          [idx]: { ...prev[idx], administrationRoute: err },
-        }));
-      }
+      const err = validateDrugLineField(drug, field, { maxDays: 30 });
+      setRxFieldErrors((prev) => ({
+        ...prev,
+        [idx]: { ...prev[idx], [field]: err },
+      }));
     },
     [drugs],
   );
@@ -636,13 +619,32 @@ export function VideoPrescriptionSection({
                     fieldErrors={rxFieldErrors[idx]}
                     onFieldBlur={(field) => handleDrugBlur(idx, field)}
                     onChange={(updater) => {
-                      setRxFieldErrors((prev) => {
-                        if (!prev[idx]) return prev;
-                        return { ...prev, [idx]: {} };
+                      setDrugs((prev) => {
+                        const next = prev.map((d, i) => (i === idx ? updater(d) : d));
+                        const updatedDrug = next[idx];
+                        if (updatedDrug) {
+                          setRxFieldErrors((errPrev) => {
+                            const rowErrs = errPrev[idx];
+                            if (!rowErrs) return errPrev;
+                            const nextRowErrs: Partial<
+                              Record<'medicationName' | 'administrationRoute', string>
+                            > = {};
+                            for (const key of Object.keys(rowErrs) as Array<
+                              'medicationName' | 'administrationRoute'
+                            >) {
+                              if (rowErrs[key]) {
+                                nextRowErrs[key] = validateDrugLineField(
+                                  updatedDrug,
+                                  key as DrugLineFieldKey,
+                                  { maxDays: 30 },
+                                );
+                              }
+                            }
+                            return { ...errPrev, [idx]: nextRowErrs };
+                          });
+                        }
+                        return next;
                       });
-                      setDrugs((prev) =>
-                        prev.map((d, i) => (i === idx ? updater(d) : d)),
-                      );
                     }}
                     onRemove={() =>
                       setDrugs((prev) => prev.filter((_, i) => i !== idx))

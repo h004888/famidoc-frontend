@@ -126,7 +126,7 @@ const mockContract: FourPartyContract = {
   facilityName: 'Phòng khám Đa khoa Quốc tế FamiCare Sài Gòn',
   doctorId: 'doc-01',
   doctorName: 'BS. CKII Lê Hoàng Nam',
-  doctorTitle: 'Bác sĩ Gia đình • Phó trưởng khoa Nội tổng quát',
+  doctorTitle: 'Bác sĩ Gia đình • Phó trưởng khoa Nội khoa',
   members: [],
   signatures: {
     family: {

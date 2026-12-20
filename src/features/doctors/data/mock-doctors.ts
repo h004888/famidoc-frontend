@@ -1,11 +1,11 @@
 import type { DoctorItem } from '@/features/doctors/schemas/doctor-catalog.schema';
 
 export const mockDoctorsList: DoctorItem[] = [
-  // Nội tổng quát (4)
+  // Nội khoa (4)
   {
     id: 'DOC-001',
     name: 'PGS.TS Nguyễn Trọng Nghĩa',
-    specialty: 'Nội tổng quát',
+    specialty: 'Nội khoa',
     title: 'PGS.TS',
     rating: 4.9,
     experience: 25,
@@ -16,7 +16,7 @@ export const mockDoctorsList: DoctorItem[] = [
   {
     id: 'DOC-002',
     name: 'BSCKII Trần Mai Phương',
-    specialty: 'Nội tổng quát',
+    specialty: 'Nội khoa',
     title: 'BSCKII',
     rating: 4.8,
     experience: 18,
@@ -27,7 +27,7 @@ export const mockDoctorsList: DoctorItem[] = [
   {
     id: 'DOC-003',
     name: 'TS.BS Lê Minh Tuấn',
-    specialty: 'Nội tổng quát',
+    specialty: 'Nội khoa',
     title: 'TS.BS',
     rating: 4.7,
     experience: 20,
@@ -38,7 +38,7 @@ export const mockDoctorsList: DoctorItem[] = [
   {
     id: 'DOC-004',
     name: 'BSCKII Phạm Thị Hương',
-    specialty: 'Nội tổng quát',
+    specialty: 'Nội khoa',
     title: 'BSCKII',
     rating: 4.6,
     experience: 12,

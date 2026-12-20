@@ -27,6 +27,8 @@ import { medicalBooksApi, type TimelineEvent } from '@/lib/api/medical-books.api
 import { prescriptionErrorMessage } from '@/lib/api/prescriptions.api';
 import { cn } from '@/lib/utils';
 import { downloadBookDocument } from '@/features/prescriptions/components/download-book-document';
+import { SharedEhrDetailModal } from '@/features/prescriptions/components/shared-ehr-detail-modal';
+import type { VisitViewerRole } from '@/features/prescriptions/components/medical-book-visit-detail';
 import { ageFrom, formatDate, GENDER_LABEL } from '../lib/family-format';
 
 const VN_TZ = 'Asia/Ho_Chi_Minh';
@@ -83,6 +85,7 @@ function TimelineRow({
   event,
   isLast,
   busyId,
+  onSelect,
   onDownload,
   onDownloadAll,
   onViewImages,
@@ -90,6 +93,7 @@ function TimelineRow({
   event: TimelineEvent;
   isLast: boolean;
   busyId: string;
+  onSelect: (event: TimelineEvent) => void;
   onDownload: (id: string, name: string) => void;
   onDownloadAll: (event: TimelineEvent) => void;
   onViewImages: (event: TimelineEvent) => void;
@@ -120,7 +124,18 @@ function TimelineRow({
       </div>
 
       <div className={cn('pb-6', isLast && 'pb-0')}>
-        <div className="relative rounded-xl bg-slate-100 p-4 sm:p-5">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => onSelect(event)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onSelect(event);
+            }
+          }}
+          className="relative cursor-pointer rounded-xl bg-slate-100 p-4 transition-colors hover:bg-slate-200/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2E37A4] sm:p-5"
+        >
           <span
             aria-hidden
             className="absolute -left-1.5 top-4 size-3 rotate-45 bg-slate-100"
@@ -152,7 +167,10 @@ function TimelineRow({
                       title={`Tải ${file.name}`}
                       aria-label={`Tải ${file.name}`}
                       disabled={busyId === file.id}
-                      onClick={() => onDownload(file.id, file.name)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDownload(file.id, file.name);
+                      }}
                       className={cn(
                         'flex size-12 items-center justify-center rounded-lg border bg-white transition-colors disabled:opacity-50',
                         file.isImage
@@ -171,7 +189,10 @@ function TimelineRow({
                 <button
                   type="button"
                   disabled={busyId === `all-${event.id}`}
-                  onClick={() => onDownloadAll(event)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDownloadAll(event);
+                  }}
                   className="text-[#2E37A4] hover:underline disabled:opacity-50"
                 >
                   Tải tất cả tệp
@@ -182,7 +203,10 @@ function TimelineRow({
                     <button
                       type="button"
                       disabled={busyId === `img-${event.id}`}
-                      onClick={() => onViewImages(event)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onViewImages(event);
+                      }}
                       className="text-[#2E37A4] hover:underline disabled:opacity-50"
                     >
                       Xem tất cả ảnh
@@ -472,10 +496,14 @@ export function MemberEhrView({
   contractId,
   familyId,
   memberId,
+  viewerRole = 'DOCTOR',
+  backHref,
 }: {
   contractId?: string;
   familyId?: string;
   memberId: string;
+  viewerRole?: Extract<VisitViewerRole, 'DOCTOR' | 'HEALTHCARE_FACILITY' | 'ADMIN'>;
+  backHref?: string;
 }) {
   const targetId = contractId ?? familyId ?? '';
   const patientId = memberId;
@@ -490,9 +518,14 @@ export function MemberEhrView({
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [selectedEvent, setSelectedEvent] = useState<TimelineEvent | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
+    if (viewerRole !== 'DOCTOR') {
+      setFamilyLoaded(true);
+      return;
+    }
     let active = true;
     setFamilyError('');
     doctorsApi
@@ -516,9 +549,9 @@ export function MemberEhrView({
     return () => {
       active = false;
     };
-  }, [targetId, familyReloadTick]);
+  }, [targetId, familyReloadTick, viewerRole]);
 
-  const resolvedFamilyUnitId = family?.familyId || family?.id || targetId;
+  const resolvedFamilyUnitId = family?.familyId || family?.id || familyId || targetId;
   const member = family?.members.find((m) => m.id === memberId) ?? null;
 
   useEffect(() => {
@@ -530,7 +563,7 @@ export function MemberEhrView({
     setItems([]);
     setNextCursor(null);
     medicalBooksApi
-      .timeline(resolvedFamilyUnitId, patientId, null, controller.signal)
+      .timeline(resolvedFamilyUnitId, patientId, null, controller.signal, contractId)
       .then((page) => {
         if (controller.signal.aborted) return;
         setItems(page.items);
@@ -643,11 +676,11 @@ export function MemberEhrView({
     <div className="min-h-screen bg-slate-50 text-slate-900 antialiased">
       <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         <Link
-          href={`/doctor/families/${encodeURIComponent(targetId)}`}
+          href={backHref ?? `/doctor/families/${encodeURIComponent(targetId)}`}
           className="inline-flex items-center gap-1 text-sm text-slate-600 transition-colors hover:text-slate-900"
         >
           <ChevronLeft className="size-4" aria-hidden />
-          Quay lại thông tin gia đình
+          {viewerRole === 'HEALTHCARE_FACILITY' ? 'Quay lại danh sách ca khám' : 'Quay lại thông tin gia đình'}
         </Link>
 
         <header className="space-y-1">
@@ -736,6 +769,7 @@ export function MemberEhrView({
                     event={event}
                     isLast={index === items.length - 1}
                     busyId={busyId}
+                    onSelect={setSelectedEvent}
                     onDownload={download}
                     onDownloadAll={downloadAll}
                     onViewImages={viewImages}
@@ -761,6 +795,17 @@ export function MemberEhrView({
           )}
         </section>
       </main>
+      <SharedEhrDetailModal
+        event={selectedEvent}
+        patientId={patientId}
+        viewerRole={viewerRole}
+        hidePrescriptionCodes={viewerRole !== 'ADMIN'}
+        busyId={busyId}
+        onClose={() => setSelectedEvent(null)}
+        onDownload={download}
+        onDownloadAll={downloadAll}
+        onViewImages={viewImages}
+      />
     </div>
   );
 }

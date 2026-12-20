@@ -43,7 +43,7 @@ const MOCK_PAGE_1_ITEMS = [
     technicalLevel: 'SPECIALIZED' as const,
     facilityTierName: 'Bệnh viện Tuyến Trung ương',
     totalActiveDoctors: 4,
-    specialties: ['Nội tổng quát', 'Tim mạch', 'Nhi khoa', 'Da liễu'],
+    specialties: ['Nội khoa', 'Tim mạch', 'Nhi khoa', 'Da liễu'],
   },
   {
     id: 'fac-umc',
@@ -86,7 +86,7 @@ describe('FacilitiesDirectoryView Component', () => {
     expect(screen.getByText('Bệnh viện Tuyến Trung ương')).toBeInTheDocument();
     expect(screen.getByText('Cấp chuyên sâu')).toBeInTheDocument();
     expect(screen.getByText('4 bác sĩ')).toBeInTheDocument();
-    expect(screen.getByText('Nội tổng quát')).toBeInTheDocument();
+    expect(screen.getByText('Nội khoa')).toBeInTheDocument();
     expect(screen.getByText('+1 chuyên khoa')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Xem 4 bác sĩ/i })).not.toBeInTheDocument();
     expect(screen.getAllByText('+842438523798')).toHaveLength(1);

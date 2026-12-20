@@ -84,10 +84,20 @@ function TimelineBlock({ detail }: { detail: OversightEncounterDetail }) {
                 className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/50 px-3 py-2 text-sm"
               >
                 <span className="font-medium text-slate-900">{p.fullName}</span>
-                <span className="text-xs text-slate-600">
-                  {p.attendanceStatus ? (attendanceStatusLabel[p.attendanceStatus] ?? p.attendanceStatus) : '—'}
-                  {p.absenceReason && ` · ${p.absenceReason}`}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-slate-600">
+                    {p.attendanceStatus ? (attendanceStatusLabel[p.attendanceStatus] ?? p.attendanceStatus) : '—'}
+                    {p.absenceReason && ` · ${p.absenceReason}`}
+                  </span>
+                  {detail.contract?.id && (
+                    <Link
+                      href={`/facility/families/${encodeURIComponent(detail.contract.id)}/members/${encodeURIComponent(p.id)}${detail.familyId ? `?familyId=${encodeURIComponent(detail.familyId)}` : ''}`}
+                      className="inline-flex items-center rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-blue-50"
+                    >
+                      Hồ sơ EHR
+                    </Link>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

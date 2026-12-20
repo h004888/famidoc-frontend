@@ -186,5 +186,12 @@ describe('VideoPrescriptionSection — chế độ nháp trong phòng gọi', ()
     fireEvent.change(phoneInput, { target: { value: '123' } });
     fireEvent.blur(phoneInput);
     expect(screen.getByText(/Số điện thoại không hợp lệ/i)).toBeInTheDocument();
+
+    const strengthInput = screen.getByLabelText('Hàm lượng');
+    fireEvent.blur(strengthInput);
+    expect(screen.getByText('Vui lòng nhập hàm lượng.')).toBeInTheDocument();
+
+    fireEvent.change(strengthInput, { target: { value: '500mg' } });
+    expect(screen.queryByText('Vui lòng nhập hàm lượng.')).not.toBeInTheDocument();
   });
 });

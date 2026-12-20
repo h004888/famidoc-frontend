@@ -52,15 +52,15 @@ export const FALLBACK_PUBLIC_CATALOGS: PublicCatalogsResponse = {
   ],
   medicalSpecialties: [
     { id: 'spec-fm', code: 'FAMILY_MEDICINE', nameVi: 'Y học gia đình', sortOrder: 1 },
-    { id: 'spec-internal', code: 'INTERNAL_MEDICINE', nameVi: 'Nội tổng quát', sortOrder: 2 },
+    { id: 'spec-internal', code: 'INTERNAL_MEDICINE', nameVi: 'Nội khoa', sortOrder: 2 },
     { id: 'spec-peds', code: 'PEDIATRICS', nameVi: 'Nhi khoa', sortOrder: 3 },
-    { id: 'spec-cardio', code: 'CARDIOLOGY', nameVi: 'Tim mạch', sortOrder: 4 },
-    { id: 'spec-endo', code: 'ENDOCRINOLOGY', nameVi: 'Nội tiết', sortOrder: 5 },
-    { id: 'spec-obgyn', code: 'OBGYN', nameVi: 'Sản phụ khoa', sortOrder: 6 },
-    { id: 'spec-rheum', code: 'RHEUMATOLOGY', nameVi: 'Cơ Xương Khớp', sortOrder: 7 },
-    { id: 'spec-rehab', code: 'REHABILITATION', nameVi: 'Phục hồi chức năng', sortOrder: 8 },
-    { id: 'spec-ent', code: 'ENT', nameVi: 'Tai Mũi Họng', sortOrder: 9 },
-    { id: 'spec-trad', code: 'TRADITIONAL_MEDICINE', nameVi: 'Y học cổ truyền', sortOrder: 10 },
+    { id: 'spec-cardio', code: 'CARDIOLOGY', nameVi: 'Tim mạch', sortOrder: 7 },
+    { id: 'spec-endo', code: 'ENDOCRINOLOGY', nameVi: 'Nội tiết', sortOrder: 11 },
+    { id: 'spec-obgyn', code: 'OBSTETRICS_GYNECOLOGY', nameVi: 'Phụ sản', sortOrder: 17 },
+    { id: 'spec-rheum', code: 'RHEUMATOLOGY', nameVi: 'Cơ xương khớp', sortOrder: 12 },
+    { id: 'spec-rehab', code: 'REHABILITATION', nameVi: 'Phục hồi chức năng', sortOrder: 25 },
+    { id: 'spec-ent', code: 'ENT', nameVi: 'Tai mũi họng', sortOrder: 19 },
+    { id: 'spec-trad', code: 'TRADITIONAL_MEDICINE', nameVi: 'Y học cổ truyền', sortOrder: 24 },
   ],
 };
 

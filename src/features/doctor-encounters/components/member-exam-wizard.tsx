@@ -53,7 +53,9 @@ import { FieldError, RequiredLabel } from './form-field';
 import { MissingProfileFields } from './missing-profile-fields';
 import {
   PrescriptionLineEditor,
+  validateDrugLineField,
   type DraftDrugLine,
+  type DrugLineFieldKey,
 } from './prescription-line-editor';
 import type { MemberCompletionSummary } from './visit-completion-summary';
 import {
@@ -206,6 +208,19 @@ export function MemberExamWizard({
   >({});
   const [stopReasons, setStopReasons] = useState<Record<string, string>>({});
   const [prescriptionInstructions, setPrescriptionInstructions] = useState('');
+  const [rxFieldErrors, setRxFieldErrors] = useState<
+    Record<number, Partial<Record<DrugLineFieldKey, string>>>
+  >({});
+
+  const handleDrugBlur = (idx: number, field: DrugLineFieldKey) => {
+    const drug = drugs[idx];
+    if (!drug) return;
+    const err = validateDrugLineField(drug, field);
+    setRxFieldErrors((prev) => ({
+      ...prev,
+      [idx]: { ...prev[idx], [field]: err },
+    }));
+  };
   const [rxContext, setRxContext] = useState(() => ({
     ...emptyPrescriptionContext,
     weightKg: initialVitalValue(initialVitals, 'weightKg'),
@@ -1320,11 +1335,29 @@ export function MemberExamWizard({
                     drug={drug}
                     canRemove={drugs.length > 1 || Boolean(drug.sourceDetailId)}
                     conflicts={allergyConflicts.filter((c) => c.drugIndex === idx)}
+                    showRequiredMarks
+                    fieldErrors={rxFieldErrors[idx]}
+                    onFieldBlur={(field) => handleDrugBlur(idx, field)}
                     onChange={(updater) => {
                       setAllergyConfirmed(false);
-                      setDrugs((prev) =>
-                        prev.map((d, i) => (i === idx ? updater(d) : d)),
-                      );
+                      setDrugs((prev) => {
+                        const next = prev.map((d, i) => (i === idx ? updater(d) : d));
+                        const updatedDrug = next[idx];
+                        if (updatedDrug) {
+                          setRxFieldErrors((errPrev) => {
+                            const rowErrs = errPrev[idx];
+                            if (!rowErrs) return errPrev;
+                            const nextRowErrs: Partial<Record<DrugLineFieldKey, string>> = {};
+                            for (const key of Object.keys(rowErrs) as DrugLineFieldKey[]) {
+                              if (rowErrs[key]) {
+                                nextRowErrs[key] = validateDrugLineField(updatedDrug, key);
+                              }
+                            }
+                            return { ...errPrev, [idx]: nextRowErrs };
+                          });
+                        }
+                        return next;
+                      });
                     }}
                     onRemove={() => {
                       const sourceId = drug.sourceDetailId;
@@ -1335,6 +1368,15 @@ export function MemberExamWizard({
                           return next;
                         });
                       }
+                      setRxFieldErrors((prev) => {
+                        const next: Record<number, Partial<Record<DrugLineFieldKey, string>>> = {};
+                        Object.entries(prev).forEach(([k, v]) => {
+                          const kNum = Number(k);
+                          if (kNum < idx) next[kNum] = v;
+                          else if (kNum > idx) next[kNum - 1] = v;
+                        });
+                        return next;
+                      });
                       setDrugs((prev) => prev.filter((_, i) => i !== idx));
                     }}
                   />

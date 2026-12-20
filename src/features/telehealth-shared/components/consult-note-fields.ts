@@ -16,7 +16,7 @@ export interface ConsultNoteFieldMeta {
 export const CONSULT_NOTE_FIELDS: ConsultNoteFieldMeta[] = [
   {
     key: 'conditionSummary',
-    label: 'Tình trạng / bệnh ghi nhận *',
+    label: 'Tình trạng / bệnh ghi nhận',
     familyLabel: 'Bác sĩ ghi nhận',
     placeholder: 'VD: Viêm họng cấp, sốt nhẹ 37.8°C, chưa có dấu hiệu khó thở...',
   },

@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { AdminTelehealthView } from '../admin-telehealth-view';
 import { httpClient } from '@/lib/api/http-client';
 import { telehealthApi, MOCK_TELEHEALTH_ENCOUNTERS } from '@/lib/api/telehealth.api';
@@ -321,9 +322,12 @@ describe('AdminTelehealthView - Giám sát lịch khám', () => {
     expect(dialog.getByText('Hồ sơ ca khám')).toBeInTheDocument();
     expect(await dialog.findByText(/Từ 01\/06\/2026 đến 01\/06\/2027/)).toBeInTheDocument();
     expect(dialog.getByText(/Gói Gia Đình Diamond 12 Tháng/)).toBeInTheDocument();
-    expect(dialog.getByText('RX-2026-0099')).toBeInTheDocument();
-    expect(dialog.getByText('Amlodipine 5mg')).toBeInTheDocument();
     expect(dialog.getAllByText(/Có đơn thuốc \(1 đơn\)/).length).toBeGreaterThan(0);
+
+    const user = userEvent.setup();
+    await user.click(dialog.getByRole('tab', { name: /Đơn thuốc/i }));
+    expect(dialog.getByText(/RX-2026-0099/)).toBeInTheDocument();
+    expect(dialog.getByText(/Amlodipine 5mg/i)).toBeInTheDocument();
 
     const closeBtn = dialog.getByRole('button', { name: /Đóng cửa sổ/i });
     fireEvent.click(closeBtn);
@@ -398,14 +402,17 @@ describe('AdminTelehealthView - Giám sát lịch khám', () => {
 
     const dialogs = await screen.findAllByRole('dialog');
     const dialog = within(dialogs[dialogs.length - 1]);
-    expect(await dialog.findByText(/Ho nhẹ, không sốt, ăn uống bình thường/)).toBeInTheDocument();
-    expect(dialog.getByText(/20 phút/)).toBeInTheDocument();
+    expect(await dialog.findByText(/20 phút/)).toBeInTheDocument();
     expect(dialog.getByText(/5 tin nhắn/)).toBeInTheDocument();
     expect(dialog.getAllByText('Không có đơn thuốc').length).toBeGreaterThan(0);
     expect(dialog.getByRole('link', { name: 'Tham gia phòng WebRTC' })).toHaveAttribute(
       'href',
       MOCK_TELEHEALTH_ENCOUNTERS[0].telehealthRoomUrl,
     );
+
+    const user = userEvent.setup();
+    await user.click(dialog.getByRole('tab', { name: /Lâm sàng/i }));
+    expect(await dialog.findByText(/Ho nhẹ, không sốt, ăn uống bình thường/)).toBeInTheDocument();
   });
 
   it('shows error alert and retries fetching when API fails', async () => {

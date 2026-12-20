@@ -20,7 +20,7 @@ export const mockPublicDoctors: LandingDoctorItem[] = [
     id: '11111111-1111-4111-8111-111111111111',
     doctorName: 'PGS.TS Nguyễn Trọng Nghĩa',
     academicTitle: 'Phó Giáo sư, Tiến sĩ',
-    specialty: 'Nội tổng quát & Y học gia đình',
+    specialty: 'Nội khoa & Y học gia đình',
     experienceYears: 24,
     bio: 'Nguyên Trưởng khoa Khám bệnh BV Đại học Y Dược TP.HCM.',
     ratingAvg: 5.0,

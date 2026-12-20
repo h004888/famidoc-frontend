@@ -40,6 +40,93 @@ export interface DraftDrugLine {
   quantityManual?: boolean;
 }
 
+export type DrugLineFieldKey =
+  | 'medicationName'
+  | 'activeIngredient'
+  | 'strength'
+  | 'administrationRoute'
+  | 'dosage'
+  | 'frequency'
+  | 'durationDays'
+  | 'quantity'
+  | 'unit';
+
+export function validateDrugLineField(
+  drug: DraftDrugLine,
+  field: DrugLineFieldKey,
+  options?: { maxDays?: number },
+): string | undefined {
+  switch (field) {
+    case 'medicationName': {
+      const val = drug.medicationName.trim();
+      if (!val) return 'Vui lòng nhập tên thuốc.';
+      if (!/\p{L}/u.test(val)) return 'Tên thuốc phải chứa chữ cái hợp lệ.';
+      return undefined;
+    }
+    case 'activeIngredient': {
+      if (drug.medicationType === 'SINGLE_INGREDIENT' && !drug.activeIngredient.trim()) {
+        return 'Vui lòng nhập hoạt chất (INN).';
+      }
+      return undefined;
+    }
+    case 'strength': {
+      if (!drug.strength.trim()) return 'Vui lòng nhập hàm lượng.';
+      return undefined;
+    }
+    case 'administrationRoute': {
+      const val = drug.administrationRoute.trim();
+      if (!val || val === 'Khác') return 'Vui lòng chọn hoặc nhập đường dùng.';
+      if (!/\p{L}/u.test(val)) return 'Đường dùng phải chứa chữ cái hợp lệ.';
+      return undefined;
+    }
+    case 'unit': {
+      if (!drug.unit.trim()) return 'Vui lòng nhập đơn vị.';
+      return undefined;
+    }
+    case 'dosage': {
+      if (!drug.dosage.trim()) return 'Vui lòng nhập liều mỗi lần.';
+      if (isNegativeDoseText(drug.dosage)) return 'Liều mỗi lần không được nhập số âm.';
+      return undefined;
+    }
+    case 'durationDays': {
+      const raw = drug.durationDays.trim();
+      if (!raw) return 'Vui lòng nhập số ngày.';
+      const days = Number(raw);
+      if (!Number.isInteger(days) || days < 1 || days > 90) {
+        return 'Số ngày dùng phải là số nguyên từ 1 đến 90.';
+      }
+      if (options?.maxDays && days > options.maxDays) {
+        return `Số ngày tối đa cho phép là ${options.maxDays} ngày.`;
+      }
+      return undefined;
+    }
+    case 'quantity': {
+      const raw = drug.quantity.trim();
+      if (!raw) return 'Vui lòng nhập tổng số lượng.';
+      const qty = Number(raw);
+      if (!Number.isInteger(qty) || qty < 1) {
+        return 'Tổng số lượng phải là số nguyên ≥ 1.';
+      }
+      return undefined;
+    }
+    case 'frequency': {
+      if (!drug.frequency.trim()) return 'Vui lòng chọn ít nhất 1 buổi dùng thuốc.';
+      return undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
+function RequiredMark({ show }: { show: boolean }) {
+  if (!show) return null;
+  return (
+    <span aria-hidden="true" className="text-rose-600 text-xs font-bold">
+      *
+    </span>
+  );
+}
+
 const STANDARD_ROUTES = ['Uống', 'Tiêm', 'Bôi', 'Nhỏ'] as const;
 
 export function PrescriptionLineEditor({
@@ -66,32 +153,8 @@ export function PrescriptionLineEditor({
     value: string;
   }) => React.ReactNode;
   showRequiredMarks?: boolean;
-  fieldErrors?: Partial<
-    Record<
-      | 'medicationName'
-      | 'activeIngredient'
-      | 'strength'
-      | 'administrationRoute'
-      | 'dosage'
-      | 'frequency'
-      | 'durationDays'
-      | 'quantity'
-      | 'unit',
-      string
-    >
-  >;
-  onFieldBlur?: (
-    field:
-      | 'medicationName'
-      | 'activeIngredient'
-      | 'strength'
-      | 'administrationRoute'
-      | 'dosage'
-      | 'frequency'
-      | 'durationDays'
-      | 'quantity'
-      | 'unit',
-  ) => void;
+  fieldErrors?: Partial<Record<DrugLineFieldKey, string>>;
+  onFieldBlur?: (field: DrugLineFieldKey) => void;
 }) {
   const [customRouteMode, setCustomRouteMode] = useState(
     () =>
@@ -277,14 +340,21 @@ export function PrescriptionLineEditor({
               )}
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`rx-${index}-ingredient`} className="text-xs">
-                Hoạt chất
-              </Label>
+              <div className="flex items-center gap-0.5">
+                <Label htmlFor={`rx-${index}-ingredient`} className="text-xs">
+                  Hoạt chất
+                </Label>
+                <RequiredMark
+                  show={showRequiredMarks && drug.medicationType === 'SINGLE_INGREDIENT'}
+                />
+              </div>
               <Input
                 id={`rx-${index}-ingredient`}
                 disabled={isFromOngoing}
+                aria-invalid={Boolean(fieldErrors?.activeIngredient)}
                 placeholder="Hoạt chất (INN)"
                 value={drug.activeIngredient}
+                onBlur={() => onFieldBlur?.('activeIngredient')}
                 onChange={(e) => {
                   const val = e.target.value;
                   onChange((d) => ({
@@ -297,20 +367,27 @@ export function PrescriptionLineEditor({
                   }));
                 }}
               />
+              <FieldError message={fieldErrors?.activeIngredient} />
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1">
-              <Label htmlFor={`rx-${index}-strength`} className="text-xs">
-                Hàm lượng
-              </Label>
+              <div className="flex items-center gap-0.5">
+                <Label htmlFor={`rx-${index}-strength`} className="text-xs">
+                  Hàm lượng
+                </Label>
+                <RequiredMark show={showRequiredMarks} />
+              </div>
               <Input
                 id={`rx-${index}-strength`}
                 disabled={isFromOngoing}
+                aria-invalid={Boolean(fieldErrors?.strength)}
                 placeholder="Hàm lượng (500mg)"
                 value={drug.strength}
+                onBlur={() => onFieldBlur?.('strength')}
                 onChange={(e) => onChange((d) => ({ ...d, strength: e.target.value }))}
               />
+              <FieldError message={fieldErrors?.strength} />
             </div>
             <div className="space-y-1">
               <div className="flex items-center gap-0.5">
@@ -379,16 +456,22 @@ export function PrescriptionLineEditor({
               )}
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`rx-${index}-unit`} className="text-xs">
-                Đơn vị
-              </Label>
+              <div className="flex items-center gap-0.5">
+                <Label htmlFor={`rx-${index}-unit`} className="text-xs">
+                  Đơn vị
+                </Label>
+                <RequiredMark show={showRequiredMarks} />
+              </div>
               <Input
                 id={`rx-${index}-unit`}
                 disabled={isFromOngoing}
+                aria-invalid={Boolean(fieldErrors?.unit)}
                 placeholder="Đơn vị (viên)"
                 value={drug.unit}
+                onBlur={() => onFieldBlur?.('unit')}
                 onChange={(e) => onChange((d) => ({ ...d, unit: e.target.value }))}
               />
+              <FieldError message={fieldErrors?.unit} />
             </div>
           </div>
         </div>
@@ -400,15 +483,19 @@ export function PrescriptionLineEditor({
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1">
-              <Label htmlFor={`rx-${index}-dosage`} className="text-xs whitespace-nowrap">
-                Liều mỗi lần
-              </Label>
+              <div className="flex items-center gap-0.5">
+                <Label htmlFor={`rx-${index}-dosage`} className="text-xs whitespace-nowrap">
+                  Liều mỗi lần
+                </Label>
+                <RequiredMark show={showRequiredMarks} />
+              </div>
               <Input
                 id={`rx-${index}-dosage`}
                 disabled={isKeep}
-                aria-invalid={Boolean(dosageNegativeError)}
+                aria-invalid={Boolean(dosageNegativeError || fieldErrors?.dosage)}
                 placeholder="Liều dùng (1 viên, 1/2 viên)"
                 value={drug.dosage}
+                onBlur={() => onFieldBlur?.('dosage')}
                 onChange={(e) => {
                   const val = e.target.value;
                   onChange((d) => {
@@ -427,21 +514,25 @@ export function PrescriptionLineEditor({
                   });
                 }}
               />
-              <FieldError message={dosageNegativeError} />
+              <FieldError message={dosageNegativeError ?? fieldErrors?.dosage} />
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`rx-${index}-days`} className="text-xs whitespace-nowrap">
-                Số ngày
-              </Label>
+              <div className="flex items-center gap-0.5">
+                <Label htmlFor={`rx-${index}-days`} className="text-xs whitespace-nowrap">
+                  Số ngày
+                </Label>
+                <RequiredMark show={showRequiredMarks} />
+              </div>
               <Input
                 id={`rx-${index}-days`}
                 type="number"
                 min={1}
                 max={90}
-                aria-invalid={Boolean(daysError)}
+                aria-invalid={Boolean(daysError || fieldErrors?.durationDays)}
                 placeholder="Số ngày (1–90)"
                 value={drug.durationDays}
                 onKeyDown={blockNegativeKeys}
+                onBlur={() => onFieldBlur?.('durationDays')}
                 onChange={(e) => {
                   const val = e.target.value;
                   if (val.startsWith('-')) return;
@@ -461,13 +552,16 @@ export function PrescriptionLineEditor({
                   });
                 }}
               />
-              <FieldError message={daysError} />
+              <FieldError message={daysError ?? fieldErrors?.durationDays} />
             </div>
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
-                <Label htmlFor={`rx-${index}-quantity`} className="text-xs whitespace-nowrap">
-                  Tổng số lượng
-                </Label>
+                <div className="flex items-center gap-0.5">
+                  <Label htmlFor={`rx-${index}-quantity`} className="text-xs whitespace-nowrap">
+                    Tổng số lượng
+                  </Label>
+                  <RequiredMark show={showRequiredMarks} />
+                </div>
                 {drug.quantityManual &&
                   autoQuantity !== null &&
                   String(autoQuantity) !== drug.quantity && (
@@ -490,10 +584,11 @@ export function PrescriptionLineEditor({
                 id={`rx-${index}-quantity`}
                 type="number"
                 min={1}
-                aria-invalid={Boolean(qtyError)}
+                aria-invalid={Boolean(qtyError || fieldErrors?.quantity)}
                 placeholder="Tổng số lượng"
                 value={drug.quantity}
                 onKeyDown={blockNegativeKeys}
+                onBlur={() => onFieldBlur?.('quantity')}
                 onChange={(e) => {
                   const val = e.target.value;
                   if (val.startsWith('-')) return;
@@ -504,15 +599,18 @@ export function PrescriptionLineEditor({
                   }));
                 }}
               />
-              <FieldError message={qtyError} />
+              <FieldError message={qtyError ?? fieldErrors?.quantity} />
             </div>
           </div>
 
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label htmlFor={`rx-${index}-frequency`} className="text-xs whitespace-nowrap">
-                Số lần/ngày
-              </Label>
+              <div className="flex items-center gap-0.5">
+                <Label htmlFor={`rx-${index}-frequency`} className="text-xs whitespace-nowrap">
+                  Số lần/ngày
+                </Label>
+                <RequiredMark show={showRequiredMarks} />
+              </div>
               <div className="flex flex-wrap gap-1">
                 {SESSION_OPTIONS.map((session) => {
                   const active = sessions.includes(session);
@@ -525,7 +623,10 @@ export function PrescriptionLineEditor({
                       disabled={isKeep}
                       aria-pressed={active}
                       className="h-6 px-2.5 text-[11px]"
-                      onClick={() => toggleSession(session)}
+                      onClick={() => {
+                        toggleSession(session);
+                        onFieldBlur?.('frequency');
+                      }}
                     >
                       {session}
                     </Button>
@@ -537,10 +638,12 @@ export function PrescriptionLineEditor({
               id={`rx-${index}-frequency`}
               readOnly
               disabled={isKeep}
+              aria-invalid={Boolean(fieldErrors?.frequency)}
               className="bg-slate-50 cursor-default"
               placeholder="Chọn các buổi uống ở nút bên trên (Sáng / Trưa / Chiều / Tối)"
               value={drug.frequency}
             />
+            <FieldError message={fieldErrors?.frequency} />
           </div>
         </div>
       </fieldset>
