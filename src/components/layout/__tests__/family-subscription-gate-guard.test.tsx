@@ -1005,4 +1005,58 @@ describe('FamilySubscriptionGateGuard & DashboardSidebar gate', () => {
     const messagesNav = screen.getAllByRole('link', { name: /Nhắn tin bác sĩ/i })[0];
     expect(messagesNav).not.toHaveAttribute('aria-disabled', 'true');
   });
+
+  it('ẩn hoàn toàn hợp đồng PENDING_ACTIVATION khỏi sidebar (không hiện Gói đang xử lý)', async () => {
+    mockPathname = '/family';
+    vi.mocked(contractsApi.getFamilyGateStatus).mockResolvedValue({
+      hasActiveContract: true,
+      activeContract: {
+        id: 'mc-active-1',
+        contractNumber: 'HD-4P-2026-0001',
+        careGroupName: 'Gia đình nhỏ Q.7',
+        contractStatus: 'ACTIVE',
+        memberCount: 2,
+        endDate: '2027-01-01T00:00:00.000Z',
+      },
+      activeContracts: [
+        {
+          id: 'mc-active-1',
+          contractNumber: 'HD-4P-2026-0001',
+          careGroupName: 'Gia đình nhỏ Q.7',
+          contractStatus: 'ACTIVE',
+          memberCount: 2,
+          endDate: '2027-01-01T00:00:00.000Z',
+        },
+      ],
+      pendingContract: {
+        id: 'mc-renewal-1',
+        contractNumber: 'MC-REN-001',
+        contractStatus: 'PENDING_ACTIVATION',
+        upgradedFromId: 'mc-active-1',
+        memberCount: 2,
+      },
+      pendingContracts: [
+        {
+          id: 'mc-renewal-1',
+          contractNumber: 'MC-REN-001',
+          contractStatus: 'PENDING_ACTIVATION',
+          upgradedFromId: 'mc-active-1',
+          memberCount: 2,
+        },
+      ],
+      patientCount: 2,
+    });
+
+    render(
+      <FamilySubscriptionGateProvider>
+        <DashboardSidebar />
+      </FamilySubscriptionGateProvider>,
+    );
+
+    await waitFor(() => {
+      expect(contractsApi.getFamilyGateStatus).toHaveBeenCalled();
+    });
+    expect(screen.queryByTestId('sidebar-pending-contracts-notice')).toBeNull();
+    expect(screen.queryByTestId('sidebar-renewal-awaiting-notice')).toBeNull();
+  });
 });

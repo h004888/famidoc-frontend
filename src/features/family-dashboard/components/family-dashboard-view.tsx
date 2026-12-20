@@ -295,7 +295,9 @@ export function FamilyDashboardView() {
       .catch(() => {});
     encountersApi
       .getFamilyTimetable({
-        ...(gateSelectedContractId ? { contractId: gateSelectedContractId } : {}),
+        ...(gateSelectedContractId
+          ? { contractId: gateSelectedContractId, includeChildRenewals: true }
+          : {}),
         pageSize: 10,
       })
       .then((res) => {

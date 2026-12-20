@@ -104,29 +104,40 @@ export function FamilyBillingView() {
     null;
   const queryContractId = search.get('contractId')?.trim() || '';
   const addendumId = search.get('addendumId')?.trim() || undefined;
-  const isQueryContractAlreadyActive =
+  const isQueryContractPendingPayment =
+    Boolean(queryContractId) &&
+    pendingContracts.some(
+      (c) => c.id === queryContractId && c.contractStatus === 'PENDING_PAYMENT',
+    );
+  const isQueryContractNonPayable =
     Boolean(queryContractId) &&
     !addendumId &&
-    activeContracts.some((c) => c.id === queryContractId);
+    (activeContracts.some((c) => c.id === queryContractId) ||
+      pendingContracts.some(
+        (c) => c.id === queryContractId && c.contractStatus !== 'PENDING_PAYMENT',
+      ));
   const isWaitingGateForQueryContract =
     Boolean(queryContractId) && !addendumId && isLoadingGate && !gateStatus;
   const contractId =
-    isQueryContractAlreadyActive || isWaitingGateForQueryContract
+    isQueryContractNonPayable || isWaitingGateForQueryContract
       ? undefined
-      : queryContractId ||
-        (!requestedCaseId && pending?.contractStatus === 'PENDING_PAYMENT'
-          ? pending.id
-          : undefined);
+      : addendumId
+        ? queryContractId || undefined
+        : isQueryContractPendingPayment
+          ? queryContractId
+          : !queryContractId && !requestedCaseId && pending?.contractStatus === 'PENDING_PAYMENT'
+            ? pending.id
+            : undefined;
   const [selectedContractFilter, setSelectedContractFilter] = useState<string>(
-    () => (isQueryContractAlreadyActive ? queryContractId : selectedContractId ?? 'ALL'),
+    () => (queryContractId && !addendumId ? queryContractId : selectedContractId ?? 'ALL'),
   );
   useEffect(() => {
-    if (isQueryContractAlreadyActive && queryContractId) {
+    if (queryContractId && !addendumId) {
       setSelectedContractFilter(queryContractId);
     } else if (selectedContractId) {
       setSelectedContractFilter(selectedContractId);
     }
-  }, [isQueryContractAlreadyActive, queryContractId, selectedContractId]);
+  }, [addendumId, queryContractId, selectedContractId]);
   const contractNameById = useMemo(() => {
     const map = new Map<string, string>();
     for (const c of [...activeContracts, ...pendingContracts]) {
@@ -241,6 +252,17 @@ export function FamilyBillingView() {
     return cleaned;
   }, [requests]);
 
+  const selectedContractScopeIds = useMemo(() => {
+    if (selectedContractFilter === 'ALL') return null;
+    const ids = new Set<string>([selectedContractFilter]);
+    for (const c of pendingContracts) {
+      if (c.upgradedFromId === selectedContractFilter) {
+        ids.add(c.id);
+      }
+    }
+    return ids;
+  }, [pendingContracts, selectedContractFilter]);
+
   // Hợp đồng chờ thanh toán luôn được giữ quyền truy cập dù đang lọc hợp đồng khác.
   const pendingPaymentContractIds = useMemo(
     () =>
@@ -253,10 +275,11 @@ export function FamilyBillingView() {
   );
   const isInSelectedContractScope = useCallback(
     (cid?: string | null) =>
-      selectedContractFilter === 'ALL' ||
-      cid === selectedContractFilter ||
-      (Boolean(cid) && pendingPaymentContractIds.has(cid as string)),
-    [selectedContractFilter, pendingPaymentContractIds],
+      selectedContractScopeIds === null ||
+      (Boolean(cid) &&
+        (selectedContractScopeIds.has(cid as string) ||
+          pendingPaymentContractIds.has(cid as string))),
+    [selectedContractScopeIds, pendingPaymentContractIds],
   );
   const scopedBaseRequests = useMemo(
     () => baseRequests.filter((item) => isInSelectedContractScope(item.contractId)),
@@ -293,10 +316,10 @@ export function FamilyBillingView() {
 
   const visibleRequests = useMemo(() => {
     const byContract =
-      selectedContractFilter === 'ALL'
+      selectedContractScopeIds === null
         ? baseRequests
-        : baseRequests.filter(
-            (item) => item.contractId === selectedContractFilter,
+        : baseRequests.filter((item) =>
+            selectedContractScopeIds.has(item.contractId),
           );
     if (!shouldCollapseArchived || showArchivedQrs) {
       return byContract;
@@ -306,7 +329,7 @@ export function FamilyBillingView() {
     );
   }, [
     baseRequests,
-    selectedContractFilter,
+    selectedContractScopeIds,
     shouldCollapseArchived,
     showArchivedQrs,
   ]);
@@ -328,9 +351,9 @@ export function FamilyBillingView() {
 
   const collapsedArchivedCount = shouldCollapseArchived
     ? archivedRequests.filter((item) =>
-        selectedContractFilter === 'ALL'
+        selectedContractScopeIds === null
           ? true
-          : item.contractId === selectedContractFilter,
+          : selectedContractScopeIds.has(item.contractId),
       ).length
     : 0;
 

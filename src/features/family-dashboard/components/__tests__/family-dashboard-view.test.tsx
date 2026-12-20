@@ -470,6 +470,7 @@ describe('FamilyDashboardView', () => {
     await waitFor(() => {
       expect(mockGetFamilyTimetable).toHaveBeenCalledWith({
         contractId: 'ctr-2',
+        includeChildRenewals: true,
         pageSize: 10,
       });
     });
@@ -496,5 +497,21 @@ describe('FamilyDashboardView', () => {
     expect(link).toBeInTheDocument();
     expect(link.className).not.toContain('truncate');
     expect(link.className).toContain('break-words');
+  });
+
+  it('passes includeChildRenewals=true to getFamilyTimetable when gateSelectedContractId is set', async () => {
+    mockSelectedContractId = 'c-active-1';
+    mockGetFamilyMembers.mockResolvedValue([]);
+
+    render(<FamilyDashboardView />);
+
+    await waitFor(() => {
+      expect(mockGetFamilyTimetable).toHaveBeenCalledWith(
+        expect.objectContaining({
+          contractId: 'c-active-1',
+          includeChildRenewals: true,
+        }),
+      );
+    });
   });
 });
