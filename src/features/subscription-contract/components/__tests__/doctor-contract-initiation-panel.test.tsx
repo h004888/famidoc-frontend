@@ -798,8 +798,12 @@ describe('DoctorContractInitiationPanel', () => {
     );
 
     const citySelect = await screen.findByLabelText(/1\. Tỉnh \/ Thành phố/i);
+    const submitBtn = screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i });
+    await waitFor(() => {
+      expect(submitBtn).toBeEnabled();
+    });
     // Chưa chọn Tỉnh/Thành phố
-    fireEvent.click(screen.getByRole('button', { name: /Gửi hồ sơ để Bác sĩ thẩm định/i }));
+    fireEvent.click(submitBtn);
     expect(await screen.findByTestId('submit-error-alert')).toHaveTextContent(
       /Vui lòng chọn Tỉnh\/Thành phố/i
     );
